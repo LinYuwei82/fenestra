@@ -11,13 +11,13 @@ void CapabilityPolicy::allow(std::string_view capability) {
     std::unique_lock<std::shared_mutex> lock(mutex_);
     allowed_.insert(std::string(capability));
     // allow 与 deny 互斥：显式允许时撤销同名的显式拒绝。
-    denied_.erase(capability);
+    denied_.erase(std::string(capability));
 }
 
 void CapabilityPolicy::deny(std::string_view capability) {
     std::unique_lock<std::shared_mutex> lock(mutex_);
     denied_.insert(std::string(capability));
-    allowed_.erase(capability);
+    allowed_.erase(std::string(capability));
 }
 
 bool CapabilityPolicy::is_allowed(std::string_view capability) const {

@@ -1,0 +1,2 @@
+# 生成物必须保持 LF，避免 Windows 检出时 CRLF 导致 fns-gen --check 误报漂移。
+generated/** text eol=lf

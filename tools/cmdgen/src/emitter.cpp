@@ -30,23 +30,6 @@ bool is_struct_like(const std::string& cpp_type) {
     return mapped && *mapped == base;  // 结构体映射为自身名字
 }
 
-bool all_identifier(const std::string& text) {
-    if (text.empty()) {
-        return false;
-    }
-    const auto first = static_cast<unsigned char>(text[0]);
-    if (!(std::isalpha(first) || text[0] == '_')) {
-        return false;
-    }
-    for (char c : text) {
-        const auto u = static_cast<unsigned char>(c);
-        if (!(std::isalnum(u) || c == '_')) {
-            return false;
-        }
-    }
-    return true;
-}
-
 }  // namespace
 
 EmitResult Emitter::run() {
