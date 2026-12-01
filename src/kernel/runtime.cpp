@@ -8,6 +8,8 @@
 #include <string_view>
 #include <utility>
 
+#include "fns/kernel/dev_reload.h"
+
 namespace fns::kernel {
 namespace {
 
@@ -34,6 +36,26 @@ std::filesystem::path dev_asset_root() {
 #endif
 }
 
+// 读取布尔型环境变量：1/true/on/yes 视为开启。
+bool env_flag(const char* name) {
+#if defined(_MSC_VER)
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr) {
+        return false;
+    }
+    const std::string text(value);
+    std::free(value);
+#else
+    const char* raw = std::getenv(name);
+    if (raw == nullptr) {
+        return false;
+    }
+    const std::string text(raw);
+#endif
+    return text == "1" || text == "true" || text == "on" || text == "yes";
+}
+
 }  // namespace
 
 Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
@@ -41,7 +63,12 @@ Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
       platform_(std::move(platform)),
       assets_(std::make_shared<NullAssetProvider>()) {}
 
-Runtime::~Runtime() = default;
+Runtime::~Runtime() {
+    // 先停轮询线程再销毁 WebView，避免回调落到已释放对象上。
+    if (dev_reloader_) {
+        dev_reloader_->stop();
+    }
+}
 
 bool Runtime::initialize() {
     if (!platform_) {
@@ -83,6 +110,26 @@ bool Runtime::initialize() {
             (void)webview_->load_html(config_.start_html);
         } else if (!config_.start_url.empty()) {
             (void)webview_->load_url(config_.start_url);
+        }
+
+        // 开发态热更新：仅在有可重载目标时启用，回调经平台主线程重载页面。
+        if (!dev_root.empty() && (config_.dev_reload || env_flag("FNS_DEV_RELOAD")) &&
+            (!config_.start_url.empty() || !config_.start_html.empty())) {
+            dev_reloader_ = std::make_unique<DevReloader>(dev_root, [this] {
+                if (!platform_) {
+                    return;
+                }
+                platform_->post([this] {
+                    if (!webview_) {
+                        return;
+                    }
+                    if (!config_.start_url.empty()) {
+                        (void)webview_->load_url(config_.start_url);
+                    } else {
+                        (void)webview_->load_html(config_.start_html);
+                    }
+                });
+            });
         }
     }
     return true;

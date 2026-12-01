@@ -127,6 +127,7 @@ add_library(fns_kernel STATIC
     src/kernel/asset.cpp
     src/kernel/command.cpp
     src/kernel/command_runtime.cpp
+    src/kernel/dev_reload.cpp
     src/kernel/ipc_bridge.cpp
     src/kernel/event.cpp
     src/kernel/security.cpp
@@ -242,6 +243,12 @@ add_executable(asset_test tests/asset_test.cpp)
 target_link_libraries(asset_test PRIVATE fns_kernel)
 fns_apply_warnings(asset_test)
 add_test(NAME asset COMMAND asset_test)
+
+# 开发态热更新：目录指纹变化检测与轮询回调。
+add_executable(dev_reload_test tests/dev_reload_test.cpp)
+target_link_libraries(dev_reload_test PRIVATE fns_kernel)
+fns_apply_warnings(dev_reload_test)
+add_test(NAME dev_reload COMMAND dev_reload_test)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 add_executable(generated_registry_test tests/generated_registry_test.cpp)

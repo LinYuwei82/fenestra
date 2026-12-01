@@ -15,6 +15,8 @@
 
 namespace fns::kernel {
 
+class DevReloader;
+
 struct RuntimeConfig {
     WindowOptions window;
     std::string start_url;
@@ -24,6 +26,9 @@ struct RuntimeConfig {
     // 自定义资源提供者（如构建期内嵌资源）。优先级高于 asset_root；
     // 环境变量 FNS_DEV_ASSETS 非空时会被开发目录覆盖。
     std::shared_ptr<AssetProvider> asset_provider;
+    // 开发态热更新：资源目录指纹变化时重新加载 start_url / start_html。
+    // 环境变量 FNS_DEV_RELOAD 为真时同样生效。
+    bool dev_reload = false;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
@@ -64,6 +69,8 @@ class Runtime {
     std::unique_ptr<WebView> webview_;
     // 声明在 webview_ 之后，保证先于 WebView 销毁，回调不会悬空。
     std::unique_ptr<IpcBridge> ipc_;
+    // 开发态热更新器：析构时先于 WebView 停止轮询线程。
+    std::unique_ptr<DevReloader> dev_reloader_;
     CommandRegistry commands_;
     EventBus events_;
     CapabilityPolicy security_;

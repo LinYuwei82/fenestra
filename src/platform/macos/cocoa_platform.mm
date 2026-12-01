@@ -346,6 +346,15 @@ class CocoaPlatform final : public Platform {
                                               data2:0];
         [NSApp postEvent:wake atStart:YES];
     }
+
+    void post(std::function<void()> task) override {
+        if (!task) {
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+          task();
+        });
+    }
 };
 
 }  // namespace

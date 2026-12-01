@@ -71,6 +71,13 @@ class NullPlatform final : public Platform {
 
     int run() override { return 0; }
     void quit() override {}
+
+    // 无头平台没有事件循环，投递任务就地执行，便于测试同步验证。
+    void post(std::function<void()> task) override {
+        if (task) {
+            task();
+        }
+    }
 };
 
 }  // namespace

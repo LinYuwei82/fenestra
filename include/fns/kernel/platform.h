@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string_view>
 
@@ -29,6 +30,10 @@ class Platform {
     // 进入主循环，返回进程退出码；无头平台立即返回 0。
     virtual int run() = 0;
     virtual void quit() = 0;
+
+    // 从任意线程投递任务到平台主线程执行。
+    // 无头/占位后端可直接执行或丢弃，调用方不应依赖其调度语义。
+    virtual void post(std::function<void()> task) = 0;
 };
 
 // 无副作用平台：供测试与无头环境使用。

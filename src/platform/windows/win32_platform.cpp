@@ -25,6 +25,7 @@
 
 #include "fns/kernel/platform.h"
 #include "webview2_asset.h"
+#include "win32_task_queue.h"
 
 namespace fns::kernel {
 namespace {
@@ -407,7 +408,9 @@ class Win32WebView final : public WebView {
 class Win32Platform final : public Platform {
    public:
     // WebView2 要求 UI 线程以 STA 初始化；同一线程重复初始化会返回 RPC_E_CHANGED_MODE。
-    Win32Platform() : com_hr_(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) {}
+    Win32Platform() : com_hr_(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) {
+        tasks_.bind_thread();
+    }
 
     ~Win32Platform() override {
         if (SUCCEEDED(com_hr_)) {
@@ -459,6 +462,10 @@ class Win32Platform final : public Platform {
     int run() override {
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            if (msg.message == win32_detail::kTaskMessage) {
+                tasks_.drain();
+                continue;
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -467,8 +474,11 @@ class Win32Platform final : public Platform {
 
     void quit() override { PostQuitMessage(0); }
 
+    void post(std::function<void()> task) override { tasks_.post(std::move(task)); }
+
    private:
     HRESULT com_hr_ = E_FAIL;
+    win32_detail::TaskQueue tasks_;
 };
 
 }  // namespace

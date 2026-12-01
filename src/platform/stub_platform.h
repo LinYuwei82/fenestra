@@ -27,6 +27,9 @@ class StubPlatform final : public Platform {
     int run() override { return 0; }
     void quit() override {}
 
+    // 占位后端没有主循环，投递的任务无处执行。
+    void post(std::function<void()>) override {}
+
    private:
     std::string_view name_;
     std::string_view webview_;

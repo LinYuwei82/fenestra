@@ -320,10 +320,12 @@ int command_build(const fs::path& project, bool include_dev_assets) {
 
 #if defined(_WIN32)
     _putenv_s("FNS_DEV_ASSETS", frontend.string().c_str());
+    _putenv_s("FNS_DEV_RELOAD", "1");
 #else
     setenv("FNS_DEV_ASSETS", frontend.string().c_str(), 1);
+    setenv("FNS_DEV_RELOAD", "1", 1);
 #endif
-    std::cout << "fns: dev assets = " << frontend.string() << "\n";
+    std::cout << "fns: dev assets = " << frontend.string() << " (hot reload on)\n";
     return run_shell("\"" + binary.string() + "\"");
 }
 
@@ -332,7 +334,7 @@ void print_usage() {
                  "  fns init <dir>                       创建最小工程脚手架\n"
                  "  fns embed <frontend> <out.cpp>       把前端目录嵌入为 C++ 资源表\n"
                  "  fns build --dir <project>            嵌入资源并构建\n"
-                 "  fns dev --dir <project>              构建后以开发目录资源启动\n";
+                 "  fns dev --dir <project>              构建后以开发目录资源启动（自动热更新）\n";
 }
 
 }  // namespace

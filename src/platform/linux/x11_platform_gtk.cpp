@@ -4,6 +4,7 @@
 #include <webkit2/webkit2.h>
 
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -281,6 +282,22 @@ class X11Platform final : public Platform {
                 },
                 nullptr);
         }
+    }
+
+    // GTK 主循环空闲时执行；用堆上的 std::function 跨越 C 回调边界。
+    void post(std::function<void()> task) override {
+        if (!task) {
+            return;
+        }
+        auto* holder = new std::function<void()>(std::move(task));
+        g_idle_add(
+            +[](gpointer data) -> gboolean {
+                auto* fn = static_cast<std::function<void()>*>(data);
+                (*fn)();
+                delete fn;
+                return G_SOURCE_REMOVE;
+            },
+            holder);
     }
 
    private:
