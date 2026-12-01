@@ -88,10 +88,16 @@ void test_emit() {
     CHECK(result.registry_cpp.find("fns::Codec<ReadFileArgs>::from") != std::string::npos);
 
     CHECK(result.bindings_ts.find("export interface ReadFileArgs") != std::string::npos);
-    CHECK(result.bindings_ts.find("export function greet(name: string): Promise<string>;") !=
+    CHECK(result.bindings_ts.find("import { invoke } from \"@fenestra/client\";") !=
+          std::string::npos);
+    CHECK(result.bindings_ts.find("export function greet(name: string): Promise<string> {") !=
+          std::string::npos);
+    CHECK(result.bindings_ts.find("invoke<string>(\"greet\", { name: name })") !=
           std::string::npos);
     CHECK(result.bindings_ts.find(
-              "export function readFile(args: ReadFileArgs): Promise<string>;") !=
+              "export function readFile(args: ReadFileArgs): Promise<string> {") !=
+          std::string::npos);
+    CHECK(result.bindings_ts.find("invoke<string>(\"read_file\", { args: args })") !=
           std::string::npos);
 }
 

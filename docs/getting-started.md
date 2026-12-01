@@ -127,9 +127,31 @@ fns gen bindings src\commands.h generated
 输出：
 
 - `generated/command_registry.gen.cpp`：命令适配器与 `fns::gen::register_commands`；
-- `generated/bindings.gen.ts`：前端类型声明（TypeScript 模板可选使用）。
+- `generated/bindings.gen.ts`：类型化前端函数，内部调用 `@fenestra/client` 的 `invoke`。
 
 生成器按**参数名**映射 JSON 字段，所以前端要传 `{"name": "..."}`；默认能力名为 `app.greet`。
+
+`bindings.gen.ts` 依赖仓库内的 npm 包 `packages/fenestra-client`（纯 JS + TypeScript 类型，无原生绑定）：
+
+```powershell
+npm install ..\..\packages\fenestra-client   # 或发布后 npm install @fenestra/client
+```
+
+```ts
+import { greet } from "./generated/bindings.gen";
+
+const text = await greet("Fenestra"); // Promise<string>
+```
+
+需要取消或超时时，直接使用包的 `invoke` 并传 `AbortSignal`：
+
+```ts
+import { invoke } from "@fenestra/client";
+
+const controller = new AbortController();
+const task = invoke<string>("report.export", { format: "pdf" }, { signal: controller.signal });
+controller.abort(); // Promise 以 AbortError 拒绝，内核丢弃结果
+```
 
 ## 5. 接线：注册命令并注入前端客户端
 

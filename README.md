@@ -19,7 +19,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **二进制 IPC 通路**：内核桥直接收发二进制帧，经 Base64 文本承载于 WebView 消息通道；前端用内置 `window.__fns.invoke/onEvent` 封装。
 - **异步 IPC**：`ExecOn::Worker` 命令进入固定大小线程池，前端 Promise 支持 `AbortSignal`；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行。
 - **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
-- **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名。
+- **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；生成的函数直接依赖 npm 包 `packages/fenestra-client`（纯 JS + 类型声明，无原生绑定）。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；目录式 URL（`/xiaotu/`）自动回退到 `index.html`，MIME 按扩展名或目录推断；资源未命中时回退到站点自带的 `404.html`；拒绝绝对路径与 `..` 越界。
@@ -70,6 +70,7 @@ fenestra/
 ├─ examples/multi_window_smoke/   # 双窗口独立 IPC 桥与多 WebView 验收样例
 ├─ examples/directory_smoke/      # 目录式 URL 回退 index.html 与 MIME 验收样例
 ├─ examples/not_found_smoke/      # 资源未命中回退站点 404.html 验收样例
+├─ packages/fenestra-client/      # npm 前端 API 包（纯类型 + window.__fns 薄封装）
 ├─ examples/update_smoke/         # 页面触发更新检查→下载校验的端到端样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
 ├─ .clang-format / .clang-tidy
