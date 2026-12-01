@@ -76,7 +76,9 @@ class CocoaWindow final : public Window {
 
     bool is_open() const override { return open_; }
 
-    void set_title(std::string_view title) override { window_.title = cocoa_detail::cocoa_detail::to_ns(title); }
+    void set_title(std::string_view title) override {
+        window_.title = cocoa_detail::to_ns(title);
+    }
 
     // NSWindow 遵循 NSAccessibility：直接写入 accessible label，屏幕阅读器优先朗读。
     Status set_accessible_name(std::string_view name) override {
@@ -84,7 +86,7 @@ class CocoaWindow final : public Window {
             return Status::InvalidArgument;
         }
         @autoreleasepool {
-            [window_ setAccessibilityLabel:cocoa_detail::cocoa_detail::to_ns(name)];
+            [window_ setAccessibilityLabel:cocoa_detail::to_ns(name)];
         }
         return Status::Ok;
     }
@@ -249,7 +251,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
     CrashCallback crash_callback() const { return crash_cb_; }
 
     void post_text(std::string_view text) override {
-        NSString* literal = cocoa_detail::js_string_literal(cocoa_detail::cocoa_detail::to_ns(text));
+        NSString* literal = cocoa_detail::js_string_literal(cocoa_detail::to_ns(text));
         NSString* script =
             [NSString stringWithFormat:@"window.__fns&&window.__fns._receive(%@);", literal];
         [webview_ evaluateJavaScript:script completionHandler:nil];
@@ -325,7 +327,7 @@ class CocoaPlatform final : public Platform {
             if (window == nil) {
                 return std::unexpected(Status::Failed);
             }
-            window.title = cocoa_detail::cocoa_detail::to_ns(options.title);
+            window.title = cocoa_detail::to_ns(options.title);
             [window center];
             return std::make_unique<CocoaWindow>(window);
         }

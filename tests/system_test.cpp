@@ -80,7 +80,10 @@ int main() {
         },
         30, [&calls] {
             ++calls;
-            return SystemSnapshot{calls > 2, "en"};
+            SystemSnapshot snapshot;
+            snapshot.dark_theme = calls > 2;
+            snapshot.locale = "en";
+            return snapshot;
         });
 
     {
