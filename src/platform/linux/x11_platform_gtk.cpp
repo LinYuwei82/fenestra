@@ -265,7 +265,13 @@ class X11Platform final : public Platform {
         return 0;
     }
 
-    void quit() override { gtk_main_quit(); }
+    void quit() override {
+        // 通过空闲回调退出，避免在 gtk_main 尚未进入循环时触发断言。
+        g_idle_add(+[](gpointer) -> gboolean {
+            gtk_main_quit();
+            return G_SOURCE_REMOVE;
+        }, nullptr);
+    }
 
    private:
     bool initialized_ = false;

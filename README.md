@@ -37,7 +37,7 @@ fenestra/
 ├─ include/fns/frontend/   # 前端 IPC 客户端 JS（帧编解码 + invoke/onEvent 封装）
 ├─ src/kernel/             # 内核实现：Runtime/App 生命周期（后续里程碑继续填充）
 ├─ src/ipc/                # 编解码实现
-├─ src/platform/           # 平台后端：win32/webview2 已接入；cocoa/wkwebview、x11/webkitgtk 占位
+├─ src/platform/           # 平台后端：win32/webview2、cocoa/wkwebview、x11/webkitgtk（缺失依赖时回退占位）
 ├─ third_party/webview2/   # WebView2 SDK x64 最小集（头文件 + loader，BSD-3-Clause）
 ├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
 ├─ tools/cli/              # fns CLI：init / embed / build / dev
@@ -101,6 +101,13 @@ cmake --build build --config Release
 ```
 
 Windows 的 WebView2 运行时是系统依赖（Windows 10/11 通常已预装）；SDK 头文件与 x64 `WebView2Loader.dll` 已 vendored 在 `third_party/webview2/`，无需额外安装。构建后 loader 会自动复制到可执行文件目录。
+
+macOS 使用系统自带的 Cocoa/WKWebView，只需 Xcode Command Line Tools。Linux 需要 GTK3 与 WebKitGTK 开发包；未安装时自动回退到占位后端，仍可构建：
+
+```bash
+sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
+```
 
 WebView2 加载验收样例：
 
