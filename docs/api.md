@@ -251,7 +251,58 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 
 ## 8. 配置、状态与国际化
 
-- `parse_app_config` / `load_app_config`（`config.h`）：解析 `Fenestra.toml` 子集，返回 `AppConfig`（应用名、标识符、前端目录、入口、窗口、CSP、开发态热更新）。错误为 `ConfigError::Syntax / InvalidValue`。
+- `parse_app_config` / `load_app_config`（`config.h`）：解析 `Fenestra.toml` 子集，返回 `AppConfig`。错误为带行号的 `ConfigError`（`kind + line + message`，`to_string()` 输出 `line N: ...`）。
+
+完整的声明式配置覆盖四块：
+
+```toml
+[app]
+name = "Demo"
+version = "2.1.0"
+identifier = "com.example.demo"
+
+[window]
+title = "Demo App"
+width = 1024
+height = 720
+resizable = false
+
+[build]
+frontend_dir = "web"
+entry = "index.html"
+dev_reload = true
+
+[security]
+csp = "default-src 'self'; connect-src 'self'"
+allowed_connect_origins = "https://api.example.com, https://cdn.example.com:8443"
+
+[permissions]
+default_allow = false
+allow = "app.greet, fs.read"
+deny = "fs.write"
+
+[package]
+name = "demo"
+vendor = "Example"
+icon = "assets/icon.png"
+formats = "zip, tgz, deb"
+appimage = true
+
+[update]
+enabled = true
+endpoint = "https://updates.example.com/manifest.json"
+channel = "stable"
+public_key = "ed25519:..."
+```
+
+校验规则：
+
+- 未知 `[section]`、已知 section 中的未知键、顶层键值、缺少 `=` 与未闭合 section 都直接报错，并给出 1 起的行号；
+- `window.width/height` 必须是正整数；布尔字段只接受 `true/false/on/off/1/0`；
+- `security.allowed_connect_origins` 逐项走 `normalize_connect_origin`，拒绝路径、凭据、通配符与非法端口；
+- `package.formats` 只允许 `zip/tgz/deb/dmg/msi/appimage`；
+- `update.enabled = true` 时必须提供 `http(s)` 的 `endpoint`，`channel` 只允许 `stable/beta`；
+- `identifier` 只允许字母、数字、`.`、`_`、`-`。
 - `StateStore`（`state.h`）：JSON 键值状态，`load / save / get / set / erase / size / path`；保存写临时文件后原子替换。
 - `Translator`（`i18n.h`）：`add_messages`、`load_file(locale, key=value 文件)`、`set_locale`、`set_fallback`、`tr(key)`；查找顺序为当前语言 → 回退语言 → key。
 

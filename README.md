@@ -28,7 +28,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **开发态热更新**：`fns dev` 默认启动内置 Vite（绑定 127.0.0.1，HMR）；`--no-vite` 回退到 `DevReloader` 资源目录指纹轮询。开发态 CSP 仅对回环地址放宽，`--strict-csp` / `FNS_STRICT_CSP=1` 强制生产策略。
 - **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源；外部接口通过 `RuntimeConfig::allowed_connect_origins` 显式放行，默认保持严格；CI 端到端测试固定严格模式。
 - **可观测性**：结构化日志（JSON Lines，`install_file_log_sink` 支持按大小滚动、保留历史文件）、进程级指标、开发态指标浮层（`RuntimeConfig::dev_metrics_panel`）与跨平台崩溃报告。
-- **配置 / 状态 / 国际化**：`Fenestra.toml` 子集解析、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
+- **配置 / 状态 / 国际化**：`Fenestra.toml` 声明式配置（窗口、权限、打包、更新，校验失败给出行号）、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG/DEB）；Linux 可选 `FENESTRA_ENABLE_APPIMAGE=ON` 生成 `appimage` 目标（需 linuxdeploy，打包 `fns` CLI 为 `Fenestra-x86_64.AppImage`，无 FUSE 环境可设 `APPIMAGE_EXTRACT_AND_RUN=1`）；`fns-sign` 提供 Ed25519 清单签名/校验。
 - **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件关联与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `WebView::set_file_drop_enabled` / `register_protocol`；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。
@@ -128,7 +128,7 @@ python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 | `fns/kernel/runtime.h` | 组合根、多窗口、资源与 CSP 装配、开发态热更新开关 |
 | `fns/kernel/single_instance.h` | 单实例守卫（Windows 命名互斥体 / POSIX 文件锁） |
 | `fns/kernel/csp.h` | 默认 CSP、`app://` 本地源校验、HTML meta 注入 |
-| `fns/kernel/config.h` | `Fenestra.toml` 子集解析（app/window/build/security） |
+| `fns/kernel/config.h` | `Fenestra.toml` 声明式配置（app/window/build/security/permissions/package/update，带行号校验） |
 | `fns/kernel/state.h` | JSON 键值状态，临时文件原子替换 |
 | `fns/kernel/i18n.h` | 翻译表与回退链 |
 | `fns/kernel/plugin.h` | 动态库插件（稳定 C ABI，`FNS_PLUGIN_EXPORT`） |

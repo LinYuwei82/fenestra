@@ -5,6 +5,10 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
+
+#include "fns/kernel/url_policy.h"
 
 namespace fns::kernel {
 namespace {
@@ -64,11 +68,75 @@ std::string_view strip_comment(std::string_view value) {
     return hash == std::string_view::npos ? value : trim(value.substr(0, hash));
 }
 
+// 逗号分隔列表：先去掉整体引号，再逐项去空白与可选引号，忽略空项。
+std::vector<std::string> parse_list(std::string_view value) {
+    std::vector<std::string> items;
+    if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
+        value = value.substr(1, value.size() - 2);
+    }
+    std::size_t start = 0;
+    while (start <= value.size()) {
+        const std::size_t comma = value.find(',', start);
+        const std::string_view item =
+            trim(comma == std::string_view::npos ? value.substr(start)
+                                                 : value.substr(start, comma - start));
+        if (!item.empty()) {
+            items.push_back(unquote(item));
+        }
+        if (comma == std::string_view::npos) {
+            break;
+        }
+        start = comma + 1;
+    }
+    return items;
+}
+
+ConfigError make_error(ConfigErrorKind kind, std::size_t line, std::string message) {
+    return ConfigError{kind, line, std::move(message)};
+}
+
+bool is_known_section(std::string_view section) {
+    return section == "app" || section == "window" || section == "build" || section == "security" ||
+           section == "permissions" || section == "package" || section == "update";
+}
+
+bool is_identifier_valid(std::string_view text) {
+    if (text.empty()) {
+        return false;
+    }
+    for (const char c : text) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                        (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool is_format_valid(std::string_view format) {
+    return format == "zip" || format == "tgz" || format == "deb" || format == "dmg" ||
+           format == "msi" || format == "appimage";
+}
+
 }  // namespace
+
+std::string ConfigError::to_string() const {
+    if (line == 0) {
+        return message;
+    }
+    return "line " + std::to_string(line) + ": " + message;
+}
 
 std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
     AppConfig config;
     std::string section;
+    std::size_t line_number = 0;
+
+    // 跨字段校验需要的行号。
+    std::size_t update_enabled_line = 0;
+    std::size_t update_endpoint_line = 0;
+    std::size_t update_channel_line = 0;
 
     std::size_t start = 0;
     while (start <= text.size()) {
@@ -76,6 +144,7 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
         const std::string_view raw =
             end == std::string_view::npos ? text.substr(start) : text.substr(start, end - start);
         start = end == std::string_view::npos ? text.size() + 1 : end + 1;
+        ++line_number;
 
         const std::string_view line = trim(raw);
         if (line.empty() || line.front() == '#') {
@@ -83,45 +152,72 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
         }
         if (line.front() == '[') {
             if (line.back() != ']') {
-                return std::unexpected(ConfigError::Syntax);
+                return std::unexpected(
+                    make_error(ConfigErrorKind::Syntax, line_number, "section 未闭合"));
             }
             section = std::string(trim(line.substr(1, line.size() - 2)));
+            if (!is_known_section(section)) {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownSection, line_number,
+                                                  "未知 section [" + section + "]"));
+            }
             continue;
         }
 
         const std::size_t equals = line.find('=');
         if (equals == std::string_view::npos) {
-            return std::unexpected(ConfigError::Syntax);
+            return std::unexpected(make_error(ConfigErrorKind::Syntax, line_number, "缺少 '='"));
         }
         const std::string_view key = trim(line.substr(0, equals));
         const std::string_view value = strip_comment(trim(line.substr(equals + 1)));
         if (key.empty() || value.empty()) {
-            return std::unexpected(ConfigError::Syntax);
+            return std::unexpected(make_error(ConfigErrorKind::Syntax, line_number, "键或值为空"));
+        }
+        const std::string key_name(key);
+
+        auto invalid = [&](std::string_view why) {
+            return std::unexpected(make_error(ConfigErrorKind::InvalidValue, line_number,
+                                              std::string(key_name) + ": " + std::string(why)));
+        };
+
+        if (section.empty()) {
+            return std::unexpected(
+                make_error(ConfigErrorKind::Syntax, line_number, "键值必须位于某个 [section] 内"));
         }
 
         if (section == "app") {
             if (key == "name") {
                 config.name = unquote(value);
+                if (config.name.empty()) {
+                    return std::unexpected(make_error(ConfigErrorKind::MissingRequired, line_number,
+                                                      "app.name 不能为空"));
+                }
             } else if (key == "version") {
                 config.version = unquote(value);
             } else if (key == "identifier") {
                 config.identifier = unquote(value);
+                if (!is_identifier_valid(config.identifier)) {
+                    return invalid("identifier 只允许字母、数字、'.'、'_'、'-'");
+                }
+            } else {
+                return std::unexpected(
+                    make_error(ConfigErrorKind::UnknownKey, line_number, "app 未知键 " + key_name));
             }
         } else if (section == "window") {
             if (key == "title") {
                 config.window.title = unquote(value);
-            } else if (key == "width") {
-                if (!parse_int(value, config.window.width)) {
-                    return std::unexpected(ConfigError::InvalidValue);
+            } else if (key == "width" || key == "height") {
+                int parsed = 0;
+                if (!parse_int(value, parsed) || parsed <= 0) {
+                    return invalid("需要正整数");
                 }
-            } else if (key == "height") {
-                if (!parse_int(value, config.window.height)) {
-                    return std::unexpected(ConfigError::InvalidValue);
-                }
+                (key == "width" ? config.window.width : config.window.height) = parsed;
             } else if (key == "resizable") {
                 if (!parse_bool(value, config.window.resizable)) {
-                    return std::unexpected(ConfigError::InvalidValue);
+                    return invalid("需要 true/false");
                 }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "window 未知键 " + key_name));
             }
         } else if (section == "build") {
             if (key == "frontend_dir" || key == "frontend") {
@@ -130,13 +226,96 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                 config.entry = unquote(value);
             } else if (key == "dev_reload") {
                 if (!parse_bool(value, config.dev_reload)) {
-                    return std::unexpected(ConfigError::InvalidValue);
+                    return invalid("需要 true/false");
                 }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "build 未知键 " + key_name));
             }
         } else if (section == "security") {
             if (key == "csp" || key == "content_security_policy") {
                 config.content_security_policy = unquote(value);
+            } else if (key == "allowed_connect_origins") {
+                for (const std::string& origin : parse_list(value)) {
+                    if (!normalize_connect_origin(origin)) {
+                        return invalid("非法外部源 " + origin);
+                    }
+                    config.allowed_connect_origins.push_back(origin);
+                }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "security 未知键 " + key_name));
             }
+        } else if (section == "permissions") {
+            if (key == "default_allow") {
+                if (!parse_bool(value, config.permissions.default_allow)) {
+                    return invalid("需要 true/false");
+                }
+            } else if (key == "allow") {
+                config.permissions.allow = parse_list(value);
+            } else if (key == "deny") {
+                config.permissions.deny = parse_list(value);
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "permissions 未知键 " + key_name));
+            }
+        } else if (section == "package") {
+            if (key == "name") {
+                config.package.name = unquote(value);
+            } else if (key == "vendor") {
+                config.package.vendor = unquote(value);
+            } else if (key == "icon") {
+                config.package.icon = unquote(value);
+            } else if (key == "formats") {
+                for (const std::string& format : parse_list(value)) {
+                    if (!is_format_valid(format)) {
+                        return invalid("未知格式 " + format);
+                    }
+                }
+                config.package.formats = unquote(value);
+            } else if (key == "appimage") {
+                if (!parse_bool(value, config.package.appimage)) {
+                    return invalid("需要 true/false");
+                }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "package 未知键 " + key_name));
+            }
+        } else if (section == "update") {
+            if (key == "enabled") {
+                if (!parse_bool(value, config.update.enabled)) {
+                    return invalid("需要 true/false");
+                }
+                update_enabled_line = line_number;
+            } else if (key == "endpoint") {
+                config.update.endpoint = unquote(value);
+                update_endpoint_line = line_number;
+            } else if (key == "channel") {
+                config.update.channel = unquote(value);
+                update_channel_line = line_number;
+            } else if (key == "public_key") {
+                config.update.public_key = unquote(value);
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "update 未知键 " + key_name));
+            }
+        }
+    }
+
+    // 跨字段校验：更新开启时必须有合法清单地址与渠道。
+    if (config.update.enabled) {
+        if (config.update.endpoint.empty()) {
+            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, update_enabled_line,
+                                              "update.enabled 需要同时配置 endpoint"));
+        }
+        if (!config.update.endpoint.starts_with("http://") &&
+            !config.update.endpoint.starts_with("https://")) {
+            return std::unexpected(make_error(ConfigErrorKind::InvalidValue, update_endpoint_line,
+                                              "update.endpoint 必须是 http(s) 地址"));
+        }
+        if (config.update.channel != "stable" && config.update.channel != "beta") {
+            return std::unexpected(make_error(ConfigErrorKind::InvalidValue, update_channel_line,
+                                              "update.channel 只允许 stable/beta"));
         }
     }
     return config;
@@ -145,7 +324,7 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
 std::expected<AppConfig, ConfigError> load_app_config(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        return std::unexpected(ConfigError::Syntax);
+        return std::unexpected(make_error(ConfigErrorKind::Syntax, 0, "无法读取 " + path.string()));
     }
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     return parse_app_config(text);
