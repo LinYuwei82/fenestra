@@ -42,6 +42,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - [API 参考（Markdown）](docs/api.md) —— 按头文件整理的公开接口、生命周期与线程约束。
 - [迁移与升级指南](docs/migration.md) —— 旧 CLI / 模板 / 更新渠道的升级步骤与检查清单。
 - [技术方案（HTML）](docs/cpp-desktop-framework.html) —— 架构、IPC、命令生成、性能与自动更新设计；下载后用浏览器打开。
+- [插件独立进程宿主](docs/plugin-host.md) —— ABI 边界、宿主协议、进程创建、崩溃隔离与阶段拆解。
 
 ## 目录结构
 
@@ -154,6 +155,7 @@ CI 从 `bench-history` 分支恢复历史、运行基准并对比，超过 30% �
 | `fns/kernel/state.h` | JSON 键值状态，临时文件原子替换 |
 | `fns/kernel/i18n.h` | 翻译表与回退链 |
 | `fns/kernel/plugin.h` | 动态库插件（稳定 C ABI，`FNS_PLUGIN_EXPORT`） |
+| `fns/kernel/plugin_host.h` | 独立进程插件宿主：握手、代理命令、崩溃隔离（`fns_plugin_host`） |
 | `fns/kernel/log.h` / `metrics.h` | JSON Lines 日志、进程级计数器与 gauge |
 | `fns/kernel/crash.h` | 未处理异常/致命信号报告（`crash-<app>-<pid>.json`；Windows 额外生成 `.dmp`） |
 | `fns/kernel/system.h` | 平台名、系统语言/深浅色、深链接解析、变化轮询与显示器枚举 |

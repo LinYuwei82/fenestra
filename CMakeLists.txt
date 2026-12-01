@@ -179,8 +179,12 @@ endif()
 # 单实例转发通道按平台条件编译：Windows 命名管道 / POSIX UNIX 域套接字。
 if(WIN32)
     set(FNS_SINGLE_INSTANCE_CHANNEL src/kernel/single_instance_win32.cpp)
+    # 插件宿主进程：匿名管道 + CreateProcessW。
+    set(FNS_PLUGIN_HOST_TRANSPORT src/kernel/plugin_host_transport_win32.cpp)
 else()
     set(FNS_SINGLE_INSTANCE_CHANNEL src/kernel/single_instance_posix.cpp)
+    # 插件宿主进程：socketpair + posix_spawn。
+    set(FNS_PLUGIN_HOST_TRANSPORT src/kernel/plugin_host_transport_posix.cpp)
 endif()
 
 add_library(fns_kernel STATIC
@@ -207,6 +211,10 @@ add_library(fns_kernel STATIC
     src/kernel/log_file.cpp
     src/kernel/metrics.cpp
     src/kernel/plugin.cpp
+    src/kernel/plugin_protocol.cpp
+    src/kernel/plugin_host_io.cpp
+    src/kernel/plugin_host.cpp
+    ${FNS_PLUGIN_HOST_TRANSPORT}
     src/kernel/single_instance.cpp
     ${FNS_SINGLE_INSTANCE_CHANNEL}
     src/kernel/state.cpp
@@ -227,6 +235,13 @@ if(WIN32)
     # 主题读取通过注册表 API（advapi32）；崩溃时生成 minidump（dbghelp）。
     target_link_libraries(fns_kernel PUBLIC advapi32 dbghelp)
 endif()
+
+# ---------- 插件独立进程宿主 ----------
+# 独立可执行程序：进程内 dlopen 插件，通过标准输入输出与主进程交换协议帧。
+add_executable(fns_plugin_host src/host/plugin_host_main.cpp)
+target_include_directories(fns_plugin_host PRIVATE src)
+target_link_libraries(fns_plugin_host PRIVATE fns_kernel)
+fns_apply_warnings(fns_plugin_host)
 
 # 可选 zstd 资源压缩：找到系统 zstd 时启用；缺失时嵌入器退化为原样存储。
 option(FENESTRA_ENABLE_ZSTD "Compress embedded assets with zstd when available" ON)
@@ -524,6 +539,20 @@ target_link_libraries(plugin_test PRIVATE fns_kernel)
 fns_apply_warnings(plugin_test)
 add_test(NAME plugin
     COMMAND plugin_test $<TARGET_FILE:plugin_sample> $<TARGET_FILE:plugin_bad_capability>)
+
+# 独立进程宿主：崩溃样例在宿主内 abort，验证主进程不受影响。
+add_library(plugin_crash SHARED tests/plugin_crash.cpp)
+target_include_directories(plugin_crash PRIVATE include)
+fns_apply_warnings(plugin_crash)
+
+add_executable(plugin_host_test tests/plugin_host_test.cpp)
+target_link_libraries(plugin_host_test PRIVATE fns_kernel)
+fns_apply_warnings(plugin_host_test)
+add_dependencies(plugin_host_test fns_plugin_host plugin_sample plugin_crash
+    plugin_bad_capability)
+add_test(NAME plugin_host
+    COMMAND plugin_host_test $<TARGET_FILE:fns_plugin_host> $<TARGET_FILE:plugin_sample>
+            $<TARGET_FILE:plugin_crash> $<TARGET_FILE:plugin_bad_capability>)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 # 系统集成：托盘、菜单栏、系统通知与文件关联（dry-run 计划）。

@@ -348,6 +348,8 @@ public_key = "ed25519:..."
 | `system.h` | 另含 `deep_link_from_arguments(args, scheme)`：从命令行提取深链接 URL（Windows/Linux 协议启动方式） |
 | `accessibility.h` | `AccessibleRole`、`AccessibilitySupport`、`AccessibilityPreferences`、`accessibility_preferences_json`、`accessible_name_script`、`tab_cycle_script`、`accessibility_bootstrap_script` |
 | `plugin.h` | `kPluginAbiVersion`、`PluginHost`、`PluginEntry`、`Plugin::open/attach`；稳定 C ABI，`FNS_PLUGIN_EXPORT` |
+| `plugin_host.h` | `PluginHostOptions`、`PluginHostProcess::launch/attach/detach/alive/kill`；独立进程宿主客户端（详见 [plugin-host.md](plugin-host.md)） |
+| `plugin_protocol.h` | `kPluginHostProtocolVersion`、握手/加载报文编解码、`PluginCommandInfo`；主进程与 `fns_plugin_host` 之间的线协议 |
 | `database.h` | 可选 SQLite：`Database::available/open`、`execute`、`query`、`last_insert_row_id` |
 
 剪贴板与钥匙串不支持的平台返回 `false` / `nullopt`；`Platform::post` 是把工作线程结果切回 UI 线程的唯一推荐方式。
@@ -357,6 +359,14 @@ public_key = "ed25519:..."
 - `register_command` 要求名称、**非空 capability** 与处理器齐全；空 capability 直接拒绝并使 `attach` 失败，不再有“空能力即公开命令”的漏洞；
 - 注册为 `ExecOn::Worker`，`Plugin::AttachOptions::command_timeout_ms` 控制超时；超时由 `CommandExecutor` 标记 `TimedOut`、丢弃晚到结果并释放串行许可；
 - `Plugin::detach()` 摘除该插件登记的全部命令；析构函数先 detach 再 `FreeLibrary/dlclose`，避免注册表残留指向已卸载代码。首次注册失败会回滚同一次 attach 中已加入的命令。
+- `Plugin::registered_commands()` 返回已注册命令的名称与 capability，供独立进程宿主回传主进程。
+
+独立进程宿主（`plugin_host.h`）：
+
+- `PluginHostProcess::launch()` 拉起 `fns_plugin_host`，完成 `hello/ready` 握手并发送 `host.load`；加载失败时返回 `nullptr` 并把宿主的错误文本写入 `error`。
+- `attach()` 把插件命令注册为 `ExecOn::Worker` 代理，capability、超时与同名串行语义与同进程插件一致；重复 attach 或命令重名会回滚。
+- 插件崩溃只会结束宿主进程：`alive()` 变为 `false`，挂起与后续代理调用返回 `Status::Failed`，主进程继续运行。
+- 宿主协议帧复用 `fns/ipc` 的 20 字节帧头，控制面 method 为 `host.hello`、`host.ready`、`host.load`；帧格式、序列化开销与三平台进程创建方式见 [plugin-host.md](plugin-host.md)。
 
 ## 10. 命令运行时（`fns/command_runtime.h`）
 

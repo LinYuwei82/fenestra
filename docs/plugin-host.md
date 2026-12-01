@@ -1,0 +1,100 @@
+# 插件独立进程宿主设计
+
+同进程 `dlopen` 插件的内存与崩溃域和宿主应用完全共享，一个第三方插件越界写或崩溃会直接带崩整个应用。本设计把插件加载迁移到独立的 `fns_plugin_host` 进程：插件仍以动态库形式加载，但运行在宿主进程内，主进程只保留代理命令。插件崩溃等价于宿主进程退出，主进程观察到 IPC 断开并把等待中的命令转为错误。
+
+## 1. 目标与边界
+
+- **保持 C ABI 不变**：插件依旧导出 `fns_plugin_entry`，通过 `PluginHost::register_command` 注册命令；已有插件二进制无需重编译。
+- **崩溃隔离**：插件代码、数据结构、线程都留在宿主进程；主进程不 `dlopen` 任何不可信插件。
+- **可观测**：命令结果、错误、超时、取消、宿主退出都能映射为稳定的错误码回到 IPC 前端。
+- **渐进落地**：第一阶段打通可运行闭环，随后补超时/取消、崩溃重建与降级、打包与默认查找。
+
+非目标（本阶段不做）：插件沙箱（文件/网络权限隔离）、跨语言插件、插件间直接通信。
+
+## 2. ABI 边界
+
+插件侧看到的接口仍是 [`plugin.h`](../include/fns/kernel/plugin.h) 中的纯 C 结构：
+
+```c
+int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
+```
+
+- 宿主进程内用现有的 `Plugin::open` + `Plugin::attach` 加载并校验 ABI，插件作者无感知。
+- 主进程不再持有插件句柄；`Plugin` 保留给可信第一方插件与既有测试使用。
+- 新接口 [`plugin_host.h`](../include/fns/kernel/plugin_host.h) 负责“拉起宿主 → 加载插件 → 注册代理命令”。
+- 插件注册时上报的 `name` 与 `capability` 由宿主原样回传给主进程；主进程用同一 capability 走 `CapabilityPolicy` 检查，权限语义不变。
+
+## 3. 宿主协议与帧格式
+
+复用 [`fns/ipc/frame.h`](../include/fns/ipc/frame.h) 的 20 字节帧头（magic `FNS1`、version、type、flags、id、method_len、payload_len），上限 64 MiB。管道是二进制通道，不做 Base64，不再叠加一层 JSON。
+
+| 方向 | FrameType | method | payload |
+| --- | --- | --- | --- |
+| 宿主 → 主进程 | `Hello` | `host.hello` | `protocol=1\nabi=1\npid=<n>\n` |
+| 主进程 → 宿主 | `Hello` | `host.ready` | 同样的键值文本 |
+| 主进程 → 宿主 | `Invoke` | `host.load` | `timeout_ms\0serial\0<utf8 path>` |
+| 宿主 → 主进程 | `Response` | 空 | 命令清单：每行 `name\tcapability\n` |
+| 主进程 → 宿主 | `Invoke` | 插件命令名 | 原始命令 payload |
+| 宿主 → 主进程 | `Response` / `Error` | 空 | 结果文本 / 稳定错误码 |
+| 主进程 → 宿主 | `Cancel` | 空 | 空（id 即被取消请求） |
+
+约定：
+
+- `id` 单调递增，由主进程分配；宿主在 `Response`/`Error` 中原样回填。
+- 控制帧与业务帧共用同一编码器，协议版本独立于插件 ABI 版本，两者都在握手时校验。
+- 错误码使用 `status_name` 的稳定文本（`not_found`、`forbidden`、`timed_out`、`cancelled`、`failed`）。
+- 宿主在主进程关闭写端后读到 EOF 即退出，不依赖额外 shutdown 报文；后续阶段可加 `host.shutdown` 做优雅退出。
+
+## 4. 生命周期
+
+1. 主进程按平台创建子进程并接管其 stdin/stdout（见第 6 节）。
+2. 宿主发送 `host.hello`，主进程校验协议版本与 ABI 版本后回 `host.ready`。
+3. 主进程发送 `host.load`；宿主 `Plugin::open` + `attach`，成功后回传命令清单。
+4. 主进程把每个命令注册为 `ExecOn::Worker` 代理；调用时代理把 payload 编码为 `Invoke` 帧。
+5. 宿主用固定线程池执行插件处理器，结果按 id 回包；主进程收到后唤醒等待中的代理调用。
+6. 任一方断开：宿主读到 EOF 退出；主进程读到 EOF 后把全部等待中的请求标记为失败，`alive()` 变为 `false`。
+
+## 5. 超时、取消与崩溃隔离
+
+- **主进程侧**：代理描述符沿用 `Plugin::AttachOptions::command_timeout_ms`，`CommandExecutor` 到点标记 `TimedOut` 并丢弃晚到结果。
+- **代理等待**：代理在 `timeout + 1s` 内等待回包；超时后删除请求记录并发送 `Cancel`，避免宿主无限占用工作线程。
+- **宿主侧**：宿主线程池同样按描述符超时；`Cancel` 会取消排队或运行中的任务，晚到结果不再回包。
+- **崩溃**：插件崩溃导致宿主进程退出，主进程读端 EOF，所有挂起请求以 `failed` 结束，应用继续运行。第一阶段不自动重建；第二阶段加入“重启一次 + 连续崩溃降级为不可用”的策略。
+
+## 6. 三平台进程创建
+
+| 平台 | 通道 | 创建方式 |
+| --- | --- | --- |
+| Windows | 两根匿名管道（stdin/stdout） | `CreatePipe` + `CreateProcessW`，`STARTF_USESTDHANDLES` 注入子进程标准句柄，`CREATE_NO_WINDOW` 静默启动 |
+| Linux | `AF_UNIX` `socketpair` | `posix_spawn` + `posix_spawn_file_actions_adddup2` 把子端复制到 fd 0/1 |
+| macOS | 同 Linux | 同上，`posix_spawn` 在 Apple 平台可用 |
+
+父进程只保留自己一侧的句柄并设置 `FD_CLOEXEC`/清除继承位；关闭写端即可让宿主读到 EOF。宿主的 stderr 在 Windows 指向 `NUL`，避免诊断信息污染协议流。
+
+## 7. 序列化与 IPC 开销预算
+
+- 每帧固定 20 字节头 + method 字节，payload 原样传输，不做 Base64/JSON 二次封装。
+- 代理调用每帧一次写入、一次读取；`FrameReader` 复用接收缓冲并在消费后压缩，稳态无逐帧分配。
+- 目标预算：≤ 64 KiB 的帧编解码在 1 µs 量级；本地管道往返额外开销（相对同进程直接调用）目标 < 0.3 ms（P50，本机），主要由两次线程唤醒构成。
+- 超过预算时优先调整批量/缓冲策略，而不是改变 ABI。
+
+## 8. 阶段拆解
+
+### 阶段一：可运行闭环（本次）
+
+- 宿主进程拉起、`hello/ready` 握手、插件加载与命令清单回传。
+- 命令转发、结果/错误回传、代理命令注册与摘除。
+- 插件崩溃只结束宿主进程，主进程代理调用返回错误、应用不退出。
+- 端到端测试覆盖正常调用、非法插件、错误路径与崩溃隔离。
+
+### 阶段二：超时、取消与重建降级
+
+- 代理侧硬超时 + `Cancel` 帧；宿主取消语义与晚到结果丢弃。
+- 宿主崩溃后按策略重启并重新加载插件，代理继续可用；连续崩溃降级为固定不可用错误。
+- 事件回传（插件主动发事件）与多插件宿主。
+
+### 阶段三：工程化
+
+- 宿主可执行文件随应用打包，按平台默认路径查找；`Fenestra.toml` 声明插件与宿主策略。
+- 插件签名校验、宿主资源限制、健康检查与日志落盘。
+- 三平台真机验证与 CI 矩阵接入。

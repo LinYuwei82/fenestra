@@ -31,6 +31,12 @@ struct PluginHost {
 // 插件入口：abi_version 与宿主不一致时必须拒绝加载。
 using PluginEntry = int (*)(std::uint32_t abi_version, const PluginHost* host);
 
+// 插件注册成功后的命令信息：名称与 capability 供宿主进程回传给主进程。
+struct PluginCommand {
+    std::string name;
+    std::string capability;
+};
+
 // 已加载插件；析构时先摘除已注册命令再卸载动态库，避免悬空调用。
 class Plugin {
    public:
@@ -57,6 +63,9 @@ class Plugin {
     bool attached() const noexcept;
     const std::filesystem::path& path() const noexcept;
 
+    // 已注册命令的名称与 capability；未附加时为空。
+    const std::vector<PluginCommand>& registered_commands() const noexcept;
+
    private:
     Plugin(std::filesystem::path path, void* handle, PluginEntry entry);
 
@@ -66,6 +75,7 @@ class Plugin {
     bool attached_ = false;
     CommandRegistry* attached_registry_ = nullptr;
     std::vector<std::string> registered_names_;
+    std::vector<PluginCommand> registered_commands_;
 };
 
 }  // namespace fns::kernel

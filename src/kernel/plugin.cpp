@@ -155,8 +155,17 @@ bool Plugin::attach(CommandRegistry& commands, std::string& error, AttachOptions
             (void)commands.remove(name);
         }
         registered_names_.clear();
+        registered_commands_.clear();
         error = context.error.empty() ? "plugin entry rejected host" : context.error;
         return false;
+    }
+    // 命令清单用于独立进程宿主把名称与 capability 回传主进程。
+    registered_commands_.clear();
+    registered_commands_.reserve(registered_names_.size());
+    for (const std::string& name : registered_names_) {
+        if (const CommandDescriptor* descriptor = commands.find(name); descriptor != nullptr) {
+            registered_commands_.push_back({descriptor->name, descriptor->capability});
+        }
     }
     attached_ = true;
     attached_registry_ = &commands;
@@ -171,6 +180,7 @@ bool Plugin::detach() {
         (void)attached_registry_->remove(name);
     }
     registered_names_.clear();
+    registered_commands_.clear();
     attached_registry_ = nullptr;
     attached_ = false;
     return true;
@@ -179,5 +189,9 @@ bool Plugin::detach() {
 bool Plugin::attached() const noexcept { return attached_; }
 
 const std::filesystem::path& Plugin::path() const noexcept { return path_; }
+
+const std::vector<PluginCommand>& Plugin::registered_commands() const noexcept {
+    return registered_commands_;
+}
 
 }  // namespace fns::kernel
