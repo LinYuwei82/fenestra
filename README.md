@@ -30,7 +30,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **可观测性**：结构化日志（JSON Lines，`install_file_log_sink` 支持按大小滚动、保留历史文件）、进程级指标、开发态指标浮层（`RuntimeConfig::dev_metrics_panel`）与跨平台崩溃报告。
 - **配置 / 状态 / 国际化**：`Fenestra.toml` 声明式配置（窗口、权限、打包、更新，校验失败给出行号）、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
-- **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG/DEB）；Linux 可选 `FENESTRA_ENABLE_APPIMAGE=ON` 生成 `appimage` 目标（需 linuxdeploy，打包 `fns` CLI 为 `Fenestra-x86_64.AppImage`，无 FUSE 环境可设 `APPIMAGE_EXTRACT_AND_RUN=1`）；`fns-sign` 提供 Ed25519 清单签名/校验。
+- **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG/DEB）；`fns icon` 从一张源图产出多尺寸 `.ico`/`.icns`/PNG 集；Linux 可选 `FENESTRA_ENABLE_APPIMAGE=ON` 生成 `appimage` 目标（需 linuxdeploy，打包 `fns` CLI 为 `Fenestra-x86_64.AppImage`，无 FUSE 环境可设 `APPIMAGE_EXTRACT_AND_RUN=1`）；`fns-sign` 提供 Ed25519 清单签名/校验。
 - **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件关联与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `WebView::set_file_drop_enabled` / `register_protocol`；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。
 - **系统钥匙串**：`Runtime::set_secret` / `secret` / `delete_secret` 按 service/account 存取凭据；Windows 凭据管理器、macOS Keychain 与 Linux libsecret 原生实现（libsecret 缺失时自动降级为不支持）。
 - **多显示器**：`list_monitors()` 返回显示器几何与主屏标记（Windows 原生枚举，其他平台暂返回空）。
@@ -90,9 +90,17 @@ build\Release\fns.exe init  my-app --template vue-ts      # Vue 3 + TypeScript
 build\Release\fns.exe init  my-app --template react-ts    # React + TypeScript
 build\Release\fns.exe init  my-app --template svelte      # Svelte 5 + Vite
 build\Release\fns.exe embed frontend generated\assets.gen.cpp
+build\Release\fns.exe gen bindings src\commands.h generated   # 生成注册表与前端绑定
+build\Release\fns.exe icon  assets\icon.png build\icons       # icon.ico + icon.icns + 多尺寸 PNG
 build\Release\fns.exe build --dir my-app    # 嵌入资源并构建（有 frontend/dist 时优先嵌入，需要 FENESTRA_ROOT）
 build\Release\fns.exe dev   --dir my-app    # 启动内置 Vite（127.0.0.1:5173，HMR）并运行应用
 ```
+
+`fns icon` 只读一张源图（PNG/JPEG 等 stb 支持的格式），输出：
+
+- `icon.ico`：16/24/32/48/64/128/256 多尺寸（PNG 负载）；
+- `icon.icns`：16/32/64/128/256/512/1024（`icp4..ic10`）；
+- `png/icon-<size>.png`：16–1024 共 8 个尺寸。
 
 框架模板生成 Vite 工程（`base: "./"`），执行 `npm install && npm run build` 产出 `frontend/dist`
 后再用 `fns build` 嵌入；原生模板可直接 `fns build`。

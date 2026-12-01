@@ -18,6 +18,7 @@
 
 #include "cmdgen/generator.h"
 #include "dev_server.h"
+#include "icon.h"
 #include "templates.h"
 
 namespace {
@@ -425,6 +426,7 @@ void print_usage() {
                  "  fns embed <frontend> <out.cpp>       嵌入为 C++ 资源表（zstd 压缩 + 清单）\n"
                  "  --no-compress                        嵌入/构建时关闭 zstd 压缩\n"
                  "  fns gen bindings <input.h> [outdir] [--check]  生成命令注册表与前端绑定\n"
+                 "  fns icon <source.png> [outdir]       生成 icon.ico / icon.icns 与 PNG 集\n"
                  "  fns build --dir <project>            嵌入资源并构建\n"
                  "  fns dev --dir <project>              启动内置 Vite（127.0.0.1）并运行应用\n"
                  "  dev 选项: --port <n> --host <loopback> --strict-csp --no-vite\n";
@@ -458,6 +460,11 @@ int main(int argc, char** argv) {
     }
     if (command == "gen" && argc >= 3) {
         return command_gen(argc, argv);
+    }
+    if (command == "icon" && argc >= 3) {
+        // 一张源图产出 icon.ico、icon.icns 与 png/ 多尺寸副本。
+        const fs::path outdir = argc >= 4 ? fs::path(argv[3]) : fs::path("build/icons");
+        return fns::cli::generate_icons(argv[2], outdir);
     }
     if (command == "build" || command == "dev") {
         fs::path project = ".";

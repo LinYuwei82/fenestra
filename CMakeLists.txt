@@ -75,13 +75,25 @@ add_executable(fns_cli
     tools/cli/src/templates_common.cpp
     tools/cli/src/templates_extra.cpp
     tools/cli/src/dev_server.cpp)
-target_link_libraries(fns_cli PRIVATE fns_cmdgen)
+target_link_libraries(fns_cli PRIVATE fns_cmdgen fns_icon)
 if(WIN32)
     # 开发服务器就绪探测使用 Winsock。
     target_link_libraries(fns_cli PRIVATE ws2_32)
 endif()
 set_target_properties(fns_cli PROPERTIES OUTPUT_NAME fns)
 fns_apply_warnings(fns_cli)
+
+# 图标生成：stb 单头库负责源图解码与 PNG 编码。
+add_library(fns_icon STATIC
+    tools/cli/src/icon.cpp
+    third_party/stb/stb_impl.cpp)
+target_include_directories(fns_icon PUBLIC tools/cli/include)
+target_include_directories(fns_icon PRIVATE third_party/stb)
+if(MSVC)
+    set_source_files_properties(third_party/stb/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "/w")
+else()
+    set_source_files_properties(third_party/stb/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
+endif()
 
 # ---------- 测试 ----------
 add_executable(frame_codec_test tests/frame_codec_test.cpp)
@@ -450,6 +462,14 @@ add_test(NAME cli_gen
         -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/examples/demo_commands.h
         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-gen
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_gen.cmake)
+
+# 图标生成：一张源图产出多尺寸 ico/icns/png。
+add_executable(icon_test tests/icon_test.cpp)
+target_link_libraries(icon_test PRIVATE fns_icon)
+fns_apply_warnings(icon_test)
+add_test(NAME icon
+    COMMAND icon_test ${CMAKE_CURRENT_SOURCE_DIR}/assets/fenestra.png
+            ${CMAKE_CURRENT_BINARY_DIR}/icon-out)
 
 # 国际化：语言回退链与文件加载。
 add_executable(i18n_test tests/i18n_test.cpp)
