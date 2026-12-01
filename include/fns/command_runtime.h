@@ -98,6 +98,7 @@ struct CommandEntry {
     ExecOn exec_on;
     int timeout_ms;
     bool one_way;
+    bool sync_ok;
 };
 
 // 结构体参数的编解码入口；demo 只用到标量参数，此处仅声明不实例化。

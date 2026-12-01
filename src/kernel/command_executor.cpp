@@ -162,7 +162,9 @@ struct CommandExecutor::Impl {
             if (it == active_.end()) {
                 return false;
             }
-            const TaskPtr& task = it->second;
+            // 必须持有 shared_ptr 副本：erase 会销毁 map 节点，引用随即失效。
+            // 排队中的串行任务在摘出 lane 后可能只剩这一个引用。
+            const TaskPtr task = it->second;
             if (command_state_is_terminal(task->state)) {
                 return false;
             }
@@ -227,7 +229,9 @@ struct CommandExecutor::Impl {
             if (result) {
                 deliver(finish(task, CommandState::Responded, std::move(*result)));
             } else {
-                deliver(finish(task, CommandState::Failed, "failed"));
+                // 保留处理器给出的状态码，供桥接层映射为完整的线格式错误码。
+                deliver(
+                    finish(task, CommandState::Failed, std::string(status_name(result.error()))));
             }
         }
     }

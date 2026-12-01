@@ -24,8 +24,11 @@ struct StructDecl {
 
 struct Attributes {
     std::string capability;
-    std::string thread = "main";
+    // 默认异步：未显式声明 thread 时交给工作线程执行。
+    std::string thread = "worker";
     int timeout_ms = 30000;
+    // 允许在 IPC/UI 线程同步执行；仅对 worker 线程生效，默认关闭。
+    bool sync_ok = false;
 };
 
 struct CommandDecl {

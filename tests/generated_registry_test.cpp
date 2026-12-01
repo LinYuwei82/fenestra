@@ -40,7 +40,9 @@ int main() {
     const auto* greet = registry.find("greet");
     if (greet != nullptr) {
         CHECK(greet->capability == "app.greet");
-        CHECK(greet->exec_on == fns::kernel::ExecOn::Main);
+        // 未声明 thread 时生成物默认异步，且不启用 sync_ok。
+        CHECK(greet->exec_on == fns::kernel::ExecOn::Worker);
+        CHECK(!greet->sync_ok);
         CHECK(greet->timeout_ms == 30000);
         CHECK(!greet->one_way);
     }

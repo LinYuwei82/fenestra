@@ -21,11 +21,15 @@ using CommandHandler = std::function<Result<std::string>(std::string_view payloa
 struct CommandDescriptor {
     std::string name;
     std::string capability;
-    ExecOn exec_on = ExecOn::Main;
+    // 默认异步：交给 CommandExecutor 的工作线程执行；需要 UI 线程亲和性的命令显式标 Main。
+    ExecOn exec_on = ExecOn::Worker;
     int timeout_ms = 30000;
     bool one_way = false;
     // Worker 命令的同名串行：为真时同一命令不会并发执行，避免并发写同一资源。
     bool serial = false;
+    // 允许在 IPC/UI 线程同步执行：仅对 Worker 命令生效，适合 get_window_size 这类内存级读取。
+    // 默认 false（异步）；标记为 true 时桥接层跳过线程池直接调用处理器。
+    bool sync_ok = false;
     CommandHandler handler;
 };
 

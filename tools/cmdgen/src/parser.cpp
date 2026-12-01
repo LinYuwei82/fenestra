@@ -128,6 +128,14 @@ private:
                 } catch (...) {
                     return std::unexpected(error("timeout_ms is not an integer"));
                 }
+            } else if (key == "sync_ok") {
+                if (value == "true") {
+                    attrs.sync_ok = true;
+                } else if (value == "false") {
+                    attrs.sync_ok = false;
+                } else {
+                    return std::unexpected(error("sync_ok must be true or false"));
+                }
             }
             if (is_punct(peek(), ",")) {
                 ++pos_;

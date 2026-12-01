@@ -381,6 +381,12 @@ target_link_libraries(async_ipc_test PRIVATE fns_kernel)
 fns_apply_warnings(async_ipc_test)
 add_test(NAME async_ipc COMMAND async_ipc_test)
 
+# 异步 IPC 契约：默认异步、sync_ok 快路径与完整错误码映射。
+add_executable(async_ipc_contract_test tests/async_ipc_contract_test.cpp)
+target_link_libraries(async_ipc_contract_test PRIVATE fns_kernel)
+fns_apply_warnings(async_ipc_contract_test)
+add_test(NAME async_ipc_contract COMMAND async_ipc_contract_test)
+
 # 里程碑 5：事件总线与能力策略，以及 IPC 权限判定与事件回传。
 add_executable(events_security_test tests/events_security_test.cpp)
 target_link_libraries(events_security_test PRIVATE fns_kernel)

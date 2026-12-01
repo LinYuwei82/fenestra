@@ -1,15 +1,14 @@
 // 异步 IPC：固定线程池、同名串行、取消/超时状态机与桥接层回包。
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <cstdio>
-#include <mutex>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "async_ipc_test_util.h"
 #include "fns/ipc/frame.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/command_executor.h"
@@ -32,33 +31,8 @@ int g_failures = 0;
     } while (false)
 
 using namespace std::chrono_literals;
-
-// 记录回调的接收器：线程安全，可在等待后一次性取走结果。
-class OutcomeLog {
-   public:
-    bool wait_for(std::size_t count, std::chrono::milliseconds timeout) {
-        std::unique_lock lock(mutex_);
-        return cv_.wait_for(lock, timeout, [&] { return outcomes_.size() >= count; });
-    }
-
-    std::vector<std::pair<fns::kernel::CommandState, std::string>> take() {
-        std::lock_guard lock(mutex_);
-        return std::move(outcomes_);
-    }
-
-    void push(fns::kernel::CommandState state, std::string payload) {
-        {
-            std::lock_guard lock(mutex_);
-            outcomes_.emplace_back(state, std::move(payload));
-        }
-        cv_.notify_all();
-    }
-
-   private:
-    std::mutex mutex_;
-    std::condition_variable cv_;
-    std::vector<std::pair<fns::kernel::CommandState, std::string>> outcomes_;
-};
+using fns::test::FakeWebView;
+using fns::test::OutcomeLog;
 
 void test_worker_thread_and_timeout() {
     using fns::kernel::CommandExecutor;
@@ -175,50 +149,6 @@ void test_cancel_running() {
     CHECK(!outcomes.empty() && outcomes[0].first == CommandState::Cancelled);
     executor.stop();
 }
-
-// 假 WebView：记录下行帧文本；异步回包来自工作线程，需加锁。
-class FakeWebView final : public fns::kernel::WebView {
-   public:
-    bool load_url(std::string_view) override { return true; }
-    bool load_html(std::string_view) override { return true; }
-    void eval(std::string_view) override {}
-    void resize(int, int) override {}
-    void on_navigation_completed(fns::kernel::NavigationCallback) override {}
-    void on_message(fns::kernel::MessageCallback callback) override {
-        message_cb_ = std::move(callback);
-    }
-    void set_asset_provider(const fns::kernel::AssetProvider*) override {}
-
-    void post_text(std::string_view text) override {
-        {
-            std::lock_guard lock(mutex_);
-            frames_.emplace_back(text);
-        }
-        cv_.notify_all();
-    }
-
-    void fire_message(std::string_view raw) {
-        if (message_cb_) {
-            message_cb_(raw);
-        }
-    }
-
-    bool wait_frames(std::size_t count, std::chrono::milliseconds timeout) {
-        std::unique_lock lock(mutex_);
-        return cv_.wait_for(lock, timeout, [&] { return frames_.size() >= count; });
-    }
-
-    std::vector<std::string> frames() {
-        std::lock_guard lock(mutex_);
-        return frames_;
-    }
-
-   private:
-    fns::kernel::MessageCallback message_cb_;
-    std::mutex mutex_;
-    std::condition_variable cv_;
-    std::vector<std::string> frames_;
-};
 
 void test_bridge_async_worker() {
     using fns::kernel::CommandDescriptor;

@@ -69,6 +69,7 @@ EmitResult Emitter::run() {
         "        descriptor.exec_on = entry.exec_on;\n"
         "        descriptor.timeout_ms = entry.timeout_ms;\n"
         "        descriptor.one_way = entry.one_way;\n"
+        "        descriptor.sync_ok = entry.sync_ok;\n"
         "        descriptor.handler = [fn = entry.fn](std::string_view payload)\n"
         "            -> ::fns::kernel::Result<std::string> {\n"
         "            auto value = ::fns::Value::parse(payload);\n"
@@ -166,7 +167,8 @@ void Emitter::visit_command(const CommandDecl& decl) {
     const std::string exec_on =
         decl.attrs.thread == "worker" ? "fns::ExecOn::Worker" : "fns::ExecOn::Main";
     table_ += "    {\"" + decl.name + "\", fn_" + decl.name + ", \"" + capability + "\", " +
-              exec_on + ", " + std::to_string(decl.attrs.timeout_ms) + ", false},\n";
+              exec_on + ", " + std::to_string(decl.attrs.timeout_ms) + ", false, " +
+              (decl.attrs.sync_ok ? "true" : "false") + "},\n";
 }
 
 }  // namespace fns::cmdgen

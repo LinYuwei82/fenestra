@@ -20,8 +20,9 @@ off();
 
 `fns gen bindings` 生成的 `bindings.gen.ts` 直接依赖本包：每个命令生成一个类型化函数，参数按名字组成 JSON，内部调用 `invoke`。
 
-- `cancelled` → `AbortError`
-- `timed_out` → `TimeoutError`
-- 其余错误码 → 普通 `Error`
+- `cancelled` → `AbortError`，`code === "cancelled"`
+- `timed_out` → `TimeoutError`，`code === "timed_out"`
+- `bad_request` / `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`
+  → 普通 `Error`，`code` 为对应错误码
 
 类型声明见 `index.d.ts`；运行时只做参数透传与事件分发。

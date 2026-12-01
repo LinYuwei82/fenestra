@@ -26,14 +26,6 @@
 namespace fns::kernel {
 namespace {
 
-// 内核状态码到线格式错误码的映射；仅 Forbidden/NotFound 可区分，其余统一 failed。
-std::string_view error_code(Status status) noexcept {
-    if (status == Status::Forbidden) {
-        return "forbidden";
-    }
-    return status == Status::NotFound ? "not_found" : "failed";
-}
-
 constexpr std::string_view kBadRequest = "bad_request";
 
 // 最小 IPC 桥：Base64 文本 -> 二进制帧 -> 能力校验 -> 命令注册表 -> 帧回包。
@@ -129,7 +121,8 @@ class KernelIpcBridge final : public IpcBridge {
         // 崩溃报告据此还原崩溃前最后执行的命令。
         record_recent_command(frame.method);
 
-        if (descriptor->exec_on == ExecOn::Worker && executor_ != nullptr) {
+        // 默认异步：Worker 命令进入线程池；sync_ok 的快速命令与 Main 命令留在当前线程。
+        if (descriptor->exec_on == ExecOn::Worker && !descriptor->sync_ok && executor_ != nullptr) {
             submit_worker(frame.id, std::string(frame.method), *descriptor, payload);
             return;
         }
@@ -189,9 +182,10 @@ class KernelIpcBridge final : public IpcBridge {
                 send_frame(ipc::FrameType::Response, id, {}, payload);
                 break;
             case CommandState::Failed:
+                // payload 携带处理器返回的完整错误码（invalid_argument / not_supported 等）。
                 metrics().increment("ipc.error");
-                log_warn("ipc.error", "\"code\":\"failed\"");
-                send_frame(ipc::FrameType::Error, id, {}, "failed");
+                log_warn("ipc.error", "\"code\":\"" + std::string(payload) + "\"");
+                send_frame(ipc::FrameType::Error, id, {}, payload);
                 break;
             case CommandState::Cancelled:
                 send_frame(ipc::FrameType::Error, id, {}, "cancelled");
@@ -209,7 +203,7 @@ class KernelIpcBridge final : public IpcBridge {
 
     void fail(std::uint32_t id, Status status) {
         metrics().increment("ipc.error");
-        const std::string_view code = error_code(status);
+        const std::string_view code = status_name(status);
         log_warn("ipc.error", "\"code\":\"" + std::string(code) + "\"");
         send_frame(ipc::FrameType::Error, id, {}, code);
     }

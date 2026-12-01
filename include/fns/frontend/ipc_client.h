@@ -117,28 +117,38 @@ inline constexpr std::string_view kIpcClientJs = R"JS((function () {
   var pending = new Map();
   var listeners = [];
 
-  function namedError(name, message) {
+  function namedError(name, message, code) {
+    var error;
     if (typeof DOMException !== "undefined") {
-      return new DOMException(message, name);
+      error = new DOMException(message, name);
+    } else {
+      error = new Error(message);
+      error.name = name;
     }
-    var error = new Error(message);
-    error.name = name;
+    if (code) {
+      // DOMException 的 code 是原型上的只读访问器，必须定义自有属性覆盖。
+      Object.defineProperty(error, "code", { value: code, writable: true, configurable: true });
+    }
     return error;
   }
 
   function abortError() {
-    return namedError("AbortError", "The operation was aborted.");
+    return namedError("AbortError", "The operation was aborted.", "cancelled");
   }
 
-  // C++ 侧错误码到前端异常：取消/超时使用带 name 的标准错误，其余保持 Error。
+  // C++ 侧错误码到前端异常：错误对象统一带 code 属性。
+  // cancelled -> AbortError，timed_out -> TimeoutError，其余（invalid_argument /
+  // not_found / forbidden / not_supported / failed / bad_request）保持 Error。
   function errorFor(code) {
     if (code === "cancelled") {
       return abortError();
     }
     if (code === "timed_out") {
-      return namedError("TimeoutError", "The command timed out.");
+      return namedError("TimeoutError", "The command timed out.", code);
     }
-    return new Error(code);
+    var error = new Error(code);
+    error.code = code;
+    return error;
   }
 
   function dispatch(raw) {

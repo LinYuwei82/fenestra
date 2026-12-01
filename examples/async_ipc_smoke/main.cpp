@@ -1,4 +1,4 @@
-// e2e：Worker 命令异步执行、AbortSignal 取消与超时错误码。
+// e2e：Worker 命令异步执行、AbortSignal 取消、超时与完整错误码映射。
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -38,7 +38,7 @@ int main() {
   function step(promise) {
     return promise.then(
       function (value) { results.push(value); },
-      function (error) { results.push(error.name); }
+      function (error) { results.push(error.code || error.name); }
     );
   }
   step(window.__fns.invoke("demo.work", "x"))
@@ -50,6 +50,9 @@ int main() {
     })
     .then(function () {
       return step(window.__fns.invoke("demo.timeout", ""));
+    })
+    .then(function () {
+      return step(window.__fns.invoke("demo.fail", ""));
     })
     .then(function () {
       window.__fns.invoke("app.ack", results.join(","));
@@ -100,6 +103,16 @@ int main() {
                                   std::this_thread::sleep_for(std::chrono::milliseconds(200));
                                   return std::string("late");
                               }}) &&
+        runtime.commands().add(
+            CommandDescriptor{.name = "demo.fail",
+                              .capability = "",
+                              .exec_on = ExecOn::Worker,
+                              .timeout_ms = 2000,
+                              .one_way = false,
+                              .serial = false,
+                              .handler = [](std::string_view) -> fns::kernel::Result<std::string> {
+                                  return std::unexpected(fns::kernel::Status::InvalidArgument);
+                              }}) &&
         runtime.commands().add(CommandDescriptor{
             .name = "app.ack",
             .capability = "",
@@ -126,7 +139,7 @@ int main() {
     runtime.run();
     fs::remove_all(root, ec);
 
-    if (ack == "x,AbortError,TimeoutError") {
+    if (ack == "x,cancelled,timed_out,invalid_argument") {
         std::printf("async_ipc_smoke: OK\n");
         return 0;
     }

@@ -20,8 +20,8 @@ static fns::Value fn_add(fns::Value::View args) {
 }
 
 const fns::CommandEntry kCommands[] = {
-    {"greet", fn_greet, "app.greet", fns::ExecOn::Main, 30000, false},
-    {"add", fn_add, "app.add", fns::ExecOn::Main, 30000, false},
+    {"greet", fn_greet, "app.greet", fns::ExecOn::Worker, 30000, false, false},
+    {"add", fn_add, "app.add", fns::ExecOn::Worker, 30000, false, false},
 };
 
 void register_commands(::fns::kernel::CommandRegistry& registry) {
@@ -32,6 +32,7 @@ void register_commands(::fns::kernel::CommandRegistry& registry) {
         descriptor.exec_on = entry.exec_on;
         descriptor.timeout_ms = entry.timeout_ms;
         descriptor.one_way = entry.one_way;
+        descriptor.sync_ok = entry.sync_ok;
         descriptor.handler = [fn = entry.fn](std::string_view payload)
             -> ::fns::kernel::Result<std::string> {
             auto value = ::fns::Value::parse(payload);

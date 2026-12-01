@@ -170,7 +170,7 @@ class Platform {
 ```cpp
 enum class ExecOn { Main, Worker };
 using CommandHandler = std::function<Result<std::string>(std::string_view)>;
-struct CommandDescriptor { std::string name, capability; ExecOn exec_on; int timeout_ms; bool one_way; bool serial; CommandHandler handler; };
+struct CommandDescriptor { std::string name, capability; ExecOn exec_on; int timeout_ms; bool one_way; bool serial; bool sync_ok; CommandHandler handler; };
 
 bool add(CommandDescriptor);                                  // 重名/空处理器拒绝
 const CommandDescriptor* find(std::string_view) const;
@@ -183,13 +183,15 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 
 ### 异步执行（`fns/kernel/command_executor.h`）
 
-`RuntimeConfig::ipc_workers` 控制固定大小线程池（0 表示按硬件并发度取 2..8）。`ExecOn::Worker` 的命令经 `CommandExecutor` 异步执行，结果由平台消息循环切回 UI 线程回包，不阻塞界面。
+默认异步：`CommandDescriptor::exec_on` 默认 `ExecOn::Worker`，命令经 `CommandExecutor` 的固定大小线程池执行（`RuntimeConfig::ipc_workers`，0 表示按硬件并发度取 2..8）；结果由平台消息循环切回 UI 线程回包，不阻塞界面。
 
+- 同步快路径：`sync_ok = true` 的 Worker 命令在 IPC/UI 线程内联执行，适合 `get_window_size` 这类内存级读取；必须触碰 UI 的命令显式标 `exec_on = ExecOn::Main`。
 - 同名串行：`CommandDescriptor::serial = true` 时同一命令名不会并发执行，适合写同一资源。
 - 状态机：`Pending -> Running -> Responded / Failed / Cancelled / TimedOut`；`Timeout` 或 `Cancel` 之后到达的结果一律丢弃。
-- 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。
-- 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`。
-- `Main` 命令仍在 UI 线程同步执行（不能在其执行期间接收 Cancel），阻塞型工作请标记为 `Worker`。
+- 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。排队中的同名串行任务同样受超时约束。
+- 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`；排队中与运行中的任务都可取消，取消不会抢占已开始的工作线程，只是丢弃其结果。
+- 错误传播：工作线程返回的 `Status` 完整映射为线格式错误码（`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`），异常统一为 `failed`。
+- `Main` 命令仍在 UI 线程同步执行（不能在其执行期间接收 Cancel），阻塞型工作请使用默认的 Worker 调度。
 
 ### IpcBridge（`fns/kernel/ipc.h`）
 
@@ -216,7 +218,7 @@ std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(CommandRegistry&, CapabilityPo
 
 注入 `kIpcClientJs` 后页面获得 `window.__fns.invoke(method, payload, options)` 与 `window.__fns.onEvent(handler)`；帧构造与解析均在 JS 侧完成。
 
-`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。错误码 `cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，其余为普通 `Error`。
+`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。
 
 ```js
 const controller = new AbortController();
