@@ -230,7 +230,7 @@ bool SystemIntegration::secret_write(const Secret& secret) {
     const gboolean ok = secret_password_store_sync(
         secret_schema(), SECRET_COLLECTION_DEFAULT, "Fenestra credential", secret.secret.c_str(),
         nullptr, &error, "service", secret.service.c_str(), "account", secret.account.c_str(),
-        nullptr);
+        static_cast<const gchar*>(nullptr));
     if (error != nullptr) {
         g_error_free(error);
     }
@@ -244,9 +244,9 @@ std::optional<std::string> SystemIntegration::secret_read(std::string_view servi
                                                           std::string_view account) const {
 #if defined(FNS_HAVE_LIBSECRET)
     GError* error = nullptr;
-    gchar* password = secret_password_lookup_sync(secret_schema(), nullptr, &error, "service",
-                                                  std::string(service).c_str(), "account",
-                                                  std::string(account).c_str(), nullptr);
+    gchar* password = secret_password_lookup_sync(
+        secret_schema(), nullptr, &error, "service", std::string(service).c_str(), "account",
+        std::string(account).c_str(), static_cast<const gchar*>(nullptr));
     if (error != nullptr) {
         g_error_free(error);
     }
@@ -266,9 +266,9 @@ std::optional<std::string> SystemIntegration::secret_read(std::string_view servi
 bool SystemIntegration::secret_delete(std::string_view service, std::string_view account) {
 #if defined(FNS_HAVE_LIBSECRET)
     GError* error = nullptr;
-    const gboolean removed = secret_password_clear_sync(secret_schema(), nullptr, &error, "service",
-                                                        std::string(service).c_str(), "account",
-                                                        std::string(account).c_str(), nullptr);
+    const gboolean removed = secret_password_clear_sync(
+        secret_schema(), nullptr, &error, "service", std::string(service).c_str(), "account",
+        std::string(account).c_str(), static_cast<const gchar*>(nullptr));
     const bool failed = error != nullptr;
     if (error != nullptr) {
         g_error_free(error);

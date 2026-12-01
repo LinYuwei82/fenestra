@@ -8,6 +8,7 @@
 
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
+#include "fns/kernel/secret_store.h"
 #include "fns/kernel/tray.h"
 
 namespace fns::kernel::gtk_detail {
