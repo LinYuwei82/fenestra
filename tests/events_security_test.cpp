@@ -4,12 +4,14 @@
 #include <string_view>
 #include <utility>
 
+#include "fns/ipc/frame.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
 #include "fns/kernel/security.h"
 #include "fns/kernel/status.h"
 #include "fns/kernel/webview.h"
+#include "frame_test_util.h"
 
 namespace {
 
@@ -37,7 +39,7 @@ class FakeWebView final : public WebView {
     void on_navigation_completed(NavigationCallback) override {}
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
-    void post_message(std::string_view json) override { last_message_ = std::string(json); }
+    void post_text(std::string_view text) override { last_text_ = std::string(text); }
     void set_asset_provider(const fns::kernel::AssetProvider*) override {}
 
     void fire_message(std::string_view raw) {
@@ -46,17 +48,13 @@ class FakeWebView final : public WebView {
         }
     }
 
-    const std::string& last_message() const { return last_message_; }
-    void clear() { last_message_.clear(); }
+    const std::string& last_text() const { return last_text_; }
+    void clear() { last_text_.clear(); }
 
    private:
     MessageCallback message_cb_;
-    std::string last_message_;
+    std::string last_text_;
 };
-
-bool contains(std::string_view text, std::string_view needle) {
-    return text.find(needle) != std::string_view::npos;
-}
 
 void test_event_bus() {
     using fns::kernel::EventBus;
@@ -160,30 +158,35 @@ void test_ipc_security() {
     fns::kernel::EventBus events;
     const auto bridge = fns::kernel::make_kernel_ipc_bridge(commands, security, events, webview);
 
-    // 默认拒绝：受保护命令回 forbidden，且不执行处理器。
-    webview.fire_message(R"({"id":1,"method":"fs.read","payload":"secret"})");
-    CHECK(contains(webview.last_message(), "\"id\":1"));
-    CHECK(contains(webview.last_message(), "\"ok\":false"));
-    CHECK(contains(webview.last_message(), "\"error\":\"forbidden\""));
+    // 默认拒绝：受保护命令回 Error 帧 forbidden，且不执行处理器。
+    webview.fire_message(fns::test::invoke_text(1, "fs.read", "secret"));
+    const auto denied_frame = fns::test::decode_text(webview.last_text());
+    CHECK(denied_frame && denied_frame->type == fns::ipc::FrameType::Error);
+    CHECK(denied_frame && denied_frame->id == 1);
+    CHECK(denied_frame && denied_frame->payload == "forbidden");
     const auto denied = bridge->invoke(fns::kernel::InvokeRequest{"fs.read", "direct"});
     CHECK(!denied.has_value());
     CHECK(!denied.has_value() && denied.error() == Status::Forbidden);
 
     // 空能力命令始终放行。
-    webview.fire_message(R"({"id":2,"method":"public.ping","payload":""})");
-    CHECK(contains(webview.last_message(), "\"ok\":true"));
-    CHECK(contains(webview.last_message(), "\"result\":\"pong\""));
+    webview.fire_message(fns::test::invoke_text(2, "public.ping", ""));
+    const auto ping = fns::test::decode_text(webview.last_text());
+    CHECK(ping && ping->type == fns::ipc::FrameType::Response);
+    CHECK(ping && ping->payload == "pong");
 
     // allow 后同一命令恢复可用。
     security.allow("fs.read");
-    webview.fire_message(R"({"id":3,"method":"fs.read","payload":"secret"})");
-    CHECK(contains(webview.last_message(), "\"id\":3"));
-    CHECK(contains(webview.last_message(), "\"ok\":true"));
-    CHECK(contains(webview.last_message(), "\"result\":\"secret\""));
+    webview.fire_message(fns::test::invoke_text(3, "fs.read", "secret"));
+    const auto allowed = fns::test::decode_text(webview.last_text());
+    CHECK(allowed && allowed->type == fns::ipc::FrameType::Response);
+    CHECK(allowed && allowed->id == 3);
+    CHECK(allowed && allowed->payload == "secret");
 
     // 未知命令仍是 not_found，与权限错误区分。
-    webview.fire_message(R"({"id":4,"method":"fs.write","payload":""})");
-    CHECK(contains(webview.last_message(), "\"error\":\"not_found\""));
+    webview.fire_message(fns::test::invoke_text(4, "fs.write", ""));
+    const auto unknown = fns::test::decode_text(webview.last_text());
+    CHECK(unknown && unknown->type == fns::ipc::FrameType::Error);
+    CHECK(unknown && unknown->payload == "not_found");
 }
 
 void test_emit_event() {
@@ -201,13 +204,17 @@ void test_emit_event() {
 
     bridge->emit_event("demo.event", "payload");
     CHECK(received == "payload");
-    CHECK(contains(webview.last_message(), "\"event\":\"demo.event\""));
-    CHECK(contains(webview.last_message(), "\"payload\":\"payload\""));
+    const auto event = fns::test::decode_text(webview.last_text());
+    CHECK(event && event->type == fns::ipc::FrameType::Event);
+    CHECK(event && event->id == 0);
+    CHECK(event && event->method == "demo.event");
+    CHECK(event && event->payload == "payload");
 
-    // 主题与载荷中的特殊字符需转义，保证回传 JSON 合法。
+    // 主题与载荷是二进制正文，特殊字符无需转义即可原样回传。
     bridge->emit_event("topic\"x", "line\nbreak");
-    CHECK(contains(webview.last_message(), "\"event\":\"topic\\\"x\""));
-    CHECK(contains(webview.last_message(), "\"payload\":\"line\\nbreak\""));
+    const auto special = fns::test::decode_text(webview.last_text());
+    CHECK(special && special->method == "topic\"x");
+    CHECK(special && special->payload == "line\nbreak");
 
     events.unsubscribe(id);
 }

@@ -22,6 +22,7 @@ endfunction()
 # ---------- IPC 帧编解码 ----------
 add_library(fns_ipc STATIC
     src/ipc/frame_codec.cpp
+    src/ipc/base64.cpp
 )
 target_include_directories(fns_ipc PUBLIC include)
 fns_apply_warnings(fns_ipc)

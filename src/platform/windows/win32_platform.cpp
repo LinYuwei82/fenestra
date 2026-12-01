@@ -279,12 +279,12 @@ class Win32WebView final : public WebView {
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
 
-    void post_message(std::string_view json) override {
+    void post_text(std::string_view text) override {
         if (webview_ == nullptr) {
             return;
         }
-        const std::wstring wide = utf8_to_utf16(json);
-        (void)webview_->PostWebMessageAsJson(wide.c_str());
+        const std::wstring wide = utf8_to_utf16(text);
+        (void)webview_->PostWebMessageAsString(wide.c_str());
     }
 
     void set_asset_provider(const AssetProvider* provider) override { assets_ = provider; }
@@ -316,13 +316,21 @@ class Win32WebView final : public WebView {
                 .Get(),
             &navigation_token_);
 
-        // 前端 postMessage 统一发 JSON 对象；这里取对象文本后转交内核回调。
+        // IPC 走纯文本通道；非字符串消息回退到 JSON 文本，便于调试旧页面。
         (void)webview_->add_WebMessageReceived(
             Microsoft::WRL::Callback<ICoreWebView2WebMessageReceivedEventHandler>(
                 [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
                     LPWSTR raw = nullptr;
-                    if (args != nullptr && SUCCEEDED(args->get_WebMessageAsJson(&raw)) &&
-                        raw != nullptr) {
+                    if (args == nullptr) {
+                        return S_OK;
+                    }
+                    const bool plain =
+                        SUCCEEDED(args->TryGetWebMessageAsString(&raw)) && raw != nullptr;
+                    if (!plain) {
+                        raw = nullptr;
+                        (void)args->get_WebMessageAsJson(&raw);
+                    }
+                    if (raw != nullptr) {
                         const std::string text = utf16_to_utf8(raw);
                         CoTaskMemFree(raw);
                         if (message_cb_) {

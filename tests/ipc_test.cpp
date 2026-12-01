@@ -1,16 +1,20 @@
-// IPC 最小通路单元测试：用假 WebView 驱动消息收发，验证命令注册与协议编解码。
+// IPC 最小通路单元测试：用假 WebView 驱动帧文本收发，验证命令注册与二进制帧协议。
+#include <cstddef>
 #include <cstdio>
-#include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "fns/ipc/base64.h"
+#include "fns/ipc/frame.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
 #include "fns/kernel/security.h"
 #include "fns/kernel/status.h"
 #include "fns/kernel/webview.h"
+#include "frame_test_util.h"
 
 namespace {
 
@@ -28,7 +32,7 @@ using fns::kernel::MessageCallback;
 using fns::kernel::NavigationCallback;
 using fns::kernel::WebView;
 
-// 假 WebView：记录最近一次下发的 JSON，并可手动触发前端消息。
+// 假 WebView：记录最近一次下发的帧文本，并可手动注入前端消息。
 class FakeWebView final : public WebView {
    public:
     bool load_url(std::string_view) override { return true; }
@@ -38,7 +42,7 @@ class FakeWebView final : public WebView {
     void on_navigation_completed(NavigationCallback) override {}
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
-    void post_message(std::string_view json) override { last_message_ = std::string(json); }
+    void post_text(std::string_view text) override { last_text_ = std::string(text); }
     void set_asset_provider(const fns::kernel::AssetProvider*) override {}
 
     void fire_message(std::string_view raw) {
@@ -47,16 +51,12 @@ class FakeWebView final : public WebView {
         }
     }
 
-    const std::string& last_message() const { return last_message_; }
+    const std::string& last_text() const { return last_text_; }
 
    private:
     MessageCallback message_cb_;
-    std::string last_message_;
+    std::string last_text_;
 };
-
-bool contains(std::string_view text, std::string_view needle) {
-    return text.find(needle) != std::string_view::npos;
-}
 
 fns::kernel::Result<std::string> echo_handler(std::string_view payload) {
     return std::string(payload);
@@ -110,37 +110,38 @@ int main() {
     fns::kernel::EventBus events;
     const auto bridge = make_kernel_ipc_bridge(commands, security, events, webview);
 
-    // 正常调用：id / ok / result 都应出现在回包中。
-    webview.fire_message(R"({"id":7,"method":"test.echo","payload":"hello"})");
-    CHECK(contains(webview.last_message(), "\"id\":7"));
-    CHECK(contains(webview.last_message(), "\"ok\":true"));
-    CHECK(contains(webview.last_message(), "\"result\":\"hello\""));
+    // 正常调用：回包是 Response 帧，id 与正文原样带回。
+    webview.fire_message(fns::test::invoke_text(7, "test.echo", "hello"));
+    const auto ok = fns::test::decode_text(webview.last_text());
+    CHECK(ok.has_value());
+    CHECK(ok && ok->type == fns::ipc::FrameType::Response);
+    CHECK(ok && ok->id == 7);
+    CHECK(ok && ok->payload == "hello");
 
-    // 未知方法：回 ok=false 且错误码为 not_found。
-    webview.fire_message(R"({"id":8,"method":"test.missing","payload":""})");
-    CHECK(contains(webview.last_message(), "\"id\":8"));
-    CHECK(contains(webview.last_message(), "\"ok\":false"));
-    CHECK(contains(webview.last_message(), "\"error\":\"not_found\""));
+    // 未知方法：Error 帧且错误码为 not_found。
+    webview.fire_message(fns::test::invoke_text(8, "test.missing", ""));
+    const auto missing = fns::test::decode_text(webview.last_text());
+    CHECK(missing && missing->type == fns::ipc::FrameType::Error);
+    CHECK(missing && missing->id == 8);
+    CHECK(missing && missing->payload == "not_found");
 
-    // 转义引号与中文需原样回传，且回包本身仍是合法 JSON。
-    webview.fire_message(R"({"id":9,"method":"test.echo","payload":"a\"b 中文"})");
-    CHECK(contains(webview.last_message(), "\"id\":9"));
-    CHECK(contains(webview.last_message(), "a\\\"b 中文"));
+    // 引号与中文是二进制正文的一部分，往返后逐字节一致。
+    webview.fire_message(fns::test::invoke_text(9, "test.echo", "a\"b 中文"));
+    const auto echoed = fns::test::decode_text(webview.last_text());
+    CHECK(echoed && echoed->type == fns::ipc::FrameType::Response);
+    CHECK(echoed && echoed->payload == "a\"b 中文");
 
-    // \uXXXX 需解码为 UTF-8 文本。
-    webview.fire_message(R"({"id":10,"method":"test.echo","payload":"\u4f60\u597d"})");
-    CHECK(contains(webview.last_message(), "\"result\":\"你好\""));
+    // 坏输入：非法 Base64 与非法帧都回 bad_request。
+    webview.fire_message("not-base64!!");
+    const auto bad = fns::test::decode_text(webview.last_text());
+    CHECK(bad && bad->type == fns::ipc::FrameType::Error);
+    CHECK(bad && bad->payload == "bad_request");
 
-    // 嵌套对象里的同名键不能覆盖顶层的 method。
-    webview.fire_message(
-        R"({"id":11,"method":"test.echo","payload":"p","meta":{"method":"evil"}})");
-    CHECK(contains(webview.last_message(), "\"id\":11"));
-    CHECK(contains(webview.last_message(), "\"result\":\"p\""));
-
-    // 坏输入：回 bad_request，不触发命令。
-    webview.fire_message("not json");
-    CHECK(contains(webview.last_message(), "\"ok\":false"));
-    CHECK(contains(webview.last_message(), "\"error\":\"bad_request\""));
+    webview.fire_message(fns::ipc::base64_encode(
+        std::span<const std::byte>(reinterpret_cast<const std::byte*>("garbage"), 7)));
+    const auto malformed = fns::test::decode_text(webview.last_text());
+    CHECK(malformed && malformed->type == fns::ipc::FrameType::Error);
+    CHECK(malformed && malformed->payload == "bad_request");
 
     // 直接调用接口与消息通道共用同一套命令语义。
     const auto direct = bridge->invoke(InvokeRequest{"test.echo", "direct"});
@@ -148,9 +149,9 @@ int main() {
     CHECK(direct.has_value() && direct->ok);
     CHECK(direct.has_value() && direct->payload == "direct");
 
-    const auto missing = bridge->invoke(InvokeRequest{"test.missing", ""});
-    CHECK(!missing.has_value());
-    CHECK(!missing.has_value() && missing.error() == Status::NotFound);
+    const auto not_found = bridge->invoke(InvokeRequest{"test.missing", ""});
+    CHECK(!not_found.has_value());
+    CHECK(!not_found.has_value() && not_found.error() == Status::NotFound);
 
     // 处理器抛异常统一转为 Failed。
     CHECK(commands.add(CommandDescriptor{

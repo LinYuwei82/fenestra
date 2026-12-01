@@ -16,6 +16,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 
 - **C++23**：`std::expected`、`std::span`、`std::string_view` 等现代设施，热路径不依赖异常控制流。
 - **紧凑帧协议**：20 字节定长头 + 方法名 + 载荷，全部小端，单帧上限 64 MiB。
+- **二进制 IPC 通路**：内核桥直接收发二进制帧，经 Base64 文本承载于 WebView 消息通道；前端用内置 `window.__fns.invoke/onEvent` 封装。
 - **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
 - **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
@@ -32,7 +33,8 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 ```
 fenestra/
 ├─ include/fns/kernel/     # 内核对外接口（纯头文件：app/window/webview/ipc/command/event/security/asset）
-├─ include/fns/ipc/        # 帧类型、错误码、编解码接口
+├─ include/fns/ipc/        # 帧类型、错误码、编解码与 Base64 承载
+├─ include/fns/frontend/   # 前端 IPC 客户端 JS（帧编解码 + invoke/onEvent 封装）
 ├─ src/kernel/             # 内核实现：Runtime/App 生命周期（后续里程碑继续填充）
 ├─ src/ipc/                # 编解码实现
 ├─ src/platform/           # 平台后端：win32/webview2 已接入；cocoa/wkwebview、x11/webkitgtk 占位
@@ -151,6 +153,18 @@ std::expected<std::string, fns::Error> read_file(const ReadFileArgs& args);
 | 16 | 4 | payload_len | 载荷字节数 |
 | 20 | 变长 | method | 方法名 / 事件主题 |
 | … | 变长 | payload | JSON 或二进制 |
+
+## 前端 IPC 客户端
+
+把 `fns/frontend/ipc_client.h` 中的 `kIpcClientJs` 注入页面后，即可使用：
+
+```js
+const reply = await window.__fns.invoke("greet", { name: "Fenestra" }); // 返回 result 文本
+window.__fns.onEvent((topic, payload) => { /* 内核事件 */ });
+```
+
+帧在 JS 侧构造与解析，C++ 侧由 `KernelIpcBridge` 解码后分发到 `CommandRegistry`；
+通道本身是 WebView 的文本消息，二进制帧以 Base64 承载。
 
 ## 自动更新（可选模块）
 

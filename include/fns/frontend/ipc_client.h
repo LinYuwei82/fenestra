@@ -1,0 +1,168 @@
+#pragma once
+
+#include <string_view>
+
+namespace fns::frontend {
+
+// 前端 IPC 客户端：把二进制帧以 Base64 文本经 WebView 消息通道收发。
+// 暴露 window.__fns.invoke(method, payload) 与 window.__fns.onEvent(handler)；
+// 帧格式与 include/fns/ipc/frame.h 保持一致（小端、20 字节定长头）。
+inline constexpr std::string_view kIpcClientJs = R"JS((function () {
+  "use strict";
+  var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+  function toBase64(bytes) {
+    var out = "";
+    for (var i = 0; i < bytes.length; i += 3) {
+      var b0 = bytes[i];
+      var b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+      var b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+      out += ALPHABET[b0 >> 2];
+      out += ALPHABET[((b0 & 3) << 4) | (b1 >> 4)];
+      out += i + 1 < bytes.length ? ALPHABET[((b1 & 15) << 2) | (b2 >> 6)] : "=";
+      out += i + 2 < bytes.length ? ALPHABET[b2 & 63] : "=";
+    }
+    return out;
+  }
+
+  function fromBase64(text) {
+    var clean = text.replace(/=+$/, "");
+    var out = new Uint8Array((clean.length * 3) >> 2);
+    var acc = 0;
+    var bits = 0;
+    var pos = 0;
+    for (var i = 0; i < clean.length; i++) {
+      var value = ALPHABET.indexOf(clean.charAt(i));
+      if (value < 0) {
+        throw new Error("bad base64");
+      }
+      acc = (acc << 6) | value;
+      bits += 6;
+      if (bits >= 8) {
+        bits -= 8;
+        out[pos++] = (acc >> bits) & 255;
+      }
+    }
+    return out;
+  }
+
+  function utf8Encode(text) {
+    if (typeof TextEncoder !== "undefined") {
+      return new TextEncoder().encode(text);
+    }
+    var bytes = [];
+    for (var i = 0; i < text.length; i++) {
+      var code = text.charCodeAt(i);
+      if (code < 0x80) {
+        bytes.push(code);
+      } else if (code < 0x800) {
+        bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63));
+      } else {
+        bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+      }
+    }
+    return new Uint8Array(bytes);
+  }
+
+  function utf8Decode(bytes) {
+    if (typeof TextDecoder !== "undefined") {
+      return new TextDecoder().decode(bytes);
+    }
+    var out = "";
+    for (var i = 0; i < bytes.length; i++) {
+      out += String.fromCharCode(bytes[i]);
+    }
+    return out;
+  }
+
+  function buildFrame(type, id, method, payload) {
+    var methodBytes = utf8Encode(method);
+    var payloadBytes = utf8Encode(payload);
+    var buffer = new Uint8Array(20 + methodBytes.length + payloadBytes.length);
+    var view = new DataView(buffer.buffer);
+    view.setUint32(0, 0x31534e46, true);
+    buffer[4] = 1;
+    buffer[5] = type;
+    view.setUint16(6, 0, true);
+    view.setUint32(8, id, true);
+    view.setUint32(12, methodBytes.length, true);
+    view.setUint32(16, payloadBytes.length, true);
+    buffer.set(methodBytes, 20);
+    buffer.set(payloadBytes, 20 + methodBytes.length);
+    return buffer;
+  }
+
+  function parseFrame(bytes) {
+    if (bytes.length < 20) {
+      return null;
+    }
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (view.getUint32(0, true) !== 0x31534e46) {
+      return null;
+    }
+    var methodLength = view.getUint32(12, true);
+    var payloadLength = view.getUint32(16, true);
+    if (20 + methodLength + payloadLength > bytes.length) {
+      return null;
+    }
+    return {
+      type: bytes[5],
+      id: view.getUint32(8, true),
+      method: utf8Decode(bytes.subarray(20, 20 + methodLength)),
+      payload: utf8Decode(bytes.subarray(20 + methodLength, 20 + methodLength + payloadLength))
+    };
+  }
+
+  var nextId = 1;
+  var pending = new Map();
+  var listeners = [];
+
+  window.chrome.webview.addEventListener("message", function (event) {
+    if (typeof event.data !== "string") {
+      return;
+    }
+    var frame;
+    try {
+      frame = parseFrame(fromBase64(event.data));
+    } catch (error) {
+      return;
+    }
+    if (!frame) {
+      return;
+    }
+    if (frame.type === 2 || frame.type === 4) {
+      var entry = pending.get(frame.id);
+      if (!entry) {
+        return;
+      }
+      pending.delete(frame.id);
+      if (frame.type === 2) {
+        entry.resolve(frame.payload);
+      } else {
+        entry.reject(new Error(frame.payload));
+      }
+      return;
+    }
+    if (frame.type === 3) {
+      for (var i = 0; i < listeners.length; i++) {
+        listeners[i](frame.method, frame.payload);
+      }
+    }
+  });
+
+  window.__fns = {
+    invoke: function (method, payload) {
+      var id = nextId++;
+      var body = typeof payload === "string" ? payload : JSON.stringify(payload === undefined ? null : payload);
+      return new Promise(function (resolve, reject) {
+        pending.set(id, { resolve: resolve, reject: reject });
+        window.chrome.webview.postMessage(toBase64(buildFrame(1, id, method, body)));
+      });
+    },
+    onEvent: function (handler) {
+      listeners.push(handler);
+    }
+  };
+})();)JS";
+
+}  // namespace fns::frontend

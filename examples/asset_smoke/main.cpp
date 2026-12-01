@@ -7,6 +7,7 @@
 #include <string_view>
 #include <system_error>
 
+#include "fns/frontend/ipc_client.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 
@@ -25,13 +26,13 @@ int main() {
     {
         std::ofstream page(root / "index.html", std::ios::binary);
         page << "<!doctype html><html><head><meta charset=\"utf-8\">"
-                "<title>Fenestra Asset</title></head><body><h1>app://</h1>"
-                "<script src=\"app.js\"></script></body></html>";
+                "<title>Fenestra Asset</title></head><body><h1>app://</h1><script>"
+             << fns::frontend::kIpcClientJs
+             << "</script><script src=\"app.js\"></script></body></html>";
     }
     {
         std::ofstream script(root / "app.js", std::ios::binary);
-        script << "window.chrome.webview.postMessage("
-                  "{id: 1, method: 'app.ack', payload: document.title});";
+        script << "window.__fns.invoke('app.ack', document.title);";
     }
 
     RuntimeConfig config;

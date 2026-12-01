@@ -41,7 +41,7 @@ class NullWebView final : public WebView {
     }
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
     // 无头后端没有真实引擎，发往页面的消息无处可去。
-    void post_message(std::string_view) override {}
+    void post_text(std::string_view) override {}
     // 无头后端不提供自定义协议，资源绑定视为无操作。
     void set_asset_provider(const AssetProvider*) override {}
 

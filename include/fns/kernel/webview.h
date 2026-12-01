@@ -10,7 +10,7 @@ class AssetProvider;
 // 导航完成回调：参数为 true 表示加载成功。
 using NavigationCallback = std::function<void(bool)>;
 
-// 前端消息回调：参数为前端 postMessage 的 JSON 文本。
+// 前端消息回调：参数为前端 postMessage 的纯文本（IPC 帧的 Base64 编码）。
 using MessageCallback = std::function<void(std::string_view)>;
 
 // WebView 抽象：骨架阶段只描述导航、脚本求值与尺寸同步，不绑定具体引擎。
@@ -34,8 +34,8 @@ class WebView {
     // 注册前端消息回调；后注册覆盖先注册的回调。
     virtual void on_message(MessageCallback callback) = 0;
 
-    // 向页面发送 JSON 文本；后端未就绪时静默丢弃。
-    virtual void post_message(std::string_view json) = 0;
+    // 向页面发送纯文本；后端未就绪时静默丢弃。
+    virtual void post_text(std::string_view text) = 0;
 
     // 绑定 app:// 资源提供者；传 nullptr 表示不启用自定义协议拦截。
     // provider 生命周期需长于 WebView，调用方保证其存活。

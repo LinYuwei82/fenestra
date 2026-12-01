@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <string>
 
+#include "fns/frontend/ipc_client.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 
@@ -17,18 +18,15 @@ int main() {
     config.window.width = 900;
     config.window.height = 600;
 
-    // 前端收到 greet 的回包后，用同一个 result 调 app.ack，形成往返闭环。
+    // 前端经帧客户端收到 greet 的回包后，用同一个 result 调 app.ack，形成往返闭环。
     const std::string html =
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>Fenestra IPC</title></head>"
-        "<body><h1>Fenestra IPC</h1><script>"
-        "window.chrome.webview.addEventListener('message', function (event) {"
-        "  var msg = event.data;"
-        "  if (msg && msg.id === 1 && msg.ok) {"
-        "    window.chrome.webview.postMessage({id: 2, method: 'app.ack', payload: msg.result});"
-        "  }"
+        std::string(
+            "<!doctype html><html><head><meta charset=\"utf-8\">"
+            "<title>Fenestra IPC</title></head><body><h1>Fenestra IPC</h1><script>") +
+        std::string(fns::frontend::kIpcClientJs) +
+        "window.__fns.invoke('app.greet', '{\"name\":\"Fenestra\"}').then(function (value) {"
+        "  window.__fns.invoke('app.ack', value);"
         "});"
-        "window.chrome.webview.postMessage("
-        "  {id: 1, method: 'app.greet', payload: '{\"name\":\"Fenestra\"}'});"
         "</script></body></html>";
     config.start_html = html;
 
@@ -36,15 +34,15 @@ int main() {
 
     // 命令必须在 initialize 之前注册：页面首帧的调用可能早于主循环。
     std::string ack;
-    const bool greet_added = runtime.commands().add(CommandDescriptor{
-        .name = "app.greet",
-        .capability = "",
-        .exec_on = fns::kernel::ExecOn::Main,
-        .timeout_ms = 30000,
-        .one_way = false,
-        .handler = [](std::string_view) -> fns::kernel::Result<std::string> {
-            return std::string("Hello, Fenestra");
-        }});
+    const bool greet_added = runtime.commands().add(
+        CommandDescriptor{.name = "app.greet",
+                          .capability = "",
+                          .exec_on = fns::kernel::ExecOn::Main,
+                          .timeout_ms = 30000,
+                          .one_way = false,
+                          .handler = [](std::string_view) -> fns::kernel::Result<std::string> {
+                              return std::string("Hello, Fenestra");
+                          }});
     const bool ack_added = runtime.commands().add(CommandDescriptor{
         .name = "app.ack",
         .capability = "",

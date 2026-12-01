@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 
+#include "fns/frontend/ipc_client.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 
@@ -17,29 +18,24 @@ int main() {
     using fns::kernel::Runtime;
     using fns::kernel::RuntimeConfig;
 
-    // 两个 invoke 并行发出，收齐 id=1/2 的回包后再调 app.ack，形成全链路闭环。
+    // 两个 invoke 并发发出，收齐结果后再调 app.ack，形成全链路闭环。
     const std::string html =
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>Fenestra Generated</title>"
-        "</head><body><h1>Fenestra Generated</h1><script>"
+        std::string(
+            "<!doctype html><html><head><meta charset=\"utf-8\">"
+            "<title>Fenestra Generated</title></head><body><h1>Fenestra Generated</h1>"
+            "<script>") +
+        std::string(fns::frontend::kIpcClientJs) +
         "(function () {"
-        "  var pending = {};"
+        "  var results = {};"
         "  function maybeAck() {"
-        "    if (pending[1] !== undefined && pending[2] !== undefined) {"
-        "      window.chrome.webview.postMessage({id: 3, method: 'app.ack',"
-        "        payload: pending[1] + '|' + pending[2]});"
+        "    if (results[1] !== undefined && results[2] !== undefined) {"
+        "      window.__fns.invoke('app.ack', results[1] + '|' + results[2]);"
         "    }"
         "  }"
-        "  window.chrome.webview.addEventListener('message', function (event) {"
-        "    var msg = event.data;"
-        "    if (msg && msg.ok && (msg.id === 1 || msg.id === 2)) {"
-        "      pending[msg.id] = msg.result;"
-        "      maybeAck();"
-        "    }"
-        "  });"
-        "  window.chrome.webview.postMessage("
-        "    {id: 1, method: 'greet', payload: '{\"name\":\"Fenestra\"}'});"
-        "  window.chrome.webview.postMessage("
-        "    {id: 2, method: 'add', payload: '{\"a\":2,\"b\":3}'});"
+        "  window.__fns.invoke('greet', '{\"name\":\"Fenestra\"}').then(function (value) {"
+        "    results[1] = value; maybeAck(); });"
+        "  window.__fns.invoke('add', '{\"a\":2,\"b\":3}').then(function (value) {"
+        "    results[2] = value; maybeAck(); });"
         "})();"
         "</script></body></html>";
 
