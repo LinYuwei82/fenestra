@@ -129,6 +129,8 @@ struct CommandExecutor::Impl {
                 return;
             }
             active_[request_id] = task;
+            // 新 deadline 可能早于当前等待点，唤醒超时线程重算。
+            timer_dirty_ = true;
             if (serial) {
                 if (serial_busy_.contains(task->name)) {
                     // 同名任务排队，前序完成后再进入工作队列。
@@ -226,7 +228,9 @@ struct CommandExecutor::Impl {
                 }
             }
             if (next == Clock::time_point::max()) {
-                timer_cv_.wait(lock, [this] { return stopping_; });
+                // 谓词必须包含新任务标记：submit 的 notify 只有在谓词为真时才会退出等待。
+                timer_cv_.wait(lock, [this] { return stopping_ || timer_dirty_; });
+                timer_dirty_ = false;
                 continue;
             }
             if (timer_cv_.wait_until(lock, next) != std::cv_status::timeout) {
@@ -321,6 +325,7 @@ struct CommandExecutor::Impl {
     std::vector<std::thread> workers_;
     std::thread timer_;
     bool stopping_ = false;
+    bool timer_dirty_ = false;
 };
 
 CommandExecutor::CommandExecutor(std::size_t workers)
