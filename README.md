@@ -103,7 +103,7 @@ python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 | `fns/kernel/i18n.h` | 翻译表与回退链 |
 | `fns/kernel/plugin.h` | 动态库插件（稳定 C ABI，`FNS_PLUGIN_EXPORT`） |
 | `fns/kernel/log.h` / `metrics.h` | JSON Lines 日志、进程级计数器与 gauge |
-| `fns/kernel/crash.h` | 未处理异常/致命信号报告（`crash-<app>-<pid>.json`） |
+| `fns/kernel/crash.h` | 未处理异常/致命信号报告（`crash-<app>-<pid>.json`；Windows 额外生成 `.dmp`） |
 | `fns/kernel/system.h` | 平台名、系统语言/深浅色、深链接解析与变化轮询 |
 
 ## 质量闸门

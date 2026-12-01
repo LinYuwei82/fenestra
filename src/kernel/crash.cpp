@@ -15,6 +15,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+
+#include <dbghelp.h>
 #else
 #include <fcntl.h>
 #include <sys/types.h>
@@ -71,6 +73,30 @@ void on_terminate() {
 }
 
 #if defined(_WIN32)
+// 生成 minidump 便于事后用调试器还原调用栈；失败不影响 JSON 报告。
+void write_minidump(EXCEPTION_POINTERS* info) {
+    if (info == nullptr || g_dump_dir[0] == '\0') {
+        return;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(g_dump_dir, ec);
+    const std::string name = std::string("crash-") + g_app_id + "-" +
+                             std::to_string(static_cast<long long>(GetCurrentProcessId())) + ".dmp";
+    const std::filesystem::path path = std::filesystem::path(g_dump_dir) / name;
+    HANDLE file = CreateFileW(path.wstring().c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    MINIDUMP_EXCEPTION_INFORMATION dump_info{};
+    dump_info.ThreadId = GetCurrentThreadId();
+    dump_info.ExceptionPointers = info;
+    dump_info.ClientPointers = FALSE;
+    (void)MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, MiniDumpNormal,
+                            &dump_info, nullptr, nullptr);
+    CloseHandle(file);
+}
+
 LONG WINAPI unhandled_filter(EXCEPTION_POINTERS* info) {
     const auto* record = info != nullptr ? info->ExceptionRecord : nullptr;
     CrashReport report;
@@ -80,6 +106,7 @@ LONG WINAPI unhandled_filter(EXCEPTION_POINTERS* info) {
         record != nullptr ? reinterpret_cast<unsigned long long>(record->ExceptionAddress) : 0;
     report.detail = "unhandled exception";
     write_report(report);
+    write_minidump(info);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 #else

@@ -146,8 +146,8 @@ target_include_directories(fns_kernel PUBLIC include)
 # 插件加载依赖 dlopen（Linux 需显式链接 dl；macOS 由系统提供）。
 target_link_libraries(fns_kernel PUBLIC fns_ipc ${CMAKE_DL_LIBS})
 if(WIN32)
-    # 主题读取通过注册表 API（advapi32）。
-    target_link_libraries(fns_kernel PUBLIC advapi32)
+    # 主题读取通过注册表 API（advapi32）；崩溃时生成 minidump（dbghelp）。
+    target_link_libraries(fns_kernel PUBLIC advapi32 dbghelp)
 endif()
 fns_apply_warnings(fns_kernel)
 
