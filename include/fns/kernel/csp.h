@@ -14,6 +14,27 @@ inline constexpr std::string_view kDefaultCsp =
     "img-src 'self' data:; connect-src 'self'; object-src 'none'; "
     "base-uri 'none'; frame-ancestors 'none'";
 
+// 开发态策略：在生产策略基础上仅放宽到回环地址（127.0.0.1 / localhost），
+// 用于 Vite HMR 的模块请求与 WebSocket。不得用于生产。
+inline constexpr std::string_view kDevLoopbackCsp =
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' http://127.0.0.1:* http://localhost:*; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*; "
+    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
+// 是否为回环开发服务器 URL：仅接受 http/https 且主机为 127.0.0.1 或 localhost。
+// 0.0.0.0、局域网地址、其他域名一律返回 false。
+bool is_loopback_dev_url(std::string_view url);
+
+// 选择实际生效的 CSP：
+// - 空策略表示关闭 CSP，原样返回；
+// - dev_mode 且页面来自回环地址 → kDevLoopbackCsp；
+// - 其余情况（含生产、严格模式、非回环开发地址）→ strict_policy。
+std::string select_content_security_policy(std::string_view strict_policy, bool dev_mode,
+                                           std::string_view page_url);
+
 // 是否属于受信任的本地 app:// 源：仅接受空 authority 或 localhost（大小写不敏感）。
 bool is_local_app_url(std::string_view url);
 

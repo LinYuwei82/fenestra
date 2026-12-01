@@ -23,8 +23,8 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；拒绝绝对路径与 `..` 越界。
 - **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`SingleInstance` 以命名互斥体或文件锁保证唯一实例；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
-- **开发态热更新**：`DevReloader` 轮询资源目录指纹，变化时经平台主线程重载页面；`fns dev` 自动开启。
-- **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源。
+- **开发态热更新**：`fns dev` 默认启动内置 Vite（绑定 127.0.0.1，HMR）；`--no-vite` 回退到 `DevReloader` 资源目录指纹轮询。开发态 CSP 仅对回环地址放宽，`--strict-csp` / `FNS_STRICT_CSP=1` 强制生产策略。
+- **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源；CI 端到端测试固定严格模式。
 - **可观测性**：结构化日志（JSON Lines，`install_file_log_sink` 支持按大小滚动、保留历史文件）、进程级指标、开发态指标浮层（`RuntimeConfig::dev_metrics_panel`）与跨平台崩溃报告。
 - **配置 / 状态 / 国际化**：`Fenestra.toml` 子集解析、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
@@ -78,11 +78,18 @@ build\Release\fns.exe init  my-app --template vue         # Vue 3 + Vite 模板
 build\Release\fns.exe init  my-app --template react       # React + Vite 模板
 build\Release\fns.exe embed frontend generated\assets.gen.cpp
 build\Release\fns.exe build --dir my-app    # 嵌入资源并构建（有 frontend/dist 时优先嵌入，需要 FENESTRA_ROOT）
-build\Release\fns.exe dev   --dir my-app    # 构建后以开发目录资源启动（自动热更新）
+build\Release\fns.exe dev   --dir my-app    # 启动内置 Vite（127.0.0.1:5173，HMR）并运行应用
 ```
 
 框架模板生成 Vite 工程（`base: "./"`），执行 `npm install && npm run build` 产出 `frontend/dist`
 后再用 `fns build` 嵌入；原生模板可直接 `fns build`。
+
+`fns dev` 的默认行为：
+
+- 在 `frontend/` 下以 `--host 127.0.0.1 --strictPort` 启动 `npm run dev`，等待端口就绪后注入 `FNS_DEV_SERVER_URL` 加载 Vite 页面，退出时终止开发服务器。
+- `--port <n>` 改端口；`--no-vite` 回退到旧的开发目录资源 + 指纹热更新（`FNS_DEV_ASSETS`）。
+- **绑定地址硬性限制**：只接受 `127.0.0.1` / `localhost`，`--host 0.0.0.0` 或任意非回环地址直接报错退出；生成的 `vite.config.js` 同样写死 `server.host = "127.0.0.1"`，避免把开发服务器暴露到局域网。
+- **CSP**：生产与 `app://` 资源默认使用严格策略；开发态仅当页面来自回环地址时改用 `kDevLoopbackCsp`（放行本机 HMR 的模块与 WebSocket）。`--strict-csp`（或环境变量 `FNS_STRICT_CSP=1`）强制始终使用生产策略；CI 的全部端到端测试固定设置该变量。
 
 - **单文件构建**：`embed` 把 `frontend/` 下所有文件生成 C++ 资源表与清单（逻辑路径、原始/存储大小、压缩方式），
   默认用 zstd 压缩（构建期找到 zstd 时，`--no-compress` 可关闭；压缩反而变大时自动回退原样），应用通过

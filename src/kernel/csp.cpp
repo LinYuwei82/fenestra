@@ -134,4 +134,53 @@ std::shared_ptr<AssetProvider> make_csp_asset_provider(std::shared_ptr<AssetProv
     return std::make_shared<CspAssetProvider>(std::move(inner), std::move(policy));
 }
 
+namespace {
+
+// 拆出 scheme 与 authority；成功时 authority 已去掉 userinfo 与端口。
+bool split_http_url(std::string_view url, std::string_view& scheme, std::string_view& host) {
+    const std::size_t scheme_end = url.find("://");
+    if (scheme_end == std::string_view::npos) {
+        return false;
+    }
+    scheme = url.substr(0, scheme_end);
+    std::string_view rest = url.substr(scheme_end + 3);
+    const std::size_t authority_end = rest.find_first_of("/?#");
+    std::string_view authority = rest.substr(0, authority_end);
+    if (authority.empty() || authority.find('@') != std::string_view::npos) {
+        return false;
+    }
+    // IPv6 字面量不在回环白名单内。
+    if (authority.front() == '[') {
+        return false;
+    }
+    const std::size_t colon = authority.find(':');
+    host = colon == std::string_view::npos ? authority : authority.substr(0, colon);
+    return !host.empty();
+}
+
+}  // namespace
+
+bool is_loopback_dev_url(std::string_view url) {
+    std::string_view scheme;
+    std::string_view host;
+    if (!split_http_url(url, scheme, host)) {
+        return false;
+    }
+    if (!equals_ignore_case(scheme, "http") && !equals_ignore_case(scheme, "https")) {
+        return false;
+    }
+    return equals_ignore_case(host, "127.0.0.1") || equals_ignore_case(host, "localhost");
+}
+
+std::string select_content_security_policy(std::string_view strict_policy, bool dev_mode,
+                                           std::string_view page_url) {
+    if (strict_policy.empty()) {
+        return {};
+    }
+    if (dev_mode && is_loopback_dev_url(page_url)) {
+        return std::string(kDevLoopbackCsp);
+    }
+    return std::string(strict_policy);
+}
+
 }  // namespace fns::kernel

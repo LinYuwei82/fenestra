@@ -133,6 +133,16 @@ int main() {
         runner.events().unsubscribe(subscription);
     }
 
+    // 严格模式：即使入口是回环开发地址也保持生产 CSP。
+    {
+        fns::kernel::RuntimeConfig config = make_config();
+        config.strict_csp = true;
+        config.start_url = "http://127.0.0.1:5173/";
+        Runtime strict_runner(config, make_null_platform());
+        CHECK(strict_runner.initialize());
+        CHECK(strict_runner.content_security_policy() == fns::kernel::kDefaultCsp);
+    }
+
     // 关闭自动重启时只上报事件；手动重建接口仍然可用。
     {
         fns::kernel::RuntimeConfig config = make_config();

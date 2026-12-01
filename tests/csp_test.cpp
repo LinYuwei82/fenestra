@@ -45,7 +45,8 @@ int main() {
     CHECK(!is_local_app_url(""));
 
     // meta 注入：插入到 head 起始标签之后。
-    const std::string html = "<!doctype html><html><head><title>x</title></head><body></body></html>";
+    const std::string html =
+        "<!doctype html><html><head><title>x</title></head><body></body></html>";
     const std::string injected = inject_csp_meta(html, "default-src 'self'");
     CHECK(has_csp_meta(injected));
     CHECK(injected.find("<head><meta http-equiv=\"Content-Security-Policy\"") != std::string::npos);
@@ -79,6 +80,40 @@ int main() {
 
     // 空策略时不包装，原样返回传入提供者。
     CHECK(make_csp_asset_provider(inner, "") == inner);
+
+    // 回环开发地址：仅 127.0.0.1 与 localhost 放行。
+    using fns::kernel::is_loopback_dev_url;
+    using fns::kernel::kDefaultCsp;
+    using fns::kernel::kDevLoopbackCsp;
+    using fns::kernel::select_content_security_policy;
+
+    CHECK(is_loopback_dev_url("http://127.0.0.1:5173/"));
+    CHECK(is_loopback_dev_url("https://localhost:5173/index.html"));
+    CHECK(is_loopback_dev_url("HTTP://LOCALHOST"));
+    CHECK(!is_loopback_dev_url("http://0.0.0.0:5173/"));
+    CHECK(!is_loopback_dev_url("http://192.168.1.10:5173/"));
+    CHECK(!is_loopback_dev_url("http://127.0.0.1.evil.example/"));
+    CHECK(!is_loopback_dev_url("http://user@127.0.0.1/"));
+    CHECK(!is_loopback_dev_url("app://localhost/index.html"));
+    CHECK(!is_loopback_dev_url(""));
+    CHECK(!is_loopback_dev_url("ws://127.0.0.1:5173"));
+
+    // 开发态 + 回环 → 放宽策略；其余（含严格模式、非回环）→ 生产策略。
+    CHECK(select_content_security_policy(kDefaultCsp, true, "http://127.0.0.1:5173/") ==
+          std::string(kDevLoopbackCsp));
+    CHECK(select_content_security_policy(kDefaultCsp, true, "http://0.0.0.0:5173/") ==
+          std::string(kDefaultCsp));
+    CHECK(select_content_security_policy(kDefaultCsp, false, "http://127.0.0.1:5173/") ==
+          std::string(kDefaultCsp));
+    CHECK(select_content_security_policy(kDefaultCsp, false, "app://localhost/index.html") ==
+          std::string(kDefaultCsp));
+    CHECK(select_content_security_policy("", true, "http://127.0.0.1:5173/").empty());
+
+    // 放宽策略必须仍然禁止对象嵌入，且不得出现 0.0.0.0。
+    CHECK(contains(kDevLoopbackCsp, "object-src 'none'"));
+    CHECK(contains(kDevLoopbackCsp, "ws://127.0.0.1:*"));
+    CHECK(!contains(kDevLoopbackCsp, "0.0.0.0"));
+    CHECK(!contains(kDefaultCsp, "127.0.0.1"));
 
     std::printf("csp_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

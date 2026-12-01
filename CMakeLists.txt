@@ -69,8 +69,12 @@ target_link_libraries(fns-gen PRIVATE fns_cmdgen)
 fns_apply_warnings(fns-gen)
 
 # 工程 CLI：init / embed / build / dev。
-add_executable(fns_cli tools/cli/src/main.cpp tools/cli/src/templates.cpp)
+add_executable(fns_cli tools/cli/src/main.cpp tools/cli/src/templates.cpp tools/cli/src/dev_server.cpp)
 target_link_libraries(fns_cli PRIVATE fns_cmdgen)
+if(WIN32)
+    # 开发服务器就绪探测使用 Winsock。
+    target_link_libraries(fns_cli PRIVATE ws2_32)
+endif()
 set_target_properties(fns_cli PROPERTIES OUTPUT_NAME fns)
 fns_apply_warnings(fns_cli)
 
@@ -516,12 +520,15 @@ endif()
 
 function(fns_add_e2e_test name target)
     add_test(NAME e2e_${name} COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:${target}>)
-    set_tests_properties(e2e_${name} PROPERTIES TIMEOUT 120)
+    # 端到端测试固定严格 CSP，防止开发态宽松策略泄漏到生产路径。
+    set(e2e_environment "FNS_STRICT_CSP=1")
     if(UNIX AND NOT APPLE)
         # 无 GPU 的 CI 环境关闭 WebKitGTK 合成与 dmabuf 渲染。
-        set_tests_properties(e2e_${name} PROPERTIES
-            ENVIRONMENT "WEBKIT_DISABLE_COMPOSITING_MODE=1;WEBKIT_DISABLE_DMABUF_RENDERER=1")
+        list(APPEND e2e_environment
+            "WEBKIT_DISABLE_COMPOSITING_MODE=1"
+            "WEBKIT_DISABLE_DMABUF_RENDERER=1")
     endif()
+    set_tests_properties(e2e_${name} PROPERTIES TIMEOUT 120 ENVIRONMENT "${e2e_environment}")
 endfunction()
 
 fns_add_e2e_test(webview webview_smoke)

@@ -40,6 +40,9 @@ struct RuntimeConfig {
     bool dev_reload = false;
     // app:// 资源响应的内容安全策略；默认启用 kDefaultCsp，置空可关闭。
     std::string content_security_policy{kDefaultCsp};
+    // 严格模式：始终使用生产策略，即使处于开发态也不放宽 CSP。
+    // 环境变量 FNS_STRICT_CSP 为真时同样生效（CI 端到端测试固定开启）。
+    bool strict_csp = false;
     // 是否同样向内联 start_html 注入 CSP meta（默认关闭，避免破坏内联脚本）。
     bool csp_inline_html = false;
     // 开发态指标面板：在每个窗口页面上叠加实时 metrics 浮层。
@@ -105,6 +108,9 @@ class Runtime {
 
     // 打印第一个窗口的页面；无 WebView 时返回 false。
     bool print_page();
+
+    // 初始化后实际生效的 CSP（开发态回环地址会放宽，严格模式保持生产策略）。
+    std::string_view content_security_policy() const noexcept;
 
     // 主动重建指定窗口的 WebView（保留窗口与 IPC 桥重建），并重载最后导航目标。
     // 索引越界、平台不可用或已达重启上限时返回 false。

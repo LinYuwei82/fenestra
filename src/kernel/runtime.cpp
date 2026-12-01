@@ -58,6 +58,23 @@ bool env_flag(const char* name) {
     return text == "1" || text == "true" || text == "on" || text == "yes";
 }
 
+// 读取字符串型环境变量；未设置时返回空串。
+std::string env_string(const char* name) {
+#if defined(_MSC_VER)
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr) {
+        return {};
+    }
+    std::string text(value);
+    std::free(value);
+    return text;
+#else
+    const char* raw = std::getenv(name);
+    return raw == nullptr ? std::string{} : std::string(raw);
+#endif
+}
+
 }  // namespace
 
 Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
@@ -86,6 +103,18 @@ bool Runtime::initialize() {
     } else if (!config_.asset_root.empty()) {
         assets_ = make_directory_asset_provider(config_.asset_root);
     }
+
+    // 内置 Vite 集成：fns dev 注入回环开发服务器地址，优先于打包入口。
+    const std::string dev_server_url = env_string("FNS_DEV_SERVER_URL");
+    if (!dev_server_url.empty()) {
+        config_.start_url = dev_server_url;
+    }
+    config_.strict_csp = config_.strict_csp || env_flag("FNS_STRICT_CSP");
+    const bool dev_mode = !dev_root.empty() || !dev_server_url.empty();
+
+    // 开发态仅对回环地址放宽 CSP；严格模式与生产路径始终使用严格策略。
+    config_.content_security_policy = select_content_security_policy(
+        config_.content_security_policy, dev_mode && !config_.strict_csp, config_.start_url);
 
     // 默认对 app:// 的 HTML 资源注入 CSP；置空策略即关闭。
     assets_ = make_csp_asset_provider(assets_, config_.content_security_policy);
@@ -279,6 +308,10 @@ std::optional<std::string> Runtime::clipboard_text() const {
 bool Runtime::print_page() {
     WebView* view = webview();
     return view != nullptr && view->print();
+}
+
+std::string_view Runtime::content_security_policy() const noexcept {
+    return config_.content_security_policy;
 }
 
 bool Runtime::restart_webview(std::size_t index) {

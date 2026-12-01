@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -16,6 +17,7 @@
 #endif
 
 #include "cmdgen/generator.h"
+#include "dev_server.h"
 #include "templates.h"
 
 namespace {
@@ -217,82 +219,6 @@ int command_embed(const fs::path& frontend, const fs::path& output) {
     return 0;
 }
 
-constexpr std::string_view kMainTemplate = R"CPP(#include <memory>
-#include <utility>
-
-#include "fns/kernel/platform.h"
-#include "fns/kernel/runtime.h"
-
-                                                 namespace fns::gen {
-                                                 std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets();
-                                                 }
-
-                                                 int main() {
-                                                     fns::kernel::RuntimeConfig config;
-                                                     config.window.title = "@NAME@";
-                                                     config.asset_provider = fns::gen::make_embedded_assets();
-                                                     config.start_url =
-                                                         "app://localhost/"
-                                                         "index.html";
-
-#if defined(_WIN32)
-                                                     auto platform = fns::kernel::make_win32_platform();
-#elif defined(__APPLE__)
-                                                     auto platform = fns::kernel::make_cocoa_platform();
-#else
-                                                     auto platform = fns::kernel::make_x11_platform();
-#endif
-
-                                                     fns::kernel::Runtime runtime(config, std::move(platform));
-                                                     if (!runtime.initialize()) {
-                                                         return 1;
-                                                     }
-                                                     return runtime.run();
-                                                 }
-)CPP";
-
-constexpr std::string_view kCMakeTemplate = R"CMAKE(cmake_minimum_required(VERSION 3.28)
-project(@NAME@ LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-if(MSVC)
-    add_compile_options(/utf-8)
-endif()
-
-# FENESTRA_ROOT 指向 Fenestra 仓库根目录（CMake 变量或环境变量）。
-if(NOT FENESTRA_ROOT)
-    set(FENESTRA_ROOT "$ENV{FENESTRA_ROOT}")
-endif()
-if(NOT FENESTRA_ROOT)
-    message(FATAL_ERROR "请设置 FENESTRA_ROOT 指向 Fenestra 仓库")
-endif()
-
-add_subdirectory(${FENESTRA_ROOT} fenestra)
-
-add_executable(@NAME@ src/main.cpp generated/assets.gen.cpp)
-target_link_libraries(@NAME@ PRIVATE fns_kernel fns_platform)
-)CMAKE";
-
-std::string replace_name(std::string_view text, const std::string& name) {
-    constexpr std::string_view token = "@NAME@";
-    std::string out;
-    out.reserve(text.size() + name.size());
-    std::size_t pos = 0;
-    while (pos < text.size()) {
-        const std::size_t found = text.find(token, pos);
-        if (found == std::string_view::npos) {
-            out.append(text.substr(pos));
-            break;
-        }
-        out.append(text.substr(pos, found - pos));
-        out.append(name);
-        pos = found + token.size();
-    }
-    return out;
-}
-
 int command_init(const fs::path& dir, const std::string& template_name) {
     if (!fns::cli::is_known_template(template_name)) {
         fail("未知模板: " + template_name + "（可选: " + std::string(fns::cli::template_names()) +
@@ -306,13 +232,12 @@ int command_init(const fs::path& dir, const std::string& template_name) {
     fs::create_directories(dir / "frontend", ec);
     fs::create_directories(dir / "generated", ec);
 
-    if (!write_text(dir / "CMakeLists.txt", replace_name(kCMakeTemplate, name)) ||
-        !write_text(dir / "src" / "main.cpp", replace_name(kMainTemplate, name))) {
-        fail("cannot scaffold " + dir.string());
+    std::string error;
+    if (!fns::cli::scaffold_project(name, dir, error)) {
+        fail(error);
         return 1;
     }
 
-    std::string error;
     if (!fns::cli::write_frontend_template(template_name, dir / "frontend", name, error)) {
         fail(error);
         return 1;
@@ -342,15 +267,34 @@ fs::path executable_path(const fs::path& project, const std::string& name) {
 #endif
 }
 
-int command_build(const fs::path& project, bool include_dev_assets) {
+void set_env_var(const char* name, const std::string& value) {
+#if defined(_WIN32)
+    _putenv_s(name, value.c_str());
+#else
+    setenv(name, value.c_str(), 1);
+#endif
+}
+
+fs::path project_binary(const fs::path& project) {
+    const std::string name =
+        project.filename().empty() ? "my_fenestra" : project.filename().string();
+    return executable_path(project, name);
+}
+
+// 选择要嵌入/加载的前端目录：优先 Vite 构建产物 dist。
+fs::path frontend_assets(const fs::path& project) {
     const fs::path source_root = fs::absolute(project / "frontend");
-    // 框架模板（Vite）把构建产物放在 frontend/dist，优先嵌入该目录。
     std::error_code ec;
     const fs::path dist = source_root / "dist";
     const fs::path frontend = fs::is_directory(dist, ec) ? dist : source_root;
     if (frontend != source_root) {
         std::cout << "fns: using built frontend assets from " << frontend.string() << "\n";
     }
+    return frontend;
+}
+
+int build_project(const fs::path& project) {
+    const fs::path frontend = frontend_assets(project);
     if (command_embed(frontend, project / "generated" / "assets.gen.cpp") != 0) {
         return 1;
     }
@@ -375,25 +319,74 @@ int command_build(const fs::path& project, bool include_dev_assets) {
         fail("build failed");
         return 1;
     }
+    std::cout << "fns: built " << project_binary(project).string() << "\n";
+    return 0;
+}
 
-    const std::string name =
-        project.filename().empty() ? "my_fenestra" : project.filename().string();
-    const fs::path binary = executable_path(project, name);
-    std::cout << "fns: built " << binary.string() << "\n";
+int launch_binary(const fs::path& project) {
+    return run_shell("\"" + project_binary(project).string() + "\"");
+}
 
+int command_build(const fs::path& project, bool include_dev_assets) {
+    if (build_project(project) != 0) {
+        return 1;
+    }
     if (!include_dev_assets) {
         return 0;
     }
-
-#if defined(_WIN32)
-    _putenv_s("FNS_DEV_ASSETS", frontend.string().c_str());
-    _putenv_s("FNS_DEV_RELOAD", "1");
-#else
-    setenv("FNS_DEV_ASSETS", frontend.string().c_str(), 1);
-    setenv("FNS_DEV_RELOAD", "1", 1);
-#endif
+    const fs::path frontend = frontend_assets(project);
+    set_env_var("FNS_DEV_ASSETS", frontend.string());
+    set_env_var("FNS_DEV_RELOAD", "1");
     std::cout << "fns: dev assets = " << frontend.string() << " (hot reload on)\n";
-    return run_shell("\"" + binary.string() + "\"");
+    return launch_binary(project);
+}
+
+struct DevOptions {
+    unsigned port = 5173;
+    std::string host = "127.0.0.1";
+    bool strict_csp = false;
+    bool no_vite = false;
+};
+
+int command_dev(const fs::path& project, const DevOptions& options) {
+    // 绑定地址在此硬性校验：除回环外的任何主机（尤其 0.0.0.0）直接拒绝。
+    if (!fns::cli::is_loopback_dev_host(options.host)) {
+        fail("拒绝绑定 " + options.host + "：开发服务器只允许 127.0.0.1 / localhost");
+        return 1;
+    }
+    if (options.strict_csp) {
+        set_env_var("FNS_STRICT_CSP", "1");
+    }
+
+    std::optional<fns::cli::DevServer> server;
+    if (!options.no_vite) {
+        auto started =
+            fns::cli::DevServer::start({project / "frontend", options.port, options.host});
+        if (started) {
+            server = std::move(*started);
+            set_env_var("FNS_DEV_SERVER_URL", server->url());
+            std::cout << "fns: vite dev server = " << server->url() << " (HMR on)\n";
+        } else {
+            std::cerr << "fns: " << started.error() << "；回退到开发目录资源\n";
+        }
+    }
+
+    if (build_project(project) != 0) {
+        return 1;
+    }
+
+    if (!server) {
+        const fs::path frontend = frontend_assets(project);
+        set_env_var("FNS_DEV_ASSETS", frontend.string());
+        set_env_var("FNS_DEV_RELOAD", "1");
+        std::cout << "fns: dev assets = " << frontend.string() << " (hot reload on)\n";
+    }
+
+    const int code = launch_binary(project);
+    if (server) {
+        server->stop();
+    }
+    return code;
 }
 
 int command_gen(int argc, char** argv) {
@@ -432,7 +425,8 @@ void print_usage() {
                  "  --no-compress                        嵌入/构建时关闭 zstd 压缩\n"
                  "  fns gen bindings <input.h> [outdir] [--check]  生成命令注册表与前端绑定\n"
                  "  fns build --dir <project>            嵌入资源并构建\n"
-                 "  fns dev --dir <project>              构建后以开发目录资源启动（自动热更新）\n";
+                 "  fns dev --dir <project>              启动内置 Vite（127.0.0.1）并运行应用\n"
+                 "  dev 选项: --port <n> --host <loopback> --strict-csp --no-vite\n";
 }
 
 }  // namespace
@@ -466,12 +460,29 @@ int main(int argc, char** argv) {
     }
     if (command == "build" || command == "dev") {
         fs::path project = ".";
-        for (int i = 2; i + 1 < argc; ++i) {
-            if (std::string_view(argv[i]) == "--dir") {
+        DevOptions dev;
+        for (int i = 2; i < argc; ++i) {
+            const std::string_view arg = argv[i];
+            if (arg == "--dir" && i + 1 < argc) {
                 project = argv[++i];
+            } else if (command == "dev" && arg == "--host" && i + 1 < argc) {
+                dev.host = argv[++i];
+            } else if (command == "dev" && arg == "--port" && i + 1 < argc) {
+                dev.port = static_cast<unsigned>(std::strtoul(argv[++i], nullptr, 10));
+            } else if (command == "dev" && arg == "--strict-csp") {
+                dev.strict_csp = true;
+            } else if (command == "dev" && arg == "--no-vite") {
+                dev.no_vite = true;
             }
         }
-        return command_build(project, command == "dev");
+        if (command == "dev") {
+            if (dev.port == 0 || dev.port > 65535) {
+                fail("--port 必须在 1..65535 之间");
+                return 2;
+            }
+            return command_dev(project, dev);
+        }
+        return command_build(project, false);
     }
 
     print_usage();

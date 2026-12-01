@@ -16,4 +16,8 @@ bool is_known_template(std::string_view name);
 bool write_frontend_template(std::string_view name, const std::filesystem::path& frontend,
                              const std::string& app_name, std::string& error);
 
+// 写入工程骨架（CMakeLists.txt 与 src/main.cpp）；失败时写入 error。
+bool scaffold_project(const std::string& app_name, const std::filesystem::path& dir,
+                      std::string& error);
+
 }  // namespace fns::cli

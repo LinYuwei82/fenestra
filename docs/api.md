@@ -44,6 +44,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `asset_provider` | `std::shared_ptr<AssetProvider>` | 自定义资源提供者，优先级高于 `asset_root` |
 | `dev_reload` | `bool` | 资源目录指纹变化时重载（也可用 `FNS_DEV_RELOAD`） |
 | `content_security_policy` | `std::string` | `app://` HTML 的 CSP，默认 `kDefaultCsp` |
+| `strict_csp` | `bool` | 强制生产 CSP（开发态也不放宽）；环境变量 `FNS_STRICT_CSP` 同样生效 |
 | `csp_inline_html` | `bool` | 是否向内联 HTML 注入 CSP meta，默认关闭 |
 | `dev_metrics_panel` | `bool` | 每窗口叠加实时指标浮层 |
 | `webview_auto_restart` | `bool` | 渲染进程崩溃后自动重建，默认开启 |
@@ -69,6 +70,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `set_menu_bar(Menu) / menu_bar()` | 为全部窗口安装应用菜单栏 |
 | `bool restart_webview(std::size_t index)` | 重建指定窗口 WebView 并重载最后导航目标 |
 | `unsigned webview_restart_count(std::size_t index)` | 已发生重建次数 |
+| `std::string_view content_security_policy() const` | 初始化后实际生效的 CSP |
 
 崩溃隔离：平台检测到渲染进程退出后回调 `WebView::on_crashed`，Runtime 发布 `webview.crashed` 事件（payload 为窗口索引），并在配置允许时按要求重建 WebView、IPC 桥与指标面板后重载最近一次导航目标；超过 `webview_max_restarts` 后只发布事件并记录 `webview.restart_exhausted`。
 
@@ -202,7 +204,7 @@ std::unique_ptr<AssetProvider> make_asset_bundle(std::vector<AssetEntry> entries
 
 ### CSP（`fns/kernel/csp.h`）
 
-`kDefaultCsp` 只允许同源脚本与资源；`is_local_app_url` 仅接受空 authority 或 `localhost`；`inject_csp_meta` 在首个 `<head>` 后注入 meta；`make_csp_asset_provider` 对 HTML 资源统一包装。
+`kDefaultCsp` 只允许同源脚本与资源；`kDevLoopbackCsp` 在此基础上仅放行 `127.0.0.1` / `localhost` 的模块与 WebSocket，供 Vite HMR 使用。`is_loopback_dev_url` 仅接受 http/https 且主机为上述两者（拒绝 `0.0.0.0`、局域网地址与其他域名）；`select_content_security_policy(strict_policy, dev_mode, page_url)` 决定最终策略：开发态回环地址才放宽，严格模式与生产路径始终返回严格策略。`inject_csp_meta` 在首个 `<head>` 后注入 meta；`make_csp_asset_provider` 对 HTML 资源统一包装。
 
 ### 能力策略（`fns/kernel/security.h`）
 

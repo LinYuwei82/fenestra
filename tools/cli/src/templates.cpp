@@ -124,9 +124,34 @@ constexpr std::string_view kVuePackage = R"JSON({
 constexpr std::string_view kViteVueConfig = R"JS(import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 
+// 开发态 CSP：只放宽到回环地址（与内核 kDevLoopbackCsp 保持一致）。
+const devCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' http://127.0.0.1:* http://localhost:*",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const fenestraDevCsp = {
+  name: "fenestra-dev-csp",
+  apply: "serve",
+  transformIndexHtml(html) {
+    return html.replace(
+      "</head>",
+      `<meta http-equiv="Content-Security-Policy" content="${devCsp}"></head>`
+    );
+  },
+};
+
 export default defineConfig({
   base: "./",
-  plugins: [vue()],
+  // 硬性绑定回环地址：禁止 0.0.0.0 把开发服务器暴露到局域网。
+  server: { host: "127.0.0.1", strictPort: true },
+  plugins: [vue(), fenestraDevCsp],
   build: { outDir: "dist" },
 });
 )JS";
@@ -193,9 +218,34 @@ constexpr std::string_view kReactPackage = R"JSON({
 constexpr std::string_view kViteReactConfig = R"JS(import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// 开发态 CSP：只放宽到回环地址（与内核 kDevLoopbackCsp 保持一致）。
+const devCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' http://127.0.0.1:* http://localhost:*",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const fenestraDevCsp = {
+  name: "fenestra-dev-csp",
+  apply: "serve",
+  transformIndexHtml(html) {
+    return html.replace(
+      "</head>",
+      `<meta http-equiv="Content-Security-Policy" content="${devCsp}"></head>`
+    );
+  },
+};
+
 export default defineConfig({
   base: "./",
-  plugins: [react()],
+  // 硬性绑定回环地址：禁止 0.0.0.0 把开发服务器暴露到局域网。
+  server: { host: "127.0.0.1", strictPort: true },
+  plugins: [react(), fenestraDevCsp],
   build: { outDir: "dist" },
 });
 )JS";
@@ -258,7 +308,6 @@ bool write_files(const std::vector<TemplateFile>& files, const fs::path& fronten
 }  // namespace
 
 std::string_view template_names() { return "plain, vue, react"; }
-
 bool is_known_template(std::string_view name) {
     return name == "plain" || name == "vue" || name == "react";
 }
@@ -288,6 +337,79 @@ bool write_frontend_template(std::string_view name, const std::filesystem::path&
     }
     error = "未知模板: " + std::string(name);
     return false;
+}
+
+namespace {
+
+constexpr std::string_view kProjectMainTemplate = R"CPP(#include <memory>
+#include <utility>
+
+#include "fns/kernel/platform.h"
+#include "fns/kernel/runtime.h"
+
+                                                        namespace fns::gen {
+                                                        std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets();
+                                                        }
+
+                                                        int main() {
+                                                            fns::kernel::RuntimeConfig config;
+                                                            config.window.title = "@NAME@";
+                                                            config.asset_provider = fns::gen::make_embedded_assets();
+                                                            config.start_url = "app://localhost/"
+                                                                               "index.html";
+
+#if defined(_WIN32)
+                                                            auto platform = fns::kernel::make_win32_platform();
+#elif defined(__APPLE__)
+                                                            auto platform = fns::kernel::make_cocoa_platform();
+#else
+                                                            auto platform = fns::kernel::make_x11_platform();
+#endif
+
+                                                            fns::kernel::Runtime runtime(config, std::move(platform));
+                                                            if (!runtime.initialize()) {
+                                                                return 1;
+                                                            }
+                                                            return runtime.run();
+                                                        }
+)CPP";
+
+constexpr std::string_view kProjectCMakeTemplate = R"CMAKE(cmake_minimum_required(VERSION 3.28)
+project(@NAME@ LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
+# FENESTRA_ROOT 指向 Fenestra 仓库根目录（CMake 变量或环境变量）。
+if(NOT FENESTRA_ROOT)
+    set(FENESTRA_ROOT "$ENV{FENESTRA_ROOT}")
+endif()
+if(NOT FENESTRA_ROOT)
+    message(FATAL_ERROR "请设置 FENESTRA_ROOT 指向 Fenestra 仓库")
+endif()
+
+add_subdirectory(${FENESTRA_ROOT} fenestra)
+
+add_executable(@NAME@ src/main.cpp generated/assets.gen.cpp)
+target_link_libraries(@NAME@ PRIVATE fns_kernel fns_platform)
+)CMAKE";
+
+}  // namespace
+
+bool scaffold_project(const std::string& app_name, const std::filesystem::path& dir,
+                      std::string& error) {
+    const std::string main_cpp = replace_token(kProjectMainTemplate, kNameToken, app_name);
+    const std::string cmake = replace_token(kProjectCMakeTemplate, kNameToken, app_name);
+    if (!write_text(dir / "CMakeLists.txt", cmake) ||
+        !write_text(dir / "src" / "main.cpp", main_cpp)) {
+        error = "cannot scaffold " + dir.string();
+        return false;
+    }
+    return true;
 }
 
 }  // namespace fns::cli
