@@ -462,8 +462,9 @@ sup a:hover{text-decoration:underline;}
       <li><a href="#s9">09 横向对比</a></li>
       <li><a href="#s9b">10 设计取舍与作者建议</a></li>
       <li><a href="#s9c">11 补充设计建议</a></li>
-      <li><a href="#s10">12 路线图与风险</a></li>
-      <li><a href="#s11">13 结论</a></li>
+      <li><a href="#s12update">12 自动更新机制</a></li>
+      <li><a href="#s13roadmap">13 路线图与风险</a></li>
+      <li><a href="#s14conclusion">14 结论</a></li>
     </ol>
   </aside>
 
@@ -1406,7 +1407,7 @@ document.body.textContent = message;</code></pre>
       <h3>11.2 打包、签名与自动更新</h3>
       <ul>
         <li><strong>打包</strong>：Windows MSI/MSIX 配合 Authenticode 签名；macOS 产出 <code>.app</code> + DMG 并完成 codesign 与公证；Linux 提供 AppImage / deb。</li>
-        <li><strong>自动更新</strong>：以可选模块提供轻量 updater——v1 为全量安装包 + Ed25519 签名清单、版本单调防降级、序号防重放、手动触发；后续再演进差量下载与自动替换，详见 11.8。</li>
+        <li><strong>自动更新</strong>：以可选模块提供轻量 updater——v1 为全量安装包 + Ed25519 签名清单、版本单调防降级、序号防重放、手动触发；后续再演进差量下载与自动替换，详见第 12 章。</li>
         <li><strong>版本渠道</strong>：语义化版本 + stable / beta 渠道，便于灰度与回退。</li>
       </ul>
 
@@ -1445,7 +1446,15 @@ document.body.textContent = message;</code></pre>
         <li><strong>文档</strong>：架构说明、API 参考、升级与迁移指南。</li>
       </ul>
 
-      <h3>11.8 自动更新模块（v1 落地）</h3>
+      <div class="callout tip">
+        <span class="ct">优先级建议</span>
+        测试矩阵、签名与单实例属于<strong>交付底线</strong>，应在 P1 就位；自动更新已作为可选模块落地（见第 12 章），插件系统与可观测性可在 P2/P3 逐步补齐，避免早期过度设计。
+      </div>
+    </section>
+
+    <!-- 12 -->
+    <section id="s12update">
+      <div class="sec-head"><span class="sec-num">12</span><h2>自动更新机制</h2></div>
       <p>
         自动更新以<strong>可选模块</strong>形式落地：CMake 选项 <code>FENESTRA_ENABLE_UPDATER</code> 默认 <code>OFF</code>，
         默认构建不会编入任何更新代码；开启后生成独立静态库 <code>fns_updater</code>，不改变框架默认产物的体积与启动路径。
@@ -1477,16 +1486,11 @@ document.body.textContent = message;</code></pre>
         <span class="ct">实现状态</span>
         参考实现已落地于仓库 <code>updater/</code>：版本比较、清单解析、Ed25519 验签、防降级/防重放、原子状态文件、WinHTTP 下载与 SHA-256 校验均有单元测试覆盖；默认构建保持 2 个测试，开启模块后为 3 个测试。
       </div>
-
-      <div class="callout tip">
-        <span class="ct">优先级建议</span>
-        测试矩阵、签名与单实例属于<strong>交付底线</strong>，应在 P1 就位；自动更新、插件系统与可观测性可在 P2/P3 逐步补齐，避免早期过度设计。
-      </div>
     </section>
 
-    <!-- 12 -->
-    <section id="s10">
-      <div class="sec-head"><span class="sec-num">12</span><h2>路线图与风险</h2></div>
+    <!-- 13 -->
+    <section id="s13roadmap">
+      <div class="sec-head"><span class="sec-num">13</span><h2>路线图与风险</h2></div>
 
       <h3>分阶段路线</h3>
       <div class="table-wrap">
@@ -1517,9 +1521,9 @@ document.body.textContent = message;</code></pre>
       </div>
     </section>
 
-    <!-- 13 -->
-    <section id="s11">
-      <div class="sec-head"><span class="sec-num">13</span><h2>结论</h2></div>
+    <!-- 14 -->
+    <section id="s14conclusion">
+      <div class="sec-head"><span class="sec-num">14</span><h2>结论</h2></div>
       <p>
         Fenestra 把 Tauri 已被验证的三条关键路径——<strong>系统 WebView、薄桥通信、构建期资源嵌入</strong>——用 C++ 重新实现，
         并在此基础上进一步压掉虚拟运行时与多余分配。它不追求“在浏览器里重造一个操作系统”，
