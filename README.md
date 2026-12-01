@@ -42,6 +42,7 @@ fenestra/
 ├─ tests/                  # 帧编解码、生成器、内核头文件、平台与生命周期测试
 ├─ examples/commands.h     # 生成器示例输入
 ├─ examples/webview_smoke/ # Windows WebView2 加载验收样例
+├─ examples/ipc_smoke/     # Windows JS invoke → C++ 命令往返验收样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
 ├─ .clang-format / .clang-tidy
 ├─ .github/workflows/ci.yml
@@ -71,6 +72,7 @@ WebView2 加载验收样例：
 
 ```powershell
 build\Release\webview_smoke.exe   # 数秒内输出 webview_smoke: OK 并退出
+build\Release\ipc_smoke.exe       # JS invoke 往返，数秒内输出 ipc_smoke: OK 并退出
 ```
 
 ## 测试

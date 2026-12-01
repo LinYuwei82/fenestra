@@ -41,6 +41,22 @@ std::wstring utf8_to_utf16(std::string_view text) {
     return wide;
 }
 
+// UTF-16 → UTF-8：WebView2 回传的 JSON 为宽字符，需转换后再交给回调。
+std::string utf16_to_utf8(std::wstring_view text) {
+    if (text.empty()) {
+        return {};
+    }
+    const int size = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                                         nullptr, 0, nullptr, nullptr);
+    if (size <= 0) {
+        return {};
+    }
+    std::string utf8(static_cast<std::size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), utf8.data(), size,
+                        nullptr, nullptr);
+    return utf8;
+}
+
 constexpr wchar_t kWindowClass[] = L"FenestraWindow";
 
 // 最小 Win32 窗口：只负责句柄生命周期、显示与标题。
@@ -243,6 +259,16 @@ class Win32WebView final : public WebView {
         nav_cb_ = std::move(callback);
     }
 
+    void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
+
+    void post_message(std::string_view json) override {
+        if (webview_ == nullptr) {
+            return;
+        }
+        const std::wstring wide = utf8_to_utf16(json);
+        (void)webview_->PostWebMessageAsJson(wide.c_str());
+    }
+
    private:
     // 控制器就绪：绑定 CoreWebView2、同步尺寸与可见性、挂接导航完成事件。
     void attach(ICoreWebView2Controller* controller) {
@@ -269,6 +295,24 @@ class Win32WebView final : public WebView {
                 })
                 .Get(),
             &navigation_token_);
+
+        // 前端 postMessage 统一发 JSON 对象；这里取对象文本后转交内核回调。
+        (void)webview_->add_WebMessageReceived(
+            Microsoft::WRL::Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+                    LPWSTR raw = nullptr;
+                    if (args != nullptr && SUCCEEDED(args->get_WebMessageAsJson(&raw)) &&
+                        raw != nullptr) {
+                        const std::string text = utf16_to_utf8(raw);
+                        CoTaskMemFree(raw);
+                        if (message_cb_) {
+                            message_cb_(text);
+                        }
+                    }
+                    return S_OK;
+                })
+                .Get(),
+            &message_token_);
 
         ready_ = true;
         apply_pending();
@@ -314,7 +358,9 @@ class Win32WebView final : public WebView {
     std::string pending_html_;
     std::string pending_url_;
     NavigationCallback nav_cb_;
+    MessageCallback message_cb_;
     EventRegistrationToken navigation_token_{};
+    EventRegistrationToken message_token_{};
     Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_;
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller_;
     Microsoft::WRL::ComPtr<ICoreWebView2> webview_;

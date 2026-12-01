@@ -8,10 +8,15 @@
 #include <string_view>
 #include <vector>
 
+#include "fns/kernel/status.h"
+
 namespace fns::kernel {
 
 // 命令执行线程：主线程用于触碰 UI，工作线程用于阻塞型任务。
 enum class ExecOn { Main, Worker };
+
+// 命令处理器：payload 为线格式文本，返回值同样以文本回传。
+using CommandHandler = std::function<Result<std::string>(std::string_view payload)>;
 
 struct CommandDescriptor {
     std::string name;
@@ -19,6 +24,7 @@ struct CommandDescriptor {
     ExecOn exec_on = ExecOn::Main;
     int timeout_ms = 30000;
     bool one_way = false;
+    CommandHandler handler;
 };
 
 // 命令注册表：线程安全，重名注册被拒绝。
@@ -28,11 +34,14 @@ class CommandRegistry {
     CommandRegistry(const CommandRegistry&) = delete;
     CommandRegistry& operator=(const CommandRegistry&) = delete;
 
-    // 成功注册返回 true；同名已存在时返回 false 且不做改动。
+    // 成功注册返回 true；空名称、空处理器或同名已存在时返回 false 且不做改动。
     bool add(CommandDescriptor descriptor);
 
     // 返回内部条目的只读指针；注册表未变更期间有效，未找到返回 nullptr。
     const CommandDescriptor* find(std::string_view name) const;
+
+    // 执行命令并回传结果；未注册返回 NotFound，处理器抛异常转为 Failed。
+    Result<std::string> invoke(std::string_view name, std::string_view payload) const;
 
     std::size_t size() const;
 

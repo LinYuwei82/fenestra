@@ -60,6 +60,9 @@ bool Runtime::initialize() {
     }
 
     if (webview_) {
+        // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
+        ipc_ = make_kernel_ipc_bridge(commands_, *webview_);
+
         // 内联 HTML 优先于 URL；导航失败不阻断初始化，加载问题交由页面自身反馈。
         if (!config_.start_html.empty()) {
             (void)webview_->load_html(config_.start_html);
@@ -98,5 +101,7 @@ Platform& Runtime::platform() noexcept { return *platform_; }
 Window* Runtime::window() noexcept { return window_.get(); }
 
 WebView* Runtime::webview() noexcept { return webview_.get(); }
+
+IpcBridge* Runtime::ipc() noexcept { return ipc_.get(); }
 
 }  // namespace fns::kernel

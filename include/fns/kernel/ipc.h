@@ -1,11 +1,15 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <string_view>
 
 #include "fns/kernel/status.h"
 
 namespace fns::kernel {
+
+class CommandRegistry;
+class WebView;
 
 // 一次前端到后端的调用请求。payload 为线格式（v1 为 JSON 文本）。
 struct InvokeRequest {
@@ -28,5 +32,8 @@ class IpcBridge {
     virtual Result<InvokeResponse> invoke(const InvokeRequest& request) = 0;
     virtual void emit_event(std::string_view topic, std::string_view payload) = 0;
 };
+
+// 创建内核侧最小 IPC 桥：接管 WebView 的前端消息并转发到命令注册表。
+std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(CommandRegistry& commands, WebView& webview);
 
 }  // namespace fns::kernel

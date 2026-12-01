@@ -97,6 +97,8 @@ endif()
 add_library(fns_kernel STATIC
     src/kernel/app.cpp
     src/kernel/runtime.cpp
+    src/kernel/command.cpp
+    src/kernel/ipc_bridge.cpp
 )
 target_include_directories(fns_kernel PUBLIC include)
 target_link_libraries(fns_kernel PUBLIC fns_ipc)
@@ -161,6 +163,12 @@ target_link_libraries(runtime_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(runtime_test)
 add_test(NAME runtime COMMAND runtime_test)
 
+# IPC 最小通路：命令注册表 + WebView 消息桥的单元测试。
+add_executable(ipc_test tests/ipc_test.cpp)
+target_link_libraries(ipc_test PRIVATE fns_kernel)
+fns_apply_warnings(ipc_test)
+add_test(NAME ipc COMMAND ipc_test)
+
 # 里程碑 1 人工验收样例：真实 Win32 窗口，仅 Windows 构建。
 if(WIN32)
     add_executable(hello_window examples/hello_window/main.cpp)
@@ -173,5 +181,11 @@ if(WIN32)
     target_link_libraries(webview_smoke PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(webview_smoke)
     fns_copy_webview2_loader(webview_smoke)
+
+    # 里程碑 3 人工验收样例：JS invoke -> C++ 命令 -> 回包 -> JS 确认后退出。
+    add_executable(ipc_smoke examples/ipc_smoke/main.cpp)
+    target_link_libraries(ipc_smoke PRIVATE fns_kernel fns_platform)
+    fns_apply_warnings(ipc_smoke)
+    fns_copy_webview2_loader(ipc_smoke)
 endif()
 

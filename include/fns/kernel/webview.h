@@ -8,6 +8,9 @@ namespace fns::kernel {
 // 导航完成回调：参数为 true 表示加载成功。
 using NavigationCallback = std::function<void(bool)>;
 
+// 前端消息回调：参数为前端 postMessage 的 JSON 文本。
+using MessageCallback = std::function<void(std::string_view)>;
+
 // WebView 抽象：骨架阶段只描述导航、脚本求值与尺寸同步，不绑定具体引擎。
 class WebView {
    public:
@@ -25,6 +28,12 @@ class WebView {
 
     // 注册导航完成回调；后注册覆盖先注册的回调。
     virtual void on_navigation_completed(NavigationCallback callback) = 0;
+
+    // 注册前端消息回调；后注册覆盖先注册的回调。
+    virtual void on_message(MessageCallback callback) = 0;
+
+    // 向页面发送 JSON 文本；后端未就绪时静默丢弃。
+    virtual void post_message(std::string_view json) = 0;
 };
 
 }  // namespace fns::kernel

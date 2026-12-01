@@ -39,6 +39,9 @@ class NullWebView final : public WebView {
     void on_navigation_completed(NavigationCallback callback) override {
         nav_cb_ = std::move(callback);
     }
+    void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
+    // 无头后端没有真实引擎，发往页面的消息无处可去。
+    void post_message(std::string_view) override {}
 
    private:
     // 无头后端没有真实引擎，加载成功即视为导航完成。
@@ -49,6 +52,7 @@ class NullWebView final : public WebView {
     }
 
     NavigationCallback nav_cb_;
+    MessageCallback message_cb_;
 };
 
 class NullPlatform final : public Platform {

@@ -7,6 +7,7 @@
 #include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/event.h"
+#include "fns/kernel/ipc.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/security.h"
 #include "fns/kernel/webview.h"
@@ -48,12 +49,15 @@ class Runtime {
     // initialize 之前为 nullptr。
     Window* window() noexcept;
     WebView* webview() noexcept;
+    IpcBridge* ipc() noexcept;
 
    private:
     RuntimeConfig config_;
     std::unique_ptr<Platform> platform_;
     std::unique_ptr<Window> window_;
     std::unique_ptr<WebView> webview_;
+    // 声明在 webview_ 之后，保证先于 WebView 销毁，回调不会悬空。
+    std::unique_ptr<IpcBridge> ipc_;
     std::unique_ptr<AssetProvider> assets_;
     CommandRegistry commands_;
     EventBus events_;
