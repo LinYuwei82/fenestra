@@ -1,0 +1,81 @@
+// 系统集成：平台信息、深链接解析与主题/语言变化轮询。
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <mutex>
+#include <string>
+
+#include "fns/kernel/system.h"
+
+namespace {
+
+int g_failures = 0;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            ++g_failures;                                                        \
+        }                                                                        \
+    } while (false)
+
+}  // namespace
+
+int main() {
+    using fns::kernel::parse_deep_link;
+    using fns::kernel::platform_name;
+    using fns::kernel::system_snapshot;
+    using fns::kernel::SystemSnapshot;
+    using fns::kernel::SystemWatcher;
+
+    CHECK(!platform_name().empty());
+    const auto snapshot = system_snapshot();
+    CHECK(!snapshot.locale.empty());
+
+    const auto link = parse_deep_link("fenestra://open/file?path=a%20b&x=1", "fenestra");
+    CHECK(link.has_value());
+    if (link) {
+        CHECK(link->action == "open");
+        CHECK(link->params.at("path") == "a b");
+        CHECK(link->params.at("x") == "1");
+    }
+
+    // 协议大小写不敏感，action 原样保留。
+    const auto upper = parse_deep_link("FENESTRA://Open?q=hello+world", "fenestra");
+    CHECK(upper.has_value());
+    CHECK(upper.has_value() && upper->action == "Open");
+    CHECK(upper.has_value() && upper->params.at("q") == "hello world");
+
+    // 协议不匹配、缺少 action、空 scheme 均拒绝。
+    CHECK(!parse_deep_link("other://open", "fenestra").has_value());
+    CHECK(!parse_deep_link("fenestra://?x=1", "fenestra").has_value());
+    CHECK(!parse_deep_link("fenestra://open", "").has_value());
+
+    // 轮询回调：假采样器在第 3 次返回深色主题后应触发一次。
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool fired = false;
+    bool seen_dark = false;
+    int calls = 0;
+    SystemWatcher watcher(
+        [&](const SystemSnapshot& current) {
+            const std::lock_guard<std::mutex> lock(mutex);
+            fired = true;
+            seen_dark = current.dark_theme;
+            cv.notify_all();
+        },
+        30, [&calls] {
+            ++calls;
+            return SystemSnapshot{calls > 2, "en"};
+        });
+
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        CHECK(cv.wait_for(lock, std::chrono::seconds(5), [&] { return fired; }));
+    }
+    CHECK(seen_dark);
+    watcher.stop();
+
+    std::printf("system_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
+    return g_failures == 0 ? 0 : 1;
+}

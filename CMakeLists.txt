@@ -138,12 +138,17 @@ add_library(fns_kernel STATIC
     src/kernel/plugin.cpp
     src/kernel/single_instance.cpp
     src/kernel/state.cpp
+    src/kernel/system.cpp
     src/kernel/event.cpp
     src/kernel/security.cpp
 )
 target_include_directories(fns_kernel PUBLIC include)
 # 插件加载依赖 dlopen（Linux 需显式链接 dl；macOS 由系统提供）。
 target_link_libraries(fns_kernel PUBLIC fns_ipc ${CMAKE_DL_LIBS})
+if(WIN32)
+    # 主题读取通过注册表 API（advapi32）。
+    target_link_libraries(fns_kernel PUBLIC advapi32)
+endif()
 fns_apply_warnings(fns_kernel)
 
 # ---------- 生成物 demo：命令注册表接线 ----------
@@ -301,6 +306,12 @@ add_executable(i18n_test tests/i18n_test.cpp)
 target_link_libraries(i18n_test PRIVATE fns_kernel)
 fns_apply_warnings(i18n_test)
 add_test(NAME i18n COMMAND i18n_test)
+
+# 系统集成：平台信息、深链接与主题/语言变化轮询。
+add_executable(system_test tests/system_test.cpp)
+target_link_libraries(system_test PRIVATE fns_kernel)
+fns_apply_warnings(system_test)
+add_test(NAME system COMMAND system_test)
 
 # 扩展机制：动态库插件加载与命令注册（样例插件只依赖公开头文件）。
 add_library(plugin_sample SHARED tests/plugin_sample.cpp)

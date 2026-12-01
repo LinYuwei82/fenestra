@@ -1,0 +1,53 @@
+#pragma once
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace fns::kernel {
+
+// 系统快照：主题与语言。主题变化通常由系统事件触发，这里用轮询收敛跨平台差异。
+struct SystemSnapshot {
+    bool dark_theme = false;
+    std::string locale;
+};
+
+// 平台名（windows / macos / linux / unknown）。
+std::string_view platform_name() noexcept;
+
+// 当前系统快照。
+SystemSnapshot system_snapshot();
+
+// 深链接：fenestra://<action>[/<path>]?key=value
+// 仅接受与 scheme 匹配的 URL；action 为空视为非法。
+struct DeepLink {
+    std::string action;
+    std::map<std::string, std::string, std::less<>> params;
+};
+
+std::optional<DeepLink> parse_deep_link(std::string_view url, std::string_view scheme);
+
+// 轮询系统快照并在主题或语言变化时回调；回调运行在轮询线程。
+class SystemWatcher {
+   public:
+    using Sampler = std::function<SystemSnapshot()>;
+
+    // sampler 为空时使用 system_snapshot；便于测试注入假数据。
+    explicit SystemWatcher(std::function<void(const SystemSnapshot&)> on_change,
+                           unsigned interval_ms = 1000, Sampler sampler = {});
+    ~SystemWatcher();
+
+    SystemWatcher(const SystemWatcher&) = delete;
+    SystemWatcher& operator=(const SystemWatcher&) = delete;
+
+    void stop();
+
+   private:
+    class Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace fns::kernel

@@ -22,6 +22,13 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；拒绝绝对路径与 `..` 越界。
+- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`SingleInstance` 以命名互斥体或文件锁保证唯一实例。
+- **开发态热更新**：`DevReloader` 轮询资源目录指纹，变化时经平台主线程重载页面；`fns dev` 自动开启。
+- **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源。
+- **可观测性**：结构化日志（JSON Lines）、进程级指标与跨平台崩溃报告。
+- **配置 / 状态 / 国际化**：`Fenestra.toml` 子集解析、原子写入的键值状态、带回退链的翻译表。
+- **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
+- **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG）与 `fns-sign` Ed25519 清单签名/校验工具。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
 
 ## 文档
@@ -65,7 +72,7 @@ fenestra/
 build\Release\fns.exe init  my-app          # 脚手架：frontend/ + src/ + CMakeLists.txt
 build\Release\fns.exe embed frontend generated\assets.gen.cpp
 build\Release\fns.exe build --dir my-app    # 嵌入资源并构建（需要 FENESTRA_ROOT）
-build\Release\fns.exe dev   --dir my-app    # 构建后以 FNS_DEV_ASSETS 指向 frontend 启动
+build\Release\fns.exe dev   --dir my-app    # 构建后以开发目录资源启动（自动热更新）
 ```
 
 - **单文件构建**：`embed` 把 `frontend/` 下所有文件生成 C++ 字节表，应用通过
@@ -81,8 +88,23 @@ build-bench\Release\fns_bench.exe
 python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 ```
 
-基准输出内核启动（`startup_us`）、命令分发（`dispatch_ns`）、帧文本往返（`wire_ns`）与常驻内存（`rss_kb`），
-超过预算返回非零；`FNS_BENCH_NO_BUDGET=1` 可仅观测不判定。CI 的 `perf` 任务在 Windows/Ubuntu 上执行并附带 3 MB 体积预算。
+基准输出内核启动（`startup_us`）、命令分发（`dispatch_ns`）、帧文本往返（`wire_ns`）、资源读取（`asset_ns`）、配置解析（`config_us`）、指标写入（`metrics_ns`）与常驻内存（`rss_kb`）；
+每项重复采样取中位数以降低共享 CI 抖动，超过预算返回非零；`FNS_BENCH_NO_BUDGET=1` 可仅观测不判定。CI 的 `perf` 任务在 Windows/Ubuntu 上执行并附带 3 MB 体积预算。
+
+## 内核能力速览
+
+| 头文件 | 能力 |
+| ---- | ---- |
+| `fns/kernel/runtime.h` | 组合根、多窗口、资源与 CSP 装配、开发态热更新开关 |
+| `fns/kernel/single_instance.h` | 单实例守卫（Windows 命名互斥体 / POSIX 文件锁） |
+| `fns/kernel/csp.h` | 默认 CSP、`app://` 本地源校验、HTML meta 注入 |
+| `fns/kernel/config.h` | `Fenestra.toml` 子集解析（app/window/build/security） |
+| `fns/kernel/state.h` | JSON 键值状态，临时文件原子替换 |
+| `fns/kernel/i18n.h` | 翻译表与回退链 |
+| `fns/kernel/plugin.h` | 动态库插件（稳定 C ABI，`FNS_PLUGIN_EXPORT`） |
+| `fns/kernel/log.h` / `metrics.h` | JSON Lines 日志、进程级计数器与 gauge |
+| `fns/kernel/crash.h` | 未处理异常/致命信号报告（`crash-<app>-<pid>.json`） |
+| `fns/kernel/system.h` | 平台名、系统语言/深浅色、深链接解析与变化轮询 |
 
 ## 质量闸门
 
