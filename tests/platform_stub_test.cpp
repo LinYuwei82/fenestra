@@ -6,7 +6,7 @@
 
 namespace {
 
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__APPLE__) || defined(FNS_X11_REAL)
 bool check_supported(const std::unique_ptr<fns::kernel::Platform>& platform, std::string_view name,
                      std::string_view webview) {
     if (!platform) {
@@ -43,10 +43,13 @@ int main() {
     // Windows：真实 Win32 + WebView2 后端；只校验元信息，不创建真实窗口。
     bool ok = check_supported(fns::kernel::make_win32_platform(), "win32", "webview2");
 #elif defined(__APPLE__)
-    // macOS：Cocoa 仍为占位后端。
-    bool ok = check_stub(fns::kernel::make_cocoa_platform(), "cocoa", "wkwebview");
+    // macOS：真实 Cocoa + WKWebView 后端；只校验元信息，不创建真实窗口。
+    bool ok = check_supported(fns::kernel::make_cocoa_platform(), "cocoa", "wkwebview");
+#elif defined(FNS_X11_REAL)
+    // Linux：WebKitGTK 真实后端。
+    bool ok = check_supported(fns::kernel::make_x11_platform(), "x11", "webkitgtk");
 #else
-    // 其他 UNIX：X11 仍为占位后端。
+    // Linux：未安装 webkit2gtk-4.1 时为占位后端。
     bool ok = check_stub(fns::kernel::make_x11_platform(), "x11", "webkitgtk");
 #endif
 

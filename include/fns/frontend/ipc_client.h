@@ -117,13 +117,13 @@ inline constexpr std::string_view kIpcClientJs = R"JS((function () {
   var pending = new Map();
   var listeners = [];
 
-  window.chrome.webview.addEventListener("message", function (event) {
-    if (typeof event.data !== "string") {
+  function dispatch(raw) {
+    if (typeof raw !== "string") {
       return;
     }
     var frame;
     try {
-      frame = parseFrame(fromBase64(event.data));
+      frame = parseFrame(fromBase64(raw));
     } catch (error) {
       return;
     }
@@ -148,21 +148,41 @@ inline constexpr std::string_view kIpcClientJs = R"JS((function () {
         listeners[i](frame.method, frame.payload);
       }
     }
-  });
+  }
 
-  window.__fns = {
+  // 传输适配：WebView2 用 chrome.webview；WKWebView / WebKitGTK 用 messageHandlers.fns。
+  function nativePost(text) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(text);
+      return;
+    }
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.fns) {
+      window.webkit.messageHandlers.fns.postMessage(text);
+    }
+  }
+
+  var api = {
     invoke: function (method, payload) {
       var id = nextId++;
       var body = typeof payload === "string" ? payload : JSON.stringify(payload === undefined ? null : payload);
       return new Promise(function (resolve, reject) {
         pending.set(id, { resolve: resolve, reject: reject });
-        window.chrome.webview.postMessage(toBase64(buildFrame(1, id, method, body)));
+        nativePost(toBase64(buildFrame(1, id, method, body)));
       });
     },
     onEvent: function (handler) {
       listeners.push(handler);
-    }
+    },
+    // 原生侧（WKWebView / WebKitGTK）通过该入口注入下行文本。
+    _receive: dispatch
   };
+  window.__fns = api;
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener("message", function (event) {
+      dispatch(event.data);
+    });
+  }
 })();)JS";
 
 }  // namespace fns::frontend

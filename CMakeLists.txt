@@ -166,14 +166,33 @@ if(WIN32)
 
     add_library(fns_platform ALIAS fns_platform_win32)
 elseif(APPLE)
-    add_library(fns_platform_cocoa STATIC src/platform/macos/cocoa_platform.cpp)
-    target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel)
+    enable_language(OBJCXX)
+    add_library(fns_platform_cocoa STATIC src/platform/macos/cocoa_platform.mm)
+    set_source_files_properties(src/platform/macos/cocoa_platform.mm
+        PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
+        "-framework Cocoa" "-framework WebKit")
     fns_apply_warnings(fns_platform_cocoa)
 
     add_library(fns_platform ALIAS fns_platform_cocoa)
 else()
-    add_library(fns_platform_x11 STATIC src/platform/linux/x11_platform.cpp)
-    target_link_libraries(fns_platform_x11 PUBLIC fns_kernel)
+    # Linux：webkit2gtk-4.1 可用时编译真实后端，否则退回占位实现保持可构建。
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(WEBKITGTK QUIET IMPORTED_TARGET webkit2gtk-4.1)
+    endif()
+    if(WEBKITGTK_FOUND)
+        add_library(fns_platform_x11 STATIC src/platform/linux/x11_platform_gtk.cpp)
+        target_link_libraries(fns_platform_x11 PUBLIC fns_kernel PkgConfig::WEBKITGTK)
+        target_compile_definitions(fns_platform_x11 PUBLIC FNS_X11_REAL=1)
+        # WebKitGTK 仍有部分已弃用但可用的消息接口，局部关闭弃用告警以保持 -Werror。
+        target_compile_options(fns_platform_x11 PRIVATE -Wno-deprecated-declarations)
+        message(STATUS "X11 backend: WebKitGTK enabled")
+    else()
+        add_library(fns_platform_x11 STATIC src/platform/linux/x11_platform.cpp)
+        target_link_libraries(fns_platform_x11 PUBLIC fns_kernel)
+        message(STATUS "X11 backend: stub (webkit2gtk-4.1 not found)")
+    endif()
     fns_apply_warnings(fns_platform_x11)
 
     add_library(fns_platform ALIAS fns_platform_x11)

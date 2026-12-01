@@ -1,0 +1,278 @@
+// X11 后端（GTK3 + WebKitGTK）：窗口、WebView、app:// 协议与 messageHandlers.fns。
+#include <gtk/gtk.h>
+#include <jsc/jsc.h>
+#include <webkit2/webkit2.h>
+
+#include <cstring>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "fns/kernel/asset.h"
+#include "fns/kernel/platform.h"
+
+namespace {
+
+std::string js_string_literal(std::string_view text) {
+    std::string out;
+    out.reserve(text.size() + 2);
+    out.push_back('"');
+    static constexpr char kHex[] = "0123456789abcdef";
+    for (const char raw : text) {
+        const auto c = static_cast<unsigned char>(raw);
+        switch (c) {
+            case '"':
+                out += "\\\"";
+                break;
+            case '\\':
+                out += "\\\\";
+                break;
+            case '\n':
+                out += "\\n";
+                break;
+            case '\r':
+                out += "\\r";
+                break;
+            case '\t':
+                out += "\\t";
+                break;
+            default:
+                if (c < 0x20) {
+                    out += "\\u00";
+                    out.push_back(kHex[c >> 4]);
+                    out.push_back(kHex[c & 0x0F]);
+                } else {
+                    out.push_back(raw);
+                }
+                break;
+        }
+    }
+    out.push_back('"');
+    return out;
+}
+
+}  // namespace
+
+namespace fns::kernel {
+namespace {
+
+class GtkWindow final : public Window {
+   public:
+    explicit GtkWindow(GtkWidget* window) : window_(window) {}
+
+    ~GtkWindow() override {
+        if (window_ != nullptr) {
+            gtk_widget_destroy(window_);
+            window_ = nullptr;
+        }
+    }
+
+    void show() override {
+        gtk_widget_show_all(window_);
+        open_ = true;
+    }
+
+    void hide() override { gtk_widget_hide(window_); }
+
+    void close() override {
+        gtk_widget_destroy(window_);
+        window_ = nullptr;
+        open_ = false;
+    }
+
+    bool is_open() const override { return open_; }
+
+    void set_title(std::string_view title) override {
+        const std::string text(title);
+        gtk_window_set_title(GTK_WINDOW(window_), text.c_str());
+    }
+
+    GtkWidget* handle() const { return window_; }
+
+   private:
+    GtkWidget* window_;
+    bool open_ = false;
+};
+
+class GtkWebView final : public WebView {
+   public:
+    explicit GtkWebView(GtkWidget* window) {
+        WebKitUserContentManager* manager = webkit_user_content_manager_new();
+        webkit_user_content_manager_register_script_message_handler(manager, "fns");
+        g_signal_connect(manager, "script-message-received::fns",
+                         G_CALLBACK(on_script_message), this);
+
+        web_ = webkit_web_view_new_with_user_content_manager(manager);
+        g_signal_connect(web_, "load-changed", G_CALLBACK(on_load_changed), this);
+        g_signal_connect(web_, "load-failed", G_CALLBACK(on_load_failed), this);
+
+        WebKitWebContext* context = webkit_web_view_get_context(WEBKIT_WEB_VIEW(web_));
+        webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme, this, nullptr);
+
+        gtk_container_add(GTK_CONTAINER(window), web_);
+    }
+
+    ~GtkWebView() override { web_ = nullptr; }
+
+    bool load_url(std::string_view url) override {
+        const std::string text(url);
+        webkit_web_view_load_uri(WEBKIT_WEB_VIEW(web_), text.c_str());
+        return true;
+    }
+
+    bool load_html(std::string_view html) override {
+        const std::string text(html);
+        webkit_web_view_load_html(WEBKIT_WEB_VIEW(web_), text.c_str(), "app://localhost/");
+        return true;
+    }
+
+    void eval(std::string_view script) override {
+        const std::string text(script);
+        webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(web_), text.c_str(),
+                                            static_cast<gssize>(text.size()), nullptr, nullptr,
+                                            nullptr, nullptr, nullptr);
+    }
+
+    void resize(int width, int height) override {
+        gtk_widget_set_size_request(web_, width, height);
+    }
+
+    void on_navigation_completed(NavigationCallback callback) override {
+        nav_cb_ = std::move(callback);
+    }
+
+    void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
+
+    void post_text(std::string_view text) override {
+        const std::string script =
+            "window.__fns&&window.__fns._receive(" + js_string_literal(text) + ");";
+        eval(script);
+    }
+
+    void set_asset_provider(const AssetProvider* provider) override { assets_ = provider; }
+
+   private:
+    static void on_script_message(WebKitUserContentManager* manager,
+                                  WebKitJavascriptResult* result, gpointer user_data) {
+        (void)manager;
+        auto* self = static_cast<GtkWebView*>(user_data);
+        if (self == nullptr || result == nullptr || self->message_cb_ == nullptr) {
+            return;
+        }
+        JSCValue* value = webkit_javascript_result_get_js_value(result);
+        if (value == nullptr) {
+            return;
+        }
+        gchar* text = jsc_value_to_string(value);
+        if (text != nullptr) {
+            self->message_cb_(std::string_view(text));
+            g_free(text);
+        }
+    }
+
+    static void on_load_changed(WebKitWebView* webview, WebKitLoadEvent event,
+                                gpointer user_data) {
+        (void)webview;
+        if (event != WEBKIT_LOAD_FINISHED) {
+            return;
+        }
+        auto* self = static_cast<GtkWebView*>(user_data);
+        if (self != nullptr && self->nav_cb_) {
+            self->nav_cb_(true);
+        }
+    }
+
+    static gboolean on_load_failed(WebKitWebView* webview, WebKitLoadEvent event,
+                                   gchar* failing_uri, GError* error, gpointer user_data) {
+        (void)webview;
+        (void)event;
+        (void)failing_uri;
+        (void)error;
+        auto* self = static_cast<GtkWebView*>(user_data);
+        if (self != nullptr && self->nav_cb_) {
+            self->nav_cb_(false);
+        }
+        return FALSE;
+    }
+
+    static void on_uri_scheme(WebKitURISchemeRequest* request, gpointer user_data) {
+        auto* self = static_cast<GtkWebView*>(user_data);
+        const gchar* uri = webkit_uri_scheme_request_get_uri(request);
+        const auto path = fns::kernel::asset_path_from_url(uri != nullptr ? uri : "");
+        if (!path.has_value() || self == nullptr || self->assets_ == nullptr) {
+            GError* error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "asset not found");
+            webkit_uri_scheme_request_finish_error(request, error);
+            g_error_free(error);
+            return;
+        }
+        const auto content = self->assets_->load(*path);
+        if (!content.has_value()) {
+            GError* error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "asset not found");
+            webkit_uri_scheme_request_finish_error(request, error);
+            g_error_free(error);
+            return;
+        }
+
+        const std::string mime(fns::kernel::mime_type_for(*path));
+        GInputStream* stream = g_memory_input_stream_new_from_data(
+            g_memdup2(content->data(), content->size()), static_cast<gssize>(content->size()),
+            g_free);
+        webkit_uri_scheme_request_finish(request, stream,
+                                          static_cast<gint64>(content->size()), mime.c_str());
+        g_object_unref(stream);
+    }
+
+    GtkWidget* web_ = nullptr;
+    const AssetProvider* assets_ = nullptr;
+    NavigationCallback nav_cb_;
+    MessageCallback message_cb_;
+};
+
+class X11Platform final : public Platform {
+   public:
+    X11Platform() : initialized_(gtk_init_check(nullptr, nullptr) != FALSE) {}
+
+    PlatformInfo info() const override { return {"x11", "webkitgtk", true}; }
+
+    Result<std::unique_ptr<Window>> create_window(const WindowOptions& options) override {
+        if (!initialized_) {
+            return std::unexpected(Status::Failed);
+        }
+        GtkWidget* window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+        if (window == nullptr) {
+            return std::unexpected(Status::Failed);
+        }
+        gtk_window_set_title(GTK_WINDOW(window), std::string(options.title).c_str());
+        gtk_window_set_default_size(GTK_WINDOW(window), options.width, options.height);
+        gtk_window_set_resizable(GTK_WINDOW(window), options.resizable ? TRUE : FALSE);
+        g_signal_connect(window, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer) { gtk_main_quit(); }),
+                         nullptr);
+        return std::make_unique<GtkWindow>(window);
+    }
+
+    Result<std::unique_ptr<WebView>> create_webview(Window& window) override {
+        auto* gtk_window = dynamic_cast<GtkWindow*>(&window);
+        if (gtk_window == nullptr) {
+            return std::unexpected(Status::InvalidArgument);
+        }
+        return std::make_unique<GtkWebView>(gtk_window->handle());
+    }
+
+    int run() override {
+        gtk_main();
+        return 0;
+    }
+
+    void quit() override { gtk_main_quit(); }
+
+   private:
+    bool initialized_ = false;
+};
+
+}  // namespace
+
+std::unique_ptr<Platform> make_x11_platform() { return std::make_unique<X11Platform>(); }
+
+}  // namespace fns::kernel
