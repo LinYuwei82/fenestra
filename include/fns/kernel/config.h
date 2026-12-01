@@ -52,6 +52,30 @@ struct UpdateConfig {
     std::string public_key;
 };
 
+// 插件声明：是否启用独立宿主、宿主路径、重建与超时策略、签名校验策略。
+// host 为空表示在应用可执行文件同目录查找 fns_plugin_host。
+struct PluginConfig {
+    bool enabled = true;
+    std::string host;
+    int max_restarts = 1;
+    int startup_timeout_ms = 5000;
+    int command_timeout_ms = 30000;
+    bool serial = false;
+    // require：必须验签且通过；allow-unsigned：无签名时放行，有签名仍校验。
+    std::string signature_policy = "require";
+    // Ed25519 公钥十六进制（可带 ed25519: 前缀），require 策略下必填。
+    std::string public_key;
+};
+
+// 宿主声明：资源上限、健康检查间隔与日志落盘路径（空为仅 stderr）。
+// max_memory_mb / max_cpu_seconds / heartbeat_ms 为 0 表示不限制或关闭探活。
+struct HostConfig {
+    std::string log_path;
+    int max_memory_mb = 0;
+    int max_cpu_seconds = 0;
+    int heartbeat_ms = 5000;
+};
+
 // Fenestra.toml 的应用配置视图；未出现的字段保留默认值。
 struct AppConfig {
     std::string name = "Fenestra";
@@ -66,6 +90,8 @@ struct AppConfig {
     PermissionConfig permissions;
     PackageConfig package;
     UpdateConfig update;
+    PluginConfig plugins;
+    HostConfig host;
 };
 
 // 解析 TOML 子集：支持 [section]、key = "string" | int | true/false、逗号分隔列表与 # 注释。

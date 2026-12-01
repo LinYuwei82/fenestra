@@ -56,6 +56,22 @@ enabled = true
 endpoint = "https://updates.example.com/manifest.json"
 channel = "beta"
 public_key = "ed25519:abc"
+
+[plugins]
+enabled = true
+host = "bin/fns_plugin_host"
+max_restarts = 2
+startup_timeout_ms = 4000
+command_timeout_ms = 20000
+serial = true
+signature_policy = "require"
+public_key = "ed25519:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+
+[host]
+log_path = "logs/plugin-host.log"
+max_memory_mb = 256
+max_cpu_seconds = 30
+heartbeat_ms = 2000
 )";
 
 }  // namespace
@@ -87,6 +103,18 @@ int main() {
         CHECK(config->update.enabled);
         CHECK(config->update.channel == "beta");
         CHECK(config->update.endpoint == "https://updates.example.com/manifest.json");
+        CHECK(config->plugins.enabled);
+        CHECK(config->plugins.host == "bin/fns_plugin_host");
+        CHECK(config->plugins.max_restarts == 2);
+        CHECK(config->plugins.startup_timeout_ms == 4000);
+        CHECK(config->plugins.command_timeout_ms == 20000);
+        CHECK(config->plugins.serial);
+        CHECK(config->plugins.signature_policy == "require");
+        CHECK(config->plugins.public_key.size() == 64);
+        CHECK(config->host.log_path == "logs/plugin-host.log");
+        CHECK(config->host.max_memory_mb == 256);
+        CHECK(config->host.max_cpu_seconds == 30);
+        CHECK(config->host.heartbeat_ms == 2000);
     }
 
     // 空配置保留默认值。
@@ -131,6 +159,33 @@ int main() {
     CHECK(!parse_app_config("[update]\nenabled = true\nendpoint = \"https://a.example/m.json\"\n"
                             "channel = \"nightly\"")
                .has_value());
+
+    // 插件与宿主策略：未知键、非法策略、公钥格式与跨字段必填都带行号。
+    const auto plugins_unknown = parse_app_config("[plugins]\nfoo = \"x\"\n");
+    CHECK(!plugins_unknown.has_value());
+    CHECK(!plugins_unknown.has_value() &&
+          plugins_unknown.error().kind == ConfigErrorKind::UnknownKey);
+    CHECK(!plugins_unknown.has_value() && plugins_unknown.error().line == 2);
+    CHECK(!parse_app_config("[plugins]\nmax_restarts = -1\n").has_value());
+    CHECK(!parse_app_config("[plugins]\nstartup_timeout_ms = 0\n").has_value());
+    CHECK(!parse_app_config("[plugins]\nsignature_policy = \"lax\"\n").has_value());
+    const auto bad_key = parse_app_config("[plugins]\npublic_key = \"abc\"\n");
+    CHECK(!bad_key.has_value());
+    CHECK(!bad_key.has_value() && bad_key.error().kind == ConfigErrorKind::InvalidValue);
+    CHECK(!bad_key.has_value() && bad_key.error().line == 2);
+    // require 策略缺少公钥，行号指向 enabled 声明。
+    const auto missing_key =
+        parse_app_config("[plugins]\nenabled = true\nsignature_policy = \"require\"\n");
+    CHECK(!missing_key.has_value());
+    CHECK(!missing_key.has_value() &&
+          missing_key.error().kind == ConfigErrorKind::MissingRequired);
+    CHECK(!missing_key.has_value() && missing_key.error().line == 3);
+    // 关闭插件时允许缺省公钥；未声明 [plugins] 的旧配置不受影响。
+    CHECK(parse_app_config("[plugins]\nenabled = false\n").has_value());
+    CHECK(parse_app_config("[app]\nname = \"Legacy\"\n").has_value());
+    const auto host_unknown = parse_app_config("[host]\nnope = 1\n");
+    CHECK(!host_unknown.has_value());
+    CHECK(!host_unknown.has_value() && host_unknown.error().line == 2);
 
     // to_string 带行号，便于 CLI 直接输出。
     CHECK(!unknown_key.has_value() && unknown_key.error().to_string().find("line 2:") == 0);

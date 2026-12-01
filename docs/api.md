@@ -327,6 +327,22 @@ enabled = true
 endpoint = "https://updates.example.com/manifest.json"
 channel = "stable"
 public_key = "ed25519:..."
+
+[plugins]
+enabled = true
+host = "bin/fns_plugin_host"       # 留空则在应用同目录查找
+max_restarts = 1
+startup_timeout_ms = 5000
+command_timeout_ms = 30000
+serial = false
+signature_policy = "require"       # require | allow-unsigned
+public_key = "ed25519:<64 位十六进制>"
+
+[host]
+log_path = "logs/plugin-host.log"  # 留空仅写 stderr
+max_memory_mb = 256                # 0 表示不限制
+max_cpu_seconds = 30               # 0 表示不限制
+heartbeat_ms = 5000                # 0 表示关闭探活
 ```
 
 校验规则：
@@ -336,6 +352,8 @@ public_key = "ed25519:..."
 - `security.allowed_connect_origins` 逐项走 `normalize_connect_origin`，拒绝路径、凭据、通配符与非法端口；
 - `package.formats` 只允许 `zip/tgz/deb/dmg/msi/appimage`；
 - `update.enabled = true` 时必须提供 `http(s)` 的 `endpoint`，`channel` 只允许 `stable/beta`；
+- `plugins.signature_policy` 只允许 `require/allow-unsigned`；`public_key` 必须是 64 位十六进制（可带 `ed25519:` 前缀），显式声明 `[plugins]` 且 `enabled = true` 时 `require` 策略必须同时给出公钥；
+- `plugins.max_restarts` / `host.max_memory_mb` / `host.max_cpu_seconds` / `host.heartbeat_ms` 为非负整数，`startup_timeout_ms` / `command_timeout_ms` 为正整数；
 - `identifier` 只允许字母、数字、`.`、`_`、`-`。
 - `StateStore`（`state.h`）：JSON 键值状态，`load / save / get / set / erase / size / path`；保存写临时文件后原子替换。
 - `Translator`（`i18n.h`）：`add_messages`、`load_file(locale, key=value 文件)`、`set_locale`、`set_fallback`、`tr(key)`；查找顺序为当前语言 → 回退语言 → key。

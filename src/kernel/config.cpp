@@ -97,7 +97,30 @@ ConfigError make_error(ConfigErrorKind kind, std::size_t line, std::string messa
 
 bool is_known_section(std::string_view section) {
     return section == "app" || section == "window" || section == "build" || section == "security" ||
-           section == "permissions" || section == "package" || section == "update";
+           section == "permissions" || section == "package" || section == "update" ||
+           section == "plugins" || section == "host";
+}
+
+// 公钥为 32 字节 Ed25519 公钥的十六进制表示（64 个十六进制字符）。
+bool is_public_key_valid(std::string_view key) {
+    if (key.size() != 64) {
+        return false;
+    }
+    for (const char c : key) {
+        const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        if (!hex) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string strip_ed25519_prefix(std::string key) {
+    constexpr std::string_view prefix = "ed25519:";
+    if (key.starts_with(prefix)) {
+        key.erase(0, prefix.size());
+    }
+    return key;
 }
 
 bool is_identifier_valid(std::string_view text) {
@@ -137,6 +160,10 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
     std::size_t update_enabled_line = 0;
     std::size_t update_endpoint_line = 0;
     std::size_t update_channel_line = 0;
+    std::size_t plugins_enabled_line = 0;
+    std::size_t plugins_policy_line = 0;
+    std::size_t plugins_section_line = 0;
+    bool plugins_declared = false;
 
     std::size_t start = 0;
     while (start <= text.size()) {
@@ -159,6 +186,10 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
             if (!is_known_section(section)) {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownSection, line_number,
                                                   "未知 section [" + section + "]"));
+            }
+            if (section == "plugins") {
+                plugins_declared = true;
+                plugins_section_line = line_number;
             }
             continue;
         }
@@ -299,6 +330,67 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
                                                   "update 未知键 " + key_name));
             }
+        } else if (section == "plugins") {
+            if (key == "enabled") {
+                if (!parse_bool(value, config.plugins.enabled)) {
+                    return invalid("需要 true/false");
+                }
+                plugins_enabled_line = line_number;
+            } else if (key == "host") {
+                config.plugins.host = unquote(value);
+            } else if (key == "max_restarts") {
+                if (!parse_int(value, config.plugins.max_restarts)) {
+                    return invalid("需要非负整数");
+                }
+            } else if (key == "startup_timeout_ms") {
+                if (!parse_int(value, config.plugins.startup_timeout_ms) ||
+                    config.plugins.startup_timeout_ms <= 0) {
+                    return invalid("需要正整数");
+                }
+            } else if (key == "command_timeout_ms") {
+                if (!parse_int(value, config.plugins.command_timeout_ms) ||
+                    config.plugins.command_timeout_ms <= 0) {
+                    return invalid("需要正整数");
+                }
+            } else if (key == "serial") {
+                if (!parse_bool(value, config.plugins.serial)) {
+                    return invalid("需要 true/false");
+                }
+            } else if (key == "signature_policy") {
+                config.plugins.signature_policy = unquote(value);
+                if (config.plugins.signature_policy != "require" &&
+                    config.plugins.signature_policy != "allow-unsigned") {
+                    return invalid("只允许 require 或 allow-unsigned");
+                }
+                plugins_policy_line = line_number;
+            } else if (key == "public_key") {
+                config.plugins.public_key = strip_ed25519_prefix(unquote(value));
+                if (!is_public_key_valid(config.plugins.public_key)) {
+                    return invalid("需要 64 位十六进制 Ed25519 公钥");
+                }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "plugins 未知键 " + key_name));
+            }
+        } else if (section == "host") {
+            if (key == "log_path") {
+                config.host.log_path = unquote(value);
+            } else if (key == "max_memory_mb") {
+                if (!parse_int(value, config.host.max_memory_mb)) {
+                    return invalid("需要非负整数");
+                }
+            } else if (key == "max_cpu_seconds") {
+                if (!parse_int(value, config.host.max_cpu_seconds)) {
+                    return invalid("需要非负整数");
+                }
+            } else if (key == "heartbeat_ms") {
+                if (!parse_int(value, config.host.heartbeat_ms)) {
+                    return invalid("需要非负整数");
+                }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "host 未知键 " + key_name));
+            }
         }
     }
 
@@ -317,6 +409,21 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
             return std::unexpected(make_error(ConfigErrorKind::InvalidValue, update_channel_line,
                                               "update.channel 只允许 stable/beta"));
         }
+    }
+
+    // 跨字段校验：显式声明 [plugins] 且要求验签时，必须给出公钥。
+    if (plugins_declared && config.plugins.enabled &&
+        config.plugins.signature_policy == "require" && config.plugins.public_key.empty()) {
+        std::size_t line = plugins_policy_line;
+        if (line == 0) {
+            line = plugins_enabled_line;
+        }
+        if (line == 0) {
+            line = plugins_section_line;
+        }
+        return std::unexpected(
+            make_error(ConfigErrorKind::MissingRequired, line,
+                       "plugins.signature_policy = \"require\" 需要同时配置 public_key"));
     }
     return config;
 }
