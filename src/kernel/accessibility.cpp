@@ -81,7 +81,8 @@ std::string accessibility_preferences_json(const AccessibilityPreferences& prefe
 std::string accessible_name_script(std::string_view name) {
     std::string script;
     script.reserve(name.size() + 120);
-    script += "(function(n){var r=document.documentElement;if(r){r.setAttribute('aria-label',n);}})(";
+    script +=
+        "(function(n){var r=document.documentElement;if(r){r.setAttribute('aria-label',n);}})(";
     script += quote(name);
     script += ");";
     return script;

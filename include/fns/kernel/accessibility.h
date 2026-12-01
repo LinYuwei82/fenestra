@@ -32,6 +32,9 @@ struct AccessibilityPreferences {
     bool screen_reader = false;
     bool high_contrast = false;
     bool reduce_motion = false;
+
+    friend bool operator==(const AccessibilityPreferences&,
+                           const AccessibilityPreferences&) = default;
 };
 
 // 序列化为前端可消费的 JSON 对象（camelCase 字段）。

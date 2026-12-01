@@ -7,8 +7,8 @@
 #include <string_view>
 #include <vector>
 
-#include "fns/kernel/asset.h"
 #include "fns/kernel/accessibility.h"
+#include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/command_executor.h"
 #include "fns/kernel/crash.h"

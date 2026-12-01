@@ -114,13 +114,6 @@ bool read_dark_theme() {
 #endif
 }
 
-bool same_accessibility(const AccessibilityPreferences& left,
-                        const AccessibilityPreferences& right) noexcept {
-    return left.supported == right.supported && left.screen_reader == right.screen_reader &&
-           left.high_contrast == right.high_contrast &&
-           left.reduce_motion == right.reduce_motion;
-}
-
 #if defined(_WIN32)
 BOOL CALLBACK collect_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
     auto* monitors = reinterpret_cast<std::vector<MonitorInfo>*>(data);
@@ -267,7 +260,7 @@ class SystemWatcher::Impl {
             }
             SystemSnapshot current = sampler_();
             if (current.dark_theme == previous.dark_theme && current.locale == previous.locale &&
-                same_accessibility(current.accessibility, previous.accessibility)) {
+                current.accessibility == previous.accessibility) {
                 continue;
             }
             previous = std::move(current);

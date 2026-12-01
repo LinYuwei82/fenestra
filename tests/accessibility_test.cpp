@@ -209,8 +209,8 @@ void check_helpers() {
     CHECK(contains(cycle_off, "removeEventListener"));
     CHECK(!contains(cycle_off, "querySelectorAll"));
 
-    const std::string bootstrap = fns::kernel::accessibility_bootstrap_script(
-        preferences, "Main", AccessibleRole::Dialog);
+    const std::string bootstrap =
+        fns::kernel::accessibility_bootstrap_script(preferences, "Main", AccessibleRole::Dialog);
     CHECK(contains(bootstrap, "__fnsAccessibility"));
     CHECK(contains(bootstrap, "\"name\":\"Main\""));
     CHECK(contains(bootstrap, "\"role\":\"dialog\""));
@@ -290,10 +290,9 @@ void check_runtime_forwarding() {
     CHECK(runtime.apply_accessibility(AccessibilityOptions{}, 5) == Status::InvalidArgument);
 
     std::string payload;
-    (void)runtime.events().subscribe("accessibility.changed",
-                                     [&payload](std::string_view value) {
-                                         payload = std::string(value);
-                                     });
+    (void)runtime.events().subscribe("accessibility.changed", [&payload](std::string_view value) {
+        payload = std::string(value);
+    });
     recorded->preferences.reduce_motion = false;
     runtime.refresh_accessibility();
     CHECK(contains(payload, "\"reduceMotion\":false"));
@@ -313,7 +312,8 @@ void check_system_watcher() {
             reduce_motion = snapshot.accessibility.reduce_motion;
             cv.notify_all();
         },
-        20, [&samples] {
+        20,
+        [&samples] {
             fns::kernel::SystemSnapshot snapshot;
             snapshot.accessibility.supported = true;
             snapshot.accessibility.reduce_motion = samples.fetch_add(1) >= 1;

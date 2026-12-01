@@ -11,10 +11,10 @@
 #include <string_view>
 #include <utility>
 
+#include "../webview_accessibility.h"
 #include "fns/kernel/asset.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
-#include "../webview_accessibility.h"
 #include "x11_accessibility_gtk.h"
 #include "x11_system_gtk.h"
 

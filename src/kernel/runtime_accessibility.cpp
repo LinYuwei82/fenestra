@@ -22,7 +22,8 @@ void Runtime::start_accessibility_watching() {
                 platform_->post([this] { refresh_accessibility(); });
             }
         },
-        1000, [this] {
+        1000,
+        [this] {
             SystemSnapshot snapshot;
             if (platform_) {
                 snapshot.accessibility = platform_->accessibility_preferences();
@@ -50,9 +51,8 @@ void Runtime::push_accessibility(WindowSlot& slot) {
     if (!config_.forward_accessibility_preferences || !slot.webview) {
         return;
     }
-    slot.webview->eval(
-        accessibility_bootstrap_script(accessibility_, slot.accessibility.name,
-                                       slot.accessibility.role));
+    slot.webview->eval(accessibility_bootstrap_script(accessibility_, slot.accessibility.name,
+                                                      slot.accessibility.role));
 }
 
 Status Runtime::apply_accessibility(const AccessibilityOptions& options, std::size_t index) {
