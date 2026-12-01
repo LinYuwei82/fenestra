@@ -554,6 +554,21 @@ add_test(NAME plugin_host
     COMMAND plugin_host_test $<TARGET_FILE:fns_plugin_host> $<TARGET_FILE:plugin_sample>
             $<TARGET_FILE:plugin_crash> $<TARGET_FILE:plugin_bad_capability>)
 
+# 阶段二：超时、崩溃后重建与连续崩溃降级。
+add_library(plugin_crash_once SHARED tests/plugin_crash_once.cpp)
+target_include_directories(plugin_crash_once PRIVATE include)
+fns_apply_warnings(plugin_crash_once)
+
+add_executable(plugin_host_restart_test tests/plugin_host_restart_test.cpp)
+target_link_libraries(plugin_host_restart_test PRIVATE fns_kernel)
+fns_apply_warnings(plugin_host_restart_test)
+add_dependencies(plugin_host_restart_test fns_plugin_host plugin_sample plugin_crash
+    plugin_crash_once)
+add_test(NAME plugin_host_restart
+    COMMAND plugin_host_restart_test $<TARGET_FILE:fns_plugin_host>
+            $<TARGET_FILE:plugin_crash_once> $<TARGET_FILE:plugin_crash>
+            $<TARGET_FILE:plugin_sample>)
+
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 # 系统集成：托盘、菜单栏、系统通知与文件关联（dry-run 计划）。
 add_executable(system_ui_test tests/system_ui_test.cpp)

@@ -61,6 +61,81 @@ struct PluginHostProcess::Impl {
 
     ~Impl() { shutdown(); }
 
+    // 拉起宿主、握手并加载插件；失败返回 nullptr 并填充 error。
+    static std::shared_ptr<Impl> connect(const PluginHostOptions& options, std::string& error) {
+        if (options.executable.empty()) {
+            error = "plugin host executable is empty";
+            return nullptr;
+        }
+        if (options.plugin.empty()) {
+            error = "plugin path is empty";
+            return nullptr;
+        }
+        auto transport = detail::spawn_host_process(options.executable, error);
+        if (!transport) {
+            return nullptr;
+        }
+        auto impl = std::make_shared<Impl>(std::move(transport));
+        impl->command_timeout_ms_ = options.attach.command_timeout_ms;
+        impl->serial_ = options.attach.serial;
+        impl->start();
+
+        std::string failure;
+        {
+            std::unique_lock lock(impl->mutex_);
+            const bool completed = impl->cv_.wait_for(lock, options.startup_timeout, [&] {
+                return impl->hello_received_ || !impl->alive_.load();
+            });
+            if (!completed || !impl->hello_received_) {
+                failure = "plugin host did not complete handshake";
+            } else if (impl->hello_.protocol != kPluginHostProtocolVersion) {
+                failure = "plugin host protocol mismatch";
+            } else if (impl->hello_.abi != kPluginAbiVersion) {
+                failure = "plugin host ABI mismatch";
+            }
+        }
+        if (!failure.empty()) {
+            impl->shutdown();
+            error = std::move(failure);
+            return nullptr;
+        }
+
+        // 主进程自身 pid 对宿主无意义，填 0 保持字段完整。
+        const PluginHostHello ready{kPluginHostProtocolVersion, kPluginAbiVersion, 0};
+        if (!impl->send(ipc::FrameType::Hello, 0, kPluginHostReadyMethod,
+                        encode_plugin_hello(ready))) {
+            impl->shutdown();
+            error = "cannot send host ready";
+            return nullptr;
+        }
+
+        PluginHostLoadRequest load;
+        load.command_timeout_ms = options.attach.command_timeout_ms;
+        load.serial = options.attach.serial;
+        load.plugin = options.plugin;
+        const int startup_ms = static_cast<int>(options.startup_timeout.count());
+        const auto reply = impl->request(ipc::FrameType::Invoke, kPluginHostLoadMethod,
+                                         encode_plugin_load(load), startup_ms);
+        if (!reply) {
+            impl->shutdown();
+            error = "plugin host load request failed";
+            return nullptr;
+        }
+        if (reply->type != ipc::FrameType::Response) {
+            impl->shutdown();
+            error = "plugin load rejected: " + reply->payload;
+            return nullptr;
+        }
+        auto commands = parse_plugin_commands(reply->payload);
+        if (!commands) {
+            impl->shutdown();
+            error = "invalid command list from plugin host";
+            return nullptr;
+        }
+        impl->commands_ = std::move(*commands);
+        return impl;
+    }
+
     void start() {
         reader_ = std::thread([this] { read_loop(); });
     }
@@ -240,97 +315,88 @@ struct PluginHostProcess::Impl {
     detail::FrameReader frame_reader_;
     int command_timeout_ms_ = 30000;
     bool serial_ = false;
+    std::vector<PluginCommandInfo> commands_;
 };
 
-PluginHostProcess::PluginHostProcess(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {}
+// 跨崩溃的稳定句柄：代理命令持有它，重建时只替换 current。
+struct PluginHostProcess::Handle {
+    std::shared_ptr<Impl> acquire() {
+        std::lock_guard lock(mutex);
+        if (closed || degraded || !current) {
+            return nullptr;
+        }
+        if (current->alive()) {
+            return current;
+        }
+        if (restarts >= options.max_restarts) {
+            degraded = true;
+            return nullptr;
+        }
+        std::string error;
+        auto fresh = Impl::connect(options, error);
+        if (!fresh) {
+            degraded = true;
+            return nullptr;
+        }
+        ++restarts;
+        ++total_restarts;
+        current = std::move(fresh);
+        return current;
+    }
+
+    void note_success() {
+        std::lock_guard lock(mutex);
+        restarts = 0;
+    }
+
+    void close() {
+        std::shared_ptr<Impl> victim;
+        {
+            std::lock_guard lock(mutex);
+            closed = true;
+            victim = std::move(current);
+        }
+        if (victim) {
+            victim->shutdown();
+        }
+    }
+
+    mutable std::mutex mutex;
+    std::shared_ptr<Impl> current;
+    PluginHostOptions options;
+    int restarts = 0;
+    int total_restarts = 0;
+    bool degraded = false;
+    bool closed = false;
+};
+
+PluginHostProcess::PluginHostProcess(std::shared_ptr<Handle> handle) : handle_(std::move(handle)) {}
 
 PluginHostProcess::~PluginHostProcess() {
     (void)detach();
-    if (impl_) {
-        impl_->shutdown();
+    if (handle_) {
+        handle_->close();
     }
 }
 
 std::unique_ptr<PluginHostProcess> PluginHostProcess::launch(const PluginHostOptions& options,
                                                              std::string& error) {
-    if (options.executable.empty()) {
-        error = "plugin host executable is empty";
+    auto impl = Impl::connect(options, error);
+    if (!impl) {
         return nullptr;
     }
-    if (options.plugin.empty()) {
-        error = "plugin path is empty";
-        return nullptr;
-    }
+    auto handle = std::make_shared<Handle>();
+    handle->options = options;
+    handle->current = impl;
 
-    auto transport = detail::spawn_host_process(options.executable, error);
-    if (!transport) {
-        return nullptr;
-    }
-    auto impl = std::make_shared<Impl>(std::move(transport));
-    impl->command_timeout_ms_ = options.attach.command_timeout_ms;
-    impl->serial_ = options.attach.serial;
-    impl->start();
-
-    std::string failure;
-    {
-        std::unique_lock lock(impl->mutex_);
-        const bool completed = impl->cv_.wait_for(lock, options.startup_timeout, [&] {
-            return impl->hello_received_ || !impl->alive_.load();
-        });
-        if (!completed || !impl->hello_received_) {
-            failure = "plugin host did not complete handshake";
-        } else if (impl->hello_.protocol != kPluginHostProtocolVersion) {
-            failure = "plugin host protocol mismatch";
-        } else if (impl->hello_.abi != kPluginAbiVersion) {
-            failure = "plugin host ABI mismatch";
-        }
-    }
-    if (!failure.empty()) {
-        impl->shutdown();
-        error = std::move(failure);
-        return nullptr;
-    }
-
-    // 主进程自身 pid 对宿主无意义，填 0 保持字段完整。
-    const PluginHostHello ready{kPluginHostProtocolVersion, kPluginAbiVersion, 0};
-    if (!impl->send(ipc::FrameType::Hello, 0, kPluginHostReadyMethod, encode_plugin_hello(ready))) {
-        impl->shutdown();
-        error = "cannot send host ready";
-        return nullptr;
-    }
-
-    PluginHostLoadRequest load;
-    load.command_timeout_ms = options.attach.command_timeout_ms;
-    load.serial = options.attach.serial;
-    load.plugin = options.plugin;
-    const int startup_ms = static_cast<int>(options.startup_timeout.count());
-    const auto reply = impl->request(ipc::FrameType::Invoke, kPluginHostLoadMethod,
-                                     encode_plugin_load(load), startup_ms);
-    if (!reply) {
-        impl->shutdown();
-        error = "plugin host load request failed";
-        return nullptr;
-    }
-    if (reply->type != ipc::FrameType::Response) {
-        impl->shutdown();
-        error = "plugin load rejected: " + reply->payload;
-        return nullptr;
-    }
-    auto commands = parse_plugin_commands(reply->payload);
-    if (!commands) {
-        impl->shutdown();
-        error = "invalid command list from plugin host";
-        return nullptr;
-    }
-
-    std::unique_ptr<PluginHostProcess> host(new PluginHostProcess(std::move(impl)));
-    host->commands_ = std::move(*commands);
+    std::unique_ptr<PluginHostProcess> host(new PluginHostProcess(std::move(handle)));
+    host->commands_ = impl->commands_;
     host->path_ = options.plugin;
     return host;
 }
 
 bool PluginHostProcess::attach(CommandRegistry& commands, std::string& error) {
-    if (!impl_) {
+    if (!handle_) {
         error = "plugin host is not running";
         return false;
     }
@@ -344,12 +410,20 @@ bool PluginHostProcess::attach(CommandRegistry& commands, std::string& error) {
         descriptor.name = command.name;
         descriptor.capability = command.capability;
         descriptor.exec_on = ExecOn::Worker;
-        descriptor.timeout_ms = impl_->command_timeout_ms_;
-        descriptor.serial = impl_->serial_;
-        auto impl = impl_;
+        descriptor.timeout_ms = handle_->options.attach.command_timeout_ms;
+        descriptor.serial = handle_->options.attach.serial;
+        auto handle = handle_;
         std::string name = command.name;
-        descriptor.handler = [impl, name](std::string_view payload) -> Result<std::string> {
-            return impl->invoke(name, payload);
+        descriptor.handler = [handle, name](std::string_view payload) -> Result<std::string> {
+            auto impl = handle->acquire();
+            if (!impl) {
+                return std::unexpected(Status::Failed);
+            }
+            auto result = impl->invoke(name, payload);
+            if (result.has_value()) {
+                handle->note_success();
+            }
+            return result;
         };
         if (!commands.add(std::move(descriptor))) {
             for (const std::string& registered : added) {
@@ -377,11 +451,37 @@ bool PluginHostProcess::detach() {
     return true;
 }
 
-bool PluginHostProcess::alive() const noexcept { return impl_ && impl_->alive(); }
+bool PluginHostProcess::alive() const noexcept {
+    if (!handle_) {
+        return false;
+    }
+    std::lock_guard lock(handle_->mutex);
+    return handle_->current && handle_->current->alive();
+}
+
+bool PluginHostProcess::degraded() const noexcept {
+    if (!handle_) {
+        return true;
+    }
+    std::lock_guard lock(handle_->mutex);
+    return handle_->degraded || handle_->closed;
+}
+
+int PluginHostProcess::restart_count() const noexcept {
+    if (!handle_) {
+        return 0;
+    }
+    std::lock_guard lock(handle_->mutex);
+    return handle_->total_restarts;
+}
 
 void PluginHostProcess::kill() {
-    if (impl_) {
-        impl_->kill();
+    if (!handle_) {
+        return;
+    }
+    std::lock_guard lock(handle_->mutex);
+    if (handle_->current) {
+        handle_->current->kill();
     }
 }
 

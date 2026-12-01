@@ -371,8 +371,9 @@ public_key = "ed25519:..."
 独立进程宿主（`plugin_host.h`）：
 
 - `PluginHostProcess::launch()` 拉起 `fns_plugin_host`，完成 `hello/ready` 握手并发送 `host.load`；加载失败时返回 `nullptr` 并把宿主的错误文本写入 `error`。
-- `attach()` 把插件命令注册为 `ExecOn::Worker` 代理，capability、超时与同名串行语义与同进程插件一致；重复 attach 或命令重名会回滚。
-- 插件崩溃只会结束宿主进程：`alive()` 变为 `false`，挂起与后续代理调用返回 `Status::Failed`，主进程继续运行。
+- `attach()` 把插件命令注册为 `ExecOn::Worker` 代理，capability、超时与同名串行语义与同进程插件一致；重复 attach 或命令重名会回滚。`CommandRegistry` 必须比宿主对象活得久（或在销毁前调用 `detach()`），析构时依赖它摘除代理。
+- 插件崩溃只会结束宿主进程：`alive()` 变为 `false`，挂起调用返回 `Status::Failed`，主进程继续运行；下一次代理调用会按 `PluginHostOptions::max_restarts` 重建宿主并重新加载插件。
+- 连续重建次数用尽后 `degraded()` 为真，后续调用快速失败；`restart_count()` 返回累计重建次数，成功调用会清零连续崩溃计数。
 - 宿主协议帧复用 `fns/ipc` 的 20 字节帧头，控制面 method 为 `host.hello`、`host.ready`、`host.load`；帧格式、序列化开销与三平台进程创建方式见 [plugin-host.md](plugin-host.md)。
 
 ## 10. 命令运行时（`fns/command_runtime.h`）

@@ -34,6 +34,8 @@ PluginHostOptions make_options(const char* host, const char* plugin) {
 }
 
 void test_normal_plugin(const char* host_exe, const char* plugin) {
+    // 注册表必须比宿主对象活得久：宿主析构时要用它摘除代理命令。
+    CommandRegistry commands;
     std::string error;
     auto host_process = PluginHostProcess::launch(make_options(host_exe, plugin), error);
     CHECK(host_process != nullptr);
@@ -42,10 +44,9 @@ void test_normal_plugin(const char* host_exe, const char* plugin) {
         return;
     }
     CHECK(host_process->alive());
-    CHECK(host_process->commands().size() == 2);
+    CHECK(host_process->commands().size() == 3);
     CHECK(host_process->path() == std::filesystem::path(plugin));
 
-    CommandRegistry commands;
     CHECK(host_process->attach(commands, error));
     // 重复附加被拒绝。
     CHECK(!host_process->attach(commands, error));
@@ -82,6 +83,7 @@ void test_normal_plugin(const char* host_exe, const char* plugin) {
 }
 
 void test_crash_isolation(const char* host_exe, const char* crash_plugin) {
+    CommandRegistry commands;
     std::string error;
     auto host_process = PluginHostProcess::launch(make_options(host_exe, crash_plugin), error);
     CHECK(host_process != nullptr);
@@ -90,7 +92,6 @@ void test_crash_isolation(const char* host_exe, const char* crash_plugin) {
         return;
     }
 
-    CommandRegistry commands;
     CHECK(host_process->attach(commands, error));
     CHECK(commands.find("plugin.crash") != nullptr);
 

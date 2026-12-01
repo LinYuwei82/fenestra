@@ -20,6 +20,8 @@ struct PluginHostOptions {
     Plugin::AttachOptions attach;
     // 拉起宿主、握手与加载插件的总超时。
     std::chrono::milliseconds startup_timeout{5000};
+    // 连续崩溃后最多重建宿主的次数；0 表示不重建。一次成功调用后计数清零。
+    int max_restarts = 1;
 };
 
 // 插件宿主客户端：一个实例对应一个宿主进程与一个插件。
@@ -45,8 +47,13 @@ class PluginHostProcess {
     // 摘除代理命令；未附加返回 false。
     bool detach();
 
-    // 宿主进程是否仍可用；崩溃或关闭后为 false。
+    // 宿主进程是否仍可用；崩溃或关闭后为 false，下一次调用会尝试重建。
     bool alive() const noexcept;
+
+    // 连续重建次数超过 max_restarts 后进入降级状态，代理调用固定失败。
+    bool degraded() const noexcept;
+    // 累计重建次数（成功调用会把“连续崩溃”计数清零，但不影响该值）。
+    int restart_count() const noexcept;
 
     // 立即终止宿主进程，用于诊断与测试。
     void kill();
@@ -56,9 +63,10 @@ class PluginHostProcess {
 
    private:
     struct Impl;
-    explicit PluginHostProcess(std::shared_ptr<Impl> impl);
+    struct Handle;
+    explicit PluginHostProcess(std::shared_ptr<Handle> handle);
 
-    std::shared_ptr<Impl> impl_;
+    std::shared_ptr<Handle> handle_;
     CommandRegistry* registry_ = nullptr;
     std::vector<std::string> registered_names_;
     std::vector<PluginCommandInfo> commands_;
