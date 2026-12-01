@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <cstddef>
+#include <cstdlib>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -202,9 +203,11 @@ double Value::View::require_double(std::string_view key) const {
         throw_type(key);
     }
 
-    double value = 0.0;
-    const auto result = std::from_chars(raw.data() + begin, raw.data() + end, value);
-    if (result.ec != std::errc{}) {
+    // Apple libc++ 的浮点 from_chars 直到 macOS 26 才可用，这里用 strtod 保持可移植。
+    const std::string token(raw.substr(begin, end - begin));
+    char* parse_end = nullptr;
+    const double value = std::strtod(token.c_str(), &parse_end);
+    if (parse_end != token.c_str() + token.size()) {
         throw_type(key);
     }
     return value;
