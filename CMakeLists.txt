@@ -214,6 +214,8 @@ else()
     find_package(PkgConfig QUIET)
     if(PkgConfig_FOUND)
         pkg_check_modules(WEBKITGTK QUIET IMPORTED_TARGET webkit2gtk-4.1)
+        # 可选：libsecret 提供系统钥匙串；缺失时该能力降级为不支持。
+        pkg_check_modules(LIBSECRET QUIET IMPORTED_TARGET libsecret-1)
     endif()
     if(WEBKITGTK_FOUND)
         add_library(fns_platform_x11 STATIC
@@ -221,6 +223,13 @@ else()
             src/platform/linux/x11_system_gtk.cpp)
         target_link_libraries(fns_platform_x11 PUBLIC fns_kernel PkgConfig::WEBKITGTK)
         target_compile_definitions(fns_platform_x11 PUBLIC FNS_X11_REAL=1)
+        if(LIBSECRET_FOUND)
+            target_link_libraries(fns_platform_x11 PUBLIC PkgConfig::LIBSECRET)
+            target_compile_definitions(fns_platform_x11 PUBLIC FNS_HAVE_LIBSECRET=1)
+            message(STATUS "X11 backend: libsecret keychain enabled")
+        else()
+            message(STATUS "X11 backend: libsecret not found (keychain disabled)")
+        endif()
         # WebKitGTK 仍有部分已弃用但可用的消息接口，局部关闭弃用告警以保持 -Werror。
         target_compile_options(fns_platform_x11 PRIVATE -Wno-deprecated-declarations)
         message(STATUS "X11 backend: WebKitGTK enabled")
@@ -393,6 +402,23 @@ endif()
 option(FENESTRA_ENABLE_INSTALL "Generate install and packaging rules" ON)
 option(FENESTRA_ENABLE_MSI "Also build a WiX MSI package on Windows" OFF)
 option(FENESTRA_ENABLE_DEB "Also build a DEB package on Linux" OFF)
+option(FENESTRA_ENABLE_APPIMAGE "Add an 'appimage' target using linuxdeploy" OFF)
+
+# AppImage 依赖外部 linuxdeploy 工具链；配置期找到才生成目标。
+if(UNIX AND NOT APPLE AND FENESTRA_ENABLE_APPIMAGE)
+    find_program(FNS_LINUXDEPLOY NAMES linuxdeploy HINTS ENV LINUXDEPLOY_DIR)
+    if(NOT FNS_LINUXDEPLOY)
+        message(WARNING "FENESTRA_ENABLE_APPIMAGE: linuxdeploy not found; target disabled")
+    else()
+        add_custom_target(appimage
+            COMMAND ${CMAKE_COMMAND} -E env LINUXDEPLOY=${FNS_LINUXDEPLOY}
+                bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_appimage.sh
+                --binary $<TARGET_FILE:fns_cli>
+                --output ${CMAKE_BINARY_DIR}
+            DEPENDS fns_cli
+            COMMENT "Packaging AppImage via linuxdeploy")
+    endif()
+endif()
 
 if(FENESTRA_ENABLE_INSTALL)
     include(GNUInstallDirs)

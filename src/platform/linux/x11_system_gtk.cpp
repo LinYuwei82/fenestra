@@ -5,10 +5,30 @@
 
 #include "fns/kernel/notification.h"
 
+#if defined(FNS_HAVE_LIBSECRET)
+#include <libsecret/secret.h>
+#endif
+
 namespace fns::kernel::gtk_detail {
 namespace {
 
 constexpr char kCommandKey[] = "fns-command";
+
+#if defined(FNS_HAVE_LIBSECRET)
+// libsecret 的稳定 schema：service/account 组合唯一定位条目。
+const SecretSchema* secret_schema() {
+    static const SecretSchema schema = {
+        "com.fenestra.Secret",
+        SECRET_SCHEMA_NONE,
+        {
+            {"service", SECRET_SCHEMA_ATTRIBUTE_STRING},
+            {"account", SECRET_SCHEMA_ATTRIBUTE_STRING},
+            {nullptr, SECRET_SCHEMA_ATTRIBUTE_STRING},
+        },
+    };
+    return &schema;
+}
+#endif
 
 std::string command_id(GtkMenuItem* item) {
     const auto* id = static_cast<const gchar*>(g_object_get_data(G_OBJECT(item), kCommandKey));
@@ -199,6 +219,67 @@ std::optional<std::string> SystemIntegration::clipboard_get_text() const {
     std::string result(text);
     g_free(text);
     return result;
+}
+
+bool SystemIntegration::secret_write(const Secret& secret) {
+    if (validate_secret(secret) != Status::Ok) {
+        return false;
+    }
+#if defined(FNS_HAVE_LIBSECRET)
+    GError* error = nullptr;
+    const gboolean ok = secret_password_store_sync(
+        secret_schema(), SECRET_COLLECTION_DEFAULT, "Fenestra credential", secret.secret.c_str(),
+        nullptr, &error, "service", secret.service.c_str(), "account", secret.account.c_str(),
+        nullptr);
+    if (error != nullptr) {
+        g_error_free(error);
+    }
+    return ok != FALSE;
+#else
+    return false;
+#endif
+}
+
+std::optional<std::string> SystemIntegration::secret_read(std::string_view service,
+                                                          std::string_view account) const {
+#if defined(FNS_HAVE_LIBSECRET)
+    GError* error = nullptr;
+    gchar* password = secret_password_lookup_sync(secret_schema(), nullptr, &error, "service",
+                                                  std::string(service).c_str(), "account",
+                                                  std::string(account).c_str(), nullptr);
+    if (error != nullptr) {
+        g_error_free(error);
+    }
+    if (password == nullptr) {
+        return std::nullopt;
+    }
+    std::string result(password);
+    secret_password_free(password);
+    return result;
+#else
+    (void)service;
+    (void)account;
+    return std::nullopt;
+#endif
+}
+
+bool SystemIntegration::secret_delete(std::string_view service, std::string_view account) {
+#if defined(FNS_HAVE_LIBSECRET)
+    GError* error = nullptr;
+    const gboolean removed = secret_password_clear_sync(secret_schema(), nullptr, &error, "service",
+                                                        std::string(service).c_str(), "account",
+                                                        std::string(account).c_str(), nullptr);
+    const bool failed = error != nullptr;
+    if (error != nullptr) {
+        g_error_free(error);
+    }
+    // 未找到条目（无错误返回 FALSE）也视为成功，保证删除幂等。
+    return removed != FALSE || !failed;
+#else
+    (void)service;
+    (void)account;
+    return false;
+#endif
 }
 
 bool SystemIntegration::set_menu_bar(GtkWidget* window, const Menu& menu,
