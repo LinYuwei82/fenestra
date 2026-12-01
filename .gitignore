@@ -1,10 +1,52 @@
+# Build output
 build/
-.vs/
 out/
+bin/
+obj/
+lib/
+Debug/
+Release/
+x64/
+x86/
+ARM64/
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+cmake_install.cmake
+CTestTestfile.cmake
+install_manifest.txt
+compile_commands.json
 CMakeUserPresets.json
-*.obj
-*.exe
+_deps/
+*.cmake.stamp
+
+# Visual Studio / MSVC
+.vs/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+*.ncb
+*.sdf
+*.opensdf
+*.ipch
+*.pch
 *.pdb
 *.ilk
-*.vcxproj*
-*.sln
+*.obj
+*.o
+*.exe
+*.dll
+*.lib
+*.exp
+*.idb
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
