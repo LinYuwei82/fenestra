@@ -1,7 +1,9 @@
 // 头文件自包含检查：仅包含 kernel 对外接口，不实例化任何实现。
 #include "fns/kernel/app.h"
 #include "fns/kernel/asset.h"
+#include "fns/kernel/asset_bundle.h"
 #include "fns/kernel/command.h"
+#include "fns/kernel/database.h"
 #include "fns/kernel/dev_metrics_panel.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/file_association.h"
@@ -9,6 +11,7 @@
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
 #include "fns/kernel/platform.h"
+#include "fns/kernel/protocol_registration.h"
 #include "fns/kernel/runtime.h"
 #include "fns/kernel/secret_store.h"
 #include "fns/kernel/security.h"

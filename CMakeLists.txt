@@ -148,6 +148,7 @@ add_library(fns_kernel STATIC
     src/kernel/file_association.cpp
     src/kernel/menu.cpp
     src/kernel/notification.cpp
+    src/kernel/protocol_registration.cpp
     src/kernel/secret_store.cpp
     src/kernel/tray.cpp
     src/kernel/security.cpp
@@ -421,6 +422,12 @@ add_executable(file_association_test tests/file_association_test.cpp)
 target_link_libraries(file_association_test PRIVATE fns_kernel)
 fns_apply_warnings(file_association_test)
 add_test(NAME file_association COMMAND file_association_test)
+
+# 深链接协议注册：校验、三平台计划与 dry-run（不修改系统状态）。
+add_executable(protocol_registration_test tests/protocol_registration_test.cpp)
+target_link_libraries(protocol_registration_test PRIVATE fns_kernel)
+fns_apply_warnings(protocol_registration_test)
+add_test(NAME protocol_registration COMMAND protocol_registration_test)
 
 add_executable(secret_store_test tests/secret_store_test.cpp)
 target_link_libraries(secret_store_test PRIVATE fns_kernel fns_platform_null)
