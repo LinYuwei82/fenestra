@@ -41,10 +41,15 @@ class NullWebView final : public WebView {
         nav_cb_ = std::move(callback);
     }
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
+    void on_crashed(CrashCallback callback) override { crash_cb_ = std::move(callback); }
     // 无头后端没有真实引擎，发往页面的消息无处可去。
     void post_text(std::string_view) override {}
     // 无头后端不提供自定义协议，资源绑定视为无操作。
     void set_asset_provider(const AssetProvider*) override {}
+
+    // 供平台层模拟渲染进程崩溃；复制回调后由调用方在 WebView 之外触发，
+    // 这样回调内的销毁不会发生在成员函数栈帧中。
+    CrashCallback crash_callback() const { return crash_cb_; }
 
    private:
     // 无头后端没有真实引擎，加载成功即视为导航完成。
@@ -56,6 +61,7 @@ class NullWebView final : public WebView {
 
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
+    CrashCallback crash_cb_;
 };
 
 class NullPlatform final : public Platform {
@@ -78,6 +84,21 @@ class NullPlatform final : public Platform {
         if (task) {
             task();
         }
+    }
+
+    // 模拟渲染进程崩溃：先取出回调，再在 WebView 之外调用，
+    // 允许回调同步重建并销毁该 WebView。
+    bool simulate_webview_crash(WebView& view) override {
+        auto* null_view = dynamic_cast<NullWebView*>(&view);
+        if (null_view == nullptr) {
+            return false;
+        }
+        const CrashCallback callback = null_view->crash_callback();
+        if (!callback) {
+            return false;
+        }
+        callback();
+        return true;
     }
 };
 

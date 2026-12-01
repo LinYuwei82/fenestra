@@ -13,6 +13,9 @@ using NavigationCallback = std::function<void(bool)>;
 // 前端消息回调：参数为前端 postMessage 的纯文本（IPC 帧的 Base64 编码）。
 using MessageCallback = std::function<void(std::string_view)>;
 
+// 渲染进程崩溃回调：后端检测到 WebView 进程异常退出时触发。
+using CrashCallback = std::function<void()>;
+
 // WebView 抽象：骨架阶段只描述导航、脚本求值与尺寸同步，不绑定具体引擎。
 class WebView {
    public:
@@ -45,6 +48,9 @@ class WebView {
 
     // 注册前端消息回调；后注册覆盖先注册的回调。
     virtual void on_message(MessageCallback callback) = 0;
+
+    // 注册渲染进程崩溃回调；后端不支持时静默忽略。
+    virtual void on_crashed(CrashCallback callback) { (void)callback; }
 
     // 向页面发送纯文本；后端未就绪时静默丢弃。
     virtual void post_text(std::string_view text) = 0;

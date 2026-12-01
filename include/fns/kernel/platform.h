@@ -41,6 +41,13 @@ class Platform {
     // 无头/占位后端可直接执行或丢弃，调用方不应依赖其调度语义。
     virtual void post(std::function<void()> task) = 0;
 
+    // 诊断/测试入口：让指定 WebView 触发一次崩溃回调，用于验证隔离与重启链路。
+    // 后端不支持时返回 false；调用方不得在返回后继续使用该 WebView。
+    virtual bool simulate_webview_crash(WebView& view) {
+        (void)view;
+        return false;
+    }
+
     // ---------- 系统集成（可选能力）----------
     // 默认实现统一表示“当前后端不支持”，真实后端按平台覆盖，
     // 这样新增能力不会破坏无头与占位后端。

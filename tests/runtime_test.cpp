@@ -99,6 +99,52 @@ int main() {
 
     runtime.quit();
 
+    // 崩溃隔离与自动重启：模拟渲染进程崩溃后重建 WebView 并重载导航目标。
+    {
+        Runtime runner(make_config(), make_null_platform());
+        CHECK(runner.initialize());
+
+        unsigned crashes = 0;
+        const auto subscription =
+            runner.events().subscribe("webview.crashed", [&](std::string_view payload) {
+                ++crashes;
+                CHECK(payload == "0");
+            });
+
+        CHECK(runner.platform().simulate_webview_crash(*runner.webview()));
+        CHECK(crashes == 1);
+        CHECK(runner.webview_restart_count(0) == 1);
+        CHECK(runner.webview() != nullptr);
+        CHECK(runner.ipc() != nullptr);
+
+        // 重建后的 WebView 仍需重新接线崩溃回调。
+        CHECK(runner.platform().simulate_webview_crash(*runner.webview()));
+        CHECK(runner.webview_restart_count(0) == 2);
+
+        // 达到上限后停止自动重建，但事件仍会发布。
+        CHECK(runner.platform().simulate_webview_crash(*runner.webview()));
+        CHECK(runner.webview_restart_count(0) == 3);
+        CHECK(runner.platform().simulate_webview_crash(*runner.webview()));
+        CHECK(runner.webview_restart_count(0) == 3);
+        CHECK(crashes == 4);
+        CHECK(!runner.restart_webview(0));
+        CHECK(!runner.restart_webview(9));
+        CHECK(runner.webview_restart_count(9) == 0);
+        runner.events().unsubscribe(subscription);
+    }
+
+    // 关闭自动重启时只上报事件；手动重建接口仍然可用。
+    {
+        fns::kernel::RuntimeConfig config = make_config();
+        config.webview_auto_restart = false;
+        Runtime no_restart(config, make_null_platform());
+        CHECK(no_restart.initialize());
+        CHECK(no_restart.platform().simulate_webview_crash(*no_restart.webview()));
+        CHECK(no_restart.webview_restart_count(0) == 0);
+        CHECK(no_restart.restart_webview(0));
+        CHECK(no_restart.webview_restart_count(0) == 1);
+    }
+
     // 平台缺失时初始化失败，且 run 返回非零。
     {
         Runtime broken(make_config(), nullptr);

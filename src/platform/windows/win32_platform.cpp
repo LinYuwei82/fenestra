@@ -148,6 +148,11 @@ class Win32WebView final : public WebView {
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
 
+    void on_crashed(CrashCallback callback) override { crash_cb_ = std::move(callback); }
+
+    // 供平台层模拟渲染进程崩溃（诊断/测试），回调在 WebView 之外调用。
+    CrashCallback crash_callback() const { return crash_cb_; }
+
     void post_text(std::string_view text) override {
         if (webview_ == nullptr) {
             return;
@@ -222,6 +227,28 @@ class Win32WebView final : public WebView {
                 .Get(),
             &message_token_);
 
+        // 渲染/浏览器进程异常退出时上报崩溃，交由 Runtime 决定隔离与重启。
+        (void)webview_->add_ProcessFailed(
+            Microsoft::WRL::Callback<ICoreWebView2ProcessFailedEventHandler>(
+                [this](ICoreWebView2*, ICoreWebView2ProcessFailedEventArgs* args) -> HRESULT {
+                    COREWEBVIEW2_PROCESS_FAILED_KIND kind{};
+                    if (args != nullptr && SUCCEEDED(args->get_ProcessFailedKind(&kind))) {
+                        switch (kind) {
+                            case COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED:
+                            case COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED:
+                            case COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE:
+                            case COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED:
+                                notify_crash();
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                    return S_OK;
+                })
+                .Get(),
+            &process_failed_token_);
+
         // 资源拦截需在首次导航前就绪，否则页面首帧的子资源请求会落空。
         if (assets_ != nullptr) {
             (void)win32_detail::attach_asset_interceptor(webview_.Get(), environment_.Get(),
@@ -267,15 +294,23 @@ class Win32WebView final : public WebView {
         }
     }
 
+    void notify_crash() {
+        if (crash_cb_) {
+            crash_cb_();
+        }
+    }
+
     HWND hwnd_ = nullptr;
     bool ready_ = false;
     std::string pending_html_;
     std::string pending_url_;
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
+    CrashCallback crash_cb_;
     const AssetProvider* assets_ = nullptr;
     EventRegistrationToken navigation_token_{};
     EventRegistrationToken message_token_{};
+    EventRegistrationToken process_failed_token_{};
     EventRegistrationToken asset_token_{};
     Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions4> environment_options_;
     Microsoft::WRL::ComPtr<ICoreWebView2CustomSchemeRegistration> scheme_registration_;
@@ -355,6 +390,19 @@ class Win32Platform final : public Platform {
     void quit() override { PostQuitMessage(0); }
 
     void post(std::function<void()> task) override { tasks_.post(std::move(task)); }
+
+    bool simulate_webview_crash(WebView& view) override {
+        auto* win32_view = dynamic_cast<Win32WebView*>(&view);
+        if (win32_view == nullptr) {
+            return false;
+        }
+        const CrashCallback callback = win32_view->crash_callback();
+        if (!callback) {
+            return false;
+        }
+        callback();
+        return true;
+    }
 
     bool tray_supported() const override { return system_.tray_supported(); }
     bool tray_show(const TrayOptions& options) override { return system_.tray_show(options); }

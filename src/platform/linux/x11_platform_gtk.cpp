@@ -152,6 +152,10 @@ class GtkWebView final : public WebView {
         web_ = webkit_web_view_new_with_user_content_manager(manager);
         g_signal_connect(web_, "load-changed", G_CALLBACK(on_load_changed), this);
         g_signal_connect(web_, "load-failed", G_CALLBACK(on_load_failed), this);
+#if WEBKIT_CHECK_VERSION(2, 34, 0)
+        g_signal_connect(web_, "web-process-terminated", G_CALLBACK(on_web_process_terminated),
+                         this);
+#endif
 
         WebKitWebContext* context = webkit_web_view_get_context(WEBKIT_WEB_VIEW(web_));
         webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme, this, nullptr);
@@ -159,7 +163,13 @@ class GtkWebView final : public WebView {
         gtk_container_add(GTK_CONTAINER(container), web_);
     }
 
-    ~GtkWebView() override { web_ = nullptr; }
+    // 销毁 WebView 时必须移除 GTK 子控件，否则崩溃重启会在容器里叠加旧视图。
+    ~GtkWebView() override {
+        if (web_ != nullptr) {
+            gtk_widget_destroy(web_);
+            web_ = nullptr;
+        }
+    }
 
     bool load_url(std::string_view url) override {
         const std::string text(url);
@@ -189,6 +199,11 @@ class GtkWebView final : public WebView {
     }
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
+
+    void on_crashed(CrashCallback callback) override { crash_cb_ = std::move(callback); }
+
+    // 供平台层模拟渲染进程崩溃（诊断/测试），回调在 WebView 之外调用。
+    CrashCallback crash_callback() const { return crash_cb_; }
 
     void post_text(std::string_view text) override {
         const std::string script =
@@ -241,6 +256,19 @@ class GtkWebView final : public WebView {
         return FALSE;
     }
 
+#if WEBKIT_CHECK_VERSION(2, 34, 0)
+    static void on_web_process_terminated(WebKitWebView* webview,
+                                          WebKitWebProcessTerminationReason reason,
+                                          gpointer user_data) {
+        (void)webview;
+        (void)reason;
+        auto* self = static_cast<GtkWebView*>(user_data);
+        if (self != nullptr && self->crash_cb_) {
+            self->crash_cb_();
+        }
+    }
+#endif
+
     static void on_uri_scheme(WebKitURISchemeRequest* request, gpointer user_data) {
         auto* self = static_cast<GtkWebView*>(user_data);
         const gchar* uri = webkit_uri_scheme_request_get_uri(request);
@@ -274,6 +302,7 @@ class GtkWebView final : public WebView {
     const AssetProvider* assets_ = nullptr;
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
+    CrashCallback crash_cb_;
 };
 
 class X11Platform final : public Platform {
@@ -342,6 +371,19 @@ class X11Platform final : public Platform {
                 return G_SOURCE_REMOVE;
             },
             holder);
+    }
+
+    bool simulate_webview_crash(WebView& view) override {
+        auto* gtk_view = dynamic_cast<GtkWebView*>(&view);
+        if (gtk_view == nullptr) {
+            return false;
+        }
+        const CrashCallback callback = gtk_view->crash_callback();
+        if (!callback) {
+            return false;
+        }
+        callback();
+        return true;
     }
 
     bool tray_supported() const override { return system_.tray_supported(); }

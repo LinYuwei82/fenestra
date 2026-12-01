@@ -44,6 +44,10 @@ struct RuntimeConfig {
     bool csp_inline_html = false;
     // 开发态指标面板：在每个窗口页面上叠加实时 metrics 浮层。
     bool dev_metrics_panel = false;
+    // WebView 渲染进程崩溃后自动重建并重载最后导航目标；关闭时只发布事件。
+    bool webview_auto_restart = true;
+    // 单窗口允许的自动/手动重建次数上限，避免崩溃循环；超过后停止重建。
+    unsigned webview_max_restarts = 3;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
@@ -102,6 +106,13 @@ class Runtime {
     // 打印第一个窗口的页面；无 WebView 时返回 false。
     bool print_page();
 
+    // 主动重建指定窗口的 WebView（保留窗口与 IPC 桥重建），并重载最后导航目标。
+    // 索引越界、平台不可用或已达重启上限时返回 false。
+    bool restart_webview(std::size_t index);
+
+    // 指定窗口已发生的 WebView 重建次数；索引越界返回 0。
+    unsigned webview_restart_count(std::size_t index) const noexcept;
+
     // 系统钥匙串：按 service/account 读写凭据；不支持的平台返回 false / nullopt。
     bool set_secret(const Secret& secret);
     std::optional<std::string> secret(std::string_view service, std::string_view account) const;
@@ -119,9 +130,18 @@ class Runtime {
         std::unique_ptr<WebView> webview;
         std::unique_ptr<IpcBridge> ipc;
         std::unique_ptr<DevMetricsPanel> metrics_panel;
+        // 最近一次导航目标：WebView 崩溃重建后据此恢复页面。
+        std::string last_url;
+        std::string last_html;
+        unsigned restarts = 0;
     };
 
     bool add_window(const WindowOptions& options, std::string_view url, std::string_view html);
+    // 在槽位上创建 WebView、IPC 桥与指标面板，并注册崩溃回调。
+    bool attach_webview(WindowSlot& slot, std::size_t index, std::string_view url,
+                        std::string_view html);
+    // 崩溃回调：发布事件并按配置投递重建任务。
+    void on_webview_crashed(std::size_t index);
     // 把当前菜单栏安装到指定窗口；菜单为空时跳过。
     void apply_menu_bar(WindowSlot& slot);
 

@@ -131,12 +131,20 @@ NSString* js_string_literal(NSString* text) {
 
 @end
 
-// 导航完成回调。
+// 导航完成与渲染进程崩溃回调。
 @interface FnsNavigationDelegate : NSObject <WKNavigationDelegate>
 @property(nonatomic, copy) void (^on_finish)(BOOL);
+@property(nonatomic, copy) void (^on_crash)(void);
 @end
 
 @implementation FnsNavigationDelegate
+
+- (void)webViewWebContentProcessDidTerminate:(WKWebView*)webView {
+    (void)webView;
+    if (self.on_crash != nil) {
+        self.on_crash();
+    }
+}
 
 - (void)webView:(WKWebView*)webView didFinishNavigation:(WKNavigation*)navigation {
     (void)webView;
@@ -283,11 +291,17 @@ class CocoaWebView final : public WebView {
               nav_cb_(success != NO);
           }
         };
+        navigation_delegate_.on_crash = ^{
+          if (crash_cb_) {
+              crash_cb_();
+          }
+        };
     }
 
     ~CocoaWebView() override {
         message_handler_.on_message = nil;
         navigation_delegate_.on_finish = nil;
+        navigation_delegate_.on_crash = nil;
         [webview_.configuration.userContentController removeScriptMessageHandlerForName:@"fns"];
         [webview_ removeFromSuperview];
         webview_ = nil;
@@ -321,6 +335,11 @@ class CocoaWebView final : public WebView {
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
 
+    void on_crashed(CrashCallback callback) override { crash_cb_ = std::move(callback); }
+
+    // 供平台层模拟渲染进程崩溃（诊断/测试），回调在 WebView 之外调用。
+    CrashCallback crash_callback() const { return crash_cb_; }
+
     void post_text(std::string_view text) override {
         NSString* literal = js_string_literal(to_ns(text));
         NSString* script =
@@ -339,6 +358,7 @@ class CocoaWebView final : public WebView {
     WKWebView* webview_;
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
+    CrashCallback crash_cb_;
 };
 
 class CocoaPlatform final : public Platform {
@@ -411,6 +431,19 @@ class CocoaPlatform final : public Platform {
         dispatch_async(dispatch_get_main_queue(), ^{
           task();
         });
+    }
+
+    bool simulate_webview_crash(WebView& view) override {
+        auto* cocoa_view = dynamic_cast<CocoaWebView*>(&view);
+        if (cocoa_view == nullptr) {
+            return false;
+        }
+        const CrashCallback callback = cocoa_view->crash_callback();
+        if (!callback) {
+            return false;
+        }
+        callback();
+        return true;
     }
 
     bool tray_supported() const override { return system_.tray_supported(); }

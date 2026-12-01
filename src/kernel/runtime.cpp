@@ -134,37 +134,54 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
 
     WindowSlot slot;
     slot.window = std::move(*window);
-    Window& created = *slot.window;
+    slot.last_url = std::string(url);
+    slot.last_html = std::string(html);
 
-    // WebView 可能不可用（例如运行时未安装）：窗口仍然保留，行为与 initialize 一致。
-    auto webview = platform_->create_webview(created);
-    if (webview.has_value()) {
-        slot.webview = std::move(*webview);
-        WebView& view = *slot.webview;
-        // app:// 拦截需在首次导航前注册，否则首帧资源请求会落空。
-        view.set_asset_provider(assets_.get());
-
-        // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
-        slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view);
-
-        // 开发态指标面板：随窗口创建，析构早于 WebView。
-        if (config_.dev_metrics_panel) {
-            slot.metrics_panel = std::make_unique<DevMetricsPanel>(*platform_, view);
-        }
-
-        // 内联 HTML 优先于 URL；导航失败不阻断创建，加载问题交由页面自身反馈。
-        if (!html.empty()) {
-            const std::string body = config_.csp_inline_html
-                                         ? inject_csp_meta(html, config_.content_security_policy)
-                                         : std::string(html);
-            (void)view.load_html(body);
-        } else if (!url.empty()) {
-            (void)view.load_url(url);
-        }
-    }
-
+    const std::size_t index = windows_.size();
     windows_.push_back(std::move(slot));
     apply_menu_bar(windows_.back());
+
+    // WebView 可能不可用（例如运行时未安装）：窗口仍然保留，行为与 initialize 一致。
+    (void)attach_webview(windows_.back(), index, url, html);
+    return true;
+}
+
+bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_view url,
+                             std::string_view html) {
+    if (!platform_ || !slot.window) {
+        return false;
+    }
+
+    auto webview = platform_->create_webview(*slot.window);
+    if (!webview.has_value()) {
+        return false;
+    }
+    slot.webview = std::move(*webview);
+    WebView& view = *slot.webview;
+
+    // app:// 拦截需在首次导航前注册，否则首帧资源请求会落空。
+    view.set_asset_provider(assets_.get());
+
+    // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
+    slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view);
+
+    // 开发态指标面板：随窗口创建，析构早于 WebView。
+    if (config_.dev_metrics_panel) {
+        slot.metrics_panel = std::make_unique<DevMetricsPanel>(*platform_, view);
+    }
+
+    // 崩溃回调按槽位索引登记，重建后重新指向新的 WebView。
+    view.on_crashed([this, index] { on_webview_crashed(index); });
+
+    // 内联 HTML 优先于 URL；导航失败不阻断创建，加载问题交由页面自身反馈。
+    if (!html.empty()) {
+        const std::string body = config_.csp_inline_html
+                                     ? inject_csp_meta(html, config_.content_security_policy)
+                                     : std::string(html);
+        (void)view.load_html(body);
+    } else if (!url.empty()) {
+        (void)view.load_url(url);
+    }
     return true;
 }
 
@@ -262,6 +279,56 @@ std::optional<std::string> Runtime::clipboard_text() const {
 bool Runtime::print_page() {
     WebView* view = webview();
     return view != nullptr && view->print();
+}
+
+bool Runtime::restart_webview(std::size_t index) {
+    if (index >= windows_.size() || !platform_) {
+        return false;
+    }
+    WindowSlot& slot = windows_[index];
+    if (slot.restarts >= config_.webview_max_restarts) {
+        return false;
+    }
+    ++slot.restarts;
+
+    // 严格按槽位声明顺序析构，避免遗留回调指向即将销毁的对象。
+    slot.metrics_panel.reset();
+    slot.ipc.reset();
+    slot.webview.reset();
+
+    const bool attached = attach_webview(slot, index, slot.last_url, slot.last_html);
+    log_info("webview.restarted", "\"index\":" + std::to_string(static_cast<long long>(index)) +
+                                      ",\"attempt\":" + std::to_string(slot.restarts) +
+                                      ",\"ok\":" + (attached ? "true" : "false"));
+    return attached;
+}
+
+unsigned Runtime::webview_restart_count(std::size_t index) const noexcept {
+    return index < windows_.size() ? windows_[index].restarts : 0;
+}
+
+void Runtime::on_webview_crashed(std::size_t index) {
+    if (index >= windows_.size() || !platform_) {
+        return;
+    }
+    const std::string index_text = std::to_string(static_cast<long long>(index));
+    events_.publish("webview.crashed", index_text);
+    log_warn("webview.crashed", "\"index\":" + index_text);
+
+    if (!config_.webview_auto_restart) {
+        return;
+    }
+    if (windows_[index].restarts >= config_.webview_max_restarts) {
+        log_warn("webview.restart_exhausted", "\"index\":" + index_text);
+        return;
+    }
+
+    // 重建投递到平台主线程，避免在 WebView 自身的事件回调栈内销毁后端对象。
+    platform_->post([this, index] {
+        if (index < windows_.size()) {
+            (void)restart_webview(index);
+        }
+    });
 }
 
 bool Runtime::set_secret(const Secret& secret) {
