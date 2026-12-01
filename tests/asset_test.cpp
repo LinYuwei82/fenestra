@@ -32,6 +32,9 @@ void test_url_parse() {
     CHECK(path_is("app://localhost/a%20b.css", "a b.css"));
     CHECK(path_is("app://localhost", "index.html"));
     CHECK(path_is("app://localhost/", "index.html"));
+    // 目录式 URL 回退到目录下的 index.html。
+    CHECK(path_is("app://localhost/xiaotu/", "xiaotu/index.html"));
+    CHECK(path_is("app://localhost/xiaotu/?v=1", "xiaotu/index.html"));
 
     CHECK(!fns::kernel::asset_path_from_url("https://localhost/index.html").has_value());
     CHECK(!fns::kernel::asset_path_from_url("app://localhost/../secret").has_value());
@@ -46,7 +49,9 @@ void test_mime_types() {
     CHECK(fns::kernel::mime_type_for("theme.css") == "text/css");
     CHECK(fns::kernel::mime_type_for("font.woff2") == "font/woff2");
     CHECK(fns::kernel::mime_type_for("logo.svg") == "image/svg+xml");
-    CHECK(fns::kernel::mime_type_for("noext") == "application/octet-stream");
+    // 目录式路径与无扩展名路径按目录推断为 HTML。
+    CHECK(fns::kernel::mime_type_for("xiaotu/") == "text/html");
+    CHECK(fns::kernel::mime_type_for("xiaotu") == "text/html");
     CHECK(fns::kernel::mime_type_for("archive.unknown") == "application/octet-stream");
 }
 
@@ -82,12 +87,16 @@ void test_directory_provider() {
     TempDir dir;
     write_file(dir.path() / "index.html", "<h1>home</h1>");
     write_file(dir.path() / "assets" / "app.js", "console.log(1)");
+    std::filesystem::create_directories(dir.path() / "xiaotu");
+    write_file(dir.path() / "xiaotu" / "index.html", "<h1>xiaotu</h1>");
 
     const auto provider = fns::kernel::make_directory_asset_provider(dir.path());
     const auto home = provider->load("index.html");
     CHECK(home.has_value() && *home == "<h1>home</h1>");
     CHECK(provider->load("./index.html") == home);
     CHECK(provider->load("assets/app.js") == std::string("console.log(1)"));
+    CHECK(provider->load("xiaotu") == std::string("<h1>xiaotu</h1>"));
+    CHECK(provider->load("xiaotu/") == std::string("<h1>xiaotu</h1>"));
 
     CHECK(!provider->load("missing.html").has_value());
     CHECK(!provider->load("../index.html").has_value());
@@ -99,10 +108,13 @@ void test_directory_provider() {
 void test_memory_provider() {
     std::map<std::string, std::string> assets{
         {"index.html", "<p>mem</p>"},
+        {"xiaotu/index.html", "<p>dir</p>"},
         {"../evil.js", "bad"},
     };
     const auto provider = fns::kernel::make_memory_asset_provider(std::move(assets));
     CHECK(provider->load("index.html") == std::string("<p>mem</p>"));
+    CHECK(provider->load("xiaotu") == std::string("<p>dir</p>"));
+    CHECK(provider->load("xiaotu/index.html") == std::string("<p>dir</p>"));
     CHECK(!provider->load("missing.js").has_value());
     CHECK(!provider->load("../evil.js").has_value());
 }

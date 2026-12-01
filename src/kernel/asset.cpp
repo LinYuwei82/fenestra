@@ -16,6 +16,19 @@ unsigned char ascii_lower(unsigned char c) noexcept {
     return static_cast<unsigned char>(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c);
 }
 
+// 目录式路径：以 '/' 结尾，或最后一个路径段没有扩展名。
+bool is_directory_like(std::string_view path) noexcept {
+    if (path.empty()) {
+        return false;
+    }
+    if (path.back() == '/') {
+        return true;
+    }
+    const std::size_t slash = path.find_last_of('/');
+    const std::string_view name = path.substr(slash == std::string_view::npos ? 0 : slash + 1);
+    return !name.empty() && name.find('.') == std::string_view::npos;
+}
+
 bool equals_ignore_case(std::string_view left, std::string_view right) noexcept {
     if (left.size() != right.size()) {
         return false;
@@ -115,10 +128,14 @@ class DirectoryAssetProvider final : public AssetProvider {
         if (!logical) {
             return std::nullopt;
         }
-        const std::filesystem::path full = root_ / native_path(*logical);
+        std::filesystem::path full = root_ / native_path(*logical);
         std::error_code ec;
         if (!std::filesystem::is_regular_file(full, ec)) {
-            return std::nullopt;
+            // 目录式 URL 回退到目录下的 index.html。
+            full = root_ / native_path(*logical + "/index.html");
+            if (!std::filesystem::is_regular_file(full, ec)) {
+                return std::nullopt;
+            }
         }
         const std::uintmax_t size = std::filesystem::file_size(full, ec);
         if (ec || size > kMaxAssetBytes) {
@@ -159,7 +176,10 @@ class MemoryAssetProvider final : public AssetProvider {
         if (!normalized) {
             return std::nullopt;
         }
-        const auto found = assets_.find(*normalized);
+        auto found = assets_.find(*normalized);
+        if (found == assets_.end()) {
+            found = assets_.find(*normalized + "/index.html");
+        }
         if (found == assets_.end()) {
             return std::nullopt;
         }
@@ -192,17 +212,25 @@ std::optional<std::string> asset_path_from_url(std::string_view url) {
         return std::nullopt;
     }
 
-    const auto decoded = percent_decode(raw_path);
+    auto decoded = percent_decode(raw_path);
     if (!decoded) {
         return std::nullopt;
     }
     if (decoded->empty()) {
         return std::string("index.html");
     }
+    // 目录式 URL 直接映射到目录下的 index.html，MIME 也会按 html 推断。
+    if (decoded->back() == '/') {
+        *decoded += "index.html";
+    }
     return normalize_logical(*decoded);
 }
 
 std::string_view mime_type_for(std::string_view path) {
+    // 目录式路径或目录 index 回退一律按 HTML 返回，避免导航被 octet-stream 阻断。
+    if (is_directory_like(path)) {
+        return "text/html";
+    }
     const std::size_t dot = path.find_last_of('.');
     if (dot == std::string_view::npos) {
         return "application/octet-stream";

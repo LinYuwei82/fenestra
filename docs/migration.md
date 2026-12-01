@@ -76,6 +76,14 @@ fns init my-app-ts --template vue-ts
 
 如果你的应用自行启动 Vite 或使用自定义开发服务器，请把地址限制在回环地址。非回环开发地址不会获得放宽策略，HMR 可能因 CSP 被拦截。
 
+若应用需要请求受信任的外部接口（例如更新清单、业务 API），升级后在 `RuntimeConfig` 中显式配置白名单：
+
+```cpp
+config.allowed_connect_origins = {"https://api.example.com"};
+```
+
+只接受 http/https 的精确 origin（可带端口），会追加到 `connect-src`；默认空值仍保持 `connect-src 'self'`。未配置时外部请求会被 CSP 拦截，且页面侧通常只会看到 fetch 失败。
+
 ## 5. 自动更新渠道
 
 更新清单新增 `channel` 字段（`stable` / `beta`），`UpdateConfig` 新增 `channel`，默认 `ReleaseChannel::Stable`：

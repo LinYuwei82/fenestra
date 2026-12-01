@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "fns/kernel/app.h"
 #include "fns/kernel/runtime.h"
@@ -153,6 +154,18 @@ int main() {
         CHECK(no_restart.webview_restart_count(0) == 0);
         CHECK(no_restart.restart_webview(0));
         CHECK(no_restart.webview_restart_count(0) == 1);
+    }
+
+    // 外部 connect-src 白名单：只追加到 connect-src，非法项被忽略。
+    {
+        fns::kernel::RuntimeConfig config = make_config();
+        config.allowed_connect_origins = {"https://api.example.com", "https://bad/path", "*"};
+        Runtime guarded(config, make_null_platform());
+        CHECK(guarded.initialize());
+        const std::string_view policy = guarded.content_security_policy();
+        CHECK(policy.find("connect-src 'self' https://api.example.com") != std::string_view::npos);
+        CHECK(policy.find("default-src 'self'") != std::string_view::npos);
+        CHECK(policy.find("https://bad/path") == std::string_view::npos);
     }
 
     // 平台缺失时初始化失败，且 run 返回非零。

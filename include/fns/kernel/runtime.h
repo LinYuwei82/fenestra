@@ -40,6 +40,9 @@ struct RuntimeConfig {
     bool dev_reload = false;
     // app:// 资源响应的内容安全策略；默认启用 kDefaultCsp，置空可关闭。
     std::string content_security_policy{kDefaultCsp};
+    // connect-src 外部源白名单（如 https://api.example.com），默认空保持 'self'。
+    // 只接受 http/https 精确 origin；非法项被忽略，不会放宽其他指令。
+    std::vector<std::string> allowed_connect_origins;
     // 严格模式：始终使用生产策略，即使处于开发态也不放宽 CSP。
     // 环境变量 FNS_STRICT_CSP 为真时同样生效（CI 端到端测试固定开启）。
     bool strict_csp = false;

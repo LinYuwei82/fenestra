@@ -115,6 +115,8 @@ bool Runtime::initialize() {
     // 开发态仅对回环地址放宽 CSP；严格模式与生产路径始终使用严格策略。
     config_.content_security_policy = select_content_security_policy(
         config_.content_security_policy, dev_mode && !config_.strict_csp, config_.start_url);
+    config_.content_security_policy =
+        append_connect_origins(config_.content_security_policy, config_.allowed_connect_origins);
 
     // 默认对 app:// 的 HTML 资源注入 CSP；置空策略即关闭。
     assets_ = make_csp_asset_provider(assets_, config_.content_security_policy);

@@ -24,6 +24,16 @@ bool contains(std::string_view text, std::string_view needle) {
     return text.find(needle) != std::string_view::npos;
 }
 
+std::size_t count_of(std::string_view text, std::string_view needle) {
+    std::size_t count = 0;
+    std::size_t pos = 0;
+    while ((pos = text.find(needle, pos)) != std::string_view::npos) {
+        ++count;
+        pos += needle.size();
+    }
+    return count;
+}
+
 }  // namespace
 
 int main() {
@@ -114,6 +124,54 @@ int main() {
     CHECK(contains(kDevLoopbackCsp, "ws://127.0.0.1:*"));
     CHECK(!contains(kDevLoopbackCsp, "0.0.0.0"));
     CHECK(!contains(kDefaultCsp, "127.0.0.1"));
+
+    // 外部 connect-src 白名单：只接受精确 http/https origin。
+    using fns::kernel::append_connect_origins;
+    using fns::kernel::normalize_connect_origin;
+
+    CHECK(normalize_connect_origin("https://api.example.com") == "https://api.example.com");
+    CHECK(normalize_connect_origin("HTTPS://API.Example.COM:8443/") ==
+          "https://api.example.com:8443");
+    CHECK(normalize_connect_origin("http://127.0.0.1:8080") == "http://127.0.0.1:8080");
+    CHECK(!normalize_connect_origin("").has_value());
+    CHECK(!normalize_connect_origin("https://").has_value());
+    CHECK(!normalize_connect_origin("ftp://example.com").has_value());
+    CHECK(!normalize_connect_origin("https://user@example.com").has_value());
+    CHECK(!normalize_connect_origin("https://example.com/path").has_value());
+    CHECK(!normalize_connect_origin("https://*.example.com").has_value());
+    CHECK(!normalize_connect_origin("https://example.com:0").has_value());
+    CHECK(!normalize_connect_origin("https://example.com:70000").has_value());
+    CHECK(!normalize_connect_origin("data:text/html").has_value());
+    CHECK(!normalize_connect_origin("https://[::1]:8443").has_value());
+
+    // 默认严格策略：不传白名单时保持不变。
+    CHECK(append_connect_origins(kDefaultCsp, {}) == std::string(kDefaultCsp));
+    // 关闭 CSP 时保持关闭。
+    CHECK(append_connect_origins("", {"https://api.example.com"}).empty());
+
+    const std::string with_updates =
+        append_connect_origins(kDefaultCsp, {"https://api.example.com"});
+    CHECK(contains(with_updates, "connect-src 'self' https://api.example.com"));
+    CHECK(contains(with_updates, "object-src 'none'"));
+    CHECK(contains(with_updates, "default-src 'self'"));
+
+    // 重复与非法项被忽略，只注入一次。
+    const std::string dedup = append_connect_origins(
+        kDefaultCsp,
+        {"https://api.example.com", "HTTPS://API.EXAMPLE.COM/", "*", "https://a.example.com/path"});
+    CHECK(count_of(dedup, "api.example.com") == 1);
+
+    // 自定义策略没有 connect-src 时补一条。
+    const std::string added =
+        append_connect_origins("default-src 'self'", {"https://api.example.com"});
+    CHECK(contains(added, "connect-src https://api.example.com"));
+    CHECK(contains(added, "default-src 'self'"));
+
+    // 开发策略同样可以叠加白名单，且保留回环 HMR 源。
+    const std::string dev_with_updates =
+        append_connect_origins(kDevLoopbackCsp, {"https://api.example.com"});
+    CHECK(contains(dev_with_updates, "https://api.example.com"));
+    CHECK(contains(dev_with_updates, "ws://127.0.0.1:*"));
 
     std::printf("csp_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

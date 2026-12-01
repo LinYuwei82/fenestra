@@ -44,6 +44,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `asset_provider` | `std::shared_ptr<AssetProvider>` | 自定义资源提供者，优先级高于 `asset_root` |
 | `dev_reload` | `bool` | 资源目录指纹变化时重载（也可用 `FNS_DEV_RELOAD`） |
 | `content_security_policy` | `std::string` | `app://` HTML 的 CSP，默认 `kDefaultCsp` |
+| `allowed_connect_origins` | `std::vector<std::string>` | `connect-src` 外部源白名单，默认空；仅接受 http/https 精确 origin |
 | `strict_csp` | `bool` | 强制生产 CSP（开发态也不放宽）；环境变量 `FNS_STRICT_CSP` 同样生效 |
 | `csp_inline_html` | `bool` | 是否向内联 HTML 注入 CSP meta，默认关闭 |
 | `dev_metrics_panel` | `bool` | 每窗口叠加实时指标浮层 |
@@ -51,6 +52,8 @@ template <class T> using Result = std::expected<T, Status>;
 | `webview_max_restarts` | `unsigned` | 单窗口重建次数上限，默认 3，防崩溃循环 |
 
 环境变量 `FNS_DEV_ASSETS` 非空时会覆盖 `asset_root` / `asset_provider`，便于前端热调试。
+
+`allowed_connect_origins` 由 `normalize_connect_origin` 校验后追加到 `connect-src`：拒绝路径、查询串、凭据、通配符、IPv6 与非法端口；非法项静默忽略。默认空表示维持 `connect-src 'self'`。
 
 ### Runtime
 
@@ -188,7 +191,7 @@ std::unique_ptr<AssetProvider> make_directory_asset_provider(std::filesystem::pa
 std::unique_ptr<AssetProvider> make_memory_asset_provider(std::map<std::string, std::string>);
 ```
 
-目录提供者拒绝绝对路径与 `..` 逃逸；`app://` 解析会做百分号解码并拒绝反斜杠与越界。
+目录提供者拒绝绝对路径与 `..` 逃逸；`app://` 解析会做百分号解码并拒绝反斜杠与越界。目录式 URL（以 `/` 结尾）映射到目录下的 `index.html`，精确路径未命中时提供者也会回退尝试 `<path>/index.html`；`mime_type_for` 对目录式或无扩展名路径返回 `text/html`。
 
 ### 内嵌资源（`fns/kernel/asset_bundle.h`）
 
