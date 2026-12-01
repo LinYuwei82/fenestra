@@ -16,17 +16,6 @@ class NullAssetProvider final : public AssetProvider {
     std::optional<std::string> load(std::string_view) const override { return std::nullopt; }
 };
 
-// 目录资源占位实现：里程碑 1 尚未接入真实文件读取，先返回空结果。
-class PendingDirectoryAssetProvider final : public AssetProvider {
-   public:
-    explicit PendingDirectoryAssetProvider(std::filesystem::path root) : root_(std::move(root)) {}
-
-    std::optional<std::string> load(std::string_view) const override { return std::nullopt; }
-
-   private:
-    std::filesystem::path root_;
-};
-
 }  // namespace
 
 Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
@@ -56,10 +45,13 @@ bool Runtime::initialize() {
     }
 
     if (!config_.asset_root.empty()) {
-        assets_ = std::make_unique<PendingDirectoryAssetProvider>(config_.asset_root);
+        assets_ = make_directory_asset_provider(config_.asset_root);
     }
 
     if (webview_) {
+        // app:// 拦截需在首次导航前注册，否则首帧资源请求会落空。
+        webview_->set_asset_provider(assets_.get());
+
         // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
         ipc_ = make_kernel_ipc_bridge(commands_, security_, events_, *webview_);
 

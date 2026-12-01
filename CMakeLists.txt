@@ -97,6 +97,7 @@ endif()
 add_library(fns_kernel STATIC
     src/kernel/app.cpp
     src/kernel/runtime.cpp
+    src/kernel/asset.cpp
     src/kernel/command.cpp
     src/kernel/command_runtime.cpp
     src/kernel/ipc_bridge.cpp
@@ -127,7 +128,9 @@ fns_apply_warnings(fns_platform_null)
 if(WIN32)
     set(FNS_WEBVIEW2_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2)
 
-    add_library(fns_platform_win32 STATIC src/platform/windows/win32_platform.cpp)
+    add_library(fns_platform_win32 STATIC
+        src/platform/windows/win32_platform.cpp
+        src/platform/windows/webview2_asset.cpp)
     # 第三方头整体按 SYSTEM 处理，抑制其内部告警，同时不放松本工程 /W4 /WX。
     target_include_directories(fns_platform_win32 SYSTEM PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2/include)
@@ -188,6 +191,12 @@ target_link_libraries(events_security_test PRIVATE fns_kernel)
 fns_apply_warnings(events_security_test)
 add_test(NAME events_security COMMAND events_security_test)
 
+# 里程碑 6：app:// 资源协议解析、目录/内存资源提供者与越界拒绝。
+add_executable(asset_test tests/asset_test.cpp)
+target_link_libraries(asset_test PRIVATE fns_kernel)
+fns_apply_warnings(asset_test)
+add_test(NAME asset COMMAND asset_test)
+
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 add_executable(generated_registry_test tests/generated_registry_test.cpp)
 target_link_libraries(generated_registry_test PRIVATE fns_kernel fns_generated_demo)
@@ -218,5 +227,11 @@ if(WIN32)
     target_link_libraries(generated_smoke PRIVATE fns_kernel fns_generated_demo fns_platform)
     fns_apply_warnings(generated_smoke)
     fns_copy_webview2_loader(generated_smoke)
+
+    # 里程碑 6 端到端样例：app:// 文档与子资源经拦截加载，页面回报后退出。
+    add_executable(asset_smoke examples/asset_smoke/main.cpp)
+    target_link_libraries(asset_smoke PRIVATE fns_kernel fns_platform)
+    fns_apply_warnings(asset_smoke)
+    fns_copy_webview2_loader(asset_smoke)
 endif()
 

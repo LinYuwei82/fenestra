@@ -5,6 +5,8 @@
 
 namespace fns::kernel {
 
+class AssetProvider;
+
 // 导航完成回调：参数为 true 表示加载成功。
 using NavigationCallback = std::function<void(bool)>;
 
@@ -34,6 +36,10 @@ class WebView {
 
     // 向页面发送 JSON 文本；后端未就绪时静默丢弃。
     virtual void post_message(std::string_view json) = 0;
+
+    // 绑定 app:// 资源提供者；传 nullptr 表示不启用自定义协议拦截。
+    // provider 生命周期需长于 WebView，调用方保证其存活。
+    virtual void set_asset_provider(const AssetProvider* provider) = 0;
 };
 
 }  // namespace fns::kernel

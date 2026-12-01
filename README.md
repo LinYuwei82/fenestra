@@ -20,6 +20,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
+- **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；拒绝绝对路径与 `..` 越界。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
 
 ## 文档
@@ -30,7 +31,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 
 ```
 fenestra/
-├─ include/fns/kernel/     # 内核对外接口（纯头文件：app/window/webview/ipc/command/event/security）
+├─ include/fns/kernel/     # 内核对外接口（纯头文件：app/window/webview/ipc/command/event/security/asset）
 ├─ include/fns/ipc/        # 帧类型、错误码、编解码接口
 ├─ src/kernel/             # 内核实现：Runtime/App 生命周期（后续里程碑继续填充）
 ├─ src/ipc/                # 编解码实现
@@ -46,6 +47,7 @@ fenestra/
 ├─ examples/ipc_smoke/     # Windows JS invoke → C++ 命令往返验收样例
 ├─ examples/demo_commands.h/.cpp  # 生成器可编译 demo 命令
 ├─ examples/generated_smoke/      # 生成命令 → 注册表 → IPC 端到端样例
+├─ examples/asset_smoke/          # app:// 文档与子资源加载验收样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
 ├─ .clang-format / .clang-tidy
 ├─ .github/workflows/ci.yml
@@ -77,7 +79,21 @@ WebView2 加载验收样例：
 build\Release\webview_smoke.exe   # 数秒内输出 webview_smoke: OK 并退出
 build\Release\ipc_smoke.exe       # JS invoke 往返，数秒内输出 ipc_smoke: OK 并退出
 build\Release\generated_smoke.exe # 生成命令 → 注册表 → IPC，数秒内输出 generated_smoke: OK
+build\Release\asset_smoke.exe     # app:// 加载目录资源与子脚本，数秒内输出 asset_smoke: OK
 ```
+
+## 资源协议（app://）
+
+```cpp
+fns::kernel::RuntimeConfig config;
+config.asset_root = "dist";                        // 前端产物目录
+config.start_url = "app://localhost/index.html";   // 经自定义协议加载
+fns::kernel::Runtime runtime(config, fns::kernel::make_win32_platform());
+```
+
+- `asset_path_from_url` 负责 `app://` URL 归一化与百分号解码，拒绝 `..`、反斜杠与盘符；
+- `make_directory_asset_provider` / `make_memory_asset_provider` 分别面向磁盘目录与内嵌资源；
+- 响应按扩展名带 `Content-Type`，未命中返回 404。
 
 ## 测试
 

@@ -10,10 +10,12 @@
 #include <windows.h>
 
 #include <objbase.h>
+#include <wrl.h>
 #include <wrl/client.h>
 #include <wrl/event.h>
 
 #include <WebView2.h>
+#include <WebView2EnvironmentOptions.h>
 
 #include <filesystem>
 #include <memory>
@@ -22,6 +24,7 @@
 #include <utility>
 
 #include "fns/kernel/platform.h"
+#include "webview2_asset.h"
 
 namespace fns::kernel {
 namespace {
@@ -178,8 +181,23 @@ class Win32WebView final : public WebView {
         std::filesystem::create_directories(user_data_folder, ec);
         const std::wstring folder = user_data_folder.wstring();
 
+        // 注册 app:// 自定义协议：文档与子资源请求都会走 WebResourceRequested 拦截。
+        Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions> options =
+            Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
+        if (options != nullptr && SUCCEEDED(options.As(&environment_options_))) {
+            scheme_registration_ =
+                Microsoft::WRL::Make<CoreWebView2CustomSchemeRegistration>(L"app");
+            if (scheme_registration_ != nullptr) {
+                (void)scheme_registration_->put_TreatAsSecure(TRUE);
+                (void)scheme_registration_->put_HasAuthorityComponent(TRUE);
+                ICoreWebView2CustomSchemeRegistration* registrations[] = {
+                    scheme_registration_.Get()};
+                (void)environment_options_->SetCustomSchemeRegistrations(1, registrations);
+            }
+        }
+
         const HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
-            nullptr, folder.c_str(), nullptr,
+            nullptr, folder.c_str(), options.Get(),
             Microsoft::WRL::Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
                 [this](HRESULT result, ICoreWebView2Environment* environment) -> HRESULT {
                     if (FAILED(result) || environment == nullptr) {
@@ -269,6 +287,8 @@ class Win32WebView final : public WebView {
         (void)webview_->PostWebMessageAsJson(wide.c_str());
     }
 
+    void set_asset_provider(const AssetProvider* provider) override { assets_ = provider; }
+
    private:
     // 控制器就绪：绑定 CoreWebView2、同步尺寸与可见性、挂接导航完成事件。
     void attach(ICoreWebView2Controller* controller) {
@@ -313,6 +333,12 @@ class Win32WebView final : public WebView {
                 })
                 .Get(),
             &message_token_);
+
+        // 资源拦截需在首次导航前就绪，否则页面首帧的子资源请求会落空。
+        if (assets_ != nullptr) {
+            (void)win32_detail::attach_asset_interceptor(webview_.Get(), environment_.Get(),
+                                                         *assets_, asset_token_);
+        }
 
         ready_ = true;
         apply_pending();
@@ -359,8 +385,12 @@ class Win32WebView final : public WebView {
     std::string pending_url_;
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
+    const AssetProvider* assets_ = nullptr;
     EventRegistrationToken navigation_token_{};
     EventRegistrationToken message_token_{};
+    EventRegistrationToken asset_token_{};
+    Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions4> environment_options_;
+    Microsoft::WRL::ComPtr<ICoreWebView2CustomSchemeRegistration> scheme_registration_;
     Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_;
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller_;
     Microsoft::WRL::ComPtr<ICoreWebView2> webview_;

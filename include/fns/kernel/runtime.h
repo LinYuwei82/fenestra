@@ -55,10 +55,11 @@ class Runtime {
     RuntimeConfig config_;
     std::unique_ptr<Platform> platform_;
     std::unique_ptr<Window> window_;
+    // assets_ 必须先于 webview_ 声明：析构时 WebView 先销毁，资源回调不会悬空。
+    std::unique_ptr<AssetProvider> assets_;
     std::unique_ptr<WebView> webview_;
     // 声明在 webview_ 之后，保证先于 WebView 销毁，回调不会悬空。
     std::unique_ptr<IpcBridge> ipc_;
-    std::unique_ptr<AssetProvider> assets_;
     CommandRegistry commands_;
     EventBus events_;
     CapabilityPolicy security_;

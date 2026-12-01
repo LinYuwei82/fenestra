@@ -39,6 +39,7 @@ class FakeWebView final : public WebView {
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
     void post_message(std::string_view json) override { last_message_ = std::string(json); }
+    void set_asset_provider(const fns::kernel::AssetProvider*) override {}
 
     void fire_message(std::string_view raw) {
         if (message_cb_) {

@@ -38,6 +38,7 @@ class FakeWebView final : public WebView {
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
     void post_message(std::string_view json) override { last_message_ = std::string(json); }
+    void set_asset_provider(const fns::kernel::AssetProvider*) override {}
 
     void fire_message(std::string_view raw) {
         if (message_cb_) {
@@ -146,13 +147,13 @@ void test_ipc_security() {
         .timeout_ms = 30000,
         .one_way = false,
         .handler = [](std::string_view payload) { return std::string(payload); }}));
-    CHECK(commands.add(CommandDescriptor{
-        .name = "public.ping",
-        .capability = "",
-        .exec_on = fns::kernel::ExecOn::Main,
-        .timeout_ms = 30000,
-        .one_way = false,
-        .handler = [](std::string_view) { return std::string("pong"); }}));
+    CHECK(commands.add(
+        CommandDescriptor{.name = "public.ping",
+                          .capability = "",
+                          .exec_on = fns::kernel::ExecOn::Main,
+                          .timeout_ms = 30000,
+                          .one_way = false,
+                          .handler = [](std::string_view) { return std::string("pong"); }}));
 
     FakeWebView webview;
     fns::kernel::CapabilityPolicy security;
