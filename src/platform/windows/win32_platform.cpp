@@ -29,6 +29,7 @@
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
 #include "webview2_asset.h"
+#include "webview2_environment.h"
 #include "webview2_navigation.h"
 #include "webview2_new_window.h"
 #include "win32_accessibility.h"
@@ -37,17 +38,16 @@
 #include "win32_task_queue.h"
 #include "win32_util.h"
 #include "win32_window.h"
-#include "webview2_environment.h"
 
 namespace fns::kernel {
 namespace {
 
+using win32_detail::environment_host;
 using win32_detail::kWindowClass;
 using win32_detail::register_window_class;
 using win32_detail::utf16_to_utf8;
 using win32_detail::utf8_to_utf16;
 using win32_detail::Win32Window;
-using win32_detail::environment_host;
 
 // 真实 WebView2 后端：环境为进程级共享，控制器异步创建，就绪前的导航先缓存。
 class Win32WebView final : public detail::WebViewAccessibilityBase {
@@ -64,25 +64,25 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
             }
             environment_ = env;
             const HRESULT create_hr = environment_->CreateCoreWebView2Controller(
-                hwnd_, Microsoft::WRL::Callback<
-                           ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-                           [this, life](HRESULT controller_result,
-                                        ICoreWebView2Controller* controller) -> HRESULT {
-                               if (!life->alive.load()) {
-                                   // 对象已销毁：显式关闭控制器，避免遗留控制器与页面。
-                                   if (controller != nullptr) {
-                                       controller->Close();
-                                   }
-                                   return S_OK;
-                               }
-                               if (FAILED(controller_result) || controller == nullptr) {
-                                   notify_navigation(false);
-                                   return controller_result;
-                               }
-                               attach(controller);
-                               return S_OK;
-                           })
-                           .Get());
+                hwnd_,
+                Microsoft::WRL::Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+                    [this, life](HRESULT controller_result,
+                                 ICoreWebView2Controller* controller) -> HRESULT {
+                        if (!life->alive.load()) {
+                            // 对象已销毁：显式关闭控制器，避免遗留控制器与页面。
+                            if (controller != nullptr) {
+                                controller->Close();
+                            }
+                            return S_OK;
+                        }
+                        if (FAILED(controller_result) || controller == nullptr) {
+                            notify_navigation(false);
+                            return controller_result;
+                        }
+                        attach(controller);
+                        return S_OK;
+                    })
+                    .Get());
             if (FAILED(create_hr)) {
                 notify_navigation(false);
             }
@@ -159,9 +159,8 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
 
    protected:
     Status focus_webview_impl() override {
-        return controller_ != nullptr &&
-                       SUCCEEDED(controller_->MoveFocus(
-                           COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC))
+        return controller_ != nullptr && SUCCEEDED(controller_->MoveFocus(
+                                             COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC))
                    ? Status::Ok
                    : Status::Failed;
     }
