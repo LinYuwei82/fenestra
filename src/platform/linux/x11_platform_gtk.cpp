@@ -101,8 +101,8 @@ class GtkWebView final : public WebView {
     explicit GtkWebView(GtkWidget* window) {
         WebKitUserContentManager* manager = webkit_user_content_manager_new();
         webkit_user_content_manager_register_script_message_handler(manager, "fns");
-        g_signal_connect(manager, "script-message-received::fns",
-                         G_CALLBACK(on_script_message), this);
+        g_signal_connect(manager, "script-message-received::fns", G_CALLBACK(on_script_message),
+                         this);
 
         web_ = webkit_web_view_new_with_user_content_manager(manager);
         g_signal_connect(web_, "load-changed", G_CALLBACK(on_load_changed), this);
@@ -154,8 +154,8 @@ class GtkWebView final : public WebView {
     void set_asset_provider(const AssetProvider* provider) override { assets_ = provider; }
 
    private:
-    static void on_script_message(WebKitUserContentManager* manager,
-                                  WebKitJavascriptResult* result, gpointer user_data) {
+    static void on_script_message(WebKitUserContentManager* manager, WebKitJavascriptResult* result,
+                                  gpointer user_data) {
         (void)manager;
         auto* self = static_cast<GtkWebView*>(user_data);
         if (self == nullptr || result == nullptr || self->message_cb_ == nullptr) {
@@ -172,8 +172,7 @@ class GtkWebView final : public WebView {
         }
     }
 
-    static void on_load_changed(WebKitWebView* webview, WebKitLoadEvent event,
-                                gpointer user_data) {
+    static void on_load_changed(WebKitWebView* webview, WebKitLoadEvent event, gpointer user_data) {
         (void)webview;
         if (event != WEBKIT_LOAD_FINISHED) {
             return;
@@ -202,25 +201,27 @@ class GtkWebView final : public WebView {
         const gchar* uri = webkit_uri_scheme_request_get_uri(request);
         const auto path = fns::kernel::asset_path_from_url(uri != nullptr ? uri : "");
         if (!path.has_value() || self == nullptr || self->assets_ == nullptr) {
-            GError* error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "asset not found");
+            GError* error =
+                g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "asset not found");
             webkit_uri_scheme_request_finish_error(request, error);
             g_error_free(error);
             return;
         }
         const auto content = self->assets_->load(*path);
         if (!content.has_value()) {
-            GError* error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "asset not found");
+            GError* error =
+                g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "asset not found");
             webkit_uri_scheme_request_finish_error(request, error);
             g_error_free(error);
             return;
         }
 
         const std::string mime(fns::kernel::mime_type_for(*path));
-        GInputStream* stream = g_memory_input_stream_new_from_data(
-            g_memdup2(content->data(), content->size()), static_cast<gssize>(content->size()),
-            g_free);
-        webkit_uri_scheme_request_finish(request, stream,
-                                          static_cast<gint64>(content->size()), mime.c_str());
+        GInputStream* stream =
+            g_memory_input_stream_new_from_data(g_memdup2(content->data(), content->size()),
+                                                static_cast<gssize>(content->size()), g_free);
+        webkit_uri_scheme_request_finish(request, stream, static_cast<gint64>(content->size()),
+                                         mime.c_str());
         g_object_unref(stream);
     }
 
@@ -271,12 +272,14 @@ class X11Platform final : public Platform {
         quit_requested_ = true;
         // 循环已运行时通过空闲回调退出；尚未进入循环则由 run() 直接返回。
         if (gtk_main_level() > 0) {
-            g_idle_add(+[](gpointer) -> gboolean {
-                if (gtk_main_level() > 0) {
-                    gtk_main_quit();
-                }
-                return G_SOURCE_REMOVE;
-            }, nullptr);
+            g_idle_add(
+                +[](gpointer) -> gboolean {
+                    if (gtk_main_level() > 0) {
+                        gtk_main_quit();
+                    }
+                    return G_SOURCE_REMOVE;
+                },
+                nullptr);
         }
     }
 
