@@ -1,0 +1,69 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build-${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FENESTRA_REPRODUCIBLE": "ON"
+      }
+    },
+    {
+      "name": "ci-windows",
+      "displayName": "Windows x64 (VS 17 2022)",
+      "inherits": "base",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64"
+    },
+    {
+      "name": "ci-windows-pack",
+      "displayName": "Windows x64 packaging (updater + signing tool)",
+      "inherits": "ci-windows",
+      "cacheVariables": {
+        "FENESTRA_ENABLE_UPDATER": "ON"
+      }
+    },
+    {
+      "name": "ci-linux",
+      "displayName": "Linux x64 (GCC/Clang + WebKitGTK)",
+      "inherits": "base",
+      "generator": "Unix Makefiles",
+      "cacheVariables": {
+        "FENESTRA_ENABLE_SQLITE": "ON"
+      }
+    },
+    {
+      "name": "ci-macos",
+      "displayName": "macOS (AppleClang + WKWebView)",
+      "inherits": "base",
+      "generator": "Unix Makefiles"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "ci-windows",
+      "configurePreset": "ci-windows",
+      "configuration": "Release"
+    },
+    {
+      "name": "ci-windows-pack",
+      "configurePreset": "ci-windows-pack",
+      "configuration": "Release"
+    },
+    {
+      "name": "ci-linux",
+      "configurePreset": "ci-linux"
+    },
+    {
+      "name": "ci-macos",
+      "configurePreset": "ci-macos"
+    }
+  ]
+}

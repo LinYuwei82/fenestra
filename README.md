@@ -155,6 +155,30 @@ build\Release\generated_smoke.exe # 生成命令 → 注册表 → IPC，数秒�
 build\Release\asset_smoke.exe     # app:// 加载目录资源与子脚本，数秒内输出 asset_smoke: OK
 ```
 
+## 工具链与可复现构建
+
+CI 使用固定镜像与固定工具版本，避免浮动升级造成构建漂移：
+
+| 平台 | Runner 镜像 | 主要工具链 |
+| ---- | ---- | ---- |
+| Windows | `windows-2022` | MSVC 19.4x（VS 17 2022，x64） |
+| Linux | `ubuntu-24.04` | GCC 13 + WebKitGTK 4.1 |
+| macOS | `macos-14` | AppleClang 15 + WKWebView |
+| 质量任务 | `ubuntu-24.04` | `clang-format-18` / `clang-tidy-18` |
+
+升级上表任一版本都视为可复现性变更，需同步修改 `.github/workflows/ci.yml` 与本表。
+
+配置期默认开启 `FENESTRA_REPRODUCIBLE=ON`：MSVC 追加 `/Brepro`，GCC/Clang 追加 `-ffile-prefix-map` 系列参数（Linux 额外使用内容哈希 build-id）。CI 会把 `SOURCE_DATE_EPOCH` 固定为当前提交时间，供归档与打包工具生成稳定时间戳。
+
+`CMakePresets.json` 提供与 CI 对齐的构建预设：
+
+```bash
+cmake --preset ci-linux          # 或 ci-windows / ci-macos / ci-windows-pack
+cmake --build --preset ci-linux
+```
+
+关闭可复现选项（仅用于排查）时传 `-DFENESTRA_REPRODUCIBLE=OFF`。
+
 ## 资源协议（app://）
 
 ```cpp

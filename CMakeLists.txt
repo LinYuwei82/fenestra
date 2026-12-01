@@ -19,6 +19,31 @@ function(fns_apply_warnings target)
     endif()
 endfunction()
 
+# ---------- 可复现构建 ----------
+# 固定调试信息中的绝对路径与时间戳来源，减少不同机器/目录造成的产物差异。
+# 打包时间戳由 CI 的 SOURCE_DATE_EPOCH 统一控制；未设置时沿用工具链默认值。
+option(FENESTRA_REPRODUCIBLE "Enable reproducible build flags" ON)
+if(FENESTRA_REPRODUCIBLE)
+    if(MSVC)
+        # /Brepro 用内容哈希替代时间戳，分别作用于编译与链接阶段。
+        add_compile_options(/Brepro)
+        add_link_options(/Brepro)
+    else()
+        # 把仓库根映射为 "."，避免调试信息泄漏构建目录。
+        add_compile_options(
+            "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=."
+            "-fdebug-prefix-map=${CMAKE_SOURCE_DIR}=."
+            "-fmacro-prefix-map=${CMAKE_SOURCE_DIR}=.")
+        if(UNIX AND NOT APPLE)
+            # GNU ld / lld 使用内容哈希构建 ID；macOS 的 ld 不支持该选项。
+            add_link_options("-Wl,--build-id=sha1")
+        endif()
+    endif()
+endif()
+if(DEFINED ENV{SOURCE_DATE_EPOCH})
+    message(STATUS "SOURCE_DATE_EPOCH=$ENV{SOURCE_DATE_EPOCH} (reproducible timestamps)")
+endif()
+
 # ---------- IPC 帧编解码 ----------
 add_library(fns_ipc STATIC
     src/ipc/frame_codec.cpp

@@ -1,5 +1,8 @@
 name: CI
 
+# 工具链固定：runner 镜像与 clang 工具均锁定版本，避免浮动版本导致构建漂移。
+# 升级这些版本属于可复现性变更，需同步更新 README「工具链与可复现构建」。
+
 on:
   push:
     branches: [ main ]
@@ -10,6 +13,16 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+
+      - name: Pin reproducible timestamps
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Toolchain versions
+        shell: bash
+        run: |
+          cmake --version | head -1
+          git --version
 
       - name: Configure
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -37,14 +50,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # 固定镜像版本：Ubuntu 24.04 自带 WebKitGTK 4.1，macOS 14 提供 WKWebView。
+        os: [ubuntu-24.04, macos-14]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
+      - name: Pin reproducible timestamps
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
       - name: Install Linux webview dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libsqlite3-dev libzstd-dev xvfb
+
+      - name: Toolchain versions
+        shell: bash
+        run: |
+          cmake --version | head -1
+          ${CC:-cc} --version | head -1
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            pkg-config --modversion webkit2gtk-4.1
+          fi
 
       - name: Configure
         shell: bash
@@ -70,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-2022]
+        os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -95,17 +122,21 @@ jobs:
           python scripts/check_binary_size.py "$BIN" 3145728
 
   quality:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y clang-format clang-tidy libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libzstd-dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-18 clang-tidy-18 libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libzstd-dev
+          clang-format-18 --version
+          clang-tidy-18 --version | head -1
 
       - name: Check formatting (kernel & platform)
         run: |
           files=$(git ls-files | grep -E '^(include/fns/kernel/|include/fns/command_runtime\.h$|src/kernel/|src/platform/)' | grep -E '\.(h|hpp|c|cc|cpp)$' || true)
-          if [ -n "$files" ]; then clang-format --dry-run --Werror $files; fi
+          if [ -n "$files" ]; then clang-format-18 --dry-run --Werror $files; fi
 
       - name: Check 500-line limit
         run: python3 scripts/check_line_limit.py
@@ -126,4 +157,4 @@ jobs:
       - name: Run clang-tidy (kernel & platform)
         run: |
           files=$(git ls-files | grep -E '^(src/kernel/|src/platform/(null|linux)/)' | grep -E '\.(cpp|cc)$' || true)
-          if [ -n "$files" ]; then clang-tidy -p build-tidy $files; fi
+          if [ -n "$files" ]; then clang-tidy-18 -p build-tidy $files; fi
