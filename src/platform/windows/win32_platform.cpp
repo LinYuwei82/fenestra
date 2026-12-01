@@ -25,6 +25,7 @@
 
 #include "fns/kernel/platform.h"
 #include "webview2_asset.h"
+#include "win32_dpi.h"
 #include "win32_task_queue.h"
 
 namespace fns::kernel {
@@ -62,25 +63,6 @@ std::string utf16_to_utf8(std::wstring_view text) {
 }
 
 constexpr wchar_t kWindowClass[] = L"FenestraWindow";
-
-// 每显示器 DPI 感知（Win10 1703+）：在创建窗口前设置，避免位图拉伸。
-// 通过动态解析避免在缺少该导出的旧系统上加载失败。
-void enable_dpi_awareness() {
-#if defined(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
-    using SetDpiContextFn = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
-    HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    if (user32 == nullptr) {
-        return;
-    }
-    const auto set_context =
-        reinterpret_cast<SetDpiContextFn>(GetProcAddress(user32, "SetProcessDpiAwarenessContext"));
-    if (set_context != nullptr) {
-        (void)set_context(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    }
-#else
-    (void)SetProcessDPIAware();
-#endif
-}
 
 // 最小 Win32 窗口：只负责句柄生命周期、显示与标题。
 class Win32Window final : public Window {
@@ -428,7 +410,7 @@ class Win32Platform final : public Platform {
    public:
     // WebView2 要求 UI 线程以 STA 初始化；同一线程重复初始化会返回 RPC_E_CHANGED_MODE。
     Win32Platform() : com_hr_(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) {
-        enable_dpi_awareness();
+        win32_detail::enable_dpi_awareness();
         tasks_.bind_thread();
     }
 
