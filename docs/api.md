@@ -1,0 +1,283 @@
+# Fenestra API 参考
+
+本文按头文件整理对外 API。所有内核类型位于 `fns::kernel`，帧协议位于 `fns::ipc`，命令运行时位于 `fns`，可选更新模块位于 `fns::updater`。默认构建只编译内核与平台层；更新模块需 `-DFENESTRA_ENABLE_UPDATER=ON`。
+
+## 1. 快速上手
+
+```cpp
+#include "fns/kernel/app.h"
+
+fns::kernel::RuntimeConfig config;
+config.start_url = "app://localhost/index.html";
+config.window.title = "My App";
+
+fns::kernel::App app(config, fns::kernel::make_win32_platform()); // 或 make_cocoa_platform / make_x11_platform / make_null_platform
+if (!app.initialize()) {
+    return 1;
+}
+app.security().allow("greet");          // 默认拒绝，需显式放行
+app.commands().add({"greet", "greet", fns::kernel::ExecOn::Main, 30000, false,
+                    [](std::string_view) { return std::string("hello"); }});
+return app.run();
+```
+
+`App` 是 `Runtime` 的薄门面；需要多窗口、托盘、剪贴板等能力时直接使用 `Runtime`。
+
+## 2. 基础类型（`fns/kernel/status.h`）
+
+```cpp
+enum class Status { Ok, NotSupported, InvalidArgument, NotFound, Forbidden, Failed };
+template <class T> using Result = std::expected<T, Status>;
+```
+
+平台后端未实现某项能力时统一返回 `NotSupported`，调用方无需按平台分支处理。
+
+## 3. 组合根（`fns/kernel/runtime.h`、`app.h`）
+
+### RuntimeConfig
+
+| 字段 | 类型 | 说明 |
+| ---- | ---- | ---- |
+| `window` | `WindowOptions` | 主窗口尺寸、标题、是否可缩放 |
+| `start_url` / `start_html` | `std::string` | 首屏目标；HTML 优先于 URL |
+| `asset_root` | `std::filesystem::path` | 目录资源根，非空时装配目录资源提供者 |
+| `asset_provider` | `std::shared_ptr<AssetProvider>` | 自定义资源提供者，优先级高于 `asset_root` |
+| `dev_reload` | `bool` | 资源目录指纹变化时重载（也可用 `FNS_DEV_RELOAD`） |
+| `content_security_policy` | `std::string` | `app://` HTML 的 CSP，默认 `kDefaultCsp` |
+| `csp_inline_html` | `bool` | 是否向内联 HTML 注入 CSP meta，默认关闭 |
+| `dev_metrics_panel` | `bool` | 每窗口叠加实时指标浮层 |
+| `webview_auto_restart` | `bool` | 渲染进程崩溃后自动重建，默认开启 |
+| `webview_max_restarts` | `unsigned` | 单窗口重建次数上限，默认 3，防崩溃循环 |
+
+环境变量 `FNS_DEV_ASSETS` 非空时会覆盖 `asset_root` / `asset_provider`，便于前端热调试。
+
+### Runtime
+
+| 方法 | 说明 |
+| ---- | ---- |
+| `bool initialize()` | 创建主窗口、WebView、IPC 桥与资源提供者 |
+| `Window* create_window(const WindowOptions&, std::string_view start_url = {})` | 追加窗口；返回指针在 Runtime 生命周期内有效 |
+| `int run()` / `void quit()` | 进入/退出平台主循环；未初始化时 `run()` 返回非零 |
+| `commands() / events() / security() / assets() / platform()` | 子系统访问器，`initialize` 后可用 |
+| `window() / webview() / ipc()` | 第一个窗口及其附属对象 |
+| `window_count() / window_at(i) / webview_at(i)` | 多窗口访问，越界返回 `nullptr` |
+| `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级 |
+| `tray()` | 首次调用按平台创建托盘图标 |
+| `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与剪贴板 |
+| `print_page()` | 打印首个窗口页面 |
+| `set_secret() / secret() / delete_secret()` | 系统钥匙串读写，不支持的平台返回 `false` / `nullopt` |
+| `set_menu_bar(Menu) / menu_bar()` | 为全部窗口安装应用菜单栏 |
+| `bool restart_webview(std::size_t index)` | 重建指定窗口 WebView 并重载最后导航目标 |
+| `unsigned webview_restart_count(std::size_t index)` | 已发生重建次数 |
+
+崩溃隔离：平台检测到渲染进程退出后回调 `WebView::on_crashed`，Runtime 发布 `webview.crashed` 事件（payload 为窗口索引），并在配置允许时按要求重建 WebView、IPC 桥与指标面板后重载最近一次导航目标；超过 `webview_max_restarts` 后只发布事件并记录 `webview.restart_exhausted`。
+
+`App` 仅转发 `initialize / run / commands / events / security / assets`。
+
+## 4. 窗口、WebView 与平台
+
+### Window（`fns/kernel/window.h`）
+
+```cpp
+struct WindowOptions { std::string title = "Fenestra"; int width = 1280; int height = 800; bool resizable = true; };
+struct Extent { int width = 0; int height = 0; };
+
+class Window {
+    virtual void show() = 0;
+    virtual void hide() = 0;
+    virtual void close() = 0;
+    virtual bool is_open() const = 0;
+    virtual void set_title(std::string_view) = 0;
+    virtual Extent client_size() const;
+    virtual void focus();
+    virtual bool set_parent(Window* parent);   // 传 nullptr 解除
+    virtual bool set_modal(bool modal);
+};
+```
+
+### WebView（`fns/kernel/webview.h`）
+
+| 方法 | 说明 |
+| ---- | ---- |
+| `load_url` / `load_html` | 导航；WebView2/WKWebView 在就绪前会缓存最后一次请求 |
+| `eval` | 执行脚本 |
+| `print` | 默认执行 `window.print()` |
+| `resize` | 与宿主窗口客户区同步 |
+| `on_navigation_completed(cb(bool))` / `on_message(cb(string_view))` | 后注册覆盖先注册 |
+| `on_crashed(cb())` | 渲染进程异常退出；不支持的后端静默忽略 |
+| `post_text` | 向下行发送纯文本（IPC 帧的 Base64） |
+| `set_asset_provider` | 绑定 `app://` 拦截，provider 生命周期需长于 WebView |
+| `set_file_drop_enabled` | 是否允许拖入文件，不支持时返回 `false` |
+
+回调类型：`NavigationCallback`、`MessageCallback`、`CrashCallback`。
+
+### Platform（`fns/kernel/platform.h`）
+
+```cpp
+struct PlatformInfo { std::string_view name; std::string_view webview; bool supported; };
+
+class Platform {
+    virtual PlatformInfo info() const = 0;
+    virtual Result<std::unique_ptr<Window>> create_window(const WindowOptions&) = 0;
+    virtual Result<std::unique_ptr<WebView>> create_webview(Window&) = 0;
+    virtual int run() = 0;
+    virtual void quit() = 0;
+    virtual void post(std::function<void()> task) = 0;   // 投递到平台主线程
+    virtual bool simulate_webview_crash(WebView&);      // 诊断/测试用
+    // 系统集成可选能力：托盘、通知、剪贴板、钥匙串、菜单栏（默认不支持）
+};
+```
+
+工厂：`make_win32_platform()`、`make_cocoa_platform()`、`make_x11_platform()`、`make_null_platform()`。`make_null_platform()` 无副作用，供测试与无头环境使用，`post` 就地执行。
+
+## 5. 命令与 IPC
+
+### CommandRegistry（`fns/kernel/command.h`）
+
+```cpp
+enum class ExecOn { Main, Worker };
+using CommandHandler = std::function<Result<std::string>(std::string_view)>;
+struct CommandDescriptor { std::string name, capability; ExecOn exec_on; int timeout_ms; bool one_way; CommandHandler handler; };
+
+bool add(CommandDescriptor);                                  // 重名/空处理器拒绝
+const CommandDescriptor* find(std::string_view) const;
+Result<std::string> invoke(std::string_view name, std::string_view payload) const;
+std::size_t size() const;
+std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
+```
+
+注册表线程安全；`find` 返回的指针在表未变更期间有效，`invoke` 会把处理器异常统一转为 `Status::Failed`。
+
+### IpcBridge（`fns/kernel/ipc.h`）
+
+```cpp
+struct InvokeRequest { std::string method, payload; };
+struct InvokeResponse { bool ok; std::string payload; };
+
+std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(CommandRegistry&, CapabilityPolicy&,
+                                                  EventBus&, WebView&);
+```
+
+桥接层把前端消息解码后分发到命令注册表，能力校验由 `CapabilityPolicy` 完成，事件同时投递到 `EventBus` 与页面。
+
+### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）
+
+- 20 字节定长头：magic `"FNS1"`、version 1、type、flags、id、method 长度、payload 长度，全部小端。
+- 帧类型：`Invoke / Response / Event / Error / Cancel / Hello`；标志：`kCompressed / kBinary / kOneWay / kChunked`。
+- 单帧上限 64 MiB。
+- `encode(std::span<std::byte>, const FrameView&)`、`decode(std::span<const std::byte>)` 不持有输入，返回视图引用调用方缓冲区。
+- 错误码：`BufferTooSmall / BadMagic / UnsupportedVersion / InvalidType / FrameTooLarge / Truncated`。
+- WebView 文本通道以标准 Base64 承载二进制帧：`base64_encode / base64_decode`。
+
+### 前端客户端（`fns/frontend/ipc_client.h`）
+
+注入 `kIpcClientJs` 后页面获得 `window.__fns.invoke(method, payload)` 与 `window.__fns.onEvent(handler)`；帧构造与解析均在 JS 侧完成。
+
+## 6. 资源与安全
+
+### AssetProvider（`fns/kernel/asset.h`）
+
+```cpp
+class AssetProvider { virtual std::optional<std::string> load(std::string_view path) const = 0; };
+
+std::optional<std::string> asset_path_from_url(std::string_view url); // app:// → 逻辑路径
+std::string_view mime_type_for(std::string_view path);
+std::unique_ptr<AssetProvider> make_directory_asset_provider(std::filesystem::path root);
+std::unique_ptr<AssetProvider> make_memory_asset_provider(std::map<std::string, std::string>);
+```
+
+目录提供者拒绝绝对路径与 `..` 逃逸；`app://` 解析会做百分号解码并拒绝反斜杠与越界。
+
+### 内嵌资源（`fns/kernel/asset_bundle.h`）
+
+```cpp
+enum class AssetCompression : std::uint8_t { None = 0, Zstd = 1 };
+struct AssetEntry { std::string_view logical_path; const std::uint8_t* data; std::size_t stored_size, original_size; AssetCompression compression; };
+
+bool zstd_available() noexcept;
+std::unique_ptr<AssetProvider> make_asset_bundle(std::vector<AssetEntry> entries);
+```
+
+清单非法（路径越界、尺寸不一致、重复路径等）时返回 `nullptr`；构建期未链接 zstd 时，Zstd 条目加载返回空而不是错误数据。生成代码由 `fns embed` 产出。
+
+### CSP（`fns/kernel/csp.h`）
+
+`kDefaultCsp` 只允许同源脚本与资源；`is_local_app_url` 仅接受空 authority 或 `localhost`；`inject_csp_meta` 在首个 `<head>` 后注入 meta；`make_csp_asset_provider` 对 HTML 资源统一包装。
+
+### 能力策略（`fns/kernel/security.h`）
+
+```cpp
+void allow(std::string_view capability);
+void deny(std::string_view capability);
+bool is_allowed(std::string_view capability) const;
+void set_default(bool allowed);   // 初始 false（默认拒绝）
+```
+
+`deny` 优先于 `allow`；命令的 `capability` 字段参与校验。
+
+## 7. 事件、日志与可观测性
+
+- `EventBus`（`event.h`）：`subscribe(topic, handler)` 返回非零 `SubscriptionId`，`unsubscribe`、`publish`；发布时复制处理器列表，回调内可安全退订。
+- `Metrics`（`metrics.h`）：计数器与 gauge 线程安全，`snapshot_json()` 输出 `{"counters":{...},"gauges":{...}}`；`metrics()` 返回进程级默认实例。
+- 日志（`log.h`）：`LogLevel`、`LogRecord`、`set_log_sink`、`set_log_level`、`log_info/log_warn/log_error`；`format_log_record` 生成单行 JSON。`install_file_log_sink(path, max_bytes, max_files)` 安装滚动文件出口（JSON Lines，按大小轮转）。
+- 崩溃（`crash.h`）：`CrashReport`、`format_crash_report`、`install_crash_handler(app_id, dump_dir)`、`uninstall_crash_handler()`；Windows 额外生成 minidump。
+
+## 8. 配置、状态与国际化
+
+- `parse_app_config` / `load_app_config`（`config.h`）：解析 `Fenestra.toml` 子集，返回 `AppConfig`（应用名、标识符、前端目录、入口、窗口、CSP、开发态热更新）。错误为 `ConfigError::Syntax / InvalidValue`。
+- `StateStore`（`state.h`）：JSON 键值状态，`load / save / get / set / erase / size / path`；保存写临时文件后原子替换。
+- `Translator`（`i18n.h`）：`add_messages`、`load_file(locale, key=value 文件)`、`set_locale`、`set_fallback`、`tr(key)`；查找顺序为当前语言 → 回退语言 → key。
+
+## 9. 系统集成
+
+| 头文件 | 关键 API |
+| ---- | ---- |
+| `system.h` | `platform_name()`、`system_snapshot()`、`list_monitors()`、`parse_deep_link(url, scheme)`、`SystemWatcher` |
+| `tray.h` | `TrayIcon`：`supported / show / hide / visible / set_tooltip / set_menu / on_activate / on_command` |
+| `menu.h` | `MenuItem`、`MenuBuilder`、`validate_menu`、`find_menu_item`、`count_menu_commands`；命令 id 在整棵树内唯一 |
+| `notification.h` | `Notification{title, body, silent}`、`valid_notification` |
+| `secret_store.h` | `Secret{service, account, secret}`、`validate_secret`；读写经 `Runtime` / `Platform` |
+| `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed`，`is_primary()` |
+| `file_association.h` | `validate_file_association`、`plan_file_association`、`register/unregister_file_association(..., dry_run = true)` |
+| `protocol_registration.h` | `validate_protocol_registration`、`plan_protocol_registration`、`register/unregister_protocol(..., dry_run = true)`；默认 dry-run，macOS 注册需安装包 Info.plist |
+| `plugin.h` | `kPluginAbiVersion`、`PluginHost`、`PluginEntry`、`Plugin::open/attach`；稳定 C ABI，`FNS_PLUGIN_EXPORT` |
+| `database.h` | 可选 SQLite：`Database::available/open`、`execute`、`query`、`last_insert_row_id` |
+
+剪贴板与钥匙串不支持的平台返回 `false` / `nullopt`；`Platform::post` 是把工作线程结果切回 UI 线程的唯一推荐方式。
+
+## 10. 命令运行时（`fns/command_runtime.h`）
+
+供 `fns gen` 生成物使用：
+
+- `fns::Error{message}`：生成物 `std::expected<T, fns::Error>` 的错误类型。
+- `fns::Value`：JSON 参数载体，`parse / from / error / is_error / to_json / view`。
+- `Value::View::require<T>(key)` 支持 `std::string / int / bool / double`，缺失或类型不符抛异常（由注册表转为 `Failed`）；`at(key)` 返回嵌套视图。
+- `CommandEntry` 字段顺序与生成物初始化列表一致；`Codec<T>` 为结构体参数编解码入口。
+
+## 11. 自动更新（可选，`fns/updater/*`）
+
+编译开关 `FENESTRA_ENABLE_UPDATER=ON`，依赖仓库内置 TweetNaCl（Ed25519）。
+
+| 头文件 | 内容 |
+| ---- | ---- |
+| `version.h` | `Version{major, minor, patch}`、`parse_version`、`format` |
+| `channel.h` | `ReleaseChannel{Stable, Beta}`、`parse_channel`、`channel_name`、`channel_accepts`（stable 只收 stable；beta 收两者） |
+| `error.h` | `UpdateError` 与 `to_string`（含 `ChannelNotAllowed`） |
+| `manifest.h` | `SignedEnvelope`、`Manifest`（含可选 `channel`）、`parse_envelope`、`parse_manifest` |
+| `signature.h` | `encode_hex`、`decode_hex`、`verify_ed25519`、`sign_ed25519` |
+| `state.h` | `UpdateState{last_seq, last_version}`、`load_state`、`save_state` |
+| `http.h` | `HttpClient` 抽象与 `make_system_http_client()`（Windows WinHTTP，其他平台返回 `UnsupportedPlatform`） |
+| `updater.h` | `UpdateConfig`（含 `channel`）、`UpdateInfo`、`Updater::check_now / download_now` |
+
+`check_now()` 顺序：拉取 → 验签 → 解析 → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 推进 `release_seq`。`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装器。
+
+## 12. 版本
+
+`fns/kernel/version.h`：`kVersionString` 当前为 `0.1.0`；内核、生成器与更新模块版本相互独立。
+
+## 13. 生命周期与线程约束
+
+1. `Runtime` 必须先 `initialize()` 再取窗口/WebView；`assets()` 在初始化前也可安全调用（空提供者）。
+2. WebView 回调、托盘回调与菜单回调均在平台 UI 线程触发；工作线程结果请经 `Platform::post` 回到 UI 线程。
+3. `AssetProvider` 必须比绑定它的 WebView 活得久；`Runtime` 内部按此顺序析构。
+4. 崩溃重建会销毁并重建 WebView 与 IPC 桥，持有其裸指针的调用方需要重新获取。
