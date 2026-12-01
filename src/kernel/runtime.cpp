@@ -232,6 +232,19 @@ bool Runtime::notify(const Notification& notification) {
     return platform_->notify(notification);
 }
 
+bool Runtime::set_clipboard_text(std::string_view text) {
+    return platform_ ? platform_->clipboard_set_text(text) : false;
+}
+
+std::optional<std::string> Runtime::clipboard_text() const {
+    return platform_ ? platform_->clipboard_get_text() : std::nullopt;
+}
+
+bool Runtime::print_page() {
+    WebView* view = webview();
+    return view != nullptr && view->print();
+}
+
 bool Runtime::set_menu_bar(Menu menu) {
     if (!validate_menu(menu).empty()) {
         return false;

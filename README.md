@@ -29,7 +29,8 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **配置 / 状态 / 国际化**：`Fenestra.toml` 子集解析、原子写入的键值状态、带回退链的翻译表。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG）与 `fns-sign` Ed25519 清单签名/校验工具。
-- **系统集成**：托盘图标、应用菜单栏、系统通知与文件关联注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify`；文件关联默认 dry-run 生成计划）。
+- **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印与文件关联注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page`；文件关联默认 dry-run 生成计划）。
+- **多显示器**：`list_monitors()` 返回显示器几何与主屏标记（Windows 原生枚举，其他平台暂返回空）。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
 
 ## 文档
@@ -105,7 +106,7 @@ python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 | `fns/kernel/plugin.h` | 动态库插件（稳定 C ABI，`FNS_PLUGIN_EXPORT`） |
 | `fns/kernel/log.h` / `metrics.h` | JSON Lines 日志、进程级计数器与 gauge |
 | `fns/kernel/crash.h` | 未处理异常/致命信号报告（`crash-<app>-<pid>.json`；Windows 额外生成 `.dmp`） |
-| `fns/kernel/system.h` | 平台名、系统语言/深浅色、深链接解析与变化轮询 |
+| `fns/kernel/system.h` | 平台名、系统语言/深浅色、深链接解析、变化轮询与显示器枚举 |
 | `fns/kernel/menu.h` | 平台无关菜单模型、构建器与结构校验 |
 | `fns/kernel/tray.h` | 托盘图标显示/隐藏、提示、右键菜单与激活回调 |
 | `fns/kernel/notification.h` | 系统通知内容校验 |
@@ -115,6 +116,7 @@ python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 
 - **warnings-as-errors**：MSVC `/W4 /WX`，其他编译器 `-Wall -Wextra -Werror`。
 - **格式与静态检查**：`.clang-format` / `.clang-tidy`，CI 的 `quality` 任务执行。
+- **供应链**：`scripts/gen_sbom.py` 生成确定性依赖清单（含许可证文件），随 `quality` 任务产出。
 - **单文件 500 行**：`python scripts/check_line_limit.py`（第三方 vendored 代码豁免）。
 - **三平台矩阵**：CI 在 Windows / Ubuntu / macOS 上配置、构建并运行测试。
 

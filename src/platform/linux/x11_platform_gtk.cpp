@@ -321,6 +321,12 @@ class X11Platform final : public Platform {
         system_.tray_set_handlers(std::move(activate), std::move(command));
     }
     bool notify(const Notification& notification) override { return system_.notify(notification); }
+    bool clipboard_set_text(std::string_view text) override {
+        return system_.clipboard_set_text(text);
+    }
+    std::optional<std::string> clipboard_get_text() const override {
+        return system_.clipboard_get_text();
+    }
     bool set_menu_bar(Window& window, const Menu& menu,
                       std::function<void(std::string_view)> command) override {
         auto* gtk_window = dynamic_cast<X11Window*>(&window);

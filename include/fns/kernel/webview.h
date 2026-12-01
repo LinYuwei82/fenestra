@@ -25,6 +25,12 @@ class WebView {
     // 在页面上下文执行脚本；求值结果骨架阶段不回传。
     virtual void eval(std::string_view script) = 0;
 
+    // 打印当前页面：默认触发 window.print()，后端可覆盖为原生打印面板。
+    virtual bool print() {
+        eval("window.print();");
+        return true;
+    }
+
     // 与宿主窗口尺寸同步。
     virtual void resize(int width, int height) = 0;
 

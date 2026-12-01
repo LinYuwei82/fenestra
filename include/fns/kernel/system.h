@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace fns::kernel {
 
@@ -20,6 +21,18 @@ std::string_view platform_name() noexcept;
 
 // 当前系统快照。
 SystemSnapshot system_snapshot();
+
+// 显示器几何信息（像素）。主屏排在首位。
+struct MonitorInfo {
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+    bool primary = false;
+};
+
+// 枚举显示器；平台暂不支持时返回空列表。
+std::vector<MonitorInfo> list_monitors();
 
 // 深链接：fenestra://<action>[/<path>]?key=value
 // 仅接受与 scheme 匹配的 URL；action 为空视为非法。

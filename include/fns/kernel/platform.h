@@ -2,6 +2,8 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "fns/kernel/menu.h"
@@ -50,6 +52,9 @@ class Platform {
     virtual void tray_set_handlers(std::function<void()>, std::function<void(std::string_view)>) {}
     // 系统通知；不支持时返回 false。
     virtual bool notify(const Notification&) { return false; }
+    // 剪贴板纯文本读写；不支持的平台返回 false / nullopt。
+    virtual bool clipboard_set_text(std::string_view) { return false; }
+    virtual std::optional<std::string> clipboard_get_text() const { return std::nullopt; }
     // 为窗口安装应用菜单栏；命令选择经回调回传。
     virtual bool set_menu_bar(Window&, const Menu&, std::function<void(std::string_view)>) {
         return false;

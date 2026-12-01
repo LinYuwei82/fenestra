@@ -1,5 +1,6 @@
 #include "fns/kernel/system.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <string>
@@ -113,6 +114,22 @@ bool read_dark_theme() {
 #endif
 }
 
+#if defined(_WIN32)
+BOOL CALLBACK collect_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
+    auto* monitors = reinterpret_cast<std::vector<MonitorInfo>*>(data);
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    if (GetMonitorInfoW(monitor, &info) != FALSE) {
+        const RECT& area = info.rcMonitor;
+        monitors->push_back(MonitorInfo{static_cast<int>(area.left), static_cast<int>(area.top),
+                                        static_cast<int>(area.right - area.left),
+                                        static_cast<int>(area.bottom - area.top),
+                                        (info.dwFlags & MONITORINFOF_PRIMARY) != 0});
+    }
+    return TRUE;
+}
+#endif
+
 }  // namespace
 
 std::string_view platform_name() noexcept {
@@ -128,6 +145,27 @@ std::string_view platform_name() noexcept {
 }
 
 SystemSnapshot system_snapshot() { return SystemSnapshot{read_dark_theme(), read_locale()}; }
+
+std::vector<MonitorInfo> list_monitors() {
+#if defined(_WIN32)
+    std::vector<MonitorInfo> monitors;
+    EnumDisplayMonitors(nullptr, nullptr, collect_monitor, reinterpret_cast<LPARAM>(&monitors));
+    std::stable_partition(monitors.begin(), monitors.end(),
+                          [](const MonitorInfo& monitor) { return monitor.primary; });
+    if (monitors.empty()) {
+        // 无物理显示器（远程会话/无头环境）时退回虚拟桌面度量。
+        const int width = GetSystemMetrics(SM_CXSCREEN);
+        const int height = GetSystemMetrics(SM_CYSCREEN);
+        if (width > 0 && height > 0) {
+            monitors.push_back(MonitorInfo{0, 0, width, height, true});
+        }
+    }
+    return monitors;
+#else
+    // 其他平台暂未接入原生枚举，返回空列表由调用方回退。
+    return {};
+#endif
+}
 
 std::optional<DeepLink> parse_deep_link(std::string_view url, std::string_view scheme) {
     if (scheme.empty()) {

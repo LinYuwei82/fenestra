@@ -76,6 +76,21 @@ int main() {
     CHECK(seen_dark);
     watcher.stop();
 
+    // 显示器枚举：Windows 至少返回一个主屏；其他平台当前返回空列表。
+    const auto monitors = fns::kernel::list_monitors();
+#if defined(_WIN32)
+    CHECK(!monitors.empty());
+    if (!monitors.empty()) {
+        CHECK(monitors.front().primary);
+        for (const auto& monitor : monitors) {
+            CHECK(monitor.width > 0);
+            CHECK(monitor.height > 0);
+        }
+    }
+#else
+    CHECK(monitors.empty());
+#endif
+
     std::printf("system_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
 }

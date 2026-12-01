@@ -2,7 +2,9 @@
 
 #include <shellapi.h>
 
+#include <cstring>
 #include <cwchar>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -264,6 +266,52 @@ bool SystemIntegration::dispatch_menu_command(UINT command) {
         return true;
     }
     return false;
+}
+
+bool SystemIntegration::clipboard_set_text(std::string_view text) {
+    const std::wstring wide = utf8_to_utf16(text);
+    if (OpenClipboard(sink_) == FALSE) {
+        return false;
+    }
+    bool copied = false;
+    if (EmptyClipboard() != FALSE) {
+        const SIZE_T bytes = (wide.size() + 1) * sizeof(wchar_t);
+        HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if (memory != nullptr) {
+            void* destination = GlobalLock(memory);
+            if (destination != nullptr) {
+                std::memcpy(destination, wide.c_str(), bytes);
+                GlobalUnlock(memory);
+                if (SetClipboardData(CF_UNICODETEXT, memory) != nullptr) {
+                    copied = true;
+                    // 所有权移交剪贴板，不能再释放。
+                    memory = nullptr;
+                }
+            }
+            if (memory != nullptr) {
+                GlobalFree(memory);
+            }
+        }
+    }
+    CloseClipboard();
+    return copied;
+}
+
+std::optional<std::string> SystemIntegration::clipboard_get_text() const {
+    if (OpenClipboard(sink_) == FALSE) {
+        return std::nullopt;
+    }
+    std::optional<std::string> result;
+    HANDLE handle = GetClipboardData(CF_UNICODETEXT);
+    if (handle != nullptr) {
+        const auto* text = static_cast<const wchar_t*>(GlobalLock(handle));
+        if (text != nullptr) {
+            result = utf16_to_utf8(text);
+            GlobalUnlock(handle);
+        }
+    }
+    CloseClipboard();
+    return result;
 }
 
 bool SystemIntegration::set_menu_bar(HWND hwnd, const Menu& menu,

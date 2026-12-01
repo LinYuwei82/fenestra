@@ -177,6 +177,30 @@ bool SystemIntegration::notify(const Notification& notification) {
     return spawned != FALSE;
 }
 
+bool SystemIntegration::clipboard_set_text(std::string_view text) {
+    GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    if (clipboard == nullptr) {
+        return false;
+    }
+    const std::string owned(text);
+    gtk_clipboard_set_text(clipboard, owned.c_str(), static_cast<gint>(owned.size()));
+    return true;
+}
+
+std::optional<std::string> SystemIntegration::clipboard_get_text() const {
+    GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    if (clipboard == nullptr) {
+        return std::nullopt;
+    }
+    gchar* text = gtk_clipboard_wait_for_text(clipboard);
+    if (text == nullptr) {
+        return std::nullopt;
+    }
+    std::string result(text);
+    g_free(text);
+    return result;
+}
+
 bool SystemIntegration::set_menu_bar(GtkWidget* window, const Menu& menu,
                                      std::function<void(std::string_view)> command) {
     if (window == nullptr || !validate_menu(menu).empty()) {

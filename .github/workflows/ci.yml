@@ -104,6 +104,9 @@ jobs:
       - name: Check 500-line limit
         run: python3 scripts/check_line_limit.py
 
+      - name: Generate SBOM
+        run: python3 scripts/gen_sbom.py --output build-sbom.json
+
       - name: Configure for clang-tidy
         run: cmake -S . -B build-tidy -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=Debug
 

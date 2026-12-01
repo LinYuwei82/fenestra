@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -82,6 +83,16 @@ class FakePlatform final : public Platform {
         ++notified;
         return true;
     }
+    bool clipboard_set_text(std::string_view text) override {
+        clipboard = std::string(text);
+        return true;
+    }
+    std::optional<std::string> clipboard_get_text() const override {
+        if (clipboard.empty()) {
+            return std::nullopt;
+        }
+        return clipboard;
+    }
     bool set_menu_bar(Window&, const Menu& value,
                       std::function<void(std::string_view)> handler) override {
         menu_bar_installed = true;
@@ -96,6 +107,7 @@ class FakePlatform final : public Platform {
     std::function<void()> activate;
     std::function<void(std::string_view)> command;
     int notified = 0;
+    std::string clipboard;
     bool menu_bar_installed = false;
     Menu menu_bar;
     std::function<void(std::string_view)> menu_bar_command;
@@ -189,6 +201,8 @@ void check_null_platform() {
     CHECK(!tray.show());
     CHECK(!tray.visible());
     CHECK(!null_platform->notify(Notification{"title", "body", false}));
+    CHECK(!null_platform->clipboard_set_text("text"));
+    CHECK(!null_platform->clipboard_get_text().has_value());
 }
 
 void check_notification() {
@@ -209,6 +223,11 @@ void check_runtime() {
     CHECK(runtime.tray().supported());
     CHECK(runtime.notify(Notification{"Title", "Body", false}));
     CHECK(!runtime.notify(Notification{"", "Body", false}));
+
+    // 剪贴板与打印转发到平台/WebView；假平台没有窗口，打印应失败。
+    CHECK(runtime.set_clipboard_text("hello"));
+    CHECK(runtime.clipboard_text() == std::optional<std::string>("hello"));
+    CHECK(!runtime.print_page());
 
     // 非法菜单被拒绝，合法菜单安装到已有窗口并与事件总线对接。
     Menu duplicate;

@@ -11,6 +11,7 @@
 #include <windows.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,8 @@ class SystemIntegration {
     void tray_set_handlers(std::function<void()> activate,
                            std::function<void(std::string_view)> command);
     bool notify(const Notification& notification);
+    bool clipboard_set_text(std::string_view text);
+    std::optional<std::string> clipboard_get_text() const;
     bool set_menu_bar(HWND hwnd, const Menu& menu, std::function<void(std::string_view)> command);
 
     // 由窗口的 WM_COMMAND 转发；命中已注册命令返回 true。

@@ -224,6 +224,25 @@ bool SystemIntegration::notify(const Notification& notification) {
     return true;
 }
 
+bool SystemIntegration::clipboard_set_text(std::string_view text) {
+    @autoreleasepool {
+        NSPasteboard* pasteboard = [NSPasteboard generalPasteboard];
+        [pasteboard clearContents];
+        return [pasteboard setString:to_ns(text) forType:NSPasteboardTypeString] != NO;
+    }
+}
+
+std::optional<std::string> SystemIntegration::clipboard_get_text() const {
+    @autoreleasepool {
+        NSString* text =
+            [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString];
+        if (text == nil) {
+            return std::nullopt;
+        }
+        return to_utf8(text);
+    }
+}
+
 bool SystemIntegration::set_menu_bar(void* window, const Menu& menu,
                                      std::function<void(std::string_view)> command) {
     (void)window;

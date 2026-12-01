@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -84,6 +85,13 @@ class Runtime {
 
     // 系统通知；平台不支持或内容非法时返回 false。
     bool notify(const Notification& notification);
+
+    // 剪贴板纯文本读写；不支持的平台返回 false / nullopt。
+    bool set_clipboard_text(std::string_view text);
+    std::optional<std::string> clipboard_text() const;
+
+    // 打印第一个窗口的页面；无 WebView 时返回 false。
+    bool print_page();
 
     // 为全部窗口（含之后新建的窗口）安装应用菜单栏。
     // 命令选择以主题 "menu.command" 发布到 EventBus，payload 为命令 id。

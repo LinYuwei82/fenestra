@@ -372,6 +372,12 @@ class CocoaPlatform final : public Platform {
     bool notify(const Notification& notification) override {
         return system_.notify(notification);
     }
+    bool clipboard_set_text(std::string_view text) override {
+        return system_.clipboard_set_text(text);
+    }
+    std::optional<std::string> clipboard_get_text() const override {
+        return system_.clipboard_get_text();
+    }
     bool set_menu_bar(Window& window, const Menu& menu,
                       std::function<void(std::string_view)> command) override {
         auto* cocoa_window = dynamic_cast<CocoaWindow*>(&window);

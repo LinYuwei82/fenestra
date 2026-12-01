@@ -3,6 +3,7 @@
 #include <gtk/gtk.h>
 
 #include <functional>
+#include <optional>
 #include <string_view>
 
 #include "fns/kernel/menu.h"
@@ -29,6 +30,8 @@ class SystemIntegration {
     void tray_set_handlers(std::function<void()> activate,
                            std::function<void(std::string_view)> command);
     bool notify(const Notification& notification);
+    bool clipboard_set_text(std::string_view text);
+    std::optional<std::string> clipboard_get_text() const;
     // window 的直接子控件为垂直 GtkBox 时，把菜单栏插入其顶部。
     bool set_menu_bar(GtkWidget* window, const Menu& menu,
                       std::function<void(std::string_view)> command);
