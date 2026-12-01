@@ -57,6 +57,18 @@ fenestra/
 └─ LICENSE
 ```
 
+## 性能基准
+
+```powershell
+cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON
+cmake --build build-bench --config Release
+build-bench\Release\fns_bench.exe
+python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
+```
+
+基准输出内核启动（`startup_us`）、命令分发（`dispatch_ns`）、帧文本往返（`wire_ns`）与常驻内存（`rss_kb`），
+超过预算返回非零；`FNS_BENCH_NO_BUDGET=1` 可仅观测不判定。CI 的 `perf` 任务在 Windows/Ubuntu 上执行并附带 3 MB 体积预算。
+
 ## 质量闸门
 
 - **warnings-as-errors**：MSVC `/W4 /WX`，其他编译器 `-Wall -Wextra -Werror`。

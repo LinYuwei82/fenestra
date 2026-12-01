@@ -43,6 +43,34 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
+  perf:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake -S . -B build-perf -G "Visual Studio 17 2022" -A x64 -DFENESTRA_ENABLE_BENCH=ON
+          else
+            cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release -DFENESTRA_ENABLE_BENCH=ON
+          fi
+
+      - name: Build
+        run: cmake --build build-perf --config Release --parallel 4
+
+      - name: Benchmark and size budget
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then BIN=build-perf/Release/fns_bench.exe; else BIN=build-perf/fns_bench; fi
+          "$BIN"
+          python scripts/check_binary_size.py "$BIN" 3145728
+
   quality:
     runs-on: ubuntu-latest
     steps:

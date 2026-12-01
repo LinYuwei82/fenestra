@@ -55,6 +55,17 @@ enable_testing()
 add_test(NAME frame_codec COMMAND frame_codec_test)
 add_test(NAME cmdgen COMMAND cmdgen_test)
 
+# ---------- 性能基准（默认关闭，CI 与本地性能核对时开启） ----------
+option(FENESTRA_ENABLE_BENCH "Build performance benchmarks" OFF)
+if(FENESTRA_ENABLE_BENCH)
+    add_executable(fns_bench bench/fns_bench.cpp)
+    target_link_libraries(fns_bench PRIVATE fns_kernel fns_platform_null)
+    if(WIN32)
+        target_link_libraries(fns_bench PRIVATE psapi)
+    endif()
+    fns_apply_warnings(fns_bench)
+endif()
+
 # ---------- 可选自动更新模块（默认关闭，不影响默认构建） ----------
 option(FENESTRA_ENABLE_UPDATER "Build optional auto-update module" OFF)
 if(FENESTRA_ENABLE_UPDATER)
