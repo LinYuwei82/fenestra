@@ -1,0 +1,47 @@
+# 验证 fns init 的三种前端模板与未知模板错误路径。
+# 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录> -P test_cli_templates.cmake
+
+file(REMOVE_RECURSE "${OUT}")
+
+function(run_init name template)
+    execute_process(
+        COMMAND "${CLI}" init "${OUT}/${name}" --template "${template}"
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE output
+        ERROR_VARIABLE error)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "fns init ${template} failed (${result}): ${output} ${error}")
+    endif()
+endfunction()
+
+function(expect_files template)
+    foreach(relative ${ARGN})
+        if(NOT EXISTS "${OUT}/${template}/frontend/${relative}")
+            message(FATAL_ERROR "${template} template missing frontend/${relative}")
+        endif()
+    endforeach()
+    if(NOT EXISTS "${OUT}/${template}/src/main.cpp" OR NOT EXISTS "${OUT}/${template}/CMakeLists.txt")
+        message(FATAL_ERROR "${template} template missing project skeleton")
+    endif()
+endfunction()
+
+run_init(plain plain)
+expect_files(plain index.html app.js app.css)
+
+run_init(vue vue)
+expect_files(vue index.html package.json vite.config.js src/main.js src/App.vue)
+
+run_init(react react)
+expect_files(react index.html package.json vite.config.js src/main.jsx src/App.jsx)
+
+execute_process(
+    COMMAND "${CLI}" init "${OUT}/bad" --template svelte
+    RESULT_VARIABLE result
+    OUTPUT_QUIET
+    ERROR_QUIET)
+if(result EQUAL 0)
+    message(FATAL_ERROR "unknown template must fail")
+endif()
+
+file(REMOVE_RECURSE "${OUT}")
+message(STATUS "CLI templates verified")

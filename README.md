@@ -72,11 +72,16 @@ fenestra/
 ## 工程 CLI（fns）
 
 ```powershell
-build\Release\fns.exe init  my-app          # 脚手架：frontend/ + src/ + CMakeLists.txt
+build\Release\fns.exe init  my-app                        # 原生 HTML/JS 模板
+build\Release\fns.exe init  my-app --template vue         # Vue 3 + Vite 模板
+build\Release\fns.exe init  my-app --template react       # React + Vite 模板
 build\Release\fns.exe embed frontend generated\assets.gen.cpp
-build\Release\fns.exe build --dir my-app    # 嵌入资源并构建（需要 FENESTRA_ROOT）
+build\Release\fns.exe build --dir my-app    # 嵌入资源并构建（有 frontend/dist 时优先嵌入，需要 FENESTRA_ROOT）
 build\Release\fns.exe dev   --dir my-app    # 构建后以开发目录资源启动（自动热更新）
 ```
+
+框架模板生成 Vite 工程（`base: "./"`），执行 `npm install && npm run build` 产出 `frontend/dist`
+后再用 `fns build` 嵌入；原生模板可直接 `fns build`。
 
 - **单文件构建**：`embed` 把 `frontend/` 下所有文件生成 C++ 字节表，应用通过
   `config.asset_provider = fns::gen::make_embedded_assets()` 内置加载，无需随附资源目录。

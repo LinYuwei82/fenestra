@@ -43,7 +43,7 @@ target_link_libraries(fns-gen PRIVATE fns_cmdgen)
 fns_apply_warnings(fns-gen)
 
 # 工程 CLI：init / embed / build / dev。
-add_executable(fns_cli tools/cli/src/main.cpp)
+add_executable(fns_cli tools/cli/src/main.cpp tools/cli/src/templates.cpp)
 set_target_properties(fns_cli PROPERTIES OUTPUT_NAME fns)
 fns_apply_warnings(fns_cli)
 
@@ -340,6 +340,13 @@ add_executable(database_test tests/database_test.cpp)
 target_link_libraries(database_test PRIVATE fns_kernel)
 fns_apply_warnings(database_test)
 add_test(NAME database COMMAND database_test)
+
+# CLI 脚手架：plain/vue/react 模板文件齐全，未知模板必须失败。
+add_test(NAME cli_templates
+    COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:fns_cli>
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-templates
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_templates.cmake)
 
 # 国际化：语言回退链与文件加载。
 add_executable(i18n_test tests/i18n_test.cpp)

@@ -11,6 +11,8 @@
 #include <system_error>
 #include <vector>
 
+#include "templates.h"
+
 namespace {
 
 namespace fs = std::filesystem;
@@ -207,30 +209,6 @@ add_executable(@NAME@ src/main.cpp generated/assets.gen.cpp)
 target_link_libraries(@NAME@ PRIVATE fns_kernel fns_platform)
 )CMAKE";
 
-constexpr std::string_view kIndexTemplate = R"HTML(<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>@NAME@</title>
-  <link rel="stylesheet" href="app.css">
-</head>
-<body>
-  <h1>@NAME@</h1>
-  <p id="status">运行中</p>
-  <script src="app.js"></script>
-</body>
-</html>
-)HTML";
-
-constexpr std::string_view kScriptTemplate = R"JS(document.getElementById("status").textContent =
-  "Fenestra 已加载 " + document.title;
-)JS";
-
-constexpr std::string_view kStyleTemplate =
-    R"CSS(body { font-family: system-ui, sans-serif; margin: 3rem; }
-h1 { font-size: 2rem; }
-)CSS";
-
 std::string replace_name(std::string_view text, const std::string& name) {
     constexpr std::string_view token = "@NAME@";
     std::string out;
@@ -249,7 +227,13 @@ std::string replace_name(std::string_view text, const std::string& name) {
     return out;
 }
 
-int command_init(const fs::path& dir) {
+int command_init(const fs::path& dir, const std::string& template_name) {
+    if (!fns::cli::is_known_template(template_name)) {
+        fail("未知模板: " + template_name + "（可选: " + std::string(fns::cli::template_names()) +
+             "）");
+        return 1;
+    }
+
     std::error_code ec;
     const std::string name = dir.filename().empty() ? "my_fenestra" : dir.filename().string();
     fs::create_directories(dir / "src", ec);
@@ -257,15 +241,25 @@ int command_init(const fs::path& dir) {
     fs::create_directories(dir / "generated", ec);
 
     if (!write_text(dir / "CMakeLists.txt", replace_name(kCMakeTemplate, name)) ||
-        !write_text(dir / "src" / "main.cpp", replace_name(kMainTemplate, name)) ||
-        !write_text(dir / "frontend" / "index.html", replace_name(kIndexTemplate, name)) ||
-        !write_text(dir / "frontend" / "app.js", kScriptTemplate) ||
-        !write_text(dir / "frontend" / "app.css", kStyleTemplate)) {
+        !write_text(dir / "src" / "main.cpp", replace_name(kMainTemplate, name))) {
         fail("cannot scaffold " + dir.string());
         return 1;
     }
-    std::cout << "fns: created " << name << " in " << dir.string() << "\n"
-              << "fns: next: fns build --dir " << dir.string() << "\n";
+
+    std::string error;
+    if (!fns::cli::write_frontend_template(template_name, dir / "frontend", name, error)) {
+        fail(error);
+        return 1;
+    }
+
+    std::cout << "fns: created " << name << " (" << template_name << ") in " << dir.string()
+              << "\n";
+    if (template_name != "plain") {
+        std::cout << "fns: next: cd " << dir.string() << " && npm install && npm run build\n"
+                  << "fns:       fns build --dir " << dir.string() << "\n";
+    } else {
+        std::cout << "fns: next: fns build --dir " << dir.string() << "\n";
+    }
     return 0;
 }
 
@@ -283,7 +277,14 @@ fs::path executable_path(const fs::path& project, const std::string& name) {
 }
 
 int command_build(const fs::path& project, bool include_dev_assets) {
-    const fs::path frontend = fs::absolute(project / "frontend");
+    const fs::path source_root = fs::absolute(project / "frontend");
+    // 框架模板（Vite）把构建产物放在 frontend/dist，优先嵌入该目录。
+    std::error_code ec;
+    const fs::path dist = source_root / "dist";
+    const fs::path frontend = fs::is_directory(dist, ec) ? dist : source_root;
+    if (frontend != source_root) {
+        std::cout << "fns: using built frontend assets from " << frontend.string() << "\n";
+    }
     if (command_embed(frontend, project / "generated" / "assets.gen.cpp") != 0) {
         return 1;
     }
@@ -331,7 +332,7 @@ int command_build(const fs::path& project, bool include_dev_assets) {
 
 void print_usage() {
     std::cout << "usage: fns <command> [options]\n"
-                 "  fns init <dir>                       创建最小工程脚手架\n"
+                 "  fns init <dir> [--template NAME]     创建工程脚手架（plain|vue|react）\n"
                  "  fns embed <frontend> <out.cpp>       把前端目录嵌入为 C++ 资源表\n"
                  "  fns build --dir <project>            嵌入资源并构建\n"
                  "  fns dev --dir <project>              构建后以开发目录资源启动（自动热更新）\n";
@@ -347,7 +348,13 @@ int main(int argc, char** argv) {
 
     const std::string command = argv[1];
     if (command == "init" && argc >= 3) {
-        return command_init(argv[2]);
+        std::string template_name = "plain";
+        for (int i = 3; i + 1 < argc; ++i) {
+            if (std::string_view(argv[i]) == "--template") {
+                template_name = argv[++i];
+            }
+        }
+        return command_init(argv[2], template_name);
     }
     if (command == "embed" && argc >= 4) {
         return command_embed(argv[2], argv[3]);
