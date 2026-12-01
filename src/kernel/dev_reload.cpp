@@ -56,7 +56,9 @@ std::uint64_t dev_asset_fingerprint(const std::filesystem::path& root) {
             continue;
         }
         std::ostringstream line;
-        line << relative.generic_string() << '|' << size << '|' << mtime.time_since_epoch().count();
+        // libc++ 的时间差为 __int128，直接流式输出会产生重载歧义，先收窄为 long long。
+        line << relative.generic_string() << '|' << size << '|'
+             << static_cast<long long>(mtime.time_since_epoch().count());
         entries.push_back(line.str());
     }
 

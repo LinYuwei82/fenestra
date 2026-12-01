@@ -1,6 +1,7 @@
 // Cocoa / WKWebView 后端：NSWindow + WKWebView + app:// 协议 + messageHandlers.fns。
 #include <Cocoa/Cocoa.h>
 #include <WebKit/WebKit.h>
+#include <dispatch/dispatch.h>
 
 #include <memory>
 #include <optional>
