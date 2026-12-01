@@ -83,7 +83,8 @@ build\Release\fns.exe dev   --dir my-app    # 构建后以开发目录资源启�
 框架模板生成 Vite 工程（`base: "./"`），执行 `npm install && npm run build` 产出 `frontend/dist`
 后再用 `fns build` 嵌入；原生模板可直接 `fns build`。
 
-- **单文件构建**：`embed` 把 `frontend/` 下所有文件生成 C++ 字节表，应用通过
+- **单文件构建**：`embed` 把 `frontend/` 下所有文件生成 C++ 资源表与清单（逻辑路径、原始/存储大小、压缩方式），
+  默认用 zstd 压缩（构建期找到 zstd 时，`--no-compress` 可关闭；压缩反而变大时自动回退原样），应用通过
   `config.asset_provider = fns::gen::make_embedded_assets()` 内置加载，无需随附资源目录。
 - **开发态**：设置环境变量 `FNS_DEV_ASSETS=<frontend 目录>` 后，运行时改用目录资源，前端改动无需重新嵌入。
 

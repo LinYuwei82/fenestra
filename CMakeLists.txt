@@ -125,6 +125,7 @@ add_library(fns_kernel STATIC
     src/kernel/app.cpp
     src/kernel/runtime.cpp
     src/kernel/asset.cpp
+    src/kernel/asset_bundle.cpp
     src/kernel/command.cpp
     src/kernel/command_runtime.cpp
     src/kernel/config.cpp
@@ -155,6 +156,26 @@ target_link_libraries(fns_kernel PUBLIC fns_ipc ${CMAKE_DL_LIBS})
 if(WIN32)
     # 主题读取通过注册表 API（advapi32）；崩溃时生成 minidump（dbghelp）。
     target_link_libraries(fns_kernel PUBLIC advapi32 dbghelp)
+endif()
+
+# 可选 zstd 资源压缩：找到系统 zstd 时启用；缺失时嵌入器退化为原样存储。
+option(FENESTRA_ENABLE_ZSTD "Compress embedded assets with zstd when available" ON)
+set(FNS_ZSTD_FOUND FALSE)
+if(FENESTRA_ENABLE_ZSTD)
+    find_path(FNS_ZSTD_INCLUDE_DIR zstd.h)
+    find_library(FNS_ZSTD_LIBRARY NAMES zstd)
+    if(FNS_ZSTD_INCLUDE_DIR AND FNS_ZSTD_LIBRARY)
+        set(FNS_ZSTD_FOUND TRUE)
+        add_library(fns_zstd INTERFACE)
+        target_include_directories(fns_zstd INTERFACE ${FNS_ZSTD_INCLUDE_DIR})
+        target_link_libraries(fns_zstd INTERFACE ${FNS_ZSTD_LIBRARY})
+        target_compile_definitions(fns_zstd INTERFACE FENESTRA_HAS_ZSTD=1)
+        target_link_libraries(fns_kernel PRIVATE fns_zstd)
+        target_link_libraries(fns_cli PRIVATE fns_zstd)
+        message(STATUS "zstd asset compression enabled")
+    else()
+        message(STATUS "zstd not found; embedded assets stay uncompressed")
+    endif()
 endif()
 
 # 可选 SQLite 持久化：仅在显式开启且找到 SQLite3 时启用，否则接口优雅降级。
@@ -292,6 +313,15 @@ add_executable(asset_test tests/asset_test.cpp)
 target_link_libraries(asset_test PRIVATE fns_kernel)
 fns_apply_warnings(asset_test)
 add_test(NAME asset COMMAND asset_test)
+
+# 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
+add_executable(asset_bundle_test tests/asset_bundle_test.cpp)
+target_link_libraries(asset_bundle_test PRIVATE fns_kernel)
+if(FNS_ZSTD_FOUND)
+    target_link_libraries(asset_bundle_test PRIVATE fns_zstd)
+endif()
+fns_apply_warnings(asset_bundle_test)
+add_test(NAME asset_bundle COMMAND asset_bundle_test)
 
 # 开发态热更新：目录指纹变化检测与轮询回调。
 add_executable(dev_reload_test tests/dev_reload_test.cpp)
