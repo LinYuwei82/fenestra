@@ -72,6 +72,12 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 
 父进程只保留自己一侧的句柄并设置 `FD_CLOEXEC`/清除继承位；关闭写端即可让宿主读到 EOF。宿主的 stderr 在 Windows 指向 `NUL`，避免诊断信息污染协议流。
 
+资源上限：Windows 由父进程创建 Job Object（进程内存上限、用户态 CPU 时间上限、`KILL_ON_JOB_CLOSE`），子进程以挂起状态创建、先加入 Job 再放行；POSIX 由宿主启动时对自身设置 `RLIMIT_AS` / `RLIMIT_CPU`（平台不支持时为尽力而为）。
+
+健康检查：宿主按 `heartbeat_interval` 发送 `host.ping` Event 帧；主进程超过 3 个周期未收到心跳时 `PluginHostProcess::healthy()` 返回 false，而 `alive()` 仍由通道 EOF 决定（心跳只用于诊断，不触发重建）。
+
+日志：`log_path` 非空时宿主安装 JSON Lines 滚动文件出口，记录启动/退出、验签拒绝、加载成功与失败；未配置时宿主只写 stderr（Windows 下 stderr 已指向 `NUL`，因此生产环境应显式配置日志路径）。
+
 ## 7. 序列化与 IPC 开销预算
 
 - 每帧固定 20 字节头 + method 字节，payload 原样传输，不做 Base64/JSON 二次封装。
@@ -100,5 +106,5 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 - 已完成：宿主加入安装规则，随 `bin` 目录一起打包；`default_plugin_host_path()` 支持按应用可执行文件同目录查找宿主。
 - 已完成：`Fenestra.toml` 的 `[plugins]` / `[host]` 声明（宿主路径、重建次数、超时、签名策略与公钥、资源上限、日志路径、探活间隔），全部带行号校验。
 - 已完成：插件签名校验（Ed25519，`AllowUnsigned` / `Require` 两种策略，宿主加载前验签）。
-- 待续：宿主资源限制、健康检查与日志落盘。
+- 已完成：资源上限（Windows Job Object / POSIX `setrlimit`）、`host.ping` 心跳健康检查与宿主日志落盘。
 - 待续：三平台真机验证与 CI 发布产物核对（CI 已随全量构建编译并运行宿主测试）。

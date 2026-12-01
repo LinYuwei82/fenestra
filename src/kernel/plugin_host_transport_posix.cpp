@@ -168,8 +168,8 @@ class PosixStdioTransport final : public HostTransport {
 
 }  // namespace
 
-std::unique_ptr<HostTransport> spawn_host_process(const std::filesystem::path& executable,
-                                                  std::string& error) {
+std::unique_ptr<HostTransport> spawn_host_process(const HostProcessArgs& args, std::string& error) {
+    const std::filesystem::path& executable = args.executable;
     int fds[2] = {-1, -1};
     if (::socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) {
         error = std::string("socketpair failed: ") + std::strerror(errno);
@@ -190,9 +190,26 @@ std::unique_ptr<HostTransport> spawn_host_process(const std::filesystem::path& e
     }
 
     std::string path = executable.string();
+    std::vector<std::string> argument_storage;
+    argument_storage.push_back(path);
+    argument_storage.emplace_back("--fns-plugin-host");
+    if (args.heartbeat_ms > 0) {
+        argument_storage.push_back("--heartbeat-ms=" + std::to_string(args.heartbeat_ms));
+    }
+    if (args.max_memory_mb > 0) {
+        argument_storage.push_back("--memory-mb=" + std::to_string(args.max_memory_mb));
+    }
+    if (args.max_cpu_seconds > 0) {
+        argument_storage.push_back("--cpu-seconds=" + std::to_string(args.max_cpu_seconds));
+    }
+    if (!args.log_path.empty()) {
+        argument_storage.push_back("--log=" + args.log_path.string());
+    }
     std::vector<char*> argv;
-    argv.push_back(path.data());
-    argv.push_back(const_cast<char*>("--fns-plugin-host"));
+    argv.reserve(argument_storage.size() + 1);
+    for (std::string& argument : argument_storage) {
+        argv.push_back(argument.data());
+    }
     argv.push_back(nullptr);
 
     pid_t pid = -1;

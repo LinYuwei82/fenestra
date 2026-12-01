@@ -13,6 +13,13 @@
 
 namespace fns::kernel {
 
+// 宿主进程资源上限；0 表示不限制。Windows 由父进程 Job Object 强制，
+// POSIX 由宿主启动时 self rlimit 强制。
+struct PluginHostLimits {
+    int max_memory_mb = 0;
+    int max_cpu_seconds = 0;
+};
+
 // 独立插件宿主进程的启动参数。宿主可执行文件与插件路径都由调用方显式提供。
 struct PluginHostOptions {
     std::filesystem::path executable;
@@ -25,6 +32,12 @@ struct PluginHostOptions {
     int max_restarts = 1;
     // 宿主在加载插件前按此策略验签；默认兼容未签名插件。
     PluginSignatureOptions signature;
+    // 宿主资源上限。
+    PluginHostLimits limits;
+    // 宿主日志落盘路径（JSON Lines）；为空时宿主只写 stderr。
+    std::filesystem::path log_path;
+    // 宿主心跳间隔；0 关闭。主进程超过 3 个周期未收到心跳视为不健康。
+    std::chrono::milliseconds heartbeat_interval{5000};
 };
 
 // 在应用可执行文件同目录查找宿主程序（Windows 为 fns_plugin_host.exe）。
@@ -56,6 +69,9 @@ class PluginHostProcess {
 
     // 宿主进程是否仍可用；崩溃或关闭后为 false，下一次调用会尝试重建。
     bool alive() const noexcept;
+
+    // 仅当进程存活且心跳未超时（3 个间隔）时为 true；未启用心跳时等价 alive()。
+    bool healthy() const noexcept;
 
     // 连续重建次数超过 max_restarts 后进入降级状态，代理调用固定失败。
     bool degraded() const noexcept;

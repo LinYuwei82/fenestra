@@ -250,6 +250,10 @@ endif()
 add_executable(fns_plugin_host src/host/plugin_host_main.cpp)
 target_include_directories(fns_plugin_host PRIVATE src)
 target_link_libraries(fns_plugin_host PRIVATE fns_kernel)
+if(WIN32)
+    # 宿主用 CommandLineToArgvW 解析宽字符命令行，保证 UTF-8 路径正确。
+    target_link_libraries(fns_plugin_host PRIVATE shell32)
+endif()
 fns_apply_warnings(fns_plugin_host)
 
 # 可选 zstd 资源压缩：找到系统 zstd 时启用；缺失时嵌入器退化为原样存储。

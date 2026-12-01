@@ -373,7 +373,7 @@ heartbeat_ms = 5000                # 0 表示关闭探活
 | `system.h` | 另含 `deep_link_from_arguments(args, scheme)`：从命令行提取深链接 URL（Windows/Linux 协议启动方式） |
 | `accessibility.h` | `AccessibleRole`、`AccessibilitySupport`、`AccessibilityPreferences`、`accessibility_preferences_json`、`accessible_name_script`、`tab_cycle_script`、`accessibility_bootstrap_script` |
 | `plugin.h` | `kPluginAbiVersion`、`PluginHost`、`PluginEntry`、`Plugin::open/attach`；稳定 C ABI，`FNS_PLUGIN_EXPORT` |
-| `plugin_host.h` | `PluginHostOptions`、`PluginHostProcess::launch/attach/detach/alive/kill`；独立进程宿主客户端（详见 [plugin-host.md](plugin-host.md)） |
+| `plugin_host.h` | `PluginHostOptions`（签名、`PluginHostLimits`、日志与心跳）、`PluginHostProcess::launch/attach/detach/alive/healthy/degraded/kill`；独立进程宿主客户端（详见 [plugin-host.md](plugin-host.md)） |
 | `plugin_protocol.h` | `kPluginHostProtocolVersion`、握手/加载报文编解码、`PluginCommandInfo`；主进程与 `fns_plugin_host` 之间的线协议 |
 | `plugin_signature.h` | `PluginSignaturePolicy`（`AllowUnsigned`/`Require`）、`PluginSignatureOptions`、`verify_plugin_signature`；对插件字节做 Ed25519 验签，签名文件为 `<plugin>.sig` |
 | `database.h` | 可选 SQLite：`Database::available/open`、`execute`、`query`、`last_insert_row_id` |

@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 
 #include "fns/kernel/command.h"
 #include "fns/kernel/plugin_host.h"
@@ -157,6 +158,57 @@ void test_signature_policy(const char* host_exe, const char* plugin) {
     std::filesystem::remove_all(root, ec);
 }
 
+void test_health_limits_and_log(const char* host_exe, const char* plugin) {
+    const std::filesystem::path root =
+        std::filesystem::temp_directory_path() / "fenestra-plugin-host-health-test";
+    std::error_code ec;
+    std::filesystem::remove_all(root, ec);
+    std::filesystem::create_directories(root, ec);
+    const std::filesystem::path log_path = root / "plugin-host.log";
+
+    auto options = make_options(host_exe, plugin);
+    options.heartbeat_interval = std::chrono::milliseconds(100);
+    options.log_path = log_path;
+    // 上限取得足够宽松：验证 Job/rlimit 生效且不影响正常加载。
+    options.limits.max_memory_mb = 512;
+    options.limits.max_cpu_seconds = 60;
+
+    std::string error;
+    auto host_process = PluginHostProcess::launch(options, error);
+    CHECK(host_process != nullptr);
+    if (!host_process) {
+        std::fprintf(stderr, "launch with limits failed: %s\n", error.c_str());
+        std::filesystem::remove_all(root, ec);
+        return;
+    }
+    CommandRegistry commands;
+    CHECK(host_process->attach(commands, error));
+    CHECK(host_process->healthy());
+    // 等待多个心跳周期，确认 Event 帧被主进程消费而非请求超时。
+    std::this_thread::sleep_for(std::chrono::milliseconds(350));
+    CHECK(host_process->healthy());
+    CHECK(commands.invoke("plugin.echo", "").has_value());
+
+    // 日志按 JSON Lines 落盘，至少包含启动与加载记录。
+    CHECK(std::filesystem::exists(log_path));
+    if (std::filesystem::exists(log_path)) {
+        std::ifstream in(log_path, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
+        CHECK(text.find("plugin host started") != std::string::npos);
+        CHECK(text.find("plugin loaded") != std::string::npos);
+    }
+
+    // 宿主被终止后心跳停止，healthy() 立即转为 false。
+    host_process->kill();
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK(!host_process->alive());
+    CHECK(!host_process->healthy());
+
+    host_process.reset();
+    std::filesystem::remove_all(root, ec);
+}
+
 void test_crash_isolation(const char* host_exe, const char* crash_plugin) {
     CommandRegistry commands;
     std::string error;
@@ -222,6 +274,7 @@ int main(int argc, char** argv) {
 
     test_normal_plugin(argv[1], argv[2]);
     test_signature_policy(argv[1], argv[2]);
+    test_health_limits_and_log(argv[1], argv[2]);
     test_crash_isolation(argv[1], argv[3]);
     test_bad_capability(argv[1], argv[4]);
     test_missing_paths(argv[1]);

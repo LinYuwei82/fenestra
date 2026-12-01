@@ -32,9 +32,17 @@ class HostTransport {
     virtual bool wait(int timeout_ms) = 0;
 };
 
+// 宿主进程启动参数：可执行文件、日志路径、心跳与资源上限（0/空表示关闭）。
+struct HostProcessArgs {
+    std::filesystem::path executable;
+    std::filesystem::path log_path;
+    int heartbeat_ms = 0;
+    int max_memory_mb = 0;
+    int max_cpu_seconds = 0;
+};
+
 // 拉起宿主可执行文件并接管其 stdin/stdout；失败返回 nullptr 并填充 error。
-std::unique_ptr<HostTransport> spawn_host_process(const std::filesystem::path& executable,
-                                                  std::string& error);
+std::unique_ptr<HostTransport> spawn_host_process(const HostProcessArgs& args, std::string& error);
 
 // 宿主进程侧：使用进程标准输入输出。
 std::unique_ptr<HostTransport> make_stdio_transport();

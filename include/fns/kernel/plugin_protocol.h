@@ -19,6 +19,8 @@ inline constexpr std::uint32_t kPluginHostProtocolVersion = 2;
 inline constexpr std::string_view kPluginHostHelloMethod = "host.hello";
 inline constexpr std::string_view kPluginHostReadyMethod = "host.ready";
 inline constexpr std::string_view kPluginHostLoadMethod = "host.load";
+// 宿主定期发送 Event 心跳；主进程据此判断宿主是否仍然健康。
+inline constexpr std::string_view kPluginHostPingMethod = "host.ping";
 
 // 握手信息：协议版本、插件 ABI 版本与宿主进程号。
 struct PluginHostHello {
