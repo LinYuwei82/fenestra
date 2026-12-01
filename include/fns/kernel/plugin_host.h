@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -67,6 +68,13 @@ class PluginHostProcess {
     // 摘除代理命令；未附加返回 false。
     bool detach();
 
+    // 原地热重载插件，签名策略沿用 launch 时配置。
+    // 宿主演签、加载、注册全部成功才替换旧插件；失败保留旧插件并回错。
+    bool reload(const std::filesystem::path& plugin, std::string& error);
+    // 同时更新签名策略（如轮换公钥）。
+    bool reload(const std::filesystem::path& plugin, const PluginSignatureOptions& signature,
+                std::string& error);
+
     // 宿主进程是否仍可用；崩溃或关闭后为 false，下一次调用会尝试重建。
     bool alive() const noexcept;
 
@@ -84,16 +92,27 @@ class PluginHostProcess {
     const std::vector<PluginCommandInfo>& commands() const noexcept;
     const std::filesystem::path& path() const noexcept;
 
+    // 当前插件元信息；清单缺失时 name 为文件名、version 为空。
+    const std::string& plugin_name() const noexcept;
+    const std::string& plugin_version() const noexcept;
+    std::uint32_t plugin_abi() const noexcept;
+
    private:
     struct Impl;
     struct Handle;
     explicit PluginHostProcess(std::shared_ptr<Handle> handle);
+
+    static CommandDescriptor make_proxy_descriptor(std::shared_ptr<Handle> handle,
+                                                   const PluginCommandInfo& command);
 
     std::shared_ptr<Handle> handle_;
     CommandRegistry* registry_ = nullptr;
     std::vector<std::string> registered_names_;
     std::vector<PluginCommandInfo> commands_;
     std::filesystem::path path_;
+    std::string plugin_name_;
+    std::string plugin_version_;
+    std::uint32_t plugin_abi_ = 0;
 };
 
 }  // namespace fns::kernel

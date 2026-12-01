@@ -217,6 +217,7 @@ add_library(fns_kernel STATIC
     src/kernel/log_file.cpp
     src/kernel/metrics.cpp
     src/kernel/plugin.cpp
+    src/kernel/plugin_manifest.cpp
     src/kernel/plugin_protocol.cpp
     src/kernel/plugin_signature.cpp
     src/kernel/plugin_host_io.cpp
@@ -247,7 +248,7 @@ endif()
 
 # ---------- 插件独立进程宿主 ----------
 # 独立可执行程序：进程内 dlopen 插件，通过标准输入输出与主进程交换协议帧。
-add_executable(fns_plugin_host src/host/plugin_host_main.cpp)
+add_executable(fns_plugin_host src/host/plugin_host_main.cpp src/host/plugin_host_slot.cpp)
 target_include_directories(fns_plugin_host PRIVATE src)
 target_link_libraries(fns_plugin_host PRIVATE fns_kernel)
 if(WIN32)
@@ -553,6 +554,12 @@ fns_apply_warnings(plugin_test)
 add_test(NAME plugin
     COMMAND plugin_test $<TARGET_FILE:plugin_sample> $<TARGET_FILE:plugin_bad_capability>)
 
+# 插件清单：语义化版本、键值校验与宿主兼容性判断。
+add_executable(plugin_manifest_test tests/plugin_manifest_test.cpp)
+target_link_libraries(plugin_manifest_test PRIVATE fns_kernel)
+fns_apply_warnings(plugin_manifest_test)
+add_test(NAME plugin_manifest COMMAND plugin_manifest_test)
+
 # 插件签名：Ed25519 验签与策略分支（可独立运行）。
 add_executable(plugin_signature_test tests/plugin_signature_test.cpp)
 target_link_libraries(plugin_signature_test PRIVATE fns_kernel fns_crypto)
@@ -587,6 +594,20 @@ add_test(NAME plugin_host_restart
     COMMAND plugin_host_restart_test $<TARGET_FILE:fns_plugin_host>
             $<TARGET_FILE:plugin_crash_once> $<TARGET_FILE:plugin_crash>
             $<TARGET_FILE:plugin_sample>)
+
+# 阶段四：插件清单、原地热重载、代理命令替换与失败回滚。
+add_library(plugin_reload SHARED tests/plugin_reload.cpp)
+target_include_directories(plugin_reload PRIVATE include)
+fns_apply_warnings(plugin_reload)
+
+add_executable(plugin_host_reload_test tests/plugin_host_reload_test.cpp)
+target_link_libraries(plugin_host_reload_test PRIVATE fns_kernel fns_crypto)
+fns_apply_warnings(plugin_host_reload_test)
+add_dependencies(plugin_host_reload_test fns_plugin_host plugin_sample plugin_reload
+    plugin_bad_capability)
+add_test(NAME plugin_host_reload
+    COMMAND plugin_host_reload_test $<TARGET_FILE:fns_plugin_host> $<TARGET_FILE:plugin_sample>
+            $<TARGET_FILE:plugin_reload> $<TARGET_FILE:plugin_bad_capability>)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 # 系统集成：托盘、菜单栏、系统通知与文件关联（dry-run 计划）。

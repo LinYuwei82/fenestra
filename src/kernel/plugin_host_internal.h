@@ -85,6 +85,7 @@ struct PluginHostProcess::Impl {
         impl->command_timeout_ms_ = options.attach.command_timeout_ms;
         impl->serial_ = options.attach.serial;
         impl->heartbeat_ms_ = process.heartbeat_ms;
+        impl->reload_timeout_ms_ = static_cast<int>(options.startup_timeout.count());
         impl->last_heartbeat_ns_.store(std::chrono::steady_clock::now().time_since_epoch().count());
         impl->start();
 
@@ -136,13 +137,16 @@ struct PluginHostProcess::Impl {
             error = "plugin load rejected: " + reply->payload;
             return nullptr;
         }
-        auto commands = parse_plugin_commands(reply->payload);
-        if (!commands) {
+        auto loaded = parse_plugin_load_result(reply->payload);
+        if (!loaded) {
             impl->shutdown();
             error = "invalid command list from plugin host";
             return nullptr;
         }
-        impl->commands_ = std::move(*commands);
+        impl->commands_ = std::move(loaded->commands);
+        impl->plugin_name_ = std::move(loaded->name);
+        impl->plugin_version_ = std::move(loaded->version);
+        impl->plugin_abi_ = loaded->abi;
         return impl;
     }
 
@@ -228,6 +232,35 @@ struct PluginHostProcess::Impl {
             return reply->payload;
         }
         return std::unexpected(status_from_error_code(reply->payload));
+    }
+
+    // 请求宿主原地热重载；失败消息由宿主给出，调用方保留旧插件。
+    std::optional<PluginHostLoadResult> reload_plugin(const PluginHostLoadRequest& load,
+                                                      std::string& error) {
+        if (!alive_.load()) {
+            error = "plugin host is not running";
+            return std::nullopt;
+        }
+        const auto reply = request(ipc::FrameType::Invoke, kPluginHostReloadMethod,
+                                   encode_plugin_load(load), reload_timeout_ms_);
+        if (!reply) {
+            error = "plugin host reload request failed";
+            return std::nullopt;
+        }
+        if (reply->type != ipc::FrameType::Response) {
+            error = reply->payload;
+            return std::nullopt;
+        }
+        auto loaded = parse_plugin_load_result(reply->payload);
+        if (!loaded) {
+            error = "invalid reload response from plugin host";
+            return std::nullopt;
+        }
+        commands_ = loaded->commands;
+        plugin_name_ = loaded->name;
+        plugin_version_ = loaded->version;
+        plugin_abi_ = loaded->abi;
+        return loaded;
     }
 
     void kill() { transport_->terminate(); }
@@ -348,8 +381,12 @@ struct PluginHostProcess::Impl {
     int command_timeout_ms_ = 30000;
     bool serial_ = false;
     int heartbeat_ms_ = 0;
+    int reload_timeout_ms_ = 5000;
     std::atomic<long long> last_heartbeat_ns_{0};
     std::vector<PluginCommandInfo> commands_;
+    std::string plugin_name_;
+    std::string plugin_version_;
+    std::uint32_t plugin_abi_ = 0;
 };
 
 // 跨崩溃的稳定句柄：代理命令持有它，重建时只替换 current。
@@ -381,6 +418,34 @@ struct PluginHostProcess::Handle {
     void note_success() {
         std::lock_guard lock(mutex);
         restarts = 0;
+    }
+
+    // 原地热重载；宿主失败时保留旧插件与旧配置。
+    bool reload(const std::filesystem::path& plugin, const PluginSignatureOptions& signature,
+                std::string& error, PluginHostLoadResult& result) {
+        std::lock_guard lock(mutex);
+        if (closed || degraded) {
+            error = "plugin host is not available";
+            return false;
+        }
+        if (!current || !current->alive()) {
+            error = "plugin host is not running";
+            return false;
+        }
+        PluginHostLoadRequest load;
+        load.command_timeout_ms = options.attach.command_timeout_ms;
+        load.serial = options.attach.serial;
+        load.signature_policy = signature.policy;
+        load.public_key = signature.public_key_hex;
+        load.plugin = plugin;
+        auto loaded = current->reload_plugin(load, error);
+        if (!loaded) {
+            return false;
+        }
+        options.plugin = plugin;
+        options.signature = signature;
+        result = std::move(*loaded);
+        return true;
     }
 
     void close() {

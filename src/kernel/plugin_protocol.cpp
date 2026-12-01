@@ -92,7 +92,7 @@ std::optional<PluginHostHello> parse_plugin_hello(std::string_view payload) {
 }
 
 std::string encode_plugin_load(const PluginHostLoadRequest& request) {
-    std::string out = "v2";
+    std::string out = "v3";
     out.push_back('\0');
     out += std::to_string(request.command_timeout_ms);
     out.push_back('\0');
@@ -108,7 +108,7 @@ std::string encode_plugin_load(const PluginHostLoadRequest& request) {
 }
 
 std::optional<PluginHostLoadRequest> parse_plugin_load(std::string_view payload) {
-    constexpr std::string_view prefix = "v2";
+    constexpr std::string_view prefix = "v3";
     if (!payload.starts_with(prefix) || payload.size() < prefix.size() + 1 ||
         payload[prefix.size()] != '\0') {
         return std::nullopt;
@@ -190,6 +190,58 @@ std::optional<std::vector<PluginCommandInfo>> parse_plugin_commands(std::string_
         commands.push_back({std::string(name), std::string(capability)});
     }
     return commands;
+}
+
+std::string encode_plugin_load_result(const PluginHostLoadResult& result) {
+    std::string out = "v3";
+    out.push_back('\0');
+    out += result.name;
+    out.push_back('\0');
+    out += result.version;
+    out.push_back('\0');
+    out += std::to_string(result.abi);
+    out.push_back('\0');
+    out += encode_plugin_commands(result.commands);
+    return out;
+}
+
+std::optional<PluginHostLoadResult> parse_plugin_load_result(std::string_view payload) {
+    constexpr std::string_view prefix = "v3";
+    if (!payload.starts_with(prefix) || payload.size() < prefix.size() + 1 ||
+        payload[prefix.size()] != '\0') {
+        return std::nullopt;
+    }
+    std::size_t cursor = prefix.size() + 1;
+    auto take_field = [&](std::string_view& out) {
+        const std::size_t end = payload.find('\0', cursor);
+        if (end == std::string_view::npos) {
+            return false;
+        }
+        out = payload.substr(cursor, end - cursor);
+        cursor = end + 1;
+        return true;
+    };
+
+    std::string_view name;
+    std::string_view version;
+    std::string_view abi_text;
+    if (!take_field(name) || !take_field(version) || !take_field(abi_text) || name.empty()) {
+        return std::nullopt;
+    }
+    const auto abi = parse_u32(abi_text);
+    if (!abi) {
+        return std::nullopt;
+    }
+    auto commands = parse_plugin_commands(payload.substr(cursor));
+    if (!commands) {
+        return std::nullopt;
+    }
+    PluginHostLoadResult result;
+    result.name = std::string(name);
+    result.version = std::string(version);
+    result.abi = *abi;
+    result.commands = std::move(*commands);
+    return result;
 }
 
 }  // namespace fns::kernel

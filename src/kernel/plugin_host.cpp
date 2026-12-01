@@ -30,8 +30,35 @@ std::unique_ptr<PluginHostProcess> PluginHostProcess::launch(const PluginHostOpt
 
     std::unique_ptr<PluginHostProcess> host(new PluginHostProcess(std::move(handle)));
     host->commands_ = impl->commands_;
+    host->plugin_name_ = impl->plugin_name_;
+    host->plugin_version_ = impl->plugin_version_;
+    host->plugin_abi_ = impl->plugin_abi_;
     host->path_ = options.plugin;
     return host;
+}
+
+CommandDescriptor PluginHostProcess::make_proxy_descriptor(std::shared_ptr<Handle> handle,
+                                                           const PluginCommandInfo& command) {
+    CommandDescriptor descriptor;
+    descriptor.name = command.name;
+    descriptor.capability = command.capability;
+    descriptor.exec_on = ExecOn::Worker;
+    descriptor.timeout_ms = handle->options.attach.command_timeout_ms;
+    descriptor.serial = handle->options.attach.serial;
+    std::string name = command.name;
+    descriptor.handler = [handle = std::move(handle), name = std::move(name)](
+                             std::string_view payload) -> Result<std::string> {
+        auto impl = handle->acquire();
+        if (!impl) {
+            return std::unexpected(Status::Failed);
+        }
+        auto result = impl->invoke(name, payload);
+        if (result.has_value()) {
+            handle->note_success();
+        }
+        return result;
+    };
+    return descriptor;
 }
 
 bool PluginHostProcess::attach(CommandRegistry& commands, std::string& error) {
@@ -45,26 +72,7 @@ bool PluginHostProcess::attach(CommandRegistry& commands, std::string& error) {
     }
     std::vector<std::string> added;
     for (const auto& command : commands_) {
-        CommandDescriptor descriptor;
-        descriptor.name = command.name;
-        descriptor.capability = command.capability;
-        descriptor.exec_on = ExecOn::Worker;
-        descriptor.timeout_ms = handle_->options.attach.command_timeout_ms;
-        descriptor.serial = handle_->options.attach.serial;
-        auto handle = handle_;
-        std::string name = command.name;
-        descriptor.handler = [handle, name](std::string_view payload) -> Result<std::string> {
-            auto impl = handle->acquire();
-            if (!impl) {
-                return std::unexpected(Status::Failed);
-            }
-            auto result = impl->invoke(name, payload);
-            if (result.has_value()) {
-                handle->note_success();
-            }
-            return result;
-        };
-        if (!commands.add(std::move(descriptor))) {
+        if (!commands.add(make_proxy_descriptor(handle_, command))) {
             for (const std::string& registered : added) {
                 (void)commands.remove(registered);
             }
@@ -87,6 +95,82 @@ bool PluginHostProcess::detach() {
     }
     registered_names_.clear();
     registry_ = nullptr;
+    return true;
+}
+
+bool PluginHostProcess::reload(const std::filesystem::path& plugin, std::string& error) {
+    if (!handle_) {
+        error = "plugin host is not running";
+        return false;
+    }
+    PluginSignatureOptions signature;
+    {
+        std::lock_guard lock(handle_->mutex);
+        signature = handle_->options.signature;
+    }
+    return reload(plugin, signature, error);
+}
+
+bool PluginHostProcess::reload(const std::filesystem::path& plugin,
+                               const PluginSignatureOptions& signature, std::string& error) {
+    if (!handle_) {
+        error = "plugin host is not running";
+        return false;
+    }
+    const std::filesystem::path old_path = path_;
+    PluginSignatureOptions old_signature;
+    {
+        std::lock_guard lock(handle_->mutex);
+        old_signature = handle_->options.signature;
+    }
+
+    PluginHostLoadResult result;
+    if (!handle_->reload(plugin, signature, error, result)) {
+        return false;
+    }
+
+    // 代理命令全量替换：新命令全部注册成功才提交，否则恢复旧代理并回滚宿主。
+    if (registry_ != nullptr) {
+        std::vector<CommandDescriptor> old_descriptors;
+        old_descriptors.reserve(registered_names_.size());
+        for (const std::string& name : registered_names_) {
+            if (const CommandDescriptor* descriptor = registry_->find(name)) {
+                old_descriptors.push_back(*descriptor);
+            }
+        }
+        for (const std::string& name : registered_names_) {
+            (void)registry_->remove(name);
+        }
+        std::vector<std::string> added;
+        std::string add_error;
+        for (const PluginCommandInfo& command : result.commands) {
+            if (!registry_->add(make_proxy_descriptor(handle_, command))) {
+                add_error = "command already registered: " + command.name;
+                break;
+            }
+            added.push_back(command.name);
+        }
+        if (!add_error.empty()) {
+            for (const std::string& name : added) {
+                (void)registry_->remove(name);
+            }
+            for (CommandDescriptor& descriptor : old_descriptors) {
+                (void)registry_->add(std::move(descriptor));
+            }
+            std::string rollback_error;
+            PluginHostLoadResult ignored;
+            (void)handle_->reload(old_path, old_signature, rollback_error, ignored);
+            error = add_error;
+            return false;
+        }
+        registered_names_ = std::move(added);
+    }
+
+    commands_ = std::move(result.commands);
+    plugin_name_ = std::move(result.name);
+    plugin_version_ = std::move(result.version);
+    plugin_abi_ = result.abi;
+    path_ = plugin;
     return true;
 }
 
@@ -137,5 +221,11 @@ const std::vector<PluginCommandInfo>& PluginHostProcess::commands() const noexce
 }
 
 const std::filesystem::path& PluginHostProcess::path() const noexcept { return path_; }
+
+const std::string& PluginHostProcess::plugin_name() const noexcept { return plugin_name_; }
+
+const std::string& PluginHostProcess::plugin_version() const noexcept { return plugin_version_; }
+
+std::uint32_t PluginHostProcess::plugin_abi() const noexcept { return plugin_abi_; }
 
 }  // namespace fns::kernel

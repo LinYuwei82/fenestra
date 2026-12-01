@@ -38,7 +38,7 @@
 #include "fns/kernel/log.h"
 #include "fns/kernel/plugin.h"
 #include "fns/kernel/plugin_protocol.h"
-#include "fns/kernel/plugin_signature.h"
+#include "host/plugin_host_slot.h"
 #include "kernel/plugin_host_io.h"
 #include "kernel/plugin_host_transport.h"
 
@@ -53,8 +53,12 @@ using fns::kernel::Plugin;
 using fns::kernel::PluginCommandInfo;
 using fns::kernel::PluginHostHello;
 using fns::kernel::PluginHostLoadRequest;
-using fns::kernel::PluginSignatureOptions;
 using fns::kernel::Result;
+using fns::kernel::host_detail::LoadedPluginSlot;
+using fns::kernel::host_detail::prepare_plugin_slot;
+
+// 热重载前等待旧插件命令全部结束的上限；超时则放弃重载并保留旧插件。
+constexpr int kReloadDrainTimeoutMs = 5000;
 
 std::uint32_t current_pid() {
 #if defined(_WIN32)
@@ -189,7 +193,7 @@ class FrameWriter {
     std::mutex mutex_;
 };
 
-// 单插件宿主：只接受一次 host.load，后续 Invoke 转发到本地注册表。
+// 单插件宿主：初次加载后可通过 host.reload 原地替换插件。
 class PluginHostServer {
    public:
     PluginHostServer(fns::kernel::detail::HostTransport& transport, int heartbeat_ms)
@@ -250,9 +254,10 @@ class PluginHostServer {
             heartbeat.request_stop();
             heartbeat.join();
         }
-        // 先卸载插件（摘除本地命令），再停止线程池。
-        plugin_.reset();
+        // 先停线程池并等待运行中的处理器返回，再卸载插件代码。
         executor_.stop();
+        plugin_.reset();
+        registry_.reset();
         return 0;
     }
 
@@ -294,11 +299,15 @@ class PluginHostServer {
         if (method == fns::kernel::kPluginHostLoadMethod) {
             return handle_load(frame);
         }
+        if (method == fns::kernel::kPluginHostReloadMethod) {
+            return handle_reload(frame);
+        }
         if (!ready_) {
             (void)writer_.send(FrameType::Error, frame.id, {}, "not_ready");
             return true;
         }
-        const CommandDescriptor* descriptor = registry_.find(frame.method);
+        const CommandDescriptor* descriptor =
+            registry_ != nullptr ? registry_->find(frame.method) : nullptr;
         if (descriptor == nullptr || !plugin_) {
             (void)writer_.send(FrameType::Error, frame.id, {}, "not_found");
             return true;
@@ -311,7 +320,9 @@ class PluginHostServer {
         executor_.submit(
             request_id, name,
             [this, name, payload = std::move(payload)]() -> Result<std::string> {
-                return registry_.invoke(name, payload);
+                return registry_ != nullptr ? registry_->invoke(name, payload)
+                                            : Result<std::string>(std::unexpected(
+                                                  fns::kernel::Status::Failed));
             },
             timeout_ms, serial,
             [this](std::uint32_t id, CommandState state, std::string_view outcome) {
@@ -330,49 +341,62 @@ class PluginHostServer {
             (void)writer_.send(FrameType::Error, frame.id, {}, "bad_load_request");
             return true;
         }
-        // 验签在 dlopen 之前完成：未通过策略时插件代码不会进入本进程。
-        PluginSignatureOptions signature;
-        signature.policy = request->signature_policy;
-        signature.public_key_hex = request->public_key;
-        const auto check = fns::kernel::verify_plugin_signature(request->plugin, signature);
-        if (!check.ok()) {
-            fns::kernel::log_error(
-                "plugin signature rejected",
-                "{\"plugin\":\"" + fns::kernel::json_escape(request->plugin.string()) +
-                    "\",\"reason\":\"" + fns::kernel::json_escape(check.message) + "\"}");
-            (void)writer_.send(FrameType::Error, frame.id, {},
-                               "signature_failed: " + check.message);
-            return true;
-        }
-
+        LoadedPluginSlot slot;
         std::string error;
-        auto loaded = Plugin::open(request->plugin, error);
-        if (!loaded) {
-            fns::kernel::log_error("plugin load failed",
-                                   "{\"plugin\":\"" +
-                                       fns::kernel::json_escape(request->plugin.string()) +
-                                       "\",\"error\":\"" + fns::kernel::json_escape(error) + "\"}");
-            (void)writer_.send(FrameType::Error, frame.id, {}, "load_failed: " + error);
+        if (!prepare_plugin_slot(*request, slot, error)) {
+            (void)writer_.send(FrameType::Error, frame.id, {}, error);
             return true;
         }
-        Plugin::AttachOptions options;
-        options.command_timeout_ms = request->command_timeout_ms;
-        options.serial = request->serial;
-        if (!loaded->attach(registry_, error, options)) {
-            (void)writer_.send(FrameType::Error, frame.id, {}, "attach_failed: " + error);
-            return true;
-        }
-        std::vector<PluginCommandInfo> commands;
-        commands.reserve(loaded->registered_commands().size());
-        for (const auto& command : loaded->registered_commands()) {
-            commands.push_back({command.name, command.capability});
-        }
-        plugin_ = std::move(loaded);
+        plugin_ = std::move(slot.plugin);
+        registry_ = std::move(slot.registry);
         fns::kernel::log_info(
             "plugin loaded", "{\"plugin\":\"" + fns::kernel::json_escape(request->plugin.string()) +
-                                 "\",\"commands\":" + std::to_string(commands.size()) + "}");
+                                 "\",\"name\":\"" + fns::kernel::json_escape(slot.result.name) +
+                                 "\",\"version\":\"" +
+                                 fns::kernel::json_escape(slot.result.version) +
+                                 "\",\"commands\":" + std::to_string(slot.result.commands.size()) +
+                                 "}");
         (void)writer_.send(FrameType::Response, frame.id, {},
-                           fns::kernel::encode_plugin_commands(commands));
+                           fns::kernel::encode_plugin_load_result(slot.result));
+        return true;
+    }
+
+    // 热重载：新实例在独立注册表中完整就绪、且旧命令全部结束后才原子替换。
+    bool handle_reload(const fns::kernel::detail::OwnedFrame& frame) {
+        if (!plugin_ || registry_ == nullptr) {
+            (void)writer_.send(FrameType::Error, frame.id, {}, "not_loaded");
+            return true;
+        }
+        const auto request = fns::kernel::parse_plugin_load(frame.payload);
+        if (!request) {
+            (void)writer_.send(FrameType::Error, frame.id, {}, "bad_reload_request");
+            return true;
+        }
+        LoadedPluginSlot slot;
+        std::string error;
+        if (!prepare_plugin_slot(*request, slot, error)) {
+            (void)writer_.send(FrameType::Error, frame.id, {}, error);
+            return true;
+        }
+        if (!executor_.wait_idle(std::chrono::milliseconds(kReloadDrainTimeoutMs))) {
+            (void)writer_.send(FrameType::Error, frame.id, {}, "busy: commands still running");
+            return true;
+        }
+        // 旧插件先于旧注册表销毁：析构时仍能安全摘除注册项。
+        auto old_plugin = std::move(plugin_);
+        auto old_registry = std::move(registry_);
+        plugin_ = std::move(slot.plugin);
+        registry_ = std::move(slot.registry);
+        old_plugin.reset();
+        old_registry.reset();
+        fns::kernel::log_info(
+            "plugin reloaded",
+            "{\"plugin\":\"" + fns::kernel::json_escape(request->plugin.string()) +
+                "\",\"name\":\"" + fns::kernel::json_escape(slot.result.name) +
+                "\",\"version\":\"" + fns::kernel::json_escape(slot.result.version) +
+                "\",\"commands\":" + std::to_string(slot.result.commands.size()) + "}");
+        (void)writer_.send(FrameType::Response, frame.id, {},
+                           fns::kernel::encode_plugin_load_result(slot.result));
         return true;
     }
 
@@ -399,7 +423,7 @@ class PluginHostServer {
     fns::kernel::detail::HostTransport& transport_;
     FrameWriter writer_;
     fns::kernel::detail::FrameReader reader_;
-    CommandRegistry registry_;
+    std::unique_ptr<CommandRegistry> registry_;
     CommandExecutor executor_{2};
     std::unique_ptr<Plugin> plugin_;
     int heartbeat_ms_ = 0;

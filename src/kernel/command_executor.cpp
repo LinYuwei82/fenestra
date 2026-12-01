@@ -95,6 +95,7 @@ struct CommandExecutor::Impl {
             serial_busy_.clear();
             active_.clear();
         }
+        idle_cv_.notify_all();
         work_cv_.notify_all();
         timer_cv_.notify_all();
         for (std::thread& worker : workers_) {
@@ -180,6 +181,7 @@ struct CommandExecutor::Impl {
             completion.payload = "cancelled";
             completion.sink = task->sink;
         }
+        idle_cv_.notify_all();
         deliver(completion);
         return true;
     }
@@ -198,6 +200,13 @@ struct CommandExecutor::Impl {
         return active_.size();
     }
 
+    bool wait_idle(std::chrono::milliseconds timeout) {
+        std::unique_lock lock(mutex_);
+        return idle_cv_.wait_for(
+                   lock, timeout, [this] { return active_.empty() && running_ == 0; }) &&
+               active_.empty() && running_ == 0;
+    }
+
     void worker_loop() {
         for (;;) {
             TaskPtr task;
@@ -211,6 +220,7 @@ struct CommandExecutor::Impl {
                 queue_.pop_front();
                 if (task->state == CommandState::Pending) {
                     task->state = CommandState::Running;
+                    ++running_;
                 }
             }
 
@@ -226,6 +236,13 @@ struct CommandExecutor::Impl {
             } catch (...) {
                 result = std::unexpected(Status::Failed);
             }
+            {
+                // 超时/取消后任务已从 active_ 摘除，但处理器可能仍在运行；
+                // running_ 单独计数，保证热重载不会卸载仍在执行的插件代码。
+                std::lock_guard lock(mutex_);
+                --running_;
+            }
+            idle_cv_.notify_all();
             if (result) {
                 deliver(finish(task, CommandState::Responded, std::move(*result)));
             } else {
@@ -283,6 +300,7 @@ struct CommandExecutor::Impl {
                 completion.sink = task->sink;
                 deliver(completion);
             }
+            idle_cv_.notify_all();
             lock.lock();
         }
     }
@@ -304,6 +322,7 @@ struct CommandExecutor::Impl {
             active_.erase(task->request_id);
             release_serial_locked(task);
         }
+        idle_cv_.notify_all();
         return completion;
     }
 
@@ -360,6 +379,8 @@ struct CommandExecutor::Impl {
     std::map<std::uint32_t, TaskPtr> active_;
     std::vector<std::thread> workers_;
     std::thread timer_;
+    std::size_t running_ = 0;
+    std::condition_variable idle_cv_;
     bool stopping_ = false;
     bool timer_dirty_ = false;
 };
@@ -381,6 +402,10 @@ std::optional<CommandState> CommandExecutor::state(std::uint32_t request_id) con
 }
 
 std::size_t CommandExecutor::pending_count() const { return impl_->pending_count(); }
+
+bool CommandExecutor::wait_idle(std::chrono::milliseconds timeout) {
+    return impl_->wait_idle(timeout);
+}
 
 void CommandExecutor::stop() { impl_->stop(); }
 

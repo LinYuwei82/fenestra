@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -62,6 +63,10 @@ class CommandExecutor {
 
     // 停止接收新任务并等待工作线程退出；未完成的排队任务被丢弃。
     void stop();
+
+    // 等待全部已提交任务进入终态且处理器返回；超时返回 false。
+    // 用于热重载前确认没有任务仍在执行旧插件代码。
+    bool wait_idle(std::chrono::milliseconds timeout);
 
     std::size_t worker_count() const noexcept;
 

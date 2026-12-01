@@ -30,10 +30,12 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 
 | 方向 | FrameType | method | payload |
 | --- | --- | --- | --- |
-| 宿主 → 主进程 | `Hello` | `host.hello` | `protocol=2\nabi=1\npid=<n>\n` |
+| 宿主 → 主进程 | `Hello` | `host.hello` | `protocol=3\nabi=1\npid=<n>\n` |
 | 主进程 → 宿主 | `Hello` | `host.ready` | 同样的键值文本 |
-| 主进程 → 宿主 | `Invoke` | `host.load` | `v2\0timeout_ms\0serial\0policy\0public_key\0<utf8 path>` |
-| 宿主 → 主进程 | `Response` | 空 | 命令清单：每行 `name\tcapability\n` |
+| 主进程 → 宿主 | `Invoke` | `host.load` | `v3\0timeout_ms\0serial\0policy\0public_key\0<utf8 path>` |
+| 宿主 → 主进程 | `Response` | 空 | `v3\0name\0version\0abi\0` 后接命令清单：每行 `name\tcapability\n` |
+| 主进程 → 宿主 | `Invoke` | `host.reload` | 与 `host.load` 相同的请求编码 |
+| 宿主 → 主进程 | `Response` / `Error` | 空 | 重载结果（同加载响应）或带原因的拒绝 |
 | 主进程 → 宿主 | `Invoke` | 插件命令名 | 原始命令 payload |
 | 宿主 → 主进程 | `Response` / `Error` | 空 | 结果文本 / 稳定错误码 |
 | 主进程 → 宿主 | `Cancel` | 空 | 空（id 即被取消请求） |
@@ -45,6 +47,7 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 - 错误码使用 `status_name` 的稳定文本（`not_found`、`forbidden`、`timed_out`、`cancelled`、`failed`）。
 - 宿主在主进程关闭写端后读到 EOF 即退出，不依赖额外 shutdown 报文；后续阶段可加 `host.shutdown` 做优雅退出。
 - 协议 v2 的加载报文携带签名策略与公钥（`policy`：`0` = allow-unsigned，`1` = require）。宿主在 `Plugin::open` 之前对插件完整字节做 Ed25519 验签，签名文件固定为 `<plugin>.sig`（可选 `ed25519:` 前缀 + 128 位十六进制签名）。验签失败回 `signature_failed: <原因>`，插件代码不会进入宿主进程。
+- 协议 v3 的加载/重载响应追加插件名称、版本与 ABI，主进程可经 `plugin_name()` / `plugin_version()` / `plugin_abi()` 查询。
 
 ## 4. 生命周期
 
@@ -108,6 +111,14 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 - 已完成：插件签名校验（Ed25519，`AllowUnsigned` / `Require` 两种策略，宿主加载前验签）。
 - 已完成：资源上限（Windows Job Object / POSIX `setrlimit`）、`host.ping` 心跳健康检查与宿主日志落盘。
 - 平台验证与发布产物核对见下节；POSIX 路径只能由 CI 实际执行。
+
+### 阶段四：插件热更新与版本管理（已实现）
+
+- 插件清单 `<plugin>.manifest`：键值行 `name=`、`version=`、`abi=` 必填，`min_host=`、`max_host=` 可选；空行与 `#` 注释忽略；未知键、重复键、非法版本返回带行号的错误。
+- 语义化版本按 `major.minor.patch` 解析与比较；`abi` 必须与宿主一致，宿主版本必须落在 `min_host..max_host` 闭区间内，否则宿主拒绝加载或重载。
+- `host.reload`：宿主演签 → 加载新插件 → 注册到独立注册表；随后等待运行中的旧命令结束（上限 5 秒，超时回 `busy`），全部成功才整体替换旧插件与注册表；任一步失败保留旧插件并回 `Error`。
+- 主进程 `PluginHostProcess::reload()`：成功后按新命令清单全量替换代理命令并更新元信息；注册表冲突时恢复旧代理并回滚宿主，失败不影响旧插件。
+- 清单缺失时保持旧行为：`name` 取插件文件名、`version` 为空、`abi` 取宿主 ABI。
 
 ## 9. 平台验证与发布产物
 
