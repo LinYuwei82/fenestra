@@ -11,6 +11,7 @@
 #include "fns/kernel/dev_metrics_panel.h"
 #include "fns/kernel/dev_reload.h"
 #include "fns/kernel/log.h"
+#include "fns/kernel/version.h"
 
 namespace fns::kernel {
 namespace {
@@ -102,6 +103,8 @@ bool Runtime::initialize() {
     if (!platform_) {
         return false;
     }
+
+    initialize_crash_handling();
 
     // 单实例：未显式调用 claim_instance 时自动判定；从实例已转发命令行，不再创建窗口。
     if (!config_.single_instance_id.empty() && !instance_attempted_) {
@@ -205,9 +208,11 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
     slot.window = std::move(*window);
     slot.last_url = std::string(url);
     slot.last_html = std::string(html);
+    slot.title = options.title;
 
     const std::size_t index = windows_.size();
     windows_.push_back(std::move(slot));
+    set_crash_window(options.title);
     apply_menu_bar(windows_.back());
 
     // WebView 可能不可用（例如运行时未安装）：窗口仍然保留，行为与 initialize 一致。
@@ -320,7 +325,32 @@ bool Runtime::focus_window(std::size_t index) {
         return false;
     }
     target->focus();
+    set_crash_window(windows_[index].title);
     return true;
+}
+
+const std::optional<CrashRecord>& Runtime::last_crash() const noexcept { return last_crash_; }
+
+void Runtime::initialize_crash_handling() {
+    if (!config_.crash_handler_enabled || config_.crash_app_id.empty() || !platform_) {
+        return;
+    }
+    if (!config_.crash_dump_dir.empty()) {
+        last_crash_ = read_last_crash(config_.crash_dump_dir, config_.crash_app_id);
+        if (last_crash_) {
+            log_warn("crash.recovered",
+                     "\"path\":\"" + json_escape(last_crash_->path.string()) + "\"");
+            events_.publish("crash.recovered", last_crash_->json);
+        }
+    }
+    const PlatformInfo info = platform_->info();
+    const std::string version =
+        config_.crash_app_version.empty() ? std::string(kVersionString) : config_.crash_app_version;
+    const std::string platform_name = std::string(info.name) + "/" + std::string(info.webview);
+    set_crash_context(version, platform_name, config_.window.title);
+    if (!install_crash_handler(config_.crash_app_id, config_.crash_dump_dir)) {
+        log_warn("crash.handler_install_failed");
+    }
 }
 
 bool Runtime::set_window_parent(Window& child, Window* parent) { return child.set_parent(parent); }

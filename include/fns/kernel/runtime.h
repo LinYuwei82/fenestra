@@ -10,6 +10,7 @@
 #include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/command_executor.h"
+#include "fns/kernel/crash.h"
 #include "fns/kernel/csp.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
@@ -67,6 +68,14 @@ struct RuntimeConfig {
     std::string deep_link_scheme;
     // 收到转发命令行后是否激活主窗口，默认开启。
     bool activate_on_forward = true;
+    // 崩溃恢复：启用后安装全局处理器，捕获未处理异常与致命信号。
+    bool crash_handler_enabled = true;
+    // 崩溃报告目录；为空时只写 stderr，不落文件。
+    std::filesystem::path crash_dump_dir;
+    // 崩溃报告中的应用标识；为空时禁用崩溃处理器。
+    std::string crash_app_id = "fenestra";
+    // 崩溃报告中的应用版本；为空时使用内核版本 kVersionString。
+    std::string crash_app_version;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
@@ -140,6 +149,10 @@ class Runtime {
     // 初始化后实际生效的 CSP（开发态回环地址会放宽，严格模式保持生产策略）。
     std::string_view content_security_policy() const noexcept;
 
+    // 上次启动留下的最近一条崩溃记录；initialize 时读取，未启用/无记录为 nullopt。
+    // 同时以主题 "crash.recovered" 发布原始 JSON（payload 为文件内容）。
+    const std::optional<CrashRecord>& last_crash() const noexcept;
+
     // 主动重建指定窗口的 WebView（保留窗口与 IPC 桥重建），并重载最后导航目标。
     // 索引越界、平台不可用或已达重启上限时返回 false。
     bool restart_webview(std::size_t index);
@@ -167,6 +180,8 @@ class Runtime {
         // 最近一次导航目标：WebView 崩溃重建后据此恢复页面。
         std::string last_url;
         std::string last_html;
+        // 窗口标题：崩溃报告据此记录“当前窗口”。
+        std::string title;
         unsigned restarts = 0;
     };
 
@@ -178,6 +193,8 @@ class Runtime {
     void on_webview_crashed(std::size_t index);
     // 把当前菜单栏安装到指定窗口；菜单为空时跳过。
     void apply_menu_bar(WindowSlot& slot);
+    // 安装崩溃处理器、读取上次崩溃并写入版本/平台/窗口上下文。
+    void initialize_crash_handling();
     // 首个实例收到转发命令行：激活主窗口并发布事件。
     void on_forwarded_command(const InstanceCommandLine& args);
     // 从参数中提取并发布深链接事件（scheme 为空时跳过）。
@@ -202,6 +219,8 @@ class Runtime {
     std::unique_ptr<SingleInstance> single_instance_;
     InstanceState instance_state_ = InstanceState::Disabled;
     bool instance_attempted_ = false;
+    // 上次启动的崩溃记录；仅用于向应用暴露，不参与生命周期管理。
+    std::optional<CrashRecord> last_crash_;
 };
 
 }  // namespace fns::kernel

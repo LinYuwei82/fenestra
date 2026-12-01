@@ -15,6 +15,7 @@
 #include "fns/ipc/frame_codec.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/command_executor.h"
+#include "fns/kernel/crash.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/log.h"
 #include "fns/kernel/metrics.h"
@@ -124,6 +125,9 @@ class KernelIpcBridge final : public IpcBridge {
             fail(frame.id, Status::Forbidden);
             return;
         }
+
+        // 崩溃报告据此还原崩溃前最后执行的命令。
+        record_recent_command(frame.method);
 
         if (descriptor->exec_on == ExecOn::Worker && executor_ != nullptr) {
             submit_worker(frame.id, std::string(frame.method), *descriptor, payload);

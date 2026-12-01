@@ -54,6 +54,10 @@ template <class T> using Result = std::expected<T, Status>;
 | `startup_args` | `std::vector<std::string>` | 启动命令行（一般来自 `argv`），二次启动时转发给首个实例 |
 | `deep_link_scheme` | `std::string` | 深链接 scheme（如 `fenestra`），非空时解析并发布 `deep_link.opened` |
 | `activate_on_forward` | `bool` | 收到转发命令行后是否激活主窗口，默认开启 |
+| `crash_handler_enabled` | `bool` | 安装全局崩溃处理器，默认开启 |
+| `crash_dump_dir` | `std::filesystem::path` | 崩溃报告目录；为空时只写 stderr，不落文件 |
+| `crash_app_id` | `std::string` | 崩溃报告中的应用标识，默认 `fenestra`；为空时禁用处理器 |
+| `crash_app_version` | `std::string` | 崩溃报告中的应用版本；为空时使用内核 `kVersionString` |
 
 环境变量 `FNS_DEV_ASSETS` 非空时会覆盖 `asset_root` / `asset_provider`，便于前端热调试。
 
@@ -255,7 +259,8 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 - `EventBus`（`event.h`）：`subscribe(topic, handler)` 返回非零 `SubscriptionId`，`unsubscribe`、`publish`；发布时复制处理器列表，回调内可安全退订。
 - `Metrics`（`metrics.h`）：计数器与 gauge 线程安全，`snapshot_json()` 输出 `{"counters":{...},"gauges":{...}}`；`metrics()` 返回进程级默认实例。
 - 日志（`log.h`）：`LogLevel`、`LogRecord`、`set_log_sink`、`set_log_level`、`log_info/log_warn/log_error`；`format_log_record` 生成单行 JSON。`install_file_log_sink(path, max_bytes, max_files)` 安装滚动文件出口（JSON Lines，按大小轮转）。
-- 崩溃（`crash.h`）：`CrashReport`、`format_crash_report`、`install_crash_handler(app_id, dump_dir)`、`uninstall_crash_handler()`；Windows 额外生成 minidump。
+- 崩溃（`crash.h`）：`CrashReport`、`format_crash_report`、`install_crash_handler(app_id, dump_dir)`、`uninstall_crash_handler()`；Windows 额外生成 minidump。报告包含应用标识、版本、平台、当前窗口、时间、异常/信号码、最近 16 条 IPC 命令与可用的堆栈帧地址（Windows minidump 可还原符号栈）。
+- 重启读取：`read_last_crash(dump_dir, app_id)` 返回最新的 `crash-<app_id>-*.json`；Runtime 在 `initialize` 时读取并通过 `last_crash()` 暴露，同时发布 `crash.recovered` 事件（payload 为原始 JSON）。
 
 ## 8. 配置、状态与国际化
 
