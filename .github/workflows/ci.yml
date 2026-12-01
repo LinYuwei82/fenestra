@@ -319,5 +319,6 @@ jobs:
 
       - name: Run clang-tidy (kernel & platform)
         run: |
-          files=$(git ls-files | grep -E '^(src/kernel/|src/platform/(null|linux)/)' | grep -E '\.(cpp|cc)$' || true)
+          # 排除仅 Windows 可编译的源文件，否则 Linux 上会因缺少 windows.h 直接报错。
+          files=$(git ls-files | grep -E '^(src/kernel/|src/platform/(null|linux)/)' | grep -E '\.(cpp|cc)$' | grep -v '_win32\.cpp$' || true)
           if [ -n "$files" ]; then clang-tidy -p build-tidy $files; fi

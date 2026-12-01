@@ -173,7 +173,6 @@ std::optional<std::string> normalize_connect_origin(std::string_view origin) {
     if (full.empty() || full.find_first_of("/?#*\\@") != std::string_view::npos) {
         return std::nullopt;
     }
-    const std::string_view authority = authority_of(text, separator);
 
     const auto parts = parse_url(text);
     if (!parts || (parts->scheme != "http" && parts->scheme != "https")) {
