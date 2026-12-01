@@ -140,6 +140,11 @@ int main(int argc, char** argv) {
                      "usage: plugin_host_test <host> <plugin> <crash-plugin> <bad-plugin>\n");
         return 2;
     }
+    // 默认查找：宿主程序与测试可执行文件同目录。
+    const auto discovered = fns::kernel::default_plugin_host_path(argv[0]);
+    CHECK(!discovered.empty());
+    CHECK(discovered.filename() == std::filesystem::path(argv[1]).filename());
+
     test_normal_plugin(argv[1], argv[2]);
     test_crash_isolation(argv[1], argv[3]);
     test_bad_capability(argv[1], argv[4]);

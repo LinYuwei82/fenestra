@@ -375,6 +375,7 @@ public_key = "ed25519:..."
 - 插件崩溃只会结束宿主进程：`alive()` 变为 `false`，挂起调用返回 `Status::Failed`，主进程继续运行；下一次代理调用会按 `PluginHostOptions::max_restarts` 重建宿主并重新加载插件。
 - 连续重建次数用尽后 `degraded()` 为真，后续调用快速失败；`restart_count()` 返回累计重建次数，成功调用会清零连续崩溃计数。
 - 宿主协议帧复用 `fns/ipc` 的 20 字节帧头，控制面 method 为 `host.hello`、`host.ready`、`host.load`；帧格式、序列化开销与三平台进程创建方式见 [plugin-host.md](plugin-host.md)。
+- `default_plugin_host_path(app_executable)` 在应用可执行文件同目录查找 `fns_plugin_host(.exe)`；安装规则会把宿主与 `fns` CLI 一并放进 `bin`，便于随应用打包。
 
 ## 10. 命令运行时（`fns/command_runtime.h`）
 

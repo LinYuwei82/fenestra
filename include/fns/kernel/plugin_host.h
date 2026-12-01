@@ -24,6 +24,10 @@ struct PluginHostOptions {
     int max_restarts = 1;
 };
 
+// 在应用可执行文件同目录查找宿主程序（Windows 为 fns_plugin_host.exe）。
+// 未找到返回空路径；调用方可将结果填入 PluginHostOptions::executable。
+std::filesystem::path default_plugin_host_path(const std::filesystem::path& app_executable);
+
 // 插件宿主客户端：一个实例对应一个宿主进程与一个插件。
 //
 // 生命周期：launch() 拉起宿主并完成握手与插件加载；attach() 把插件命令注册为

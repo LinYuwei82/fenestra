@@ -214,6 +214,7 @@ add_library(fns_kernel STATIC
     src/kernel/plugin_protocol.cpp
     src/kernel/plugin_host_io.cpp
     src/kernel/plugin_host.cpp
+    src/kernel/plugin_host_path.cpp
     ${FNS_PLUGIN_HOST_TRANSPORT}
     src/kernel/single_instance.cpp
     ${FNS_SINGLE_INSTANCE_CHANNEL}
@@ -748,6 +749,8 @@ if(FENESTRA_ENABLE_INSTALL)
     include(GNUInstallDirs)
 
     install(TARGETS fns_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    # 插件宿主与主程序同一 bin 目录，便于按可执行文件相对路径查找。
+    install(TARGETS fns_plugin_host RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(TARGET fns-sign)
         install(TARGETS fns-sign RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()

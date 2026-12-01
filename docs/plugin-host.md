@@ -94,8 +94,8 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 - 连续崩溃超过 `PluginHostOptions::max_restarts`（默认 1）后进入降级：`degraded()` 为真，后续调用固定返回 `Status::Failed`，不再尝试重建；任何一次成功调用会把连续崩溃计数清零。
 - 事件回传（插件主动发事件）与多插件宿主仍留待后续。
 
-### 阶段三：工程化
+### 阶段三：工程化（进行中）
 
-- 宿主可执行文件随应用打包，按平台默认路径查找；`Fenestra.toml` 声明插件与宿主策略。
-- 插件签名校验、宿主资源限制、健康检查与日志落盘。
-- 三平台真机验证与 CI 矩阵接入。
+- 已完成：宿主加入安装规则，随 `bin` 目录一起打包；`default_plugin_host_path()` 支持按应用可执行文件同目录查找宿主。
+- 待续：`Fenestra.toml` 声明插件与宿主策略、插件签名校验、宿主资源限制、健康检查与日志落盘。
+- 待续：三平台真机验证与 CI 发布产物核对（CI 已随全量构建编译并运行宿主测试）。
