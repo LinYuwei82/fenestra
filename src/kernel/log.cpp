@@ -25,13 +25,8 @@ LogState& state() {
 void write_default(const LogRecord& record) {
     static std::mutex output_mutex;
     const std::lock_guard<std::mutex> lock(output_mutex);
-    std::fprintf(stderr, "{\"level\":\"%.*s\",\"message\":\"%s\"",
-                 static_cast<int>(log_level_name(record.level).size()),
-                 log_level_name(record.level).data(), json_escape(record.message).c_str());
-    if (!record.fields.empty()) {
-        std::fprintf(stderr, ",\"fields\":{%s}", record.fields.c_str());
-    }
-    std::fputs("}\n", stderr);
+    const std::string line = format_log_record(record);
+    std::fwrite(line.data(), 1, line.size(), stderr);
 }
 
 LogLevel initial_level_from_env() {
@@ -142,6 +137,21 @@ void log_message(LogLevel level, std::string_view message, std::string_view fiel
     } else {
         write_default(record);
     }
+}
+
+std::string format_log_record(const LogRecord& record) {
+    std::string out = "{\"level\":\"";
+    out += log_level_name(record.level);
+    out += "\",\"message\":\"";
+    out += json_escape(record.message);
+    out += '"';
+    if (!record.fields.empty()) {
+        out += ",\"fields\":{";
+        out += record.fields;
+        out += '}';
+    }
+    out += "}\n";
+    return out;
 }
 
 std::string json_escape(std::string_view text) {

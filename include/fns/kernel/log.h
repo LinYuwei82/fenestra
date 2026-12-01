@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -31,6 +33,14 @@ bool parse_log_level(std::string_view text, LogLevel& out) noexcept;
 
 // 安装自定义出口；传空回调恢复默认（stderr JSON Lines）。
 void set_log_sink(LogSink sink);
+
+// 渲染为一行 JSON（带换行）；文件出口与 stderr 出口共用同一格式。
+std::string format_log_record(const LogRecord& record);
+
+// 安装滚动文件出口（JSON Lines）：写入超过 max_bytes 时轮转，
+// 历史文件保留为 <path>.1 ... <path>.<max_files>。返回 false 表示文件无法打开。
+bool install_file_log_sink(const std::filesystem::path& path,
+                           std::size_t max_bytes = 4u * 1024u * 1024u, std::size_t max_files = 3);
 
 // 设置最小输出级别；默认 Info，环境变量 FNS_LOG_LEVEL 可覆盖初始值。
 void set_log_level(LogLevel level) noexcept;

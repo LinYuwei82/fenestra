@@ -139,6 +139,7 @@ add_library(fns_kernel STATIC
     src/kernel/i18n.cpp
     src/kernel/ipc_bridge.cpp
     src/kernel/log.cpp
+    src/kernel/log_file.cpp
     src/kernel/metrics.cpp
     src/kernel/plugin.cpp
     src/kernel/single_instance.cpp
@@ -349,6 +350,12 @@ add_executable(observability_test tests/observability_test.cpp)
 target_link_libraries(observability_test PRIVATE fns_kernel)
 fns_apply_warnings(observability_test)
 add_test(NAME observability COMMAND observability_test)
+
+# 滚动文件日志：JSON Lines 输出、按大小轮转与历史保留。
+add_executable(log_file_test tests/log_file_test.cpp)
+target_link_libraries(log_file_test PRIVATE fns_kernel)
+fns_apply_warnings(log_file_test)
+add_test(NAME log_file COMMAND log_file_test)
 
 # 崩溃处理：报告格式与处理器安装/恢复。
 add_executable(crash_test tests/crash_test.cpp)
