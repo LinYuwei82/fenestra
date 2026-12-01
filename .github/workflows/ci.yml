@@ -25,6 +25,14 @@ jobs:
           .\build\Release\fns-gen.exe --check examples\commands.h generated
           .\build\Release\fns-gen.exe --check examples\demo_commands.h generated\demo
 
+      - name: Package (updater, signing tool, zip)
+        run: |
+          cmake -S . -B build-pack -G "Visual Studio 17 2022" -A x64 -DFENESTRA_ENABLE_UPDATER=ON
+          cmake --build build-pack --config Release --parallel 4
+          ctest --test-dir build-pack -C Release --output-on-failure
+          cd build-pack
+          cpack -G ZIP -C Release
+
   unix:
     strategy:
       fail-fast: false
@@ -46,6 +54,11 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      - name: Package (tgz)
+        run: |
+          cd build
+          cpack -G TGZ
 
   perf:
     strategy:

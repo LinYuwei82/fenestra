@@ -24,4 +24,9 @@ std::expected<bool, UpdateError> verify_ed25519(std::span<const std::byte> messa
                                                 std::span<const std::byte> signature,
                                                 std::span<const std::byte> public_key);
 
+// 用 Ed25519 私钥（TweetNaCl 约定的 64 字节 seed||public_key）对 message 生成 64 字节签名。
+// 私钥长度不为 64 时返回 InvalidKey。
+std::expected<std::vector<std::byte>, UpdateError> sign_ed25519(
+    std::span<const std::byte> message, std::span<const std::byte> secret_key);
+
 }  // namespace fns::updater

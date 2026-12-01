@@ -17,6 +17,7 @@ enum class UpdateError : std::uint8_t {
     DowngradeRejected,   // 版本低于当前安装版本
     ReplayDetected,      // release_seq 回退或同一序号对应不同版本
     CryptoUnavailable,   // 加密后端不可用（验签实现返回了未知状态）
+    InvalidKey,          // 密钥长度不合法（Ed25519 私钥固定 64 字节）
     IoError,             // 本地文件读写失败
     SizeMismatch,        // 下载包大小与清单不符
     HashMismatch,        // 下载包 SHA-256 与清单不符
@@ -36,6 +37,7 @@ constexpr std::string_view to_string(UpdateError code) noexcept {
         case UpdateError::DowngradeRejected: return "downgrade rejected";
         case UpdateError::ReplayDetected: return "replay detected";
         case UpdateError::CryptoUnavailable: return "crypto unavailable";
+        case UpdateError::InvalidKey: return "invalid key";
         case UpdateError::IoError: return "io error";
         case UpdateError::SizeMismatch: return "size mismatch";
         case UpdateError::HashMismatch: return "hash mismatch";

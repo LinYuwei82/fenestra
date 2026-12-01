@@ -108,6 +108,16 @@ if(FENESTRA_ENABLE_UPDATER)
     target_include_directories(updater_test PRIVATE updater/src)
     target_link_libraries(updater_test PRIVATE fns_updater)
     add_test(NAME updater COMMAND updater_test)
+
+    add_executable(sign_test updater/tests/sign_test.cpp)
+    target_link_libraries(sign_test PRIVATE fns_updater)
+    add_test(NAME sign COMMAND sign_test)
+
+    # 发布清单签名工具：签名与校验更新信封（Ed25519）。
+    add_executable(fns-sign tools/sign/src/main.cpp)
+    target_include_directories(fns-sign PRIVATE updater/src)
+    target_link_libraries(fns-sign PRIVATE fns_updater)
+    fns_apply_warnings(fns-sign)
 endif()
 
 # ---------- 内核组合根（Runtime / App） ----------
@@ -269,5 +279,49 @@ if(WIN32)
     target_link_libraries(asset_smoke PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(asset_smoke)
     fns_copy_webview2_loader(asset_smoke)
+endif()
+
+# ---------- 安装与打包 ----------
+# 默认生成安装规则；CPack 产物按平台选择可用生成器：
+# Windows -> ZIP（可选 WIX/MSI），macOS -> TGZ + DragNDrop(DMG)，Linux -> TGZ（可选 DEB）。
+option(FENESTRA_ENABLE_INSTALL "Generate install and packaging rules" ON)
+option(FENESTRA_ENABLE_MSI "Also build a WiX MSI package on Windows" OFF)
+
+if(FENESTRA_ENABLE_INSTALL)
+    include(GNUInstallDirs)
+
+    install(TARGETS fns_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    if(TARGET fns-sign)
+        install(TARGETS fns-sign RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    endif()
+    install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR})
+    if(WIN32)
+        # WebView2Loader.dll 是运行时依赖，必须与可执行文件同目录安装。
+        install(FILES ${FNS_WEBVIEW2_DIR}/bin/x64/WebView2Loader.dll
+            DESTINATION ${CMAKE_INSTALL_BINDIR})
+    endif()
+
+    set(CPACK_PACKAGE_NAME "Fenestra")
+    set(CPACK_PACKAGE_VENDOR "Fenestra")
+    set(CPACK_PACKAGE_VERSION "0.1.0")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "C++23 desktop application framework")
+    set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+    set(CPACK_PACKAGE_INSTALL_DIRECTORY "Fenestra")
+
+    if(WIN32)
+        set(CPACK_GENERATOR "ZIP")
+        if(FENESTRA_ENABLE_MSI)
+            list(APPEND CPACK_GENERATOR "WIX")
+            set(CPACK_WIX_UPGRADE_GUID "8B0C3C11-4C37-4E2E-9B3A-2E0C6D5B1A47")
+        endif()
+    elseif(APPLE)
+        set(CPACK_GENERATOR "TGZ;DragNDrop")
+        set(CPACK_DMG_VOLUME_NAME "Fenestra")
+    else()
+        set(CPACK_GENERATOR "TGZ")
+    endif()
+
+    include(CPack)
 endif()
 

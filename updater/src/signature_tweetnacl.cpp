@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +14,11 @@
 extern "C" int crypto_sign_open(unsigned char* m, unsigned long long* mlen,
                                 const unsigned char* sm, unsigned long long n,
                                 const unsigned char* pk);
+
+// 签名入口同样导出为固定符号；签名结果为 sm = signature(64) || message。
+extern "C" int crypto_sign_ed25519_tweet(unsigned char* sm, unsigned long long* smlen,
+                                         const unsigned char* m, unsigned long long n,
+                                         const unsigned char* sk);
 
 namespace fns::updater {
 namespace {
@@ -95,6 +101,30 @@ std::expected<bool, UpdateError> verify_ed25519(std::span<const std::byte> messa
         return false;
     }
     return std::unexpected(UpdateError::CryptoUnavailable);
+}
+
+std::expected<std::vector<std::byte>, UpdateError> sign_ed25519(
+    std::span<const std::byte> message, std::span<const std::byte> secret_key) {
+    // TweetNaCl 约定私钥为 seed(32) || public_key(32)。
+    if (secret_key.size() != 64) {
+        return std::unexpected(UpdateError::InvalidKey);
+    }
+
+    // crypto_sign 输出“签名 || 消息”，容量需为 64 + 消息长度。
+    std::vector<unsigned char> sm(message.size() + 64);
+    unsigned long long sm_len = 0;
+    const int rc = crypto_sign_ed25519_tweet(
+        sm.data(), &sm_len, reinterpret_cast<const unsigned char*>(message.data()),
+        static_cast<unsigned long long>(message.size()),
+        reinterpret_cast<const unsigned char*>(secret_key.data()));
+    if (rc != 0) {
+        return std::unexpected(UpdateError::CryptoUnavailable);
+    }
+
+    // Ed25519 的分离签名即 sm 的前 64 字节。
+    std::vector<std::byte> signature(64);
+    std::memcpy(signature.data(), sm.data(), signature.size());
+    return signature;
 }
 
 }  // namespace fns::updater
