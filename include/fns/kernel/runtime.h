@@ -19,7 +19,11 @@ struct RuntimeConfig {
     WindowOptions window;
     std::string start_url;
     std::string start_html;
+    // 目录资源根；非空时装配目录资源提供者。
     std::filesystem::path asset_root;
+    // 自定义资源提供者（如构建期内嵌资源）。优先级高于 asset_root；
+    // 环境变量 FNS_DEV_ASSETS 非空时会被开发目录覆盖。
+    std::shared_ptr<AssetProvider> asset_provider;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
@@ -56,7 +60,7 @@ class Runtime {
     std::unique_ptr<Platform> platform_;
     std::unique_ptr<Window> window_;
     // assets_ 必须先于 webview_ 声明：析构时 WebView 先销毁，资源回调不会悬空。
-    std::unique_ptr<AssetProvider> assets_;
+    std::shared_ptr<AssetProvider> assets_;
     std::unique_ptr<WebView> webview_;
     // 声明在 webview_ 之后，保证先于 WebView 销毁，回调不会悬空。
     std::unique_ptr<IpcBridge> ipc_;

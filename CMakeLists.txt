@@ -42,6 +42,11 @@ add_executable(fns-gen tools/cmdgen/src/main.cpp)
 target_link_libraries(fns-gen PRIVATE fns_cmdgen)
 fns_apply_warnings(fns-gen)
 
+# 工程 CLI：init / embed / build / dev。
+add_executable(fns_cli tools/cli/src/main.cpp)
+set_target_properties(fns_cli PROPERTIES OUTPUT_NAME fns)
+fns_apply_warnings(fns_cli)
+
 # ---------- 测试 ----------
 add_executable(frame_codec_test tests/frame_codec_test.cpp)
 target_link_libraries(frame_codec_test PRIVATE fns_ipc)

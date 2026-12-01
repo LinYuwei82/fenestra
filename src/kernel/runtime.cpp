@@ -1,5 +1,6 @@
 #include "fns/kernel/runtime.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -16,12 +17,29 @@ class NullAssetProvider final : public AssetProvider {
     std::optional<std::string> load(std::string_view) const override { return std::nullopt; }
 };
 
+// 开发态资源覆盖：设置 FNS_DEV_ASSETS 后直接读目录，前端改动无需重新嵌入。
+std::filesystem::path dev_asset_root() {
+#if defined(_MSC_VER)
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, "FNS_DEV_ASSETS") != 0 || value == nullptr) {
+        return {};
+    }
+    const std::filesystem::path root(value);
+    std::free(value);
+    return root;
+#else
+    const char* value = std::getenv("FNS_DEV_ASSETS");
+    return value != nullptr ? std::filesystem::path(value) : std::filesystem::path{};
+#endif
+}
+
 }  // namespace
 
 Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
     : config_(std::move(config)),
       platform_(std::move(platform)),
-      assets_(std::make_unique<NullAssetProvider>()) {}
+      assets_(std::make_shared<NullAssetProvider>()) {}
 
 Runtime::~Runtime() = default;
 
@@ -44,7 +62,12 @@ bool Runtime::initialize() {
         webview_.reset();
     }
 
-    if (!config_.asset_root.empty()) {
+    const std::filesystem::path dev_root = dev_asset_root();
+    if (!dev_root.empty()) {
+        assets_ = make_directory_asset_provider(dev_root);
+    } else if (config_.asset_provider) {
+        assets_ = config_.asset_provider;
+    } else if (!config_.asset_root.empty()) {
         assets_ = make_directory_asset_provider(config_.asset_root);
     }
 

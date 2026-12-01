@@ -40,6 +40,8 @@ fenestra/
 ├─ src/platform/           # 平台后端：win32/webview2 已接入；cocoa/wkwebview、x11/webkitgtk 占位
 ├─ third_party/webview2/   # WebView2 SDK x64 最小集（头文件 + loader，BSD-3-Clause）
 ├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
+├─ tools/cli/              # fns CLI：init / embed / build / dev
+├─ bench/                  # 性能基准（启动、分发、帧往返、常驻内存）
 ├─ updater/                # 可选自动更新模块（默认不编译）
 ├─ docs/                   # 技术方案文档及其资源（_shared / assets）
 ├─ scripts/                # 质量闸门脚本（单文件 500 行检查）
@@ -56,6 +58,19 @@ fenestra/
 ├─ CMakeLists.txt
 └─ LICENSE
 ```
+
+## 工程 CLI（fns）
+
+```powershell
+build\Release\fns.exe init  my-app          # 脚手架：frontend/ + src/ + CMakeLists.txt
+build\Release\fns.exe embed frontend generated\assets.gen.cpp
+build\Release\fns.exe build --dir my-app    # 嵌入资源并构建（需要 FENESTRA_ROOT）
+build\Release\fns.exe dev   --dir my-app    # 构建后以 FNS_DEV_ASSETS 指向 frontend 启动
+```
+
+- **单文件构建**：`embed` 把 `frontend/` 下所有文件生成 C++ 字节表，应用通过
+  `config.asset_provider = fns::gen::make_embedded_assets()` 内置加载，无需随附资源目录。
+- **开发态**：设置环境变量 `FNS_DEV_ASSETS=<frontend 目录>` 后，运行时改用目录资源，前端改动无需重新嵌入。
 
 ## 性能基准
 
