@@ -98,6 +98,9 @@ bool Runtime::initialize() {
         assets_ = make_directory_asset_provider(config_.asset_root);
     }
 
+    // 默认对 app:// 的 HTML 资源注入 CSP；置空策略即关闭。
+    assets_ = make_csp_asset_provider(assets_, config_.content_security_policy);
+
     if (webview_) {
         // app:// 拦截需在首次导航前注册，否则首帧资源请求会落空。
         webview_->set_asset_provider(assets_.get());
@@ -107,7 +110,11 @@ bool Runtime::initialize() {
 
         // 内联 HTML 优先于 URL；导航失败不阻断初始化，加载问题交由页面自身反馈。
         if (!config_.start_html.empty()) {
-            (void)webview_->load_html(config_.start_html);
+            const std::string html =
+                config_.csp_inline_html
+                    ? inject_csp_meta(config_.start_html, config_.content_security_policy)
+                    : config_.start_html;
+            (void)webview_->load_html(html);
         } else if (!config_.start_url.empty()) {
             (void)webview_->load_url(config_.start_url);
         }

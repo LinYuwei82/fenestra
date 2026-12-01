@@ -6,6 +6,7 @@
 
 #include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
+#include "fns/kernel/csp.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
 #include "fns/kernel/platform.h"
@@ -29,6 +30,10 @@ struct RuntimeConfig {
     // 开发态热更新：资源目录指纹变化时重新加载 start_url / start_html。
     // 环境变量 FNS_DEV_RELOAD 为真时同样生效。
     bool dev_reload = false;
+    // app:// 资源响应的内容安全策略；默认启用 kDefaultCsp，置空可关闭。
+    std::string content_security_policy{kDefaultCsp};
+    // 是否同样向内联 start_html 注入 CSP meta（默认关闭，避免破坏内联脚本）。
+    bool csp_inline_html = false;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。

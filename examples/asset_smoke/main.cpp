@@ -26,9 +26,14 @@ int main() {
     {
         std::ofstream page(root / "index.html", std::ios::binary);
         page << "<!doctype html><html><head><meta charset=\"utf-8\">"
-                "<title>Fenestra Asset</title></head><body><h1>app://</h1><script>"
-             << fns::frontend::kIpcClientJs
-             << "</script><script src=\"app.js\"></script></body></html>";
+                "<title>Fenestra Asset</title></head><body><h1>app://</h1>"
+                "<script src=\"fns-client.js\"></script>"
+                "<script src=\"app.js\"></script></body></html>";
+    }
+    {
+        // 默认 CSP 禁止内联脚本，因此 IPC 客户端也作为独立资源加载。
+        std::ofstream client(root / "fns-client.js", std::ios::binary);
+        client << fns::frontend::kIpcClientJs;
     }
     {
         std::ofstream script(root / "app.js", std::ios::binary);

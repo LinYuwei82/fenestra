@@ -127,6 +127,7 @@ add_library(fns_kernel STATIC
     src/kernel/asset.cpp
     src/kernel/command.cpp
     src/kernel/command_runtime.cpp
+    src/kernel/csp.cpp
     src/kernel/dev_reload.cpp
     src/kernel/ipc_bridge.cpp
     src/kernel/event.cpp
@@ -249,6 +250,12 @@ add_executable(dev_reload_test tests/dev_reload_test.cpp)
 target_link_libraries(dev_reload_test PRIVATE fns_kernel)
 fns_apply_warnings(dev_reload_test)
 add_test(NAME dev_reload COMMAND dev_reload_test)
+
+# 安全加固：CSP meta 注入、app:// 本地源校验与资源包装。
+add_executable(csp_test tests/csp_test.cpp)
+target_link_libraries(csp_test PRIVATE fns_kernel)
+fns_apply_warnings(csp_test)
+add_test(NAME csp COMMAND csp_test)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 add_executable(generated_registry_test tests/generated_registry_test.cpp)
