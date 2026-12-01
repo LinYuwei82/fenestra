@@ -748,6 +748,27 @@ if(WIN32)
     fns_apply_warnings(leak_probe)
     fns_copy_webview2_loader(leak_probe)
 
+    # 真机验收：独立进程内的单实例转发、崩溃恢复、UIA 无障碍与异步 IPC。
+    add_executable(fenestra_acceptance
+        examples/acceptance/main.cpp
+        examples/acceptance/support.cpp
+        examples/acceptance/uia_probe_win32.cpp)
+    target_link_libraries(fenestra_acceptance PRIVATE fns_kernel fns_platform uiautomationcore)
+    # UIAutomation 的 MIDL 头在 /permissive- 下会重复定义接口，这里只保留 /W4 /WX。
+    target_compile_options(fenestra_acceptance PRIVATE /W4 /WX)
+    fns_copy_webview2_loader(fenestra_acceptance)
+
+    option(FENESTRA_ENABLE_ACCEPTANCE_TESTS
+        "Run the Windows real-process acceptance harness in CTest" ON)
+    if(FENESTRA_ENABLE_ACCEPTANCE_TESTS)
+        add_test(NAME e2e_acceptance_windows
+            COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+                ${CMAKE_CURRENT_SOURCE_DIR}/scripts/acceptance_windows.ps1
+                -Exe $<TARGET_FILE:fenestra_acceptance>
+                -OutDir ${CMAKE_CURRENT_BINARY_DIR}/acceptance-out)
+        set_tests_properties(e2e_acceptance_windows PROPERTIES TIMEOUT 240)
+    endif()
+
     # 回归：反复重建 WebView 后句柄与私有字节不得持续增长（含浏览器进程复用）。
     add_test(NAME e2e_webview_leak COMMAND $<TARGET_FILE:leak_probe> recreate 16)
     set_tests_properties(e2e_webview_leak PROPERTIES TIMEOUT 240 ENVIRONMENT "FNS_STRICT_CSP=1")

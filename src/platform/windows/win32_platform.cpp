@@ -26,6 +26,7 @@
 #include <string_view>
 #include <utility>
 
+#include "fns/kernel/log.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
 #include "webview2_asset.h"
@@ -76,6 +77,8 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
                             return S_OK;
                         }
                         if (FAILED(controller_result) || controller == nullptr) {
+                            log_warn("webview.controller_failed",
+                                     "\"hr\":" + std::to_string(controller_result));
                             notify_navigation(false);
                             return controller_result;
                         }
@@ -234,10 +237,9 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
                     // 主文档回退到站点 404 页时 WebView2 会报 IsSuccess=false，但页面已渲染。
                     const bool document_used_404 = !document_404_uri_.empty();
                     document_404_uri_.clear();
+                    reapply_accessibility();  // 先恢复名称，避免订阅者读到旧值
                     notify_navigation(win32_detail::effective_navigation_success(
                         success != FALSE, document_used_404));
-                    // 导航会重建页面 DOM，重新下发可访问名称与焦点循环设置。
-                    reapply_accessibility();
                     return S_OK;
                 })
                 .Get(),
