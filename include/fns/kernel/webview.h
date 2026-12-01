@@ -31,6 +31,12 @@ class WebView {
         return true;
     }
 
+    // 是否允许把外部文件拖入页面；后端未提供该开关时返回 false。
+    virtual bool set_file_drop_enabled(bool enabled) {
+        (void)enabled;
+        return false;
+    }
+
     // 与宿主窗口尺寸同步。
     virtual void resize(int width, int height) = 0;
 

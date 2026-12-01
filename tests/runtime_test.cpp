@@ -77,6 +77,8 @@ int main() {
     CHECK(runtime.webview()->load_html("<html><body>nav</body></html>"));
     CHECK(navigated);
     CHECK(nav_success);
+    // 无头 WebView 不提供拖放开关，应明确返回 false。
+    CHECK(!runtime.webview()->set_file_drop_enabled(false));
 
     CHECK(!runtime.window()->is_open());
     CHECK(runtime.run() == 0);

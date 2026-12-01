@@ -227,13 +227,12 @@ class CocoaWindow final : public Window {
                 if (window_.visible) {
                     [window_ orderOut:nil];
                 }
-                [NSApp beginSheet:window_
-                    modalForWindow:parent_
-                     modalDelegate:nil
-                    didEndSelector:nil
-                       contextInfo:nil];
+                [parent_ beginSheet:window_
+                  completionHandler:^(NSModalResponse response) {
+                    (void)response;
+                  }];
             } else {
-                [NSApp endSheet:window_];
+                [parent_ endSheet:window_ returnCode:NSModalResponseCancel];
                 [window_ orderOut:nil];
             }
         }

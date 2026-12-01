@@ -158,6 +158,17 @@ class Win32WebView final : public WebView {
 
     void set_asset_provider(const AssetProvider* provider) override { assets_ = provider; }
 
+    bool set_file_drop_enabled(bool enabled) override {
+        if (controller_ == nullptr) {
+            return false;
+        }
+        Microsoft::WRL::ComPtr<ICoreWebView2Controller4> controller4;
+        if (FAILED(controller_.As(&controller4)) || controller4 == nullptr) {
+            return false;
+        }
+        return SUCCEEDED(controller4->put_AllowExternalDrop(enabled ? TRUE : FALSE));
+    }
+
    private:
     // 控制器就绪：绑定 CoreWebView2、同步尺寸与可见性、挂接导航完成事件。
     void attach(ICoreWebView2Controller* controller) {
