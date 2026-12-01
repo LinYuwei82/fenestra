@@ -101,25 +101,27 @@ class KernelIpcBridge final : public IpcBridge {
     }
 
     // 编码为二进制帧，再以 Base64 文本经 WebView 文本通道发出。
+    // encode_buffer_ 复用，避免每条响应都分配帧缓冲。
     void send_frame(ipc::FrameType type, std::uint32_t id, std::string_view method,
                     std::string_view payload) {
         const ipc::FrameView frame{
             type, 0, id, method,
             std::span<const std::byte>(reinterpret_cast<const std::byte*>(payload.data()),
                                        payload.size())};
-        std::vector<std::byte> buffer(ipc::encoded_size(frame));
-        const auto written = ipc::encode(buffer, frame);
+        encode_buffer_.resize(ipc::encoded_size(frame));
+        const auto written = ipc::encode(encode_buffer_, frame);
         if (!written) {
             return;
         }
-        webview_.post_text(ipc::base64_encode(
-            std::span<const std::byte>(buffer.data(), static_cast<std::size_t>(*written))));
+        webview_.post_text(ipc::base64_encode(std::span<const std::byte>(
+            encode_buffer_.data(), static_cast<std::size_t>(*written))));
     }
 
     CommandRegistry& commands_;
     CapabilityPolicy& security_;
     EventBus& events_;
     WebView& webview_;
+    std::vector<std::byte> encode_buffer_;
 };
 
 }  // namespace
