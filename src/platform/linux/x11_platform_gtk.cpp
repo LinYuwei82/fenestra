@@ -247,8 +247,7 @@ class X11Platform final : public Platform {
         gtk_window_set_title(GTK_WINDOW(window), std::string(options.title).c_str());
         gtk_window_set_default_size(GTK_WINDOW(window), options.width, options.height);
         gtk_window_set_resizable(GTK_WINDOW(window), options.resizable ? TRUE : FALSE);
-        g_signal_connect(window, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer) { gtk_main_quit(); }),
-                         nullptr);
+        g_signal_connect(window, "destroy", G_CALLBACK(on_window_destroy), this);
         return std::make_unique<X11Window>(window);
     }
 
@@ -261,20 +260,40 @@ class X11Platform final : public Platform {
     }
 
     int run() override {
+        if (quit_requested_) {
+            return 0;
+        }
         gtk_main();
         return 0;
     }
 
     void quit() override {
-        // 通过空闲回调退出，避免在 gtk_main 尚未进入循环时触发断言。
-        g_idle_add(+[](gpointer) -> gboolean {
-            gtk_main_quit();
-            return G_SOURCE_REMOVE;
-        }, nullptr);
+        quit_requested_ = true;
+        // 循环已运行时通过空闲回调退出；尚未进入循环则由 run() 直接返回。
+        if (gtk_main_level() > 0) {
+            g_idle_add(+[](gpointer) -> gboolean {
+                if (gtk_main_level() > 0) {
+                    gtk_main_quit();
+                }
+                return G_SOURCE_REMOVE;
+            }, nullptr);
+        }
     }
 
    private:
+    static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
+        (void)widget;
+        auto* self = static_cast<X11Platform*>(user_data);
+        if (self != nullptr) {
+            self->quit_requested_ = true;
+        }
+        if (gtk_main_level() > 0) {
+            gtk_main_quit();
+        }
+    }
+
     bool initialized_ = false;
+    bool quit_requested_ = false;
 };
 
 }  // namespace
