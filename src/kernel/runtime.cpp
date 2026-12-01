@@ -64,29 +64,16 @@ Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
       assets_(std::make_shared<NullAssetProvider>()) {}
 
 Runtime::~Runtime() {
-    // 先停轮询线程再销毁 WebView，避免回调落到已释放对象上。
+    // 先停轮询线程再销毁窗口，避免回调落到已释放对象上。
     if (dev_reloader_) {
         dev_reloader_->stop();
     }
+    windows_.clear();
 }
 
 bool Runtime::initialize() {
     if (!platform_) {
         return false;
-    }
-
-    auto window = platform_->create_window(config_.window);
-    if (!window.has_value()) {
-        return false;
-    }
-    window_ = std::move(*window);
-
-    // WebView 尚未接入属于里程碑 1 的预期状态：拿不到就继续，窗口仍应能起。
-    auto webview = platform_->create_webview(*window_);
-    if (webview.has_value()) {
-        webview_ = std::move(*webview);
-    } else {
-        webview_.reset();
     }
 
     const std::filesystem::path dev_root = dev_asset_root();
@@ -101,52 +88,93 @@ bool Runtime::initialize() {
     // 默认对 app:// 的 HTML 资源注入 CSP；置空策略即关闭。
     assets_ = make_csp_asset_provider(assets_, config_.content_security_policy);
 
-    if (webview_) {
-        // app:// 拦截需在首次导航前注册，否则首帧资源请求会落空。
-        webview_->set_asset_provider(assets_.get());
+    if (!add_window(config_.window, config_.start_url, config_.start_html)) {
+        return false;
+    }
 
-        // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
-        ipc_ = make_kernel_ipc_bridge(commands_, security_, events_, *webview_);
-
-        // 内联 HTML 优先于 URL；导航失败不阻断初始化，加载问题交由页面自身反馈。
-        if (!config_.start_html.empty()) {
-            const std::string html =
-                config_.csp_inline_html
-                    ? inject_csp_meta(config_.start_html, config_.content_security_policy)
-                    : config_.start_html;
-            (void)webview_->load_html(html);
-        } else if (!config_.start_url.empty()) {
-            (void)webview_->load_url(config_.start_url);
-        }
-
-        // 开发态热更新：仅在有可重载目标时启用，回调经平台主线程重载页面。
-        if (!dev_root.empty() && (config_.dev_reload || env_flag("FNS_DEV_RELOAD")) &&
-            (!config_.start_url.empty() || !config_.start_html.empty())) {
-            dev_reloader_ = std::make_unique<DevReloader>(dev_root, [this] {
-                if (!platform_) {
-                    return;
-                }
-                platform_->post([this] {
-                    if (!webview_) {
-                        return;
+    // 开发态热更新：仅在有可重载目标时启用，回调经平台主线程重载全部窗口。
+    if (!dev_root.empty() && (config_.dev_reload || env_flag("FNS_DEV_RELOAD")) &&
+        (!config_.start_url.empty() || !config_.start_html.empty())) {
+        dev_reloader_ = std::make_unique<DevReloader>(dev_root, [this] {
+            if (!platform_) {
+                return;
+            }
+            platform_->post([this] {
+                for (auto& slot : windows_) {
+                    if (!slot.webview) {
+                        continue;
                     }
                     if (!config_.start_url.empty()) {
-                        (void)webview_->load_url(config_.start_url);
+                        (void)slot.webview->load_url(config_.start_url);
                     } else {
-                        (void)webview_->load_html(config_.start_html);
+                        (void)slot.webview->load_html(config_.start_html);
                     }
-                });
+                }
             });
-        }
+        });
     }
     return true;
 }
 
+bool Runtime::add_window(const WindowOptions& options, std::string_view url,
+                         std::string_view html) {
+    if (!platform_) {
+        return false;
+    }
+
+    auto window = platform_->create_window(options);
+    if (!window.has_value()) {
+        return false;
+    }
+
+    WindowSlot slot;
+    slot.window = std::move(*window);
+    Window& created = *slot.window;
+
+    // WebView 可能不可用（例如运行时未安装）：窗口仍然保留，行为与 initialize 一致。
+    auto webview = platform_->create_webview(created);
+    if (webview.has_value()) {
+        slot.webview = std::move(*webview);
+        WebView& view = *slot.webview;
+        // app:// 拦截需在首次导航前注册，否则首帧资源请求会落空。
+        view.set_asset_provider(assets_.get());
+
+        // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
+        slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view);
+
+        // 内联 HTML 优先于 URL；导航失败不阻断创建，加载问题交由页面自身反馈。
+        if (!html.empty()) {
+            const std::string body = config_.csp_inline_html
+                                         ? inject_csp_meta(html, config_.content_security_policy)
+                                         : std::string(html);
+            (void)view.load_html(body);
+        } else if (!url.empty()) {
+            (void)view.load_url(url);
+        }
+    }
+
+    windows_.push_back(std::move(slot));
+    return true;
+}
+
+Window* Runtime::create_window(const WindowOptions& options, std::string_view start_url) {
+    const std::string_view url =
+        start_url.empty() ? std::string_view(config_.start_url) : start_url;
+    if (!add_window(options, url, {})) {
+        return nullptr;
+    }
+    return windows_.back().window.get();
+}
+
 int Runtime::run() {
-    if (!window_ || !platform_) {
+    if (windows_.empty() || !platform_) {
         return 1;
     }
-    window_->show();
+    for (auto& slot : windows_) {
+        if (slot.window) {
+            slot.window->show();
+        }
+    }
     return platform_->run();
 }
 
@@ -167,10 +195,22 @@ AssetProvider& Runtime::assets() noexcept { return *assets_; }
 
 Platform& Runtime::platform() noexcept { return *platform_; }
 
-Window* Runtime::window() noexcept { return window_.get(); }
+Window* Runtime::window() noexcept { return window_at(0); }
 
-WebView* Runtime::webview() noexcept { return webview_.get(); }
+WebView* Runtime::webview() noexcept { return webview_at(0); }
 
-IpcBridge* Runtime::ipc() noexcept { return ipc_.get(); }
+IpcBridge* Runtime::ipc() noexcept {
+    return windows_.empty() ? nullptr : windows_.front().ipc.get();
+}
+
+std::size_t Runtime::window_count() const noexcept { return windows_.size(); }
+
+Window* Runtime::window_at(std::size_t index) noexcept {
+    return index < windows_.size() ? windows_[index].window.get() : nullptr;
+}
+
+WebView* Runtime::webview_at(std::size_t index) noexcept {
+    return index < windows_.size() ? windows_[index].webview.get() : nullptr;
+}
 
 }  // namespace fns::kernel

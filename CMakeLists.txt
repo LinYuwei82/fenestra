@@ -130,6 +130,7 @@ add_library(fns_kernel STATIC
     src/kernel/csp.cpp
     src/kernel/dev_reload.cpp
     src/kernel/ipc_bridge.cpp
+    src/kernel/single_instance.cpp
     src/kernel/event.cpp
     src/kernel/security.cpp
 )
@@ -256,6 +257,12 @@ add_executable(csp_test tests/csp_test.cpp)
 target_link_libraries(csp_test PRIVATE fns_kernel)
 fns_apply_warnings(csp_test)
 add_test(NAME csp COMMAND csp_test)
+
+# 系统集成：单实例守卫。
+add_executable(single_instance_test tests/single_instance_test.cpp)
+target_link_libraries(single_instance_test PRIVATE fns_kernel)
+fns_apply_warnings(single_instance_test)
+add_test(NAME single_instance COMMAND single_instance_test)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 add_executable(generated_registry_test tests/generated_registry_test.cpp)

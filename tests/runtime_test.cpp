@@ -45,6 +45,20 @@ int main() {
     CHECK(runtime.initialize());
     CHECK(runtime.window() != nullptr);
     CHECK(runtime.webview() != nullptr);
+    CHECK(runtime.window_count() == 1);
+
+    // 多窗口：追加窗口共享命令/事件，各自拥有 WebView 与 IPC 桥。
+    fns::kernel::WindowOptions extra;
+    extra.title = "runtime_test_second";
+    extra.width = 200;
+    extra.height = 150;
+    auto* second_window = runtime.create_window(extra);
+    CHECK(second_window != nullptr);
+    CHECK(runtime.window_count() == 2);
+    CHECK(runtime.window_at(1) == second_window);
+    CHECK(runtime.webview_at(1) != nullptr);
+    CHECK(runtime.window_at(2) == nullptr);
+    CHECK(runtime.webview_at(2) == nullptr);
 
     // 导航回调：null 平台在 load_html 成功后应立即回传 success=true。
     bool navigated = false;

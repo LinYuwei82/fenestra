@@ -56,8 +56,7 @@ std::uint64_t dev_asset_fingerprint(const std::filesystem::path& root) {
             continue;
         }
         std::ostringstream line;
-        line << relative.generic_string() << '|' << size << '|'
-             << mtime.time_since_epoch().count();
+        line << relative.generic_string() << '|' << size << '|' << mtime.time_since_epoch().count();
         entries.push_back(line.str());
     }
 

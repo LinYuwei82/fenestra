@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
@@ -37,7 +39,7 @@ struct RuntimeConfig {
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
-// 业务能力应注册进 commands() / events()，而不是塞进 Runtime 本身。
+// 支持多窗口：每个窗口拥有独立的 WebView 与 IPC 桥，共享命令/事件/安全策略。
 class Runtime {
    public:
     Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform);
@@ -46,8 +48,12 @@ class Runtime {
     Runtime(const Runtime&) = delete;
     Runtime& operator=(const Runtime&) = delete;
 
-    // 创建窗口与 WebView，并按 asset_root 装配资源提供者。
+    // 创建主窗口与 WebView，并按 asset_root 装配资源提供者。
     bool initialize();
+
+    // 追加一个窗口及其 WebView/IPC 桥；start_url 为空时沿用 RuntimeConfig::start_url。
+    // 失败返回 nullptr；成功返回的指针在 Runtime 生命周期内有效。
+    Window* create_window(const WindowOptions& options, std::string_view start_url = {});
 
     // 显示窗口并进入平台主循环；未初始化时返回非零。
     int run();
@@ -60,21 +66,32 @@ class Runtime {
     AssetProvider& assets() noexcept;
     Platform& platform() noexcept;
 
-    // initialize 之前为 nullptr。
+    // 第一个窗口及其附属对象；initialize 之前为 nullptr。
     Window* window() noexcept;
     WebView* webview() noexcept;
     IpcBridge* ipc() noexcept;
 
+    // 多窗口访问：索引越界返回 nullptr。
+    std::size_t window_count() const noexcept;
+    Window* window_at(std::size_t index) noexcept;
+    WebView* webview_at(std::size_t index) noexcept;
+
    private:
+    // 单窗口槽位：析构顺序为 IPC 桥 -> WebView -> 窗口，回调不会悬空。
+    struct WindowSlot {
+        std::unique_ptr<Window> window;
+        std::unique_ptr<WebView> webview;
+        std::unique_ptr<IpcBridge> ipc;
+    };
+
+    bool add_window(const WindowOptions& options, std::string_view url, std::string_view html);
+
     RuntimeConfig config_;
     std::unique_ptr<Platform> platform_;
-    std::unique_ptr<Window> window_;
-    // assets_ 必须先于 webview_ 声明：析构时 WebView 先销毁，资源回调不会悬空。
+    // assets_ 必须先于窗口槽位声明：槽位析构时 WebView 仍可安全读取资源。
     std::shared_ptr<AssetProvider> assets_;
-    std::unique_ptr<WebView> webview_;
-    // 声明在 webview_ 之后，保证先于 WebView 销毁，回调不会悬空。
-    std::unique_ptr<IpcBridge> ipc_;
-    // 开发态热更新器：析构时先于 WebView 停止轮询线程。
+    std::vector<WindowSlot> windows_;
+    // 开发态热更新器：析构时先于窗口槽位停止轮询线程。
     std::unique_ptr<DevReloader> dev_reloader_;
     CommandRegistry commands_;
     EventBus events_;
