@@ -1,0 +1,82 @@
+// Runtime / App 生命周期检查：使用无副作用平台，验证组合根装配与主循环收尾。
+#include <cstdio>
+#include <memory>
+#include <optional>
+#include <string>
+
+#include "fns/kernel/app.h"
+#include "fns/kernel/runtime.h"
+
+namespace {
+
+int g_failures = 0;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            ++g_failures;                                                        \
+        }                                                                        \
+    } while (false)
+
+fns::kernel::RuntimeConfig make_config() {
+    fns::kernel::RuntimeConfig config;
+    config.window.title = "runtime_test";
+    config.window.width = 320;
+    config.window.height = 200;
+    config.start_url = "about:blank";
+    return config;
+}
+
+}  // namespace
+
+int main() {
+    using fns::kernel::App;
+    using fns::kernel::make_null_platform;
+    using fns::kernel::Runtime;
+
+    // Runtime 是组合根：null 平台下窗口与 WebView 均应就绪，并可驱动主循环。
+    Runtime runtime(make_config(), make_null_platform());
+    // initialize 之前 assets() 也必须可用，窗口/WebView 则应为空。
+    CHECK(runtime.assets().load("index.html") == std::nullopt);
+    CHECK(runtime.window() == nullptr);
+    CHECK(runtime.webview() == nullptr);
+
+    CHECK(runtime.initialize());
+    CHECK(runtime.window() != nullptr);
+    CHECK(runtime.webview() != nullptr);
+    CHECK(!runtime.window()->is_open());
+    CHECK(runtime.run() == 0);
+    CHECK(runtime.window()->is_open());
+
+    // 访问器返回稳定引用，可在 initialize 之后随意取用。
+    CHECK(&runtime.commands() == &runtime.commands());
+    CHECK(&runtime.events() == &runtime.events());
+    CHECK(&runtime.security() == &runtime.security());
+    CHECK(runtime.assets().load("index.html") == std::nullopt);
+    CHECK(runtime.platform().info().supported);
+
+    runtime.quit();
+
+    // 平台缺失时初始化失败，且 run 返回非零。
+    {
+        Runtime broken(make_config(), nullptr);
+        CHECK(!broken.initialize());
+        CHECK(broken.run() == 1);
+        CHECK(broken.window() == nullptr);
+    }
+
+    // App 只做薄转发，行为应与 Runtime 一致。
+    {
+        App app(make_config(), make_null_platform());
+        CHECK(app.initialize());
+        CHECK(app.run() == 0);
+        CHECK(&app.commands() == &app.commands());
+        CHECK(&app.events() == &app.events());
+        CHECK(&app.security() == &app.security());
+        CHECK(app.assets().load("index.html") == std::nullopt);
+    }
+
+    std::printf("runtime_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
+    return g_failures == 0 ? 0 : 1;
+}

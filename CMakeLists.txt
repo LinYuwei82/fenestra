@@ -93,10 +93,14 @@ if(FENESTRA_ENABLE_UPDATER)
     add_test(NAME updater COMMAND updater_test)
 endif()
 
-# ---------- 内核接口（纯头文件） ----------
-add_library(fns_kernel INTERFACE)
-target_include_directories(fns_kernel INTERFACE include)
-target_link_libraries(fns_kernel INTERFACE fns_ipc)
+# ---------- 内核组合根（Runtime / App） ----------
+add_library(fns_kernel STATIC
+    src/kernel/app.cpp
+    src/kernel/runtime.cpp
+)
+target_include_directories(fns_kernel PUBLIC include)
+target_link_libraries(fns_kernel PUBLIC fns_ipc)
+fns_apply_warnings(fns_kernel)
 
 # ---------- 平台层占位（三平台配平） ----------
 # 三个后端当前均为占位实现，统一参与编译以验证接口一致；
@@ -132,4 +136,17 @@ target_link_libraries(platform_stub_test PRIVATE fns_platform_null fns_platform_
                                                  fns_platform_x11)
 fns_apply_warnings(platform_stub_test)
 add_test(NAME platform_stub COMMAND platform_stub_test)
+
+# 组合根生命周期检查：null 平台下走通 initialize / run / quit。
+add_executable(runtime_test tests/runtime_test.cpp)
+target_link_libraries(runtime_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(runtime_test)
+add_test(NAME runtime COMMAND runtime_test)
+
+# 里程碑 1 人工验收样例：真实 Win32 窗口，仅 Windows 构建。
+if(WIN32)
+    add_executable(hello_window examples/hello_window/main.cpp)
+    target_link_libraries(hello_window PRIVATE fns_kernel fns_platform)
+    fns_apply_warnings(hello_window)
+endif()
 

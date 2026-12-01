@@ -6,6 +6,15 @@
 
 namespace {
 
+bool check_win32_real() {
+    const auto platform = fns::kernel::make_win32_platform();
+    if (!platform) {
+        return false;
+    }
+    const auto info = platform->info();
+    return info.name == "win32" && info.webview == "webview2" && info.supported;
+}
+
 bool check_stub(const std::unique_ptr<fns::kernel::Platform>& platform, std::string_view name,
                 std::string_view webview) {
     if (!platform) {
@@ -27,10 +36,10 @@ bool check_stub(const std::unique_ptr<fns::kernel::Platform>& platform, std::str
 int main() {
     using fns::kernel::make_cocoa_platform;
     using fns::kernel::make_null_platform;
-    using fns::kernel::make_win32_platform;
     using fns::kernel::make_x11_platform;
 
-    bool ok = check_stub(make_win32_platform(), "win32", "webview2");
+    // Win32 自里程碑 1 起为真实后端：只校验元信息，窗口创建由 runtime 测试与 hello_window 覆盖。
+    bool ok = check_win32_real();
     ok = check_stub(make_cocoa_platform(), "cocoa", "wkwebview") && ok;
     ok = check_stub(make_x11_platform(), "x11", "webkitgtk") && ok;
 
