@@ -16,16 +16,16 @@ constexpr char kCommandKey[] = "fns-command";
 
 #if defined(FNS_HAVE_LIBSECRET)
 // libsecret 的稳定 schema：service/account 组合唯一定位条目。
+// 逐字段赋值，避免 GCC 对结构体保留字段的 missing-field-initializers 告警。
 const SecretSchema* secret_schema() {
-    static const SecretSchema schema = {
-        "com.fenestra.Secret",
-        SECRET_SCHEMA_NONE,
-        {
-            {"service", SECRET_SCHEMA_ATTRIBUTE_STRING},
-            {"account", SECRET_SCHEMA_ATTRIBUTE_STRING},
-            {nullptr, SECRET_SCHEMA_ATTRIBUTE_STRING},
-        },
-    };
+    static const SecretSchema schema = [] {
+        SecretSchema value{};
+        value.name = "com.fenestra.Secret";
+        value.flags = SECRET_SCHEMA_NONE;
+        value.attributes[0] = {"service", SECRET_SCHEMA_ATTRIBUTE_STRING};
+        value.attributes[1] = {"account", SECRET_SCHEMA_ATTRIBUTE_STRING};
+        return value;
+    }();
     return &schema;
 }
 #endif
