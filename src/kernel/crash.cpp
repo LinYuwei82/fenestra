@@ -17,6 +17,7 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
+#include <sys/types.h>
 #include <unistd.h>
 #include <csignal>
 #endif
@@ -137,13 +138,16 @@ void fatal_signal(int signal_number) {
     if (build_crash_path(path, sizeof(path), path_length)) {
         const int fd = ::open(path, O_CREAT | O_WRONLY | O_APPEND, 0600);
         if (fd >= 0) {
-            (void)::write(fd, buffer, length);
+            // glibc 的 write 带 warn_unused_result，必须接收返回值。
+            const ssize_t written = ::write(fd, buffer, length);
+            (void)written;
             ::close(fd);
             ::signal(signal_number, SIG_DFL);
             ::raise(signal_number);
         }
     }
-    (void)::write(STDERR_FILENO, buffer, length);
+    const ssize_t written = ::write(STDERR_FILENO, buffer, length);
+    (void)written;
 
     ::signal(signal_number, SIG_DFL);
     ::raise(signal_number);
@@ -181,7 +185,8 @@ bool install_crash_handler(std::string_view app_id, const std::filesystem::path&
 #if defined(_WIN32)
     (void)SetUnhandledExceptionFilter(&unhandled_filter);
 #else
-    struct sigaction action {};
+    sigaction action;
+    std::memset(&action, 0, sizeof(action));
     action.sa_handler = &fatal_signal;
     sigemptyset(&action.sa_mask);
     action.sa_flags = SA_RESETHAND;
@@ -202,7 +207,8 @@ void uninstall_crash_handler() {
 #if defined(_WIN32)
     (void)SetUnhandledExceptionFilter(nullptr);
 #else
-    struct sigaction action {};
+    sigaction action;
+    std::memset(&action, 0, sizeof(action));
     action.sa_handler = SIG_DFL;
     sigemptyset(&action.sa_mask);
     for (const int signal_number : {SIGSEGV, SIGABRT, SIGILL, SIGFPE, SIGBUS}) {

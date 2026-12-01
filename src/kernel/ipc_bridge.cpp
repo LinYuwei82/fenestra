@@ -113,8 +113,9 @@ class KernelIpcBridge final : public IpcBridge {
         if (!written) {
             return;
         }
-        webview_.post_text(ipc::base64_encode(std::span<const std::byte>(
-            encode_buffer_.data(), static_cast<std::size_t>(*written))));
+        const std::size_t size = static_cast<std::size_t>(*written);
+        const auto bytes = std::span<const std::byte>(encode_buffer_.data(), size);
+        webview_.post_text(ipc::base64_encode(bytes));
     }
 
     CommandRegistry& commands_;
