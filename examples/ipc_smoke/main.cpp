@@ -37,11 +37,20 @@ int main() {
     // 命令必须在 initialize 之前注册：页面首帧的调用可能早于主循环。
     std::string ack;
     const bool greet_added = runtime.commands().add(CommandDescriptor{
-        .name = "app.greet", .handler = [](std::string_view) -> fns::kernel::Result<std::string> {
+        .name = "app.greet",
+        .capability = "",
+        .exec_on = fns::kernel::ExecOn::Main,
+        .timeout_ms = 30000,
+        .one_way = false,
+        .handler = [](std::string_view) -> fns::kernel::Result<std::string> {
             return std::string("Hello, Fenestra");
         }});
     const bool ack_added = runtime.commands().add(CommandDescriptor{
         .name = "app.ack",
+        .capability = "",
+        .exec_on = fns::kernel::ExecOn::Main,
+        .timeout_ms = 30000,
+        .one_way = false,
         .handler = [&ack, &runtime](std::string_view payload) -> fns::kernel::Result<std::string> {
             ack = std::string(payload);
             runtime.quit();

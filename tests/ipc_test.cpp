@@ -71,16 +71,36 @@ int main() {
     using fns::kernel::Status;
 
     CommandRegistry commands;
-    CHECK(commands.add(CommandDescriptor{.name = "test.echo", .handler = echo_handler}));
+    CHECK(commands.add(CommandDescriptor{.name = "test.echo",
+                                         .capability = "",
+                                         .exec_on = fns::kernel::ExecOn::Main,
+                                         .timeout_ms = 30000,
+                                         .one_way = false,
+                                         .handler = echo_handler}));
     CHECK(commands.size() == 1);
     CHECK(commands.find("test.echo") != nullptr);
     CHECK(commands.find("test.missing") == nullptr);
 
     // 空名称、空处理器、重名注册均应被拒绝。
     CHECK(!commands.add(CommandDescriptor{}));
-    CHECK(!commands.add(CommandDescriptor{.name = "", .handler = echo_handler}));
-    CHECK(!commands.add(CommandDescriptor{.name = "test.empty"}));
-    CHECK(!commands.add(CommandDescriptor{.name = "test.echo", .handler = echo_handler}));
+    CHECK(!commands.add(CommandDescriptor{.name = "",
+                                          .capability = "",
+                                          .exec_on = fns::kernel::ExecOn::Main,
+                                          .timeout_ms = 30000,
+                                          .one_way = false,
+                                          .handler = echo_handler}));
+    CHECK(!commands.add(CommandDescriptor{.name = "test.empty",
+                                          .capability = "",
+                                          .exec_on = fns::kernel::ExecOn::Main,
+                                          .timeout_ms = 30000,
+                                          .one_way = false,
+                                          .handler = {}}));
+    CHECK(!commands.add(CommandDescriptor{.name = "test.echo",
+                                          .capability = "",
+                                          .exec_on = fns::kernel::ExecOn::Main,
+                                          .timeout_ms = 30000,
+                                          .one_way = false,
+                                          .handler = echo_handler}));
     CHECK(commands.size() == 1);
 
     FakeWebView webview;
@@ -134,6 +154,10 @@ int main() {
     // 处理器抛异常统一转为 Failed。
     CHECK(commands.add(CommandDescriptor{
         .name = "test.throw",
+        .capability = "",
+        .exec_on = fns::kernel::ExecOn::Main,
+        .timeout_ms = 30000,
+        .one_way = false,
         .handler = [](std::string_view) -> fns::kernel::Result<std::string> { throw 42; }}));
     const auto thrown = bridge->invoke(InvokeRequest{"test.throw", ""});
     CHECK(!thrown.has_value());

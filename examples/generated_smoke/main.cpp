@@ -61,6 +61,10 @@ int main() {
     std::string ack;
     const bool ack_added = runtime.commands().add(CommandDescriptor{
         .name = "app.ack",
+        .capability = "",
+        .exec_on = fns::kernel::ExecOn::Main,
+        .timeout_ms = 30000,
+        .one_way = false,
         .handler = [&ack, &runtime](std::string_view payload) -> fns::kernel::Result<std::string> {
             ack = std::string(payload);
             runtime.quit();

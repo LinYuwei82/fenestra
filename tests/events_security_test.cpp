@@ -140,11 +140,19 @@ void test_ipc_security() {
 
     CommandRegistry commands;
     CHECK(commands.add(CommandDescriptor{
-        .name = "fs.read", .capability = "fs.read", .handler = [](std::string_view payload) {
-            return std::string(payload);
-        }}));
+        .name = "fs.read",
+        .capability = "fs.read",
+        .exec_on = fns::kernel::ExecOn::Main,
+        .timeout_ms = 30000,
+        .one_way = false,
+        .handler = [](std::string_view payload) { return std::string(payload); }}));
     CHECK(commands.add(CommandDescriptor{
-        .name = "public.ping", .handler = [](std::string_view) { return std::string("pong"); }}));
+        .name = "public.ping",
+        .capability = "",
+        .exec_on = fns::kernel::ExecOn::Main,
+        .timeout_ms = 30000,
+        .one_way = false,
+        .handler = [](std::string_view) { return std::string("pong"); }}));
 
     FakeWebView webview;
     fns::kernel::CapabilityPolicy security;
