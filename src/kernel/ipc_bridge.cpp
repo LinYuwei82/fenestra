@@ -12,6 +12,8 @@
 #include "fns/ipc/frame_codec.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/event.h"
+#include "fns/kernel/log.h"
+#include "fns/kernel/metrics.h"
 #include "fns/kernel/security.h"
 #include "fns/kernel/status.h"
 #include "fns/kernel/webview.h"
@@ -69,23 +71,33 @@ class KernelIpcBridge final : public IpcBridge {
     void handle(std::string_view raw) {
         const auto bytes = ipc::base64_decode(raw);
         if (!bytes) {
-            send_frame(ipc::FrameType::Error, 0, {}, kBadRequest);
+            reject();
             return;
         }
         const auto frame = ipc::decode(*bytes);
         if (!frame || frame->type != ipc::FrameType::Invoke) {
-            send_frame(ipc::FrameType::Error, 0, {}, kBadRequest);
+            reject();
             return;
         }
 
+        metrics().increment("ipc.invoke");
         const auto payload = std::string_view(reinterpret_cast<const char*>(frame->payload.data()),
                                               frame->payload.size());
         const auto result = dispatch(frame->method, payload);
         if (!result) {
+            metrics().increment("ipc.error");
+            log_warn("ipc.error", "\"code\":\"" + std::string(error_code(result.error())) + "\"");
             send_frame(ipc::FrameType::Error, frame->id, {}, error_code(result.error()));
             return;
         }
         send_frame(ipc::FrameType::Response, frame->id, {}, *result);
+    }
+
+    // 非法 Base64 或非法帧：回 bad_request 并计入指标，不进入命令分发。
+    void reject() {
+        metrics().increment("ipc.bad_request");
+        log_warn("ipc.bad_request");
+        send_frame(ipc::FrameType::Error, 0, {}, kBadRequest);
     }
 
     // 编码为二进制帧，再以 Base64 文本经 WebView 文本通道发出。

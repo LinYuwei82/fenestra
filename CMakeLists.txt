@@ -130,6 +130,8 @@ add_library(fns_kernel STATIC
     src/kernel/csp.cpp
     src/kernel/dev_reload.cpp
     src/kernel/ipc_bridge.cpp
+    src/kernel/log.cpp
+    src/kernel/metrics.cpp
     src/kernel/single_instance.cpp
     src/kernel/event.cpp
     src/kernel/security.cpp
@@ -263,6 +265,12 @@ add_executable(single_instance_test tests/single_instance_test.cpp)
 target_link_libraries(single_instance_test PRIVATE fns_kernel)
 fns_apply_warnings(single_instance_test)
 add_test(NAME single_instance COMMAND single_instance_test)
+
+# 可观测性：结构化日志与进程级指标。
+add_executable(observability_test tests/observability_test.cpp)
+target_link_libraries(observability_test PRIVATE fns_kernel)
+fns_apply_warnings(observability_test)
+add_test(NAME observability COMMAND observability_test)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 add_executable(generated_registry_test tests/generated_registry_test.cpp)

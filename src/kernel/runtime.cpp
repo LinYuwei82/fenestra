@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "fns/kernel/dev_reload.h"
+#include "fns/kernel/log.h"
 
 namespace fns::kernel {
 namespace {
@@ -113,6 +114,9 @@ bool Runtime::initialize() {
             });
         });
     }
+
+    log_info("runtime.initialized",
+             "\"windows\":" + std::to_string(static_cast<long long>(windows_.size())));
     return true;
 }
 
