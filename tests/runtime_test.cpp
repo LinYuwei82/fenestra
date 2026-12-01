@@ -1,9 +1,13 @@
 // Runtime / App 生命周期检查：使用无副作用平台，验证组合根装配与主循环收尾。
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "fns/kernel/app.h"
 #include "fns/kernel/runtime.h"
@@ -166,6 +170,73 @@ int main() {
         CHECK(policy.find("connect-src 'self' https://api.example.com") != std::string_view::npos);
         CHECK(policy.find("default-src 'self'") != std::string_view::npos);
         CHECK(policy.find("https://bad/path") == std::string_view::npos);
+    }
+
+    // 单实例：首个实例取得主导权并监听，第二个实例转发命令行后不再创建窗口。
+    {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        const std::string id = "fns-si-rt-" + std::to_string(stamp);
+
+        fns::kernel::RuntimeConfig primary_config = make_config();
+        primary_config.single_instance_id = id;
+        primary_config.deep_link_scheme = "fenestra";
+        Runtime primary(primary_config, make_null_platform());
+
+        std::mutex mutex;
+        std::condition_variable cv;
+        std::string opened;
+        std::string forwarded_args;
+        bool got_link = false;
+        bool got_forward = false;
+        const auto link_sub = primary.events().subscribe(
+            "deep_link.opened", [&](std::string_view payload) {
+                std::lock_guard<std::mutex> lock(mutex);
+                opened = std::string(payload);
+                got_link = true;
+                cv.notify_all();
+            });
+        const auto forward_sub = primary.events().subscribe(
+            "instance.forwarded", [&](std::string_view payload) {
+                std::lock_guard<std::mutex> lock(mutex);
+                forwarded_args = std::string(payload);
+                got_forward = true;
+                cv.notify_all();
+            });
+
+        CHECK(primary.claim_instance() == fns::kernel::InstanceState::Primary);
+        CHECK(primary.initialize());
+        CHECK(primary.instance_state() == fns::kernel::InstanceState::Primary);
+        // 无头平台没有平台原生深链接推送。
+        CHECK(primary.enable_deep_link_events() == fns::kernel::Status::NotSupported);
+
+        fns::kernel::RuntimeConfig secondary_config = make_config();
+        secondary_config.single_instance_id = id;
+        secondary_config.deep_link_scheme = "fenestra";
+        secondary_config.startup_args = {"fenestra://open/file?x=1", "--flag"};
+        Runtime secondary(secondary_config, make_null_platform());
+        CHECK(secondary.claim_instance() == fns::kernel::InstanceState::Secondary);
+        CHECK(!secondary.initialize());
+        CHECK(secondary.instance_state() == fns::kernel::InstanceState::Secondary);
+
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            CHECK(cv.wait_for(lock, std::chrono::seconds(5),
+                              [&] { return got_link && got_forward; }));
+        }
+        CHECK(opened == "fenestra://open/file?x=1");
+        CHECK(forwarded_args.find("fenestra://open/file?x=1") != std::string::npos);
+        CHECK(forwarded_args.find("--flag") != std::string::npos);
+
+        primary.events().unsubscribe(link_sub);
+        primary.events().unsubscribe(forward_sub);
+    }
+
+    // 未配置单实例时为 Disabled，不影响正常初始化。
+    {
+        Runtime plain(make_config(), make_null_platform());
+        CHECK(plain.claim_instance() == fns::kernel::InstanceState::Disabled);
+        CHECK(plain.initialize());
+        CHECK(plain.instance_state() == fns::kernel::InstanceState::Disabled);
     }
 
     // 平台缺失时初始化失败，且 run 返回非零。

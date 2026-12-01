@@ -214,6 +214,24 @@ std::optional<DeepLink> parse_deep_link(std::string_view url, std::string_view s
     return link;
 }
 
+std::optional<std::string> deep_link_from_arguments(const std::vector<std::string>& args,
+                                                    std::string_view scheme) {
+    if (scheme.empty()) {
+        return std::nullopt;
+    }
+    for (const std::string& arg : args) {
+        std::string_view candidate(arg);
+        // 注册表 / desktop 文件展开命令时可能把 URL 整体加引号。
+        if (candidate.size() >= 2 && candidate.front() == '"' && candidate.back() == '"') {
+            candidate = candidate.substr(1, candidate.size() - 2);
+        }
+        if (parse_deep_link(candidate, scheme).has_value()) {
+            return std::string(candidate);
+        }
+    }
+    return std::nullopt;
+}
+
 class SystemWatcher::Impl {
    public:
     Impl(std::function<void(const SystemSnapshot&)> on_change, unsigned interval_ms,

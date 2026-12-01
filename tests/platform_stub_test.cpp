@@ -68,6 +68,26 @@ int main() {
         }
     }
 
+    // 深链接运行期推送：macOS 走 AppleEvent，Windows/Linux 依赖新进程命令行并如实返回 NotSupported。
+#if defined(_WIN32)
+    auto deep_link_platform = fns::kernel::make_win32_platform();
+#elif defined(__APPLE__)
+    auto deep_link_platform = fns::kernel::make_cocoa_platform();
+#else
+    auto deep_link_platform = fns::kernel::make_x11_platform();
+#endif
+    const auto deep_status = deep_link_platform->install_deep_link_handler(
+        "fenestra-test", [](std::string_view) {});
+#if defined(__APPLE__)
+    if (deep_status != fns::kernel::Status::Ok) {
+        ok = false;
+    }
+#else
+    if (deep_status != fns::kernel::Status::NotSupported) {
+        ok = false;
+    }
+#endif
+
     std::cout << (ok ? "platform_stub_test: ALL PASS" : "platform_stub_test: FAIL") << '\n';
     return ok ? 0 : 1;
 }

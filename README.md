@@ -24,14 +24,14 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；目录式 URL（`/xiaotu/`）自动回退到 `index.html`，MIME 按扩展名或目录推断；资源未命中时回退到站点自带的 `404.html`；拒绝绝对路径与 `..` 越界。
 - **导航拦截**：`http(s)` 外链与 `mailto:`/`tel:` 默认交给系统浏览器打开，不顶掉应用界面；`target="_blank"`/`window.open` 走 `NewWindowRequested`，外链交给系统浏览器、其余拦截；`app://`、`about:`、`blob:`、`data:`、`file:` 与回环开发地址（`127.0.0.1`/`localhost`/`[::1]`）留在应用内。资源回退到站点 `404.html` 时，Windows 会把 HTTP 404 的 `NavigationCompleted.IsSuccess=false` 修正为成功，页面已渲染不会被误判为加载失败。
-- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`SingleInstance` 以命名互斥体或文件锁保证唯一实例；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
+- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`SingleInstance` 以命名互斥体或文件锁保证唯一实例，第二次启动会把命令行/深链接经命名管道或 UNIX 域套接字转发给首个实例并激活其主窗口；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
 - **开发态热更新**：`fns dev` 默认启动内置 Vite（绑定 127.0.0.1，HMR）；`--no-vite` 回退到 `DevReloader` 资源目录指纹轮询。开发态 CSP 仅对回环地址放宽，`--strict-csp` / `FNS_STRICT_CSP=1` 强制生产策略。
 - **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源；外部接口通过 `RuntimeConfig::allowed_connect_origins` 显式放行，默认保持严格；CI 端到端测试固定严格模式。
 - **可观测性**：结构化日志（JSON Lines，`install_file_log_sink` 支持按大小滚动、保留历史文件）、进程级指标、开发态指标浮层（`RuntimeConfig::dev_metrics_panel`）与跨平台崩溃报告。
 - **配置 / 状态 / 国际化**：`Fenestra.toml` 声明式配置（窗口、权限、打包、更新，校验失败给出行号）、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG/DEB）；`fns icon` 从一张源图产出多尺寸 `.ico`/`.icns`/PNG 集；Linux 可选 `FENESTRA_ENABLE_APPIMAGE=ON` 生成 `appimage` 目标（需 linuxdeploy，打包 `fns` CLI 为 `Fenestra-x86_64.AppImage`，无 FUSE 环境可设 `APPIMAGE_EXTRACT_AND_RUN=1`）；`fns-sign` 提供 Ed25519 清单签名/校验。
-- **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件关联与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `WebView::set_file_drop_enabled` / `register_protocol`；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。
+- **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件关联与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `WebView::set_file_drop_enabled` / `register_protocol`；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。深链接启动参数由 `deep_link_from_arguments` 解析；macOS 运行期经 AppleEvent 推送（`Runtime::enable_deep_link_events`），Windows/Linux 依赖转发到已运行实例的命令行并如实返回 `NotSupported`。
 - **系统钥匙串**：`Runtime::set_secret` / `secret` / `delete_secret` 按 service/account 存取凭据；Windows 凭据管理器、macOS Keychain 与 Linux libsecret 原生实现（libsecret 缺失时自动降级为不支持）。
 - **多显示器**：`list_monitors()` 返回显示器几何与主屏标记（Windows 原生枚举，其他平台暂返回空）。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
@@ -148,7 +148,7 @@ CI 从 `bench-history` 分支恢复历史、运行基准并对比，超过 30% �
 | 头文件 | 能力 |
 | ---- | ---- |
 | `fns/kernel/runtime.h` | 组合根、多窗口、资源与 CSP 装配、开发态热更新开关 |
-| `fns/kernel/single_instance.h` | 单实例守卫（Windows 命名互斥体 / POSIX 文件锁） |
+| `fns/kernel/single_instance.h` | 单实例守卫与命令行转发（Windows 命名互斥体/管道，POSIX 文件锁/UNIX 域套接字） |
 | `fns/kernel/csp.h` | 默认 CSP、`app://` 本地源校验、HTML meta 注入 |
 | `fns/kernel/config.h` | `Fenestra.toml` 声明式配置（app/window/build/security/permissions/package/update，带行号校验） |
 | `fns/kernel/state.h` | JSON 键值状态，临时文件原子替换 |

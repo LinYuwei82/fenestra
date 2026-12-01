@@ -51,6 +51,20 @@ int main() {
     CHECK(!parse_deep_link("fenestra://?x=1", "fenestra").has_value());
     CHECK(!parse_deep_link("fenestra://open", "").has_value());
 
+    // 命令行提取：跳过普通参数，命中 URL；整体引号包裹同样识别。
+    const auto from_args =
+        fns::kernel::deep_link_from_arguments({"app.exe", "fenestra://open/file?x=1", "--flag"},
+                                              "fenestra");
+    CHECK(from_args.has_value());
+    CHECK(from_args.has_value() && *from_args == "fenestra://open/file?x=1");
+    const auto quoted = fns::kernel::deep_link_from_arguments(
+        {"app.exe", "\"fenestra://open?q=1\""}, "fenestra");
+    CHECK(quoted.has_value());
+    CHECK(quoted.has_value() && *quoted == "fenestra://open?q=1");
+    CHECK(!fns::kernel::deep_link_from_arguments({"app.exe", "--flag"}, "fenestra").has_value());
+    CHECK(!fns::kernel::deep_link_from_arguments({"other://open"}, "fenestra").has_value());
+    CHECK(!fns::kernel::deep_link_from_arguments({"fenestra://open"}, "").has_value());
+
     // 轮询回调：假采样器在第 3 次返回深色主题后应触发一次。
     std::mutex mutex;
     std::condition_variable cv;

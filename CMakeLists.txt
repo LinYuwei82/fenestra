@@ -176,9 +176,17 @@ if(FENESTRA_ENABLE_UPDATER)
 endif()
 
 # ---------- 内核组合根（Runtime / App） ----------
+# 单实例转发通道按平台条件编译：Windows 命名管道 / POSIX UNIX 域套接字。
+if(WIN32)
+    set(FNS_SINGLE_INSTANCE_CHANNEL src/kernel/single_instance_win32.cpp)
+else()
+    set(FNS_SINGLE_INSTANCE_CHANNEL src/kernel/single_instance_posix.cpp)
+endif()
+
 add_library(fns_kernel STATIC
     src/kernel/app.cpp
     src/kernel/runtime.cpp
+    src/kernel/instance_runtime.cpp
     src/kernel/asset.cpp
     src/kernel/asset_bundle.cpp
     src/kernel/command.cpp
@@ -198,6 +206,7 @@ add_library(fns_kernel STATIC
     src/kernel/metrics.cpp
     src/kernel/plugin.cpp
     src/kernel/single_instance.cpp
+    ${FNS_SINGLE_INSTANCE_CHANNEL}
     src/kernel/state.cpp
     src/kernel/system.cpp
     src/kernel/event.cpp
@@ -300,7 +309,7 @@ elseif(APPLE)
     set_source_files_properties(src/platform/macos/cocoa_platform.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
-        "-framework Cocoa" "-framework WebKit" "-framework Security")
+        "-framework Cocoa" "-framework WebKit" "-framework Security" "-framework CoreServices")
     fns_apply_warnings(fns_platform_cocoa)
 
     add_library(fns_platform ALIAS fns_platform_cocoa)

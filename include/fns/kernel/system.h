@@ -43,6 +43,11 @@ struct DeepLink {
 
 std::optional<DeepLink> parse_deep_link(std::string_view url, std::string_view scheme);
 
+// 从命令行参数中提取首个匹配 scheme 的深链接 URL。
+// Windows/Linux 的协议启动会把 URL 作为 argv 传入；参数被整体引号包裹时同样识别。
+std::optional<std::string> deep_link_from_arguments(const std::vector<std::string>& args,
+                                                    std::string_view scheme);
+
 // 轮询系统快照并在主题或语言变化时回调；回调运行在轮询线程。
 class SystemWatcher {
    public:

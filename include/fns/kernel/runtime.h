@@ -18,6 +18,7 @@
 #include "fns/kernel/platform.h"
 #include "fns/kernel/secret_store.h"
 #include "fns/kernel/security.h"
+#include "fns/kernel/single_instance.h"
 #include "fns/kernel/tray.h"
 #include "fns/kernel/webview.h"
 #include "fns/kernel/window.h"
@@ -57,6 +58,15 @@ struct RuntimeConfig {
     unsigned webview_max_restarts = 3;
     // Worker 命令线程池大小；0 表示按硬件并发度取 2..8 的固定值。
     unsigned ipc_workers = 0;
+    // 单实例：非空时启用。第二个进程把 startup_args 转发给首个进程并退出，
+    // 由首个进程激活主窗口并发布转发事件。
+    std::string single_instance_id;
+    // 启动命令行（通常来自 main 的 argv），二次启动时转发给已运行实例。
+    std::vector<std::string> startup_args;
+    // 深链接 scheme（如 "fenestra"）；非空时解析启动与转发参数并发布 deep_link.opened。
+    std::string deep_link_scheme;
+    // 收到转发命令行后是否激活主窗口，默认开启。
+    bool activate_on_forward = true;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
@@ -101,6 +111,18 @@ class Runtime {
     bool focus_window(std::size_t index);
     bool set_window_parent(Window& child, Window* parent);
     bool set_window_modal(Window& window, bool modal);
+
+    // 单实例：initialize 之前调用（initialize 会按需自动调用）。
+    // Disabled 表示未配置；Primary 取得主导权；Secondary 表示已把 startup_args
+    // 转发给首个实例，调用方应直接退出 0；Failed 表示系统调用失败。
+    InstanceState claim_instance();
+
+    // 当前单实例角色；未配置时为 Disabled。
+    InstanceState instance_state() const noexcept;
+
+    // 安装平台原生深链接入口（macOS AppleEvent）；Windows/Linux 运行期无推送，
+    // 返回 NotSupported。收到的 URL 在平台主线程发布 deep_link.opened 并激活主窗口。
+    Status enable_deep_link_events();
 
     // 托盘图标：首次调用时按平台创建；无头后端 supported() 为 false。
     TrayIcon& tray() noexcept;
@@ -156,6 +178,10 @@ class Runtime {
     void on_webview_crashed(std::size_t index);
     // 把当前菜单栏安装到指定窗口；菜单为空时跳过。
     void apply_menu_bar(WindowSlot& slot);
+    // 首个实例收到转发命令行：激活主窗口并发布事件。
+    void on_forwarded_command(const InstanceCommandLine& args);
+    // 从参数中提取并发布深链接事件（scheme 为空时跳过）。
+    void publish_deep_links(const std::vector<std::string>& args);
 
     RuntimeConfig config_;
     std::unique_ptr<Platform> platform_;
@@ -172,6 +198,10 @@ class Runtime {
     // tray_ 最后声明：析构早于 platform_，避免回调落到已释放后端。
     std::unique_ptr<TrayIcon> tray_;
     Menu menu_bar_;
+    // 单实例监听最后声明：析构最早，先停止监听线程再销毁窗口与平台。
+    std::unique_ptr<SingleInstance> single_instance_;
+    InstanceState instance_state_ = InstanceState::Disabled;
+    bool instance_attempted_ = false;
 };
 
 }  // namespace fns::kernel

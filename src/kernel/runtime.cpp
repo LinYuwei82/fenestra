@@ -84,6 +84,10 @@ Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
       assets_(std::make_shared<NullAssetProvider>()) {}
 
 Runtime::~Runtime() {
+    // 先停单实例监听，避免转发回调进入正在销毁的窗口与平台。
+    if (single_instance_) {
+        single_instance_.reset();
+    }
     // 先停轮询线程与命令线程池，避免回调落到即将销毁的窗口与 IPC 桥。
     if (dev_reloader_) {
         dev_reloader_->stop();
@@ -96,6 +100,18 @@ Runtime::~Runtime() {
 
 bool Runtime::initialize() {
     if (!platform_) {
+        return false;
+    }
+
+    // 单实例：未显式调用 claim_instance 时自动判定；从实例已转发命令行，不再创建窗口。
+    if (!config_.single_instance_id.empty() && !instance_attempted_) {
+        (void)claim_instance();
+    }
+    if (instance_state_ == InstanceState::Secondary || instance_state_ == InstanceState::Failed) {
+        log_warn(
+            "instance.not_primary",
+            std::string("\"state\":") +
+                (instance_state_ == InstanceState::Secondary ? "\"secondary\"" : "\"failed\""));
         return false;
     }
 
@@ -127,6 +143,24 @@ bool Runtime::initialize() {
 
     if (!add_window(config_.window, config_.start_url, config_.start_html)) {
         return false;
+    }
+
+    // 主实例：监听后续实例转发的命令行，回调切回平台主线程再激活窗口。
+    if (instance_state_ == InstanceState::Primary && single_instance_) {
+        const bool listening = single_instance_->listen([this](InstanceCommandLine args) {
+            if (!platform_) {
+                return;
+            }
+            platform_->post([this, args = std::move(args)] { on_forwarded_command(args); });
+        });
+        if (!listening) {
+            log_warn("instance.listen_failed", "\"id\":\"" + config_.single_instance_id + "\"");
+        }
+    }
+
+    // 首次启动自带的深链接同样发布事件；订阅者应在 initialize 之前注册。
+    if (!config_.deep_link_scheme.empty() && !config_.startup_args.empty()) {
+        publish_deep_links(config_.startup_args);
     }
 
     // 开发态热更新：仅在有可重载目标时启用，回调经平台主线程重载全部窗口。

@@ -17,6 +17,14 @@ class App {
     bool initialize();
     int run();
 
+    // 单实例入口：返回 Primary/Disabled 时继续 initialize；Secondary 表示已把
+    // startup_args 转发给运行中的实例，调用方应直接 return 0；Failed 表示系统调用失败。
+    InstanceState claim_instance();
+    InstanceState instance_state() const noexcept;
+
+    // 安装平台原生深链接入口（macOS AppleEvent）；其他平台返回 NotSupported。
+    Status enable_deep_link_events();
+
     CommandRegistry& commands() noexcept;
     EventBus& events() noexcept;
     CapabilityPolicy& security() noexcept;

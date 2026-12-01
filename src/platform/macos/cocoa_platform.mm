@@ -1,8 +1,10 @@
 // Cocoa / WKWebView 后端：NSWindow + WKWebView + app:// 协议 + messageHandlers.fns。
 #include <Cocoa/Cocoa.h>
+#include <CoreServices/CoreServices.h>
 #include <WebKit/WebKit.h>
 #include <dispatch/dispatch.h>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,6 +16,40 @@
 #include "fns/kernel/url_policy.h"
 #include "cocoa_delegates.h"
 #include "cocoa_system.h"
+
+namespace {
+// NSAppleEventManager 只支持 target/selector 形式，回调经文件级桥接转交。
+std::function<void(std::string_view)>& fns_deep_link_callback() {
+    static std::function<void(std::string_view)> callback;
+    return callback;
+}
+}  // namespace
+
+// 承接 kAEGetURL：系统把深链接作为 AppleEvent 投递给已运行的应用。
+@interface FnsUrlEventTarget : NSObject
+- (void)handleGetURL:(NSAppleEventDescriptor*)event
+      withReplyEvent:(NSAppleEventDescriptor*)replyEvent;
+@end
+
+@implementation FnsUrlEventTarget
+- (void)handleGetURL:(NSAppleEventDescriptor*)event
+      withReplyEvent:(NSAppleEventDescriptor*)replyEvent {
+    (void)replyEvent;
+    NSAppleEventDescriptor* descriptor = [event paramDescriptorForKeyword:keyDirectObject];
+    NSString* url = descriptor != nil ? [descriptor stringValue] : nil;
+    if (url == nil) {
+        return;
+    }
+    const char* utf8 = url.UTF8String;
+    if (utf8 == nullptr) {
+        return;
+    }
+    auto& callback = fns_deep_link_callback();
+    if (callback) {
+        callback(std::string_view(utf8));
+    }
+}
+@end
 
 namespace fns::kernel {
 namespace {
@@ -51,6 +87,7 @@ class CocoaWindow final : public Window {
     }
 
     void focus() override {
+        [NSApp activateIgnoringOtherApps:YES];
         [window_ makeKeyAndOrderFront:nil];
         open_ = true;
     }
@@ -207,6 +244,16 @@ class CocoaPlatform final : public Platform {
         }
     }
 
+    ~CocoaPlatform() override {
+        if (url_target_ != nil) {
+            [[NSAppleEventManager sharedAppleEventManager]
+                removeEventHandlerForEventClass:kInternetEventClass
+                                      andEventID:kAEGetURL];
+            url_target_ = nil;
+        }
+        fns_deep_link_callback() = nullptr;
+    }
+
     PlatformInfo info() const override { return {"cocoa", "wkwebview", true}; }
 
     Result<std::unique_ptr<Window>> create_window(const WindowOptions& options) override {
@@ -321,8 +368,46 @@ class CocoaPlatform final : public Platform {
                                     std::move(command));
     }
 
+    // macOS 的协议启动由 LaunchServices 以 AppleEvent 投递 URL，运行期可注册处理。
+    Status install_deep_link_handler(std::string_view scheme,
+                                     std::function<void(std::string_view)> handler) override {
+        if (scheme.empty() || !handler) {
+            return Status::InvalidArgument;
+        }
+        const std::string prefix = std::string(scheme) + "://";
+        fns_deep_link_callback() = [prefix, handler = std::move(handler)](std::string_view url) {
+            if (url.size() < prefix.size()) {
+                return;
+            }
+            for (std::size_t i = 0; i < prefix.size(); ++i) {
+                const char left = url[i] >= 'A' && url[i] <= 'Z'
+                                      ? static_cast<char>(url[i] - 'A' + 'a')
+                                      : url[i];
+                const char right = prefix[i] >= 'A' && prefix[i] <= 'Z'
+                                       ? static_cast<char>(prefix[i] - 'A' + 'a')
+                                       : prefix[i];
+                if (left != right) {
+                    return;
+                }
+            }
+            handler(url);
+        };
+        @autoreleasepool {
+            if (url_target_ == nil) {
+                url_target_ = [[FnsUrlEventTarget alloc] init];
+            }
+            [[NSAppleEventManager sharedAppleEventManager]
+                setEventHandler:url_target_
+                    andSelector:@selector(handleGetURL:withReplyEvent:)
+                  forEventClass:kInternetEventClass
+                     andEventID:kAEGetURL];
+        }
+        return Status::Ok;
+    }
+
    private:
     cocoa_detail::SystemIntegration system_;
+    FnsUrlEventTarget* url_target_ = nil;
 };
 
 }  // namespace

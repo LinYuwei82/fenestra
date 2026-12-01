@@ -73,6 +73,12 @@ class Platform {
     virtual bool set_menu_bar(Window&, const Menu&, std::function<void(std::string_view)>) {
         return false;
     }
+    // 平台原生深链接投递（macOS AppleEvent kAEGetURL）。
+    // Windows/Linux 的协议启动通过新进程命令行传递，运行期无系统推送，返回 NotSupported。
+    virtual Status install_deep_link_handler(std::string_view,
+                                             std::function<void(std::string_view)>) {
+        return Status::NotSupported;
+    }
 };
 
 // 无副作用平台：供测试与无头环境使用。

@@ -1,0 +1,99 @@
+// 单实例与深链接：转发监听、主窗口激活与事件发布（Runtime 成员实现）。
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "fns/kernel/log.h"
+#include "fns/kernel/runtime.h"
+#include "fns/kernel/single_instance.h"
+#include "fns/kernel/system.h"
+#include "json_text.h"
+
+namespace fns::kernel {
+namespace {
+
+// 转发命令行以 JSON 数组发布，便于前端与订阅者直接消费。
+std::string arguments_json(const InstanceCommandLine& args) {
+    std::string out = "[";
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (i != 0) {
+            out.push_back(',');
+        }
+        out.push_back('"');
+        out += fns::detail::escape_string(args[i]);
+        out.push_back('"');
+    }
+    out.push_back(']');
+    return out;
+}
+
+}  // namespace
+
+InstanceState Runtime::claim_instance() {
+    if (instance_attempted_) {
+        return instance_state_;
+    }
+    instance_attempted_ = true;
+    if (config_.single_instance_id.empty()) {
+        instance_state_ = InstanceState::Disabled;
+        return instance_state_;
+    }
+
+    single_instance_ = std::make_unique<SingleInstance>(config_.single_instance_id);
+    instance_state_ = single_instance_->acquire();
+    if (instance_state_ == InstanceState::Secondary) {
+        if (single_instance_->forward(config_.startup_args)) {
+            log_info(
+                "instance.forwarded",
+                "\"args\":" + std::to_string(static_cast<long long>(config_.startup_args.size())));
+        } else {
+            // 锁已被占用却无法投递：首个实例可能已退出或尚未开始监听。
+            log_warn("instance.forward_failed", "\"id\":\"" + config_.single_instance_id + "\"");
+            instance_state_ = InstanceState::Failed;
+        }
+    }
+    return instance_state_;
+}
+
+InstanceState Runtime::instance_state() const noexcept { return instance_state_; }
+
+Status Runtime::enable_deep_link_events() {
+    if (!platform_) {
+        return Status::Failed;
+    }
+    if (config_.deep_link_scheme.empty()) {
+        return Status::InvalidArgument;
+    }
+    return platform_->install_deep_link_handler(config_.deep_link_scheme,
+                                                [this](std::string_view url) {
+                                                    if (!windows_.empty()) {
+                                                        (void)focus_window(0);
+                                                    }
+                                                    events_.publish("deep_link.opened", url);
+                                                });
+}
+
+void Runtime::on_forwarded_command(const InstanceCommandLine& args) {
+    if (config_.activate_on_forward && !windows_.empty()) {
+        (void)focus_window(0);
+    }
+    events_.publish("instance.forwarded", arguments_json(args));
+    publish_deep_links(args);
+    log_info("instance.command", "\"args\":" + std::to_string(static_cast<long long>(args.size())));
+}
+
+void Runtime::publish_deep_links(const std::vector<std::string>& args) {
+    if (config_.deep_link_scheme.empty()) {
+        return;
+    }
+    for (const std::string& arg : args) {
+        if (auto url = deep_link_from_arguments({arg}, config_.deep_link_scheme)) {
+            events_.publish("deep_link.opened", *url);
+        }
+    }
+}
+
+}  // namespace fns::kernel

@@ -91,7 +91,8 @@ class Win32Window final : public Window {
 
     void focus() override {
         if (hwnd_ != nullptr) {
-            ShowWindow(hwnd_, SW_SHOW);
+            // 最小化时先还原，否则 SetForegroundWindow 不会把窗口带到前台。
+            ShowWindow(hwnd_, IsIconic(hwnd_) != FALSE ? SW_RESTORE : SW_SHOW);
             SetForegroundWindow(hwnd_);
             open_ = true;
         }

@@ -50,6 +50,10 @@ template <class T> using Result = std::expected<T, Status>;
 | `dev_metrics_panel` | `bool` | 每窗口叠加实时指标浮层 |
 | `webview_auto_restart` | `bool` | 渲染进程崩溃后自动重建，默认开启 |
 | `webview_max_restarts` | `unsigned` | 单窗口重建次数上限，默认 3，防崩溃循环 |
+| `single_instance_id` | `std::string` | 非空时启用单实例；第二个进程转发命令行后退出 |
+| `startup_args` | `std::vector<std::string>` | 启动命令行（一般来自 `argv`），二次启动时转发给首个实例 |
+| `deep_link_scheme` | `std::string` | 深链接 scheme（如 `fenestra`），非空时解析并发布 `deep_link.opened` |
+| `activate_on_forward` | `bool` | 收到转发命令行后是否激活主窗口，默认开启 |
 
 环境变量 `FNS_DEV_ASSETS` 非空时会覆盖 `asset_root` / `asset_provider`，便于前端热调试。
 
@@ -70,6 +74,8 @@ template <class T> using Result = std::expected<T, Status>;
 | `window() / webview() / ipc()` | 第一个窗口及其附属对象 |
 | `window_count() / window_at(i) / webview_at(i)` | 多窗口访问，越界返回 `nullptr` |
 | `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级 |
+| `claim_instance() / instance_state()` | 单实例判定：`Primary` 继续启动，`Secondary` 已转发命令行应直接退出 0，`Disabled` 未配置 |
+| `enable_deep_link_events()` | 安装平台原生深链接入口（macOS AppleEvent）；Windows/Linux 返回 `NotSupported` |
 | `tray()` | 首次调用按平台创建托盘图标 |
 | `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与剪贴板 |
 | `print_page()` | 打印首个窗口页面 |
@@ -81,7 +87,9 @@ template <class T> using Result = std::expected<T, Status>;
 
 崩溃隔离：平台检测到渲染进程退出后回调 `WebView::on_crashed`，Runtime 发布 `webview.crashed` 事件（payload 为窗口索引），并在配置允许时按要求重建 WebView、IPC 桥与指标面板后重载最近一次导航目标；超过 `webview_max_restarts` 后只发布事件并记录 `webview.restart_exhausted`。
 
-`App` 仅转发 `initialize / run / commands / events / security / assets`。
+单实例：首个实例取得锁并监听命名管道（Windows）或 UNIX 域套接字（POSIX）；后续实例把 `startup_args` 转发后应直接退出，首个实例激活主窗口并发布 `instance.forwarded`（JSON 数组）与 `deep_link.opened`（原始 URL）。首次启动自带的深链接在 `initialize` 时发布，订阅者应在 `initialize` 之前注册。
+
+`App` 仅转发 `initialize / run / commands / events / security / assets / claim_instance / instance_state / enable_deep_link_events`。
 
 ## 4. 窗口、WebView 与平台
 
@@ -315,9 +323,10 @@ public_key = "ed25519:..."
 | `menu.h` | `MenuItem`、`MenuBuilder`、`validate_menu`、`find_menu_item`、`count_menu_commands`；命令 id 在整棵树内唯一 |
 | `notification.h` | `Notification{title, body, silent}`、`valid_notification` |
 | `secret_store.h` | `Secret{service, account, secret}`、`validate_secret`；读写经 `Runtime` / `Platform` |
-| `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed`，`is_primary()` |
+| `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed / Disabled`，`is_primary()`、`listen(handler)`、`forward(args)` |
 | `file_association.h` | `validate_file_association`、`plan_file_association`、`register/unregister_file_association(..., dry_run = true)` |
 | `protocol_registration.h` | `validate_protocol_registration`、`plan_protocol_registration`、`register/unregister_protocol(..., dry_run = true)`；默认 dry-run，macOS 注册需安装包 Info.plist |
+| `system.h` | 另含 `deep_link_from_arguments(args, scheme)`：从命令行提取深链接 URL（Windows/Linux 协议启动方式） |
 | `plugin.h` | `kPluginAbiVersion`、`PluginHost`、`PluginEntry`、`Plugin::open/attach`；稳定 C ABI，`FNS_PLUGIN_EXPORT` |
 | `database.h` | 可选 SQLite：`Database::available/open`、`execute`、`query`、`last_insert_row_id` |
 
