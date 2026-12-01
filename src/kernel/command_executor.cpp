@@ -123,6 +123,7 @@ struct CommandExecutor::Impl {
             task->deadline = Clock::now() + std::chrono::milliseconds(timeout_ms);
         }
 
+        bool lane_only = false;
         {
             std::lock_guard lock(mutex_);
             if (stopping_) {
@@ -135,14 +136,21 @@ struct CommandExecutor::Impl {
                 if (serial_busy_.contains(task->name)) {
                     // 同名任务排队，前序完成后再进入工作队列。
                     serial_lanes_[task->name].push_back(task);
-                    return;
+                    lane_only = true;
+                } else {
+                    serial_busy_.insert(task->name);
+                    task->holds_serial_slot = true;
                 }
-                serial_busy_.insert(task->name);
-                task->holds_serial_slot = true;
             }
-            queue_.push_back(task);
+            if (!lane_only) {
+                queue_.push_back(task);
+            }
         }
-        work_cv_.notify_one();
+        if (!lane_only) {
+            work_cv_.notify_one();
+        }
+        // 排队中的串行任务同样受超时约束：必须无条件唤醒超时线程，
+        // 否则队首长期占用许可时后续任务的超时永远不会触发。
         timer_cv_.notify_all();
     }
 
@@ -161,6 +169,8 @@ struct CommandExecutor::Impl {
             task->state = CommandState::Cancelled;
             task->payload = "cancelled";
             active_.erase(it);
+            // 尚未获得串行许可的记录仍挂在同名队列里，必须同步摘除，否则会一直驻留。
+            remove_from_lane_locked(task);
             release_serial_locked(task);
             completion.notify = true;
             completion.request_id = request_id;
@@ -179,6 +189,11 @@ struct CommandExecutor::Impl {
             return std::nullopt;
         }
         return it->second->state;
+    }
+
+    std::size_t pending_count() const {
+        std::lock_guard lock(mutex_);
+        return active_.size();
     }
 
     void worker_loop() {
@@ -251,6 +266,7 @@ struct CommandExecutor::Impl {
                 }
             }
             for (const TaskPtr& task : expired) {
+                remove_from_lane_locked(task);
                 release_serial_locked(task);
             }
             lock.unlock();
@@ -285,6 +301,22 @@ struct CommandExecutor::Impl {
             release_serial_locked(task);
         }
         return completion;
+    }
+
+    // 把尚未获得串行许可的任务从同名等待队列中摘除（取消/超时时调用）。
+    void remove_from_lane_locked(const TaskPtr& task) {
+        if (!task->serial || task->holds_serial_slot) {
+            return;
+        }
+        const auto lane = serial_lanes_.find(task->name);
+        if (lane == serial_lanes_.end()) {
+            return;
+        }
+        auto& waiting = lane->second;
+        waiting.erase(std::remove(waiting.begin(), waiting.end(), task), waiting.end());
+        if (waiting.empty()) {
+            serial_lanes_.erase(lane);
+        }
     }
 
     // 仅持有串行许可的任务能释放并推进同名队列。
@@ -343,6 +375,8 @@ bool CommandExecutor::cancel(std::uint32_t request_id) { return impl_->cancel(re
 std::optional<CommandState> CommandExecutor::state(std::uint32_t request_id) const {
     return impl_->state_of(request_id);
 }
+
+std::size_t CommandExecutor::pending_count() const { return impl_->pending_count(); }
 
 void CommandExecutor::stop() { impl_->stop(); }
 

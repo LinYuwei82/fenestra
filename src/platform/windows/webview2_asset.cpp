@@ -123,12 +123,14 @@ bool attach_asset_interceptor(ICoreWebView2* webview, ICoreWebView2Environment* 
                                                       COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL))) {
         return false;
     }
+    // 处理器内部持有环境引用：即使 WebView 侧的成员先释放，回调也不会悬空。
+    Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_ref = environment;
     return SUCCEEDED(webview->add_WebResourceRequested(
         Microsoft::WRL::Callback<ICoreWebView2WebResourceRequestedEventHandler>(
-            [&provider, environment, on_document_404](
+            [&provider, environment_ref, on_document_404](
                 ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
                 if (args != nullptr) {
-                    handle_request(provider, environment, args, on_document_404);
+                    handle_request(provider, environment_ref.Get(), args, on_document_404);
                 }
                 return S_OK;
             })

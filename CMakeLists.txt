@@ -541,6 +541,12 @@ target_link_libraries(generated_registry_test PRIVATE fns_kernel fns_generated_d
 fns_apply_warnings(generated_registry_test)
 add_test(NAME generated_registry COMMAND generated_registry_test)
 
+# 资源回收回归：IPC 请求表、同名串行队列，以及 Windows 窗口/菜单栏句柄生命周期。
+add_executable(resource_leak_test tests/resource_leak_test.cpp)
+target_link_libraries(resource_leak_test PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(resource_leak_test)
+add_test(NAME resource_leak COMMAND resource_leak_test)
+
 # ---------- 端到端测试：真实 WebView / IPC / app:// ----------
 # 三平台构建，CTest 以 e2e_* 名称纳入 CI；Linux 无显示时用 xvfb-run 包裹。
 add_executable(webview_smoke examples/webview_smoke/main.cpp)
@@ -634,6 +640,16 @@ if(WIN32)
     target_link_libraries(system_smoke PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(system_smoke)
     fns_copy_webview2_loader(system_smoke)
+
+    # 资源泄漏探针：句柄/GDI/USER/内存曲线，供本地核对与回归排查。
+    add_executable(leak_probe examples/leak_probe/main.cpp)
+    target_link_libraries(leak_probe PRIVATE fns_kernel fns_platform psapi)
+    fns_apply_warnings(leak_probe)
+    fns_copy_webview2_loader(leak_probe)
+
+    # 回归：反复重建 WebView 后句柄与私有字节不得持续增长（含浏览器进程复用）。
+    add_test(NAME e2e_webview_leak COMMAND $<TARGET_FILE:leak_probe> recreate 16)
+    set_tests_properties(e2e_webview_leak PROPERTIES TIMEOUT 240 ENVIRONMENT "FNS_STRICT_CSP=1")
 endif()
 
 # ---------- 安装与打包 ----------

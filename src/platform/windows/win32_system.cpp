@@ -86,6 +86,12 @@ SystemIntegration::SystemIntegration() {
 
 SystemIntegration::~SystemIntegration() {
     tray_hide();
+    cancel_balloon_timer();
+    // 窗口销毁不会释放其菜单栏；SystemIntegration 独占句柄，必须在此显式销毁。
+    if (bar_handle_ != nullptr) {
+        DestroyMenu(bar_handle_);
+        bar_handle_ = nullptr;
+    }
     if (sink_ != nullptr) {
         DestroyWindow(sink_);
         sink_ = nullptr;

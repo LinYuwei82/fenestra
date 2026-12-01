@@ -56,6 +56,10 @@ class CommandExecutor {
     // 查询当前状态；已完成（无记录）返回 nullopt。
     std::optional<CommandState> state(std::uint32_t request_id) const;
 
+    // 诊断/回归：请求表中尚未回收的任务数（排队、运行中与已取消待清理的记录）。
+    // 稳定的执行器在全部任务终态后应回到 0，否则说明请求表存在泄漏。
+    std::size_t pending_count() const;
+
     // 停止接收新任务并等待工作线程退出；未完成的排队任务被丢弃。
     void stop();
 

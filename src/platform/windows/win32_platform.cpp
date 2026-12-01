@@ -19,7 +19,8 @@
 #include <WebView2.h>
 #include <WebView2EnvironmentOptions.h>
 
-#include <filesystem>
+#include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -35,6 +36,7 @@
 #include "win32_task_queue.h"
 #include "win32_util.h"
 #include "win32_window.h"
+#include "webview2_environment.h"
 
 namespace fns::kernel {
 namespace {
@@ -44,74 +46,49 @@ using win32_detail::register_window_class;
 using win32_detail::utf16_to_utf8;
 using win32_detail::utf8_to_utf16;
 using win32_detail::Win32Window;
+using win32_detail::environment_host;
 
-// 真实 WebView2 后端：环境与控制器均异步创建，就绪前的导航先缓存。
+// 真实 WebView2 后端：环境为进程级共享，控制器异步创建，就绪前的导航先缓存。
 class Win32WebView final : public WebView {
    public:
     explicit Win32WebView(HWND hwnd) : hwnd_(hwnd) {
-        std::error_code ec;
-        const std::filesystem::path user_data_folder =
-            std::filesystem::temp_directory_path(ec) / "fenestra-webview2";
-        std::filesystem::create_directories(user_data_folder, ec);
-        const std::wstring folder = user_data_folder.wstring();
-
-        // 注册 app:// 自定义协议：文档与子资源请求都会走 WebResourceRequested 拦截。
-        Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions> options =
-            Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
-        if (options != nullptr && SUCCEEDED(options.As(&environment_options_))) {
-            scheme_registration_ =
-                Microsoft::WRL::Make<CoreWebView2CustomSchemeRegistration>(L"app");
-            if (scheme_registration_ != nullptr) {
-                (void)scheme_registration_->put_TreatAsSecure(TRUE);
-                (void)scheme_registration_->put_HasAuthorityComponent(TRUE);
-                ICoreWebView2CustomSchemeRegistration* registrations[] = {
-                    scheme_registration_.Get()};
-                (void)environment_options_->SetCustomSchemeRegistrations(1, registrations);
+        environment_host().with_environment([this, life = life_](ICoreWebView2Environment* env) {
+            // 环境回调异步到达：析构可能已经发生，先确认对象仍存活再访问成员。
+            if (!life->alive.load()) {
+                return;
             }
-        }
-
-        const HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
-            nullptr, folder.c_str(), options.Get(),
-            Microsoft::WRL::Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
-                [this](HRESULT result, ICoreWebView2Environment* environment) -> HRESULT {
-                    if (FAILED(result) || environment == nullptr) {
-                        notify_navigation(false);
-                        return result;
-                    }
-                    environment_ = environment;
-                    const HRESULT create_hr = environment_->CreateCoreWebView2Controller(
-                        hwnd_, Microsoft::WRL::Callback<
-                                   ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-                                   [this](HRESULT controller_result,
-                                          ICoreWebView2Controller* controller) -> HRESULT {
-                                       if (FAILED(controller_result) || controller == nullptr) {
-                                           notify_navigation(false);
-                                           return controller_result;
-                                       }
-                                       attach(controller);
-                                       return S_OK;
-                                   })
-                                   .Get());
-                    if (FAILED(create_hr)) {
-                        notify_navigation(false);
-                    }
-                    return S_OK;
-                })
-                .Get());
-        if (FAILED(hr)) {
-            // 运行时缺失等同步失败：回调尚未注册时静默，由调用方判断 WebView 状态。
-            notify_navigation(false);
-        }
+            if (env == nullptr) {
+                notify_navigation(false);
+                return;
+            }
+            environment_ = env;
+            const HRESULT create_hr = environment_->CreateCoreWebView2Controller(
+                hwnd_, Microsoft::WRL::Callback<
+                           ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+                           [this, life](HRESULT controller_result,
+                                        ICoreWebView2Controller* controller) -> HRESULT {
+                               if (!life->alive.load()) {
+                                   // 对象已销毁：显式关闭控制器，避免遗留控制器与页面。
+                                   if (controller != nullptr) {
+                                       controller->Close();
+                                   }
+                                   return S_OK;
+                               }
+                               if (FAILED(controller_result) || controller == nullptr) {
+                                   notify_navigation(false);
+                                   return controller_result;
+                               }
+                               attach(controller);
+                               return S_OK;
+                           })
+                           .Get());
+            if (FAILED(create_hr)) {
+                notify_navigation(false);
+            }
+        });
     }
 
-    ~Win32WebView() override {
-        if (controller_ != nullptr) {
-            controller_->Close();
-            controller_.Reset();
-        }
-        webview_.Reset();
-        environment_.Reset();
-    }
+    ~Win32WebView() override { teardown(); }
 
     bool load_url(std::string_view url) override {
         if (!ready_) {
@@ -180,6 +157,47 @@ class Win32WebView final : public WebView {
     }
 
    private:
+    // 销毁顺序必须是先摘事件、再关控制器、最后释放接口：
+    // 事件处理器与 WebResource 过滤器若不摘除，会延长 WebView2 对象存活并泄漏句柄。
+    void teardown() {
+        life_->alive.store(false);
+        if (webview_ != nullptr) {
+            if (navigation_token_.value != 0) {
+                (void)webview_->remove_NavigationCompleted(navigation_token_);
+                navigation_token_ = {};
+            }
+            if (navigation_starting_token_.value != 0) {
+                (void)webview_->remove_NavigationStarting(navigation_starting_token_);
+                navigation_starting_token_ = {};
+            }
+            if (new_window_token_.value != 0) {
+                (void)webview_->remove_NewWindowRequested(new_window_token_);
+                new_window_token_ = {};
+            }
+            if (message_token_.value != 0) {
+                (void)webview_->remove_WebMessageReceived(message_token_);
+                message_token_ = {};
+            }
+            if (process_failed_token_.value != 0) {
+                (void)webview_->remove_ProcessFailed(process_failed_token_);
+                process_failed_token_ = {};
+            }
+            if (asset_token_.value != 0) {
+                (void)webview_->remove_WebResourceRequested(asset_token_);
+                asset_token_ = {};
+                (void)webview_->RemoveWebResourceRequestedFilter(
+                    L"app://*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+            }
+        }
+        if (controller_ != nullptr) {
+            (void)controller_->put_IsVisible(FALSE);
+            controller_->Close();
+        }
+        webview_.Reset();
+        controller_.Reset();
+        environment_.Reset();
+    }
+
     // 控制器就绪：绑定 CoreWebView2、同步尺寸与可见性、挂接导航完成事件。
     void attach(ICoreWebView2Controller* controller) {
         controller_ = controller;
@@ -319,6 +337,11 @@ class Win32WebView final : public WebView {
 
     HWND hwnd_ = nullptr;
     bool ready_ = false;
+    // 异步创建回调的存活标记：析构后回调只做清理，不再触碰对象成员。
+    struct Lifetime {
+        std::atomic<bool> alive{true};
+    };
+    std::shared_ptr<Lifetime> life_ = std::make_shared<Lifetime>();
     std::string pending_html_;
     std::string pending_url_;
     NavigationCallback nav_cb_;
@@ -333,8 +356,7 @@ class Win32WebView final : public WebView {
     EventRegistrationToken message_token_{};
     EventRegistrationToken process_failed_token_{};
     EventRegistrationToken asset_token_{};
-    Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions4> environment_options_;
-    Microsoft::WRL::ComPtr<ICoreWebView2CustomSchemeRegistration> scheme_registration_;
+    // 环境由 EnvironmentHost 共享持有，此处只保留一份引用用于构造响应与拦截器。
     Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_;
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller_;
     Microsoft::WRL::ComPtr<ICoreWebView2> webview_;
