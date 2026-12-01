@@ -392,6 +392,7 @@ endif()
 # Windows -> ZIP（可选 WIX/MSI），macOS -> TGZ + DragNDrop(DMG)，Linux -> TGZ（可选 DEB）。
 option(FENESTRA_ENABLE_INSTALL "Generate install and packaging rules" ON)
 option(FENESTRA_ENABLE_MSI "Also build a WiX MSI package on Windows" OFF)
+option(FENESTRA_ENABLE_DEB "Also build a DEB package on Linux" OFF)
 
 if(FENESTRA_ENABLE_INSTALL)
     include(GNUInstallDirs)
@@ -426,6 +427,14 @@ if(FENESTRA_ENABLE_INSTALL)
         set(CPACK_DMG_VOLUME_NAME "Fenestra")
     else()
         set(CPACK_GENERATOR "TGZ")
+        if(FENESTRA_ENABLE_DEB)
+            # 可选 Debian 包：依赖 dpkg/CPackDeb，默认关闭以免影响常规打包。
+            list(APPEND CPACK_GENERATOR "DEB")
+            set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Fenestra <dev@fenestra.local>")
+            set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+            set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+            set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+        endif()
     endif()
 
     include(CPack)

@@ -282,8 +282,11 @@ std::optional<std::string> SystemIntegration::secret_read(std::string_view servi
             result == nullptr) {
             return std::nullopt;
         }
-        NSData* data = (__bridge_transfer NSData*)result;
-        return std::string(static_cast<const char*>(data.bytes), data.length);
+        // 该文件不启用 ARC：手动平衡 Core Foundation 的 +1 引用。
+        NSData* data = (NSData*)result;
+        std::string value(static_cast<const char*>(data.bytes), data.length);
+        CFRelease(result);
+        return value;
     }
 }
 
