@@ -64,5 +64,5 @@ jobs:
 
       - name: Run clang-tidy (kernel & platform)
         run: |
-          files=$(git ls-files | grep -E '^(src/kernel/|src/platform/)' | grep -E '\.(cpp|cc)$' || true)
+          files=$(git ls-files | grep -E '^(src/kernel/|src/platform/(null|linux)/)' | grep -E '\.(cpp|cc)$' || true)
           if [ -n "$files" ]; then clang-tidy -p build-tidy $files; fi

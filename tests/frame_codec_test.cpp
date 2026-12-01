@@ -133,7 +133,8 @@ void test_declared_length_exceeds_buffer() {
 }
 
 void test_buffer_too_small() {
-    FrameView frame{FrameType::Invoke, 0, 1u, "method", bytes_of("payload")};
+    const auto payload = bytes_of("payload");
+    FrameView frame{FrameType::Invoke, 0, 1u, "method", payload};
     std::vector<std::byte> buffer(encoded_size(frame) - 1);
     auto written = encode(buffer, frame);
     CHECK(!written.has_value());
