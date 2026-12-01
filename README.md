@@ -180,6 +180,34 @@ cmake --build --preset ci-linux
 
 关闭可复现选项（仅用于排查）时传 `-DFENESTRA_REPRODUCIBLE=OFF`。
 
+## 发布与代码签名
+
+签名流程采用「凭据就绪即生效」：CI 从仓库 Secrets 读取证书，缺失时跳过签名并在产物名与步骤摘要中标注 `unsigned`，发布流程不会因此失败。
+
+### Windows（可选）
+
+需要两个 Secrets：
+
+| Secret | 内容 |
+| ---- | ---- |
+| `FNS_SIGN_PFX_BASE64` | 代码签名证书 `.pfx` 的 Base64 文本 |
+| `FNS_SIGN_PFX_PASSWORD` | 导出 PFX 时设置的密码 |
+
+```powershell
+# 生成 Base64（PowerShell）
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("certificate.pfx")) | Set-Clipboard
+```
+
+CI 打包步骤调用 `scripts/sign_windows.ps1` 对 `build-pack/Release` 下的 `.exe/.dll` 执行 `signtool sign /fd SHA256`（带时间戳）；缺少上述 Secrets 时输出 `FNS_SIGNING_STATUS=unsigned`，ZIP 重命名为 `*-unsigned.zip`。凭据与密码只存在于 CI Secrets，不进入仓库。
+
+本地验证签名链路（自签名证书，不接触真实凭据）：
+
+```powershell
+./scripts/test_windows_signing.ps1 -Binary build-pack/Release/fns.exe
+```
+
+脚本会创建临时 Code Signing 证书、导出 PFX、签名二进制副本、校验签名者指纹并清理证书与临时文件。自签名根不在受信任存储中，`Get-AuthenticodeSignature` 的 `Status` 通常为 `UnknownError`，只要签名者指纹匹配即视为链路可用。
+
 ## 资源协议（app://）
 
 ```cpp

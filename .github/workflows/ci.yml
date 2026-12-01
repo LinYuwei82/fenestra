@@ -38,13 +38,44 @@ jobs:
           .\build\Release\fns-gen.exe --check examples\commands.h generated
           .\build\Release\fns-gen.exe --check examples\demo_commands.h generated\demo
 
-      - name: Package (updater, signing tool, zip)
+      - name: Package build (updater, signing tools)
         run: |
           cmake -S . -B build-pack -G "Visual Studio 17 2022" -A x64 -DFENESTRA_ENABLE_UPDATER=ON
           cmake --build build-pack --config Release --parallel 4
           ctest --test-dir build-pack -C Release --output-on-failure
+
+      - name: Verify Windows signing chain (self-signed)
+        shell: pwsh
+        run: ./scripts/test_windows_signing.ps1 -Binary build-pack/Release/fns.exe
+
+      - name: Sign Windows binaries (credential-ready)
+        shell: pwsh
+        env:
+          FNS_SIGN_PFX_BASE64: ${{ secrets.FNS_SIGN_PFX_BASE64 }}
+          FNS_SIGN_PFX_PASSWORD: ${{ secrets.FNS_SIGN_PFX_PASSWORD }}
+        run: ./scripts/sign_windows.ps1 -Path build-pack/Release
+
+      - name: Package zip (unsigned fallback)
+        shell: pwsh
+        run: |
           cd build-pack
           cpack -G ZIP -C Release
+          $zip = Get-ChildItem -Filter *.zip | Select-Object -First 1
+          if ($null -eq $zip) { throw 'cpack produced no zip' }
+          $status = if ($env:FNS_SIGNING_STATUS -eq 'signed') { 'signed' } else { 'unsigned' }
+          if ($status -ne 'signed') {
+            $name = $zip.BaseName + '-unsigned' + $zip.Extension
+            Rename-Item -LiteralPath $zip.FullName -NewName $name
+            $zip = Get-Item -LiteralPath (Join-Path $PWD $name)
+          }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Windows artifact: ``$($zip.Name)`` (signing: $status)"
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fenestra-windows
+          path: build-pack/*.zip
+          if-no-files-found: error
 
   unix:
     strategy:
