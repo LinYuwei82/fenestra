@@ -422,12 +422,19 @@ if(UNIX AND NOT APPLE AND FENESTRA_ENABLE_APPIMAGE)
     if(NOT FNS_LINUXDEPLOY)
         message(WARNING "FENESTRA_ENABLE_APPIMAGE: linuxdeploy not found; target disabled")
     else()
+        # APPIMAGE_EXTRACT_AND_RUN 让 linuxdeploy 自身无需 FUSE 即可运行，
+        # 便于容器/无 libfuse2 的发行版直接打包。
         add_custom_target(appimage
-            COMMAND ${CMAKE_COMMAND} -E env LINUXDEPLOY=${FNS_LINUXDEPLOY}
+            COMMAND ${CMAKE_COMMAND} -E env
+                LINUXDEPLOY=${FNS_LINUXDEPLOY}
+                APPIMAGE_EXTRACT_AND_RUN=1
                 bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_appimage.sh
                 --binary $<TARGET_FILE:fns_cli>
+                --name Fenestra
+                --icon ${CMAKE_CURRENT_SOURCE_DIR}/assets/fenestra.png
+                --terminal
                 --output ${CMAKE_BINARY_DIR}
-            DEPENDS fns_cli
+            DEPENDS fns_cli ${CMAKE_CURRENT_SOURCE_DIR}/assets/fenestra.png
             COMMENT "Packaging AppImage via linuxdeploy")
     endif()
 endif()

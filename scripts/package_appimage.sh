@@ -7,6 +7,7 @@ NAME="Fenestra"
 OUTPUT="."
 ICON=""
 STAGE_ONLY=0
+TERMINAL="false"
 
 usage() {
     cat <<'EOF'
@@ -14,7 +15,8 @@ usage() {
   --binary PATH     要打包的可执行文件（必填）
   --name NAME       AppImage/桌面项名称（默认 Fenestra）
   --output DIR      AppDir 与产物输出目录（默认当前目录）
-  --icon PNG        可选应用图标（建议 256x256 PNG）
+  --icon PNG        应用图标（全量打包必填，建议 256x256 PNG）
+  --terminal        桌面项以终端程序方式启动（CLI 工具适用）
   --stage-only      只生成 AppDir，不调用 linuxdeploy
 EOF
 }
@@ -25,6 +27,7 @@ while [[ $# -gt 0 ]]; do
         --name) NAME="${2:-}"; shift 2 ;;
         --output) OUTPUT="${2:-}"; shift 2 ;;
         --icon) ICON="${2:-}"; shift 2 ;;
+        --terminal) TERMINAL="true"; shift ;;
         --stage-only) STAGE_ONLY=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "未知参数: $1" >&2; usage >&2; exit 2 ;;
@@ -33,6 +36,12 @@ done
 
 if [[ -z "$BINARY" || ! -x "$BINARY" ]]; then
     echo "可执行文件不存在或不可执行: ${BINARY:-<empty>}" >&2
+    exit 2
+fi
+
+# linuxdeploy 要求桌面项包含 Icon 字段，全量打包缺少图标会直接失败。
+if [[ "$STAGE_ONLY" -eq 0 && -z "$ICON" ]]; then
+    echo "全量打包需要 --icon（linuxdeploy 要求桌面项包含 Icon 字段）" >&2
     exit 2
 fi
 
@@ -60,7 +69,7 @@ Name=$NAME
 Exec=$APP_NAME
 $ICON_LINE
 Categories=Utility;
-Terminal=false
+Terminal=$TERMINAL
 EOF
 
 echo "AppDir: $APPDIR"
