@@ -70,6 +70,17 @@ jobs:
           }
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Windows artifact: ``$($zip.Name)`` (signing: $status)"
 
+      - name: Verify plugin host in package
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem build-pack/*.zip | Select-Object -First 1
+          if ($null -eq $zip) { throw 'no Windows package' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $entries = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName).Entries
+          if (-not ($entries | Where-Object { $_.FullName -like '*/bin/fns_plugin_host.exe' })) {
+            throw "fns_plugin_host.exe missing from $($zip.Name)"
+          }
+
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
@@ -157,6 +168,13 @@ jobs:
               [ -e "$archive" ] && mv "$archive" "${archive%.tar.gz}-unsigned.tar.gz"
             done
           fi
+
+      - name: Verify plugin host in package
+        shell: bash
+        run: |
+          cd build
+          archive=$(ls *.tar.gz | head -1)
+          tar -tzf "$archive" | grep -q '/bin/fns_plugin_host$'
 
   perf:
     strategy:

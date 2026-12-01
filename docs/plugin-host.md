@@ -107,4 +107,15 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 - 已完成：`Fenestra.toml` 的 `[plugins]` / `[host]` 声明（宿主路径、重建次数、超时、签名策略与公钥、资源上限、日志路径、探活间隔），全部带行号校验。
 - 已完成：插件签名校验（Ed25519，`AllowUnsigned` / `Require` 两种策略，宿主加载前验签）。
 - 已完成：资源上限（Windows Job Object / POSIX `setrlimit`）、`host.ping` 心跳健康检查与宿主日志落盘。
-- 待续：三平台真机验证与 CI 发布产物核对（CI 已随全量构建编译并运行宿主测试）。
+- 平台验证与发布产物核对见下节；POSIX 路径只能由 CI 实际执行。
+
+## 9. 平台验证与发布产物
+
+| 平台 | 验证方式 | 覆盖内容 |
+| --- | --- | --- |
+| Windows | 本机真机（Windows 11 + VS 2022） | 全量 `ctest` 51/51；`cmake --install` 与 `cpack -G ZIP` 产物均含 `bin/fns_plugin_host.exe`；Job Object 资源上限、心跳与日志测试实际执行 |
+| Linux | CI `unix` job（`ubuntu-24.04` 矩阵项） | 配置/构建/全量 `ctest`（含 `plugin_host`、`plugin_host_restart`、`plugin_signature`）+ `cpack -G TGZ` 产物断言 `*/bin/fns_plugin_host` |
+| macOS | CI `unix` job（`macos-latest` 矩阵项） | 同上，`posix_spawn` + `socketpair`、`RLIMIT_AS`/`RLIMIT_CPU` 路径在该矩阵项执行 |
+| 质量门禁 | CI `quality` job（`ubuntu-26.04`） | `clang-format --Werror`、500 行上限、`clang-tidy`（含 `src/kernel/plugin_host*`） |
+
+`unix` job 已加入产物断言：TGZ 中必须存在 `bin/fns_plugin_host`；`windows` job 对 ZIP 断言 `bin/fns_plugin_host.exe`。本机无法验证 Linux/macOS 的进程创建、rlimit 与信号语义，结论以对应 CI 矩阵项为准。
