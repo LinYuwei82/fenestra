@@ -1,0 +1,376 @@
+name: Release
+
+# 发布节奏：
+#   - 推送 v* tag：正式版（stable 渠道，GitHub Release 为 latest）。
+#   - 推送 main：beta 渠道预发布（tag 形如 vX.Y.Z-beta.<run_number>）。
+# 两个渠道各自生成带 release_seq / channel 的更新清单，stable 清单只随正式版发布。
+#
+# 凭据就绪即生效：缺少 Windows/macOS 签名凭据时产物标注 -unsigned；
+# 缺少 FNS_UPDATE_SIGNING_KEY 时只发布未签名 payload；缺少 GITEE_TOKEN 时跳过 Gitee。
+
+on:
+  push:
+    tags: [ 'v*' ]
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      channel: ${{ steps.release.outputs.channel }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+      release_seq: ${{ steps.release.outputs.release_seq }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 需要完整 tag 历史来计算 beta 版本基线。
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve release metadata
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            tag="$GITHUB_REF_NAME"
+            version="${tag#v}"
+            channel=stable
+            prerelease=false
+          else
+            # beta 版本号必须在最近正式版之后；Version 仅支持 major.minor.patch，
+            # 因此取最近 vX.Y.Z 并把 patch +1，发布 tag 再带 beta.<run> 后缀。
+            latest="$(git describe --tags --abbrev=0 \
+              --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude '*-beta*' 2>/dev/null || true)"
+            latest="${latest:-v0.0.0}"
+            base="${latest#v}"
+            IFS=. read -r major minor patch <<<"$base"
+            version="${major}.${minor}.$((patch + 1))"
+            tag="v${version}-beta.${GITHUB_RUN_NUMBER}"
+            channel=beta
+            prerelease=true
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::不支持的版本号 '$version'（要求 major.minor.patch）"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "release_seq=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "- release: \`$tag\` (version $version, channel $channel)" >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    needs: meta
+    runs-on: windows-2022
+    outputs:
+      signing: ${{ steps.package.outputs.signing }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pin reproducible timestamps
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: cmake -S . -B build-rel -G "Visual Studio 17 2022" -A x64 -DFENESTRA_ENABLE_UPDATER=ON
+
+      - name: Build
+        run: cmake --build build-rel --config Release --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build-rel -C Release --output-on-failure
+
+      - name: Sign Windows binaries (credential-ready)
+        shell: pwsh
+        env:
+          FNS_SIGN_PFX_BASE64: ${{ secrets.FNS_SIGN_PFX_BASE64 }}
+          FNS_SIGN_PFX_PASSWORD: ${{ secrets.FNS_SIGN_PFX_PASSWORD }}
+        run: ./scripts/sign_windows.ps1 -Path build-rel/Release
+
+      - name: Package (unsigned fallback)
+        id: package
+        shell: pwsh
+        run: |
+          cd build-rel
+          cpack -G ZIP -C Release
+          $zip = Get-ChildItem -Filter *.zip | Select-Object -First 1
+          if ($null -eq $zip) { throw 'cpack produced no zip' }
+          $status = if ($env:FNS_SIGNING_STATUS -eq 'signed') { 'signed' } else { 'unsigned' }
+          $suffix = if ($status -eq 'signed') { '' } else { '-unsigned' }
+          $name = "Fenestra-${{ needs.meta.outputs.version }}-windows-x64$suffix.zip"
+          Rename-Item -LiteralPath $zip.FullName -NewName $name
+          $asset = Join-Path $PWD $name
+          "signing=$status" >> $env:GITHUB_OUTPUT
+          "asset=$asset" >> $env:GITHUB_OUTPUT
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Windows: ``$name`` (signing: $status)"
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fenestra-windows
+          path: ${{ steps.package.outputs.asset }}
+          if-no-files-found: error
+
+  macos:
+    needs: meta
+    runs-on: macos-latest
+    outputs:
+      signing: ${{ steps.report.outputs.signing }}
+      notary: ${{ steps.report.outputs.notary }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pin reproducible timestamps
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: cmake -S . -B build-rel -DCMAKE_BUILD_TYPE=Release -DFENESTRA_ENABLE_UPDATER=ON
+
+      - name: Build
+        run: cmake --build build-rel --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build-rel --output-on-failure
+
+      - name: Sign macOS binaries (credential-ready)
+        shell: bash
+        env:
+          FNS_MACOS_SIGN_IDENTITY: ${{ secrets.FNS_MACOS_SIGN_IDENTITY }}
+          FNS_MACOS_SIGN_P12_BASE64: ${{ secrets.FNS_MACOS_SIGN_P12_BASE64 }}
+          FNS_MACOS_SIGN_P12_PASSWORD: ${{ secrets.FNS_MACOS_SIGN_P12_PASSWORD }}
+        run: bash scripts/sign_macos.sh --path build-rel
+
+      - name: Package zip
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ needs.meta.outputs.version }}"
+          cmake --install build-rel --prefix stage
+          asset="Fenestra-${version}-macos.zip"
+          ditto -c -k --sequesterRsrc --keepParent stage "$asset"
+          if [ "${FNS_SIGNING_STATUS:-unsigned}" != "signed" ]; then
+            echo "skip notarization: binaries are unsigned"
+            mv "$asset" "Fenestra-${version}-macos-unsigned.zip"
+            asset="Fenestra-${version}-macos-unsigned.zip"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "asset=$PWD/$asset" >> "$GITHUB_OUTPUT"
+
+      - name: Notarize macOS zip (credential-ready)
+        if: steps.package.outputs.signed == 'true'
+        shell: bash
+        env:
+          FNS_NOTARY_APPLE_ID: ${{ secrets.FNS_NOTARY_APPLE_ID }}
+          FNS_NOTARY_PASSWORD: ${{ secrets.FNS_NOTARY_PASSWORD }}
+          FNS_NOTARY_TEAM_ID: ${{ secrets.FNS_NOTARY_TEAM_ID }}
+        run: bash scripts/notarize_macos.sh --artifact "${{ steps.package.outputs.asset }}"
+
+      - name: Report signing status
+        id: report
+        shell: bash
+        run: |
+          signing="${FNS_SIGNING_STATUS:-unsigned}"
+          notary="${FNS_NOTARY_STATUS:-skipped}"
+          echo "signing=$signing" >> "$GITHUB_OUTPUT"
+          echo "notary=$notary" >> "$GITHUB_OUTPUT"
+          echo "- macOS: \`$(basename "${{ steps.package.outputs.asset }}")\` (signing: $signing, notary: $notary)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fenestra-macos
+          path: ${{ steps.package.outputs.asset }}
+          if-no-files-found: error
+
+  linux:
+    needs: meta
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pin reproducible timestamps
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev \
+            libsqlite3-dev libzstd-dev
+
+      - name: Configure
+        run: |
+          cmake -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
+            -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_SQLITE=ON
+
+      - name: Build
+        run: cmake --build build-rel --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build-rel --output-on-failure
+
+      - name: Package
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build-rel
+          cpack -G TGZ
+          archive="$(ls *.tar.gz | head -1)"
+          cd ..
+          asset="Fenestra-${{ needs.meta.outputs.version }}-linux-x64.tar.gz"
+          mv "build-rel/$archive" "$asset"
+          echo "asset=$PWD/$asset" >> "$GITHUB_OUTPUT"
+          echo "- Linux: \`$asset\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Linux package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fenestra-linux
+          path: ${{ steps.package.outputs.asset }}
+          if-no-files-found: error
+
+  publish:
+    needs: [ meta, windows, macos, linux ]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: fenestra-*
+          merge-multiple: true
+          path: assets
+
+      - name: Build manifest signer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev \
+            libsqlite3-dev libzstd-dev
+          cmake -S . -B build-sign -DCMAKE_BUILD_TYPE=Release -DFENESTRA_ENABLE_UPDATER=ON
+          cmake --build build-sign --target fns-sign --parallel 4
+
+      - name: Generate update manifests
+        env:
+          FNS_UPDATE_SIGNING_KEY: ${{ secrets.FNS_UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          python3 scripts/gen_release_manifest.py \
+            --assets assets \
+            --out-dir manifests \
+            --version "${{ needs.meta.outputs.version }}" \
+            --release-seq "${{ needs.meta.outputs.release_seq }}" \
+            --channel "${{ needs.meta.outputs.channel }}" \
+            --base-url "${{ github.server_url }}/${{ github.repository }}/releases/download/${{ needs.meta.outputs.tag }}" \
+            --notes "Fenestra ${{ needs.meta.outputs.version }} (${{ needs.meta.outputs.channel }})" \
+            --signer build-sign/fns-sign | tee manifest.log
+          cat manifest.log >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compose release notes
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          SEQ: ${{ needs.meta.outputs.release_seq }}
+          WINDOWS_SIGNING: ${{ needs.windows.outputs.signing }}
+          MACOS_SIGNING: ${{ needs.macos.outputs.signing }}
+          MACOS_NOTARY: ${{ needs.macos.outputs.notary }}
+        run: |
+          set -euo pipefail
+          {
+            echo "Fenestra ${VERSION}（${CHANNEL} 渠道）"
+            echo
+            echo "- 发布标签：\`${TAG}\`"
+            echo "- release_seq：${SEQ}"
+            echo "- 提交：${GITHUB_SHA}"
+            echo "- Windows 签名：${WINDOWS_SIGNING:-unknown}"
+            echo "- macOS 签名：${MACOS_SIGNING:-unknown}；公证：${MACOS_NOTARY:-unknown}"
+            echo
+            echo "### 产物"
+            for file in assets/*; do
+              [ -f "$file" ] && echo "- \`$(basename "$file")\`"
+            done
+            echo
+            echo "### 更新清单"
+            for file in manifests/*.json; do
+              [ -f "$file" ] && echo "- \`$(basename "$file")\`"
+            done
+            echo
+            echo "stable 客户端读取：\`https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/manifest-<platform>.json\`"
+          } > release-notes.md
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+          PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          files=()
+          for file in assets/* manifests/*.json; do
+            [ -f "$file" ] && files+=("$file")
+          done
+          args=(release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+                --title "Fenestra ${VERSION} (${CHANNEL})" --notes-file release-notes.md)
+          if [ "$PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          else
+            args+=(--latest)
+          fi
+          gh "${args[@]}" "${files[@]}"
+          echo "- GitHub Release: \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish Gitee Release (optional)
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_OWNER: ${{ vars.GITEE_OWNER }}
+          GITEE_REPO: ${{ vars.GITEE_REPO }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+          PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITEE_TOKEN:-}" ]; then
+            echo "::warning::GITEE_TOKEN 未配置，跳过 Gitee Release（GitHub Release 不受影响）"
+            echo "- Gitee：skipped（未配置 GITEE_TOKEN）" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          owner="${GITEE_OWNER:-lin-yuwei168}"
+          repo="${GITEE_REPO:-fenestra}"
+          api="https://gitee.com/api/v5/repos/${owner}/${repo}"
+          payload=$(python3 -c 'import json,sys; print(json.dumps({"access_token": sys.argv[1], "tag_name": sys.argv[2], "name": sys.argv[2], "body": sys.argv[3], "prerelease": sys.argv[4] == "true", "target_commitish": sys.argv[5]}))' \
+            "$GITEE_TOKEN" "$TAG" "Fenestra ${VERSION} (${CHANNEL})" "$PRERELEASE" "$GITHUB_SHA")
+          response=$(curl -sS -X POST "${api}/releases" -H 'Content-Type: application/json' -d "$payload")
+          release_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("id", ""))' <<<"$response" 2>/dev/null || true)
+          if [ -z "$release_id" ]; then
+            echo "::warning::Gitee Release 创建失败：$response"
+            echo "- Gitee：failed（$response）" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for file in assets/* manifests/*.json; do
+            [ -f "$file" ] || continue
+            if ! curl -sS -X POST "${api}/releases/${release_id}/attach_files" \
+              -F "access_token=${GITEE_TOKEN}" -F "file=@${file}" >/dev/null; then
+              echo "::warning::Gitee 附件上传失败：$file"
+            fi
+          done
+          echo "- Gitee Release: \`$TAG\`（id: $release_id）" >> "$GITHUB_STEP_SUMMARY"

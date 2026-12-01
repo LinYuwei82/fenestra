@@ -244,6 +244,51 @@ bash scripts/notarize_macos.sh --artifact build/Fenestra-macos.zip
 
 缺少证书时跳过签名，macOS 产物重命名为 `*-unsigned.tgz` / `*-unsigned.zip`；缺少公证凭据时只跳过公证，不影响构建。凭据仅保存在 CI Secrets 与钥匙串，不进入仓库。
 
+### 发布流程（stable / beta）
+
+发布由 `.github/workflows/release.yml` 负责，两种触发方式：
+
+| 触发 | 渠道 | 标签 | GitHub Release |
+| ---- | ---- | ---- | ---- |
+| 推送 `v*` tag | `stable` | 原 tag（如 `v0.2.0`） | 正式版并标记 latest |
+| 推送 `main` | `beta` | `vX.Y.<patch+1>-beta.<run_number>` | 预发布（prerelease） |
+
+三平台产物统一命名为 `Fenestra-<version>-<platform>`（`windows-x64.zip`、`macos.zip`、`linux-x64.tar.gz`），签名凭据缺失时追加 `-unsigned`。每个平台生成两份清单：
+
+- `manifest-<platform>.json`：Ed25519 签名信封，可直接作为 `manifest_url`；
+- `manifest-<platform>.payload.json`：签名前的原始 payload，便于审计。
+
+`release_seq` 取工作流运行号（单调递增），`channel` 为 `stable` 或 `beta`。stable 清单只随正式 tag 发布，`main` 的 beta 发布不会覆盖它。stable 客户端使用固定地址（`releases/latest` 只指向正式版）：
+
+```text
+https://github.com/LinYuwei82/fenestra/releases/latest/download/manifest-windows.json
+```
+
+beta 客户端使用对应 beta tag 下的资产地址。
+
+发布清单签名密钥：
+
+| Secret | 内容 |
+| ---- | ---- |
+| `FNS_UPDATE_SIGNING_KEY` | Ed25519 私钥（seed 拼接 public_key，128 位十六进制） |
+
+当前项目公钥：
+
+```text
+f091ff95fb2f4467ed84446884ee1e1cfdfa7025a7361a593cd9d9a37b8eeaba
+```
+
+缺失该 Secret 时仍生成 payload，但跳过签名并输出 warning（客户端无法验签）；轮换密钥需同步更新应用内的 `public_key_hex`。
+
+Gitee 镜像：
+
+| Secret / Variable | 内容 |
+| ---- | ---- |
+| `GITEE_TOKEN` | 可选；Gitee 私人令牌（projects 权限） |
+| `GITEE_OWNER` / `GITEE_REPO` | 可选仓库变量，默认 `lin-yuwei168` / `fenestra` |
+
+配置 token 后，正式版与 beta 都会创建 Gitee Release 并上传相同的产物与清单；未配置时输出 warning 跳过，不影响 GitHub 发布。凭据只存在于 Secrets，不进入仓库。
+
 ## 资源协议（app://）
 
 ```cpp
