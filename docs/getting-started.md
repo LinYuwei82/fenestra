@@ -1,0 +1,312 @@
+# Fenestra 上手教程
+
+本教程从零开始，带你构建 Fenestra CLI、创建第一个应用、写一个 C++ 命令、在前端调用它，最后完成开发态热更新与生产构建。全程约半小时。
+
+完成后你会得到一个窗口应用：页面上的按钮调用 C++ 命令并显示返回值，前端改动可热更新，最终产物是内嵌前端资源的单个可执行文件。
+
+## 1. 环境准备
+
+通用要求：
+
+| 工具 | 版本 | 用途 |
+| ---- | ---- | ---- |
+| CMake | ≥ 3.28 | 构建框架与应用 |
+| C++ 编译器 | 支持 C++23（MSVC 2022 / Clang 16+ / GCC 13+） | 编译内核 |
+| Node.js + npm | ≥ 20 | Vue / React 模板与内置 Vite HMR |
+| Git | 任意较新版本 | 获取仓库 |
+
+平台额外依赖：
+
+- **Windows**：安装 Visual Studio 2022，并勾选「使用 C++ 的桌面开发」；系统需具备 WebView2 Runtime（Windows 11 自带，Windows 10 可装 Evergreen Runtime）。
+- **macOS**：`xcode-select --install` 安装命令行工具。
+- **Linux（Debian/Ubuntu）**：
+
+  ```bash
+  sudo apt-get install -y build-essential cmake pkg-config \
+    libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libzstd-dev
+  ```
+
+`plain` 模板不依赖 Node.js；Vue / React 模板与 `fns dev` 的 Vite 热更新需要 Node.js。
+
+## 2. 构建框架，拿到 fns CLI
+
+```powershell
+git clone https://github.com/LinYuwei82/fenestra.git
+cd fenestra
+
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --parallel
+
+# 把 CLI 加入当前终端 PATH
+$env:Path += ";$PWD\build\Release"
+fns
+```
+
+macOS / Linux：
+
+```bash
+git clone https://github.com/LinYuwei82/fenestra.git
+cd fenestra
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+
+export PATH="$PWD/build:$PATH"
+fns
+```
+
+`fns` 不带参数会打印用法：`init / embed / gen bindings / build / dev`。
+
+记下框架仓库的绝对路径，后面的应用构建需要环境变量 `FENESTRA_ROOT` 指向它：
+
+```powershell
+$env:FENESTRA_ROOT = "D:\tools\fenestra"
+```
+
+```bash
+export FENESTRA_ROOT="$HOME/tools/fenestra"
+```
+
+## 3. 创建第一个应用
+
+```powershell
+fns init hello-fns --template vue
+```
+
+可选模板：
+
+| 模板 | 说明 |
+| ---- | ---- |
+| `plain` | 原生 HTML/CSS/JS，无构建步骤 |
+| `vue` | Vue 3 + Vite |
+| `react` | React + Vite |
+
+Vue / React 模板需要先安装依赖并产出 `frontend/dist`，`fns build` 会优先嵌入该目录：
+
+```powershell
+cd hello-fns\frontend
+npm install
+npm run build
+cd ..\..
+```
+
+此时直接 `fns build --dir hello-fns` 已经能跑出默认窗口。下面给它加一个真正的 C++ 命令。
+
+## 4. 写第一个命令
+
+新建 `hello-fns/src/commands.h`，用 `FNS_COMMAND` 标注要暴露给前端的函数：
+
+```cpp
+#pragma once
+#include <string>
+
+#ifndef FNS_COMMAND
+#define FNS_COMMAND
+#endif
+
+FNS_COMMAND
+std::string greet(const std::string& name);
+```
+
+对应的实现放在 `hello-fns/src/commands.cpp`：
+
+```cpp
+#include "commands.h"
+
+std::string greet(const std::string& name) { return "Hello, " + name + "!"; }
+```
+
+生成注册表与 TypeScript 声明：
+
+```powershell
+fns gen bindings src\commands.h generated
+```
+
+输出：
+
+- `generated/command_registry.gen.cpp`：命令适配器与 `fns::gen::register_commands`；
+- `generated/bindings.gen.ts`：前端类型声明（TypeScript 模板可选使用）。
+
+生成器按**参数名**映射 JSON 字段，所以前端要传 `{"name": "..."}`；默认能力名为 `app.greet`。
+
+## 5. 接线：注册命令并注入前端客户端
+
+### 5.1 把生成物加入构建
+
+编辑 `hello-fns/CMakeLists.txt`：
+
+```cmake
+add_executable(hello-fns
+    src/main.cpp
+    src/commands.cpp
+    generated/assets.gen.cpp
+    generated/command_registry.gen.cpp)
+
+# 生成的 command_registry.gen.cpp 会 #include "commands.h"
+target_include_directories(hello-fns PRIVATE src)
+target_link_libraries(hello-fns PRIVATE fns_kernel fns_platform)
+```
+
+### 5.2 在 main.cpp 中注册命令
+
+命令必须在 `initialize()` 之前注册，否则页面首帧的调用可能落空；能力默认拒绝，还需要显式放行：
+
+```cpp
+#include <memory>
+#include <utility>
+
+#include "fns/kernel/platform.h"
+#include "fns/kernel/runtime.h"
+
+namespace fns::gen {
+std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets();
+void register_commands(::fns::kernel::CommandRegistry& registry);
+}
+
+int main() {
+    fns::kernel::RuntimeConfig config;
+    config.window.title = "hello-fns";
+    config.asset_provider = fns::gen::make_embedded_assets();
+    config.start_url = "app://localhost/index.html";
+
+#if defined(_WIN32)
+    auto platform = fns::kernel::make_win32_platform();
+#elif defined(__APPLE__)
+    auto platform = fns::kernel::make_cocoa_platform();
+#else
+    auto platform = fns::kernel::make_x11_platform();
+#endif
+
+    fns::kernel::Runtime runtime(config, std::move(platform));
+    fns::gen::register_commands(runtime.commands());
+    runtime.security().allow("app.greet");
+
+    if (!runtime.initialize()) {
+        return 1;
+    }
+    return runtime.run();
+}
+```
+
+### 5.3 让页面拿到 `window.__fns`
+
+前端客户端是一段自包含脚本，源码在框架仓库的 `include/fns/frontend/ipc_client.h` 中（常量 `kIpcClientJs`）。把 `R"JS(` 与 `)JS"` 之间的内容复制为 `hello-fns/frontend/src/fns-ipc.js`，然后在 `frontend/src/main.js` 第一行导入它：
+
+```js
+import "./fns-ipc.js";
+import { createApp } from "vue";
+import App from "./App.vue";
+
+createApp(App).mount("#app");
+```
+
+脚本会定义 `window.__fns.invoke(method, payload)` 与 `window.__fns.onEvent(handler)`，并把调用封装成 Promise。
+
+## 6. 前端调用命令
+
+编辑 `frontend/src/App.vue`：
+
+```vue
+<script setup>
+import { ref } from "vue";
+
+const reply = ref("尚未调用");
+
+async function callNative() {
+  reply.value = await window.__fns.invoke("greet", { name: "Fenestra" });
+}
+</script>
+
+<template>
+  <main>
+    <h1>hello-fns</h1>
+    <button @click="callNative">调用 C++ 命令</button>
+    <p>{{ reply }}</p>
+  </main>
+</template>
+
+<style>
+main { font-family: system-ui, sans-serif; margin: 3rem; }
+</style>
+```
+
+重新执行 `npm run build`（或直接进入下一步的开发模式），点击按钮应显示 `Hello, Fenestra!`。
+
+## 7. 开发态热更新（fns dev）
+
+确保已经执行过 `npm install`，然后在任意目录运行：
+
+```powershell
+fns dev --dir hello-fns
+```
+
+`fns dev` 会：
+
+1. 在 `frontend/` 下启动内置 Vite，只绑定 `127.0.0.1:5173`；
+2. 注入 `FNS_DEV_SERVER_URL`，让应用加载 Vite 页面（HMR 生效）；
+3. 构建并启动应用；退出应用时自动终止 Vite。
+
+修改 `.vue`、`.js`、`.css` 后页面会热更新，无需重新嵌入资源。常用选项：
+
+| 选项 | 作用 |
+| ---- | ---- |
+| `--port <n>` | 修改 Vite 端口 |
+| `--host localhost` | 仍限回环地址，可写 `localhost` |
+| `--strict-csp` | 开发态也使用生产 CSP，便于提前发现内联脚本等问题 |
+| `--no-vite` | 不启动 Vite，回退到目录资源 + 文件变化自动重载 |
+
+开发服务器**硬性禁止**绑定 `0.0.0.0` 或其他非回环地址，传入会直接报错退出；开发态 CSP 也只对回环地址放宽，生产构建始终使用严格策略。
+
+## 8. 构建与打包
+
+先生成前端产物，再嵌入并编译：
+
+```powershell
+cd hello-fns\frontend
+npm run build
+cd ..\..
+
+fns build --dir hello-fns
+```
+
+产物：
+
+- Windows：`hello-fns\build\Release\hello-fns.exe`
+- macOS / Linux：`hello-fns\build\hello-fns`
+
+前端资源会以 zstd 压缩后嵌入可执行文件（压缩反而变大时自动存原样），因此分发时只需要这一个文件。运行环境要求：
+
+- Windows：WebView2 Runtime；
+- Linux：`libwebkit2gtk-4.1` 等运行库；
+- macOS：系统自带 WKWebView。
+
+打包成压缩包即可分发：
+
+```powershell
+Compress-Archive -Path hello-fns\build\Release\hello-fns.exe -DestinationPath hello-fns-windows.zip
+```
+
+```bash
+tar -czf hello-fns-linux.tar.gz -C hello-fns/build hello-fns
+```
+
+需要更细的控制时：
+
+```powershell
+fns embed frontend generated\assets.gen.cpp      # 只生成资源表
+fns embed frontend generated\assets.gen.cpp --no-compress
+```
+
+## 9. 常见问题
+
+| 现象 | 原因与处理 |
+| ---- | ---- |
+| 配置时报 `请设置 FENESTRA_ROOT` | 当前终端未设置环境变量，或 `fns build` 与设置不在同一终端 |
+| 窗口空白 | Vue/React 模板忘记 `npm run build`，`frontend/dist` 不存在；或页面脚本在 `__fns` 定义前执行 |
+| `npm run dev` 启动失败 | 未在 `frontend/` 执行 `npm install`，或 Node.js 版本过低 |
+| `fns dev` 提示端口被占用 | 用 `--port` 换端口，或结束占用 5173 的进程 |
+| 命令返回 `Forbidden` | 未调用 `runtime.security().allow("app.greet")`，或能力名与生成物不一致 |
+| 命令返回 `NotFound` | 忘记把 `generated/command_registry.gen.cpp` 加入构建，或在 `initialize()` 之后才注册 |
+| 传入 `--host 0.0.0.0` 直接报错 | 预期行为：开发服务器只允许本机访问 |
+
+更多接口细节见 [API 参考](api.md)。

@@ -36,6 +36,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 
 ## 文档
 
+- [上手教程](docs/getting-started.md) —— 从环境准备、`fns init`、第一个命令到热更新与打包的完整流程。
 - [API 参考（Markdown）](docs/api.md) —— 按头文件整理的公开接口、生命周期与线程约束。
 - [技术方案（HTML）](docs/cpp-desktop-framework.html) —— 架构、IPC、命令生成、性能与自动更新设计；下载后用浏览器打开。
 
