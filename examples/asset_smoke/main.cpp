@@ -1,5 +1,5 @@
-// 里程碑 6 人工验收样例：app:// 资源协议由 WebView2 拦截，加载目录资源并完成 IPC 回报。
-// 仅 Windows 构建；运行后应在数秒内输出 asset_smoke: OK 并退出。
+// 里程碑 6 e2e：app:// 资源协议经平台拦截，加载目录资源并完成 IPC 回报。
+// 三平台构建；成功输出 asset_smoke: OK 并返回 0。
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -7,13 +7,13 @@
 #include <string_view>
 #include <system_error>
 
+#include "../platform_factory.h"
 #include "fns/frontend/ipc_client.h"
-#include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 
 int main() {
+    using fns::examples::make_host_platform;
     using fns::kernel::CommandDescriptor;
-    using fns::kernel::make_win32_platform;
     using fns::kernel::Runtime;
     using fns::kernel::RuntimeConfig;
 
@@ -47,7 +47,7 @@ int main() {
     config.asset_root = root;
     config.start_url = "app://localhost/index.html";
 
-    Runtime runtime(config, make_win32_platform());
+    Runtime runtime(config, make_host_platform());
 
     std::string ack;
     const bool added = runtime.commands().add(CommandDescriptor{

@@ -1,11 +1,11 @@
-// 里程碑 4 端到端样例：生成物注册的 greet/add 经 IPC 调用，回包拼装后 ack 自动退出。
-// 仅 Windows 构建；运行后应在数秒内输出 generated_smoke: OK 并退出。
+// 里程碑 4 e2e：生成物注册的 greet/add 经 IPC 调用，回包拼装后 ack 自动退出。
+// 三平台构建；成功输出 generated_smoke: OK 并返回 0。
 #include <cstdio>
 #include <string>
 #include <string_view>
 
+#include "../platform_factory.h"
 #include "fns/frontend/ipc_client.h"
-#include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 
 namespace fns::gen {
@@ -13,8 +13,8 @@ void register_commands(::fns::kernel::CommandRegistry& registry);
 }
 
 int main() {
+    using fns::examples::make_host_platform;
     using fns::kernel::CommandDescriptor;
-    using fns::kernel::make_win32_platform;
     using fns::kernel::Runtime;
     using fns::kernel::RuntimeConfig;
 
@@ -45,7 +45,7 @@ int main() {
     config.window.height = 600;
     config.start_html = html;
 
-    Runtime runtime(config, make_win32_platform());
+    Runtime runtime(config, make_host_platform());
 
     // 生成命令必须在 initialize 之前注册：页面首帧的调用可能早于主循环。
     fns::gen::register_commands(runtime.commands());

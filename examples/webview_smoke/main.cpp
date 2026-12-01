@@ -1,14 +1,14 @@
-// 里程碑 2 人工验收样例：真实 WebView2 载入内联 HTML，导航完成后自动退出。
-// 仅 Windows 构建；运行后应在数秒内输出 webview_smoke: OK 并退出。
+// 里程碑 2 e2e：真实 WebView 载入内联 HTML，导航完成后自动退出。
+// 三平台构建；成功输出 webview_smoke: OK 并返回 0。
 #include <cstdio>
 #include <memory>
 #include <string>
 
-#include "fns/kernel/platform.h"
+#include "../platform_factory.h"
 #include "fns/kernel/runtime.h"
 
 int main() {
-    using fns::kernel::make_win32_platform;
+    using fns::examples::make_host_platform;
     using fns::kernel::Runtime;
     using fns::kernel::RuntimeConfig;
 
@@ -21,7 +21,7 @@ int main() {
         "<!doctype html><html><head><meta charset=\"utf-8\"><title>Fenestra</title></head>"
         "<body><h1>Fenestra WebView</h1></body></html>";
 
-    Runtime runtime(config, make_win32_platform());
+    Runtime runtime(config, make_host_platform());
     if (!runtime.initialize()) {
         std::fprintf(stderr, "webview_smoke: initialize failed\n");
         return 1;

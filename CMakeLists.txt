@@ -444,38 +444,59 @@ target_link_libraries(generated_registry_test PRIVATE fns_kernel fns_generated_d
 fns_apply_warnings(generated_registry_test)
 add_test(NAME generated_registry COMMAND generated_registry_test)
 
-# 里程碑 1 人工验收样例：真实 Win32 窗口，仅 Windows 构建。
+# ---------- 端到端测试：真实 WebView / IPC / app:// ----------
+# 三平台构建，CTest 以 e2e_* 名称纳入 CI；Linux 无显示时用 xvfb-run 包裹。
+add_executable(webview_smoke examples/webview_smoke/main.cpp)
+target_link_libraries(webview_smoke PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(webview_smoke)
+
+add_executable(ipc_smoke examples/ipc_smoke/main.cpp)
+target_link_libraries(ipc_smoke PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(ipc_smoke)
+
+add_executable(generated_smoke examples/generated_smoke/main.cpp)
+target_link_libraries(generated_smoke PRIVATE fns_kernel fns_generated_demo fns_platform)
+fns_apply_warnings(generated_smoke)
+
+add_executable(asset_smoke examples/asset_smoke/main.cpp)
+target_link_libraries(asset_smoke PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(asset_smoke)
+
+if(WIN32)
+    foreach(target webview_smoke ipc_smoke generated_smoke asset_smoke)
+        fns_copy_webview2_loader(${target})
+    endforeach()
+endif()
+
+# Linux 无 DISPLAY 时用 Xvfb 提供虚拟显示；未安装时直接运行（本地桌面环境）。
+find_program(FNS_XVFB_RUN NAMES xvfb-run)
+set(FNS_E2E_LAUNCHER "")
+if(UNIX AND NOT APPLE AND FNS_XVFB_RUN)
+    set(FNS_E2E_LAUNCHER ${FNS_XVFB_RUN} -a)
+endif()
+
+function(fns_add_e2e_test name target)
+    add_test(NAME e2e_${name} COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:${target}>)
+    set_tests_properties(e2e_${name} PROPERTIES TIMEOUT 120)
+    if(UNIX AND NOT APPLE)
+        # 无 GPU 的 CI 环境关闭 WebKitGTK 合成与 dmabuf 渲染。
+        set_tests_properties(e2e_${name} PROPERTIES
+            ENVIRONMENT "WEBKIT_DISABLE_COMPOSITING_MODE=1;WEBKIT_DISABLE_DMABUF_RENDERER=1")
+    endif()
+endfunction()
+
+fns_add_e2e_test(webview webview_smoke)
+fns_add_e2e_test(ipc ipc_smoke)
+fns_add_e2e_test(generated generated_smoke)
+fns_add_e2e_test(asset asset_smoke)
+
+# 里程碑 1 人工验收样例与系统集成样例依赖 Windows 桌面能力，保持仅 Windows 构建。
 if(WIN32)
     add_executable(hello_window examples/hello_window/main.cpp)
     target_link_libraries(hello_window PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(hello_window)
     fns_copy_webview2_loader(hello_window)
 
-    # 里程碑 2 人工验收样例：真实 WebView2 载入内联 HTML，导航完成后自动退出。
-    add_executable(webview_smoke examples/webview_smoke/main.cpp)
-    target_link_libraries(webview_smoke PRIVATE fns_kernel fns_platform)
-    fns_apply_warnings(webview_smoke)
-    fns_copy_webview2_loader(webview_smoke)
-
-    # 里程碑 3 人工验收样例：JS invoke -> C++ 命令 -> 回包 -> JS 确认后退出。
-    add_executable(ipc_smoke examples/ipc_smoke/main.cpp)
-    target_link_libraries(ipc_smoke PRIVATE fns_kernel fns_platform)
-    fns_apply_warnings(ipc_smoke)
-    fns_copy_webview2_loader(ipc_smoke)
-
-    # 里程碑 4 端到端样例：生成命令 -> 注册表 -> IPC -> 回包拼装后退出。
-    add_executable(generated_smoke examples/generated_smoke/main.cpp)
-    target_link_libraries(generated_smoke PRIVATE fns_kernel fns_generated_demo fns_platform)
-    fns_apply_warnings(generated_smoke)
-    fns_copy_webview2_loader(generated_smoke)
-
-    # 里程碑 6 端到端样例：app:// 文档与子资源经拦截加载，页面回报后退出。
-    add_executable(asset_smoke examples/asset_smoke/main.cpp)
-    target_link_libraries(asset_smoke PRIVATE fns_kernel fns_platform)
-    fns_apply_warnings(asset_smoke)
-    fns_copy_webview2_loader(asset_smoke)
-
-    # 系统集成人工验收样例：托盘、菜单栏、通知、剪贴板。
     add_executable(system_smoke examples/system_smoke/main.cpp)
     target_link_libraries(system_smoke PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(system_smoke)

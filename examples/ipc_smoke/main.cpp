@@ -1,15 +1,15 @@
-// 里程碑 3 人工验收样例：JS 发起 invoke，C++ 执行命令并回包，JS 确认后自动退出。
-// 仅 Windows 构建；运行后应在数秒内输出 ipc_smoke: OK 并退出。
+// 里程碑 3 e2e：JS 发起 invoke，C++ 执行命令并回包，JS 确认后自动退出。
+// 三平台构建；成功输出 ipc_smoke: OK 并返回 0。
 #include <cstdio>
 #include <string>
 
+#include "../platform_factory.h"
 #include "fns/frontend/ipc_client.h"
-#include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 
 int main() {
+    using fns::examples::make_host_platform;
     using fns::kernel::CommandDescriptor;
-    using fns::kernel::make_win32_platform;
     using fns::kernel::Runtime;
     using fns::kernel::RuntimeConfig;
 
@@ -30,7 +30,7 @@ int main() {
         "</script></body></html>";
     config.start_html = html;
 
-    Runtime runtime(config, make_win32_platform());
+    Runtime runtime(config, make_host_platform());
 
     // 命令必须在 initialize 之前注册：页面首帧的调用可能早于主循环。
     std::string ack;
