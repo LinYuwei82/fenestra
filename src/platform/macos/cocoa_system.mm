@@ -1,0 +1,263 @@
+#include "cocoa_system.h"
+
+#import <Cocoa/Cocoa.h>
+
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+std::string to_utf8(NSString* text) {
+    if (text == nil) {
+        return {};
+    }
+    const char* raw = text.UTF8String;
+    return raw == nullptr ? std::string{} : std::string(raw);
+}
+
+NSString* to_ns(std::string_view text) {
+    return [[NSString alloc] initWithBytes:text.data()
+                                    length:text.size()
+                                  encoding:NSUTF8StringEncoding];
+}
+
+}  // namespace
+
+// 菜单命令转发：representedObject 保存命令 id。
+@interface FnsMenuTarget : NSObject
+@property(nonatomic, copy) void (^on_command)(NSString*);
+- (void)onMenu:(id)sender;
+@end
+
+@implementation FnsMenuTarget
+
+- (void)onMenu:(id)sender {
+    if (self.on_command == nil) {
+        return;
+    }
+    id identifier = [sender representedObject];
+    if ([identifier isKindOfClass:[NSString class]]) {
+        self.on_command((NSString*)identifier);
+    }
+}
+
+@end
+
+// 托盘图标点击：仅在未设置菜单时触发（设置菜单后由 NSMenu 接管点击）。
+@interface FnsTrayTarget : NSObject
+@property(nonatomic, copy) void (^on_activate)(void);
+- (void)onActivate:(id)sender;
+@end
+
+@implementation FnsTrayTarget
+
+- (void)onActivate:(id)sender {
+    (void)sender;
+    if (self.on_activate != nil) {
+        self.on_activate();
+    }
+}
+
+@end
+
+namespace fns::kernel::cocoa_detail {
+namespace {
+
+// 把平台无关菜单递归转换为 NSMenu；命令项统一挂到 target。
+NSMenu* build_menu(const Menu& items, FnsMenuTarget* target) {
+    NSMenu* menu = [[NSMenu alloc] initWithTitle:@""];
+    menu.autoenablesItems = NO;
+    for (const MenuItem& item : items) {
+        switch (item.kind) {
+            case MenuItemKind::Separator:
+                [menu addItem:[NSMenuItem separatorItem]];
+                break;
+            case MenuItemKind::Submenu: {
+                NSMenuItem* parent = [[NSMenuItem alloc] initWithTitle:to_ns(item.label)
+                                                                action:nil
+                                                         keyEquivalent:@""];
+                parent.submenu = build_menu(item.children, target);
+                [menu addItem:parent];
+                break;
+            }
+            case MenuItemKind::Command: {
+                NSMenuItem* entry = [[NSMenuItem alloc] initWithTitle:to_ns(item.label)
+                                                               action:@selector(onMenu:)
+                                                        keyEquivalent:@""];
+                entry.target = target;
+                entry.representedObject = to_ns(item.id);
+                entry.enabled = item.enabled ? YES : NO;
+                entry.state = item.checked ? NSControlStateValueOn : NSControlStateValueOff;
+                [menu addItem:entry];
+                break;
+            }
+        }
+    }
+    return menu;
+}
+
+}  // namespace
+
+SystemIntegration::SystemIntegration() = default;
+
+SystemIntegration::~SystemIntegration() {
+    tray_hide();
+    bar_menu_ = nil;
+}
+
+bool SystemIntegration::tray_show(const TrayOptions& options) {
+    @autoreleasepool {
+        if (status_item_ == nil) {
+            status_item_ = [[NSStatusBar systemStatusBar]
+                statusItemWithLength:NSVariableStatusItemLength];
+        }
+        if (status_item_ == nil) {
+            return false;
+        }
+        NSStatusBarButton* button = status_item_.button;
+        if (button != nil) {
+            NSImage* image = nil;
+            if (!options.icon_path.empty()) {
+                image = [[NSImage alloc] initWithContentsOfFile:to_ns(options.icon_path)];
+            }
+            if (image == nil) {
+                image = [NSImage imageNamed:NSImageNameApplicationIcon];
+            }
+            button.image = image;
+            button.toolTip = to_ns(options.tooltip.empty() ? std::string("Fenestra")
+                                                           : options.tooltip);
+            if (tray_target_ == nil) {
+                tray_target_ = [[FnsTrayTarget alloc] init];
+            }
+            tray_target_.on_activate = ^{
+              if (activate_) {
+                  activate_();
+              }
+            };
+            button.target = tray_target_;
+            button.action = @selector(onActivate:);
+        }
+        if (tray_menu_ != nil) {
+            status_item_.menu = tray_menu_;
+        }
+        return true;
+    }
+}
+
+void SystemIntegration::tray_hide() {
+    if (status_item_ != nil) {
+        [[NSStatusBar systemStatusBar] removeStatusItem:status_item_];
+        status_item_ = nil;
+    }
+}
+
+bool SystemIntegration::tray_set_tooltip(std::string_view tooltip) {
+    if (tooltip.empty()) {
+        return false;
+    }
+    if (status_item_ != nil && status_item_.button != nil) {
+        status_item_.button.toolTip = to_ns(tooltip);
+    }
+    return true;
+}
+
+bool SystemIntegration::tray_set_menu(const Menu& menu) {
+    if (!validate_menu(menu).empty()) {
+        return false;
+    }
+    if (menu.empty()) {
+        tray_menu_ = nil;
+        tray_menu_target_ = nil;
+    } else {
+        if (tray_menu_target_ == nil) {
+            tray_menu_target_ = [[FnsMenuTarget alloc] init];
+        }
+        tray_menu_target_.on_command = ^(NSString* identifier) {
+          if (tray_command_) {
+              tray_command_(to_utf8(identifier));
+          }
+        };
+        tray_menu_ = build_menu(menu, tray_menu_target_);
+    }
+    if (status_item_ != nil) {
+        status_item_.menu = tray_menu_;
+    }
+    return true;
+}
+
+void SystemIntegration::tray_set_handlers(
+    std::function<void()> activate, std::function<void(std::string_view)> command) {
+    activate_ = std::move(activate);
+    tray_command_ = std::move(command);
+}
+
+bool SystemIntegration::notify(const Notification& notification) {
+    if (!valid_notification(notification)) {
+        return false;
+    }
+    @autoreleasepool {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        NSUserNotification* note = [[NSUserNotification alloc] init];
+        note.title = to_ns(notification.title);
+        note.informativeText = to_ns(notification.body);
+        if (notification.silent) {
+            note.soundName = nil;
+        }
+        [[NSUserNotificationCenter defaultUserNotificationCenter] deliverNotification:note];
+#pragma clang diagnostic pop
+    }
+    return true;
+}
+
+bool SystemIntegration::set_menu_bar(NSWindow* window, const Menu& menu,
+                                     std::function<void(std::string_view)> command) {
+    (void)window;
+    if (!validate_menu(menu).empty()) {
+        return false;
+    }
+    @autoreleasepool {
+        if (bar_target_ == nil) {
+            bar_target_ = [[FnsMenuTarget alloc] init];
+        }
+        FnsMenuTarget* target = (FnsMenuTarget*)bar_target_;
+        target.on_command = ^(NSString* identifier) {
+          if (bar_command_) {
+              bar_command_(to_utf8(identifier));
+          }
+        };
+        bar_command_ = std::move(command);
+
+        NSMenu* main = [[NSMenu alloc] initWithTitle:@""];
+        main.autoenablesItems = NO;
+
+        // macOS 约定：首项为应用菜单，至少提供退出命令。
+        NSMenuItem* app_item = [[NSMenuItem alloc] initWithTitle:@"" action:nil
+                                                    keyEquivalent:@""];
+        NSMenu* app_menu = [[NSMenu alloc] initWithTitle:@""];
+        NSString* quit_title = [@"Quit " stringByAppendingString:
+                                           NSProcessInfo.processInfo.processName];
+        NSMenuItem* quit = [[NSMenuItem alloc] initWithTitle:quit_title
+                                                      action:@selector(terminate:)
+                                               keyEquivalent:@"q"];
+        [app_menu addItem:quit];
+        app_item.submenu = app_menu;
+        [main addItem:app_item];
+        for (const MenuItem& item : menu) {
+            // 顶层命令直接复用 build_menu 的转换逻辑。
+            Menu single{item};
+            NSMenu* converted = build_menu(single, target);
+            while (converted.numberOfItems > 0) {
+                NSMenuItem* entry = [converted itemAtIndex:0];
+                [converted removeItemAtIndex:0];
+                [main addItem:entry];
+            }
+        }
+        bar_menu_ = main;
+        [NSApp setMainMenu:main];
+    }
+    return true;
+}
+
+}  // namespace fns::kernel::cocoa_detail

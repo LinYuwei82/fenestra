@@ -158,6 +158,7 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
     }
 
     windows_.push_back(std::move(slot));
+    apply_menu_bar(windows_.back());
     return true;
 }
 
@@ -215,6 +216,42 @@ Window* Runtime::window_at(std::size_t index) noexcept {
 
 WebView* Runtime::webview_at(std::size_t index) noexcept {
     return index < windows_.size() ? windows_[index].webview.get() : nullptr;
+}
+
+TrayIcon& Runtime::tray() noexcept {
+    if (!tray_) {
+        tray_ = std::make_unique<TrayIcon>(*platform_);
+    }
+    return *tray_;
+}
+
+bool Runtime::notify(const Notification& notification) {
+    if (!platform_ || !valid_notification(notification)) {
+        return false;
+    }
+    return platform_->notify(notification);
+}
+
+bool Runtime::set_menu_bar(Menu menu) {
+    if (!validate_menu(menu).empty()) {
+        return false;
+    }
+    menu_bar_ = std::move(menu);
+    for (auto& slot : windows_) {
+        apply_menu_bar(slot);
+    }
+    return true;
+}
+
+const Menu& Runtime::menu_bar() const noexcept { return menu_bar_; }
+
+void Runtime::apply_menu_bar(WindowSlot& slot) {
+    if (!platform_ || !slot.window || menu_bar_.empty()) {
+        return;
+    }
+    (void)platform_->set_menu_bar(*slot.window, menu_bar_, [this](std::string_view id) {
+        events_.publish("menu.command", id);
+    });
 }
 
 }  // namespace fns::kernel

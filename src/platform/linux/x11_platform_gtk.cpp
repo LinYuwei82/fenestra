@@ -13,6 +13,7 @@
 
 #include "fns/kernel/asset.h"
 #include "fns/kernel/platform.h"
+#include "x11_system_gtk.h"
 
 namespace {
 
@@ -61,7 +62,11 @@ namespace {
 
 class X11Window final : public Window {
    public:
-    explicit X11Window(GtkWidget* window) : window_(window) {}
+    explicit X11Window(GtkWidget* window) : window_(window) {
+        // 垂直盒容器：菜单栏与 WebView 依次排布。
+        box_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_container_add(GTK_CONTAINER(window_), box_);
+    }
 
     ~X11Window() override {
         if (window_ != nullptr) {
@@ -92,14 +97,18 @@ class X11Window final : public Window {
 
     GtkWidget* handle() const { return window_; }
 
+    // WebView 与菜单栏的挂载容器。
+    GtkWidget* content() const { return box_; }
+
    private:
     GtkWidget* window_;
+    GtkWidget* box_ = nullptr;
     bool open_ = false;
 };
 
 class GtkWebView final : public WebView {
    public:
-    explicit GtkWebView(GtkWidget* window) {
+    explicit GtkWebView(GtkWidget* container) {
         WebKitUserContentManager* manager = webkit_user_content_manager_new();
         webkit_user_content_manager_register_script_message_handler(manager, "fns");
         g_signal_connect(manager, "script-message-received::fns", G_CALLBACK(on_script_message),
@@ -112,7 +121,7 @@ class GtkWebView final : public WebView {
         WebKitWebContext* context = webkit_web_view_get_context(WEBKIT_WEB_VIEW(web_));
         webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme, this, nullptr);
 
-        gtk_container_add(GTK_CONTAINER(window), web_);
+        gtk_container_add(GTK_CONTAINER(container), web_);
     }
 
     ~GtkWebView() override { web_ = nullptr; }
@@ -258,7 +267,7 @@ class X11Platform final : public Platform {
         if (gtk_window == nullptr) {
             return std::unexpected(Status::InvalidArgument);
         }
-        return std::make_unique<GtkWebView>(gtk_window->handle());
+        return std::make_unique<GtkWebView>(gtk_window->content());
     }
 
     int run() override {
@@ -300,6 +309,27 @@ class X11Platform final : public Platform {
             holder);
     }
 
+    bool tray_supported() const override { return system_.tray_supported(); }
+    bool tray_show(const TrayOptions& options) override { return system_.tray_show(options); }
+    void tray_hide() override { system_.tray_hide(); }
+    bool tray_set_tooltip(std::string_view tooltip) override {
+        return system_.tray_set_tooltip(tooltip);
+    }
+    bool tray_set_menu(const Menu& menu) override { return system_.tray_set_menu(menu); }
+    void tray_set_handlers(std::function<void()> activate,
+                           std::function<void(std::string_view)> command) override {
+        system_.tray_set_handlers(std::move(activate), std::move(command));
+    }
+    bool notify(const Notification& notification) override { return system_.notify(notification); }
+    bool set_menu_bar(Window& window, const Menu& menu,
+                      std::function<void(std::string_view)> command) override {
+        auto* gtk_window = dynamic_cast<X11Window*>(&window);
+        if (gtk_window == nullptr) {
+            return false;
+        }
+        return system_.set_menu_bar(gtk_window->handle(), menu, std::move(command));
+    }
+
    private:
     static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
         (void)widget;
@@ -314,6 +344,7 @@ class X11Platform final : public Platform {
 
     bool initialized_ = false;
     bool quit_requested_ = false;
+    gtk_detail::SystemIntegration system_;
 };
 
 }  // namespace

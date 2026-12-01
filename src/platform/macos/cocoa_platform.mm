@@ -11,6 +11,7 @@
 
 #include "fns/kernel/asset.h"
 #include "fns/kernel/platform.h"
+#include "cocoa_system.h"
 
 namespace {
 
@@ -356,6 +357,32 @@ class CocoaPlatform final : public Platform {
           task();
         });
     }
+
+    bool tray_supported() const override { return system_.tray_supported(); }
+    bool tray_show(const TrayOptions& options) override { return system_.tray_show(options); }
+    void tray_hide() override { system_.tray_hide(); }
+    bool tray_set_tooltip(std::string_view tooltip) override {
+        return system_.tray_set_tooltip(tooltip);
+    }
+    bool tray_set_menu(const Menu& menu) override { return system_.tray_set_menu(menu); }
+    void tray_set_handlers(std::function<void()> activate,
+                           std::function<void(std::string_view)> command) override {
+        system_.tray_set_handlers(std::move(activate), std::move(command));
+    }
+    bool notify(const Notification& notification) override {
+        return system_.notify(notification);
+    }
+    bool set_menu_bar(Window& window, const Menu& menu,
+                      std::function<void(std::string_view)> command) override {
+        auto* cocoa_window = dynamic_cast<CocoaWindow*>(&window);
+        if (cocoa_window == nullptr) {
+            return false;
+        }
+        return system_.set_menu_bar(cocoa_window->handle(), menu, std::move(command));
+    }
+
+   private:
+    cocoa_detail::SystemIntegration system_;
 };
 
 }  // namespace

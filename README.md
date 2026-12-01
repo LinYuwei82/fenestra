@@ -29,6 +29,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **配置 / 状态 / 国际化**：`Fenestra.toml` 子集解析、原子写入的键值状态、带回退链的翻译表。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG）与 `fns-sign` Ed25519 清单签名/校验工具。
+- **系统集成**：托盘图标、应用菜单栏、系统通知与文件关联注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify`；文件关联默认 dry-run 生成计划）。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
 
 ## 文档
@@ -105,6 +106,10 @@ python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 | `fns/kernel/log.h` / `metrics.h` | JSON Lines 日志、进程级计数器与 gauge |
 | `fns/kernel/crash.h` | 未处理异常/致命信号报告（`crash-<app>-<pid>.json`；Windows 额外生成 `.dmp`） |
 | `fns/kernel/system.h` | 平台名、系统语言/深浅色、深链接解析与变化轮询 |
+| `fns/kernel/menu.h` | 平台无关菜单模型、构建器与结构校验 |
+| `fns/kernel/tray.h` | 托盘图标显示/隐藏、提示、右键菜单与激活回调 |
+| `fns/kernel/notification.h` | 系统通知内容校验 |
+| `fns/kernel/file_association.h` | 文件关联计划、注册/注销（默认 dry-run） |
 
 ## 质量闸门
 

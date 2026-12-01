@@ -4,7 +4,10 @@
 #include <memory>
 #include <string_view>
 
+#include "fns/kernel/menu.h"
+#include "fns/kernel/notification.h"
 #include "fns/kernel/status.h"
+#include "fns/kernel/tray.h"
 #include "fns/kernel/webview.h"
 #include "fns/kernel/window.h"
 
@@ -34,6 +37,23 @@ class Platform {
     // 从任意线程投递任务到平台主线程执行。
     // 无头/占位后端可直接执行或丢弃，调用方不应依赖其调度语义。
     virtual void post(std::function<void()> task) = 0;
+
+    // ---------- 系统集成（可选能力）----------
+    // 默认实现统一表示“当前后端不支持”，真实后端按平台覆盖，
+    // 这样新增能力不会破坏无头与占位后端。
+    virtual bool tray_supported() const { return false; }
+    virtual bool tray_show(const TrayOptions&) { return false; }
+    virtual void tray_hide() {}
+    virtual bool tray_set_tooltip(std::string_view) { return false; }
+    virtual bool tray_set_menu(const Menu&) { return false; }
+    // 注册托盘回调；平台后端保存并在 UI 线程触发。
+    virtual void tray_set_handlers(std::function<void()>, std::function<void(std::string_view)>) {}
+    // 系统通知；不支持时返回 false。
+    virtual bool notify(const Notification&) { return false; }
+    // 为窗口安装应用菜单栏；命令选择经回调回传。
+    virtual bool set_menu_bar(Window&, const Menu&, std::function<void(std::string_view)>) {
+        return false;
+    }
 };
 
 // 无副作用平台：供测试与无头环境使用。

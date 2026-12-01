@@ -1,0 +1,147 @@
+#pragma once
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#ifndef UNICODE
+#define UNICODE
+#endif
+#ifndef _UNICODE
+#define _UNICODE
+#endif
+#include <windows.h>
+
+#include <functional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "fns/kernel/window.h"
+#include "win32_util.h"
+
+namespace fns::kernel::win32_detail {
+
+constexpr wchar_t kWindowClass[] = L"FenestraWindow";
+
+// 最小 Win32 窗口：只负责句柄生命周期、显示、标题与菜单命令转发。
+class Win32Window final : public Window {
+   public:
+    Win32Window() = default;
+    ~Win32Window() override {
+        if (hwnd_ != nullptr) {
+            DestroyWindow(hwnd_);
+            hwnd_ = nullptr;
+        }
+    }
+
+    // 由平台层在 CreateWindowExW 之后回填句柄。
+    void attach(HWND hwnd) noexcept {
+        hwnd_ = hwnd;
+        open_ = true;
+    }
+
+    // WebView2 需要宿主窗口句柄；未创建时返回 nullptr。
+    HWND hwnd() const noexcept { return hwnd_; }
+
+    // 菜单命令（WM_COMMAND）转发；应用菜单栏由平台层安装。
+    void set_menu_command_handler(std::function<void(UINT)> handler) {
+        menu_command_ = std::move(handler);
+    }
+
+    void show() override {
+        if (hwnd_ != nullptr) {
+            ShowWindow(hwnd_, SW_SHOW);
+        }
+        open_ = true;
+    }
+
+    void hide() override {
+        if (hwnd_ != nullptr) {
+            ShowWindow(hwnd_, SW_HIDE);
+        }
+    }
+
+    // 走标准关闭路径：WM_CLOSE -> DestroyWindow -> WM_DESTROY。
+    void close() override {
+        if (hwnd_ != nullptr) {
+            SendMessageW(hwnd_, WM_CLOSE, 0, 0);
+        }
+    }
+
+    bool is_open() const override { return open_; }
+
+    void set_title(std::string_view title) override {
+        if (hwnd_ == nullptr) {
+            return;
+        }
+        const std::wstring wide = utf8_to_utf16(title);
+        SetWindowTextW(hwnd_, wide.c_str());
+    }
+
+    static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+        auto* self = reinterpret_cast<Win32Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+
+        switch (message) {
+            case WM_NCCREATE: {
+                const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lparam);
+                self = static_cast<Win32Window*>(create->lpCreateParams);
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+                if (self != nullptr) {
+                    self->hwnd_ = hwnd;
+                }
+                break;
+            }
+            case WM_COMMAND:
+                // lParam 为 0 表示来自菜单而非子控件。
+                if (self != nullptr && lparam == 0 && self->menu_command_) {
+                    self->menu_command_(LOWORD(wparam));
+                    return 0;
+                }
+                break;
+            case WM_CLOSE:
+                DestroyWindow(hwnd);
+                return 0;
+            case WM_DESTROY:
+                if (self != nullptr) {
+                    self->open_ = false;
+                }
+                PostQuitMessage(0);
+                return 0;
+            case WM_NCDESTROY:
+                // 句柄已失效，清空以免析构时重复 DestroyWindow。
+                if (self != nullptr) {
+                    self->hwnd_ = nullptr;
+                }
+                break;
+            case WM_SIZE:
+                // TODO(milestone-3): 按客户区尺寸同步 WebView。
+                break;
+            default:
+                break;
+        }
+        return DefWindowProcW(hwnd, message, wparam, lparam);
+    }
+
+   private:
+    HWND hwnd_ = nullptr;
+    bool open_ = false;
+    std::function<void(UINT)> menu_command_;
+};
+
+// 进程内只注册一次窗口类；重复注册视为已就绪。
+inline bool register_window_class() {
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.style = CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc = &Win32Window::window_proc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
+    wc.lpszClassName = kWindowClass;
+
+    if (RegisterClassExW(&wc) == 0) {
+        return GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+    }
+    return true;
+}
+
+}  // namespace fns::kernel::win32_detail

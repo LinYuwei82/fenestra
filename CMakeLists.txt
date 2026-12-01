@@ -140,6 +140,10 @@ add_library(fns_kernel STATIC
     src/kernel/state.cpp
     src/kernel/system.cpp
     src/kernel/event.cpp
+    src/kernel/file_association.cpp
+    src/kernel/menu.cpp
+    src/kernel/notification.cpp
+    src/kernel/tray.cpp
     src/kernel/security.cpp
 )
 target_include_directories(fns_kernel PUBLIC include)
@@ -173,6 +177,7 @@ if(WIN32)
 
     add_library(fns_platform_win32 STATIC
         src/platform/windows/win32_platform.cpp
+        src/platform/windows/win32_system.cpp
         src/platform/windows/webview2_asset.cpp)
     # 第三方头整体按 SYSTEM 处理，抑制其内部告警，同时不放松本工程 /W4 /WX。
     target_include_directories(fns_platform_win32 SYSTEM PRIVATE
@@ -193,7 +198,9 @@ if(WIN32)
     add_library(fns_platform ALIAS fns_platform_win32)
 elseif(APPLE)
     enable_language(OBJCXX)
-    add_library(fns_platform_cocoa STATIC src/platform/macos/cocoa_platform.mm)
+    add_library(fns_platform_cocoa STATIC
+        src/platform/macos/cocoa_platform.mm
+        src/platform/macos/cocoa_system.mm)
     set_source_files_properties(src/platform/macos/cocoa_platform.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
@@ -208,7 +215,9 @@ else()
         pkg_check_modules(WEBKITGTK QUIET IMPORTED_TARGET webkit2gtk-4.1)
     endif()
     if(WEBKITGTK_FOUND)
-        add_library(fns_platform_x11 STATIC src/platform/linux/x11_platform_gtk.cpp)
+        add_library(fns_platform_x11 STATIC
+            src/platform/linux/x11_platform_gtk.cpp
+            src/platform/linux/x11_system_gtk.cpp)
         target_link_libraries(fns_platform_x11 PUBLIC fns_kernel PkgConfig::WEBKITGTK)
         target_compile_definitions(fns_platform_x11 PUBLIC FNS_X11_REAL=1)
         # WebKitGTK 仍有部分已弃用但可用的消息接口，局部关闭弃用告警以保持 -Werror。
@@ -324,6 +333,17 @@ fns_apply_warnings(plugin_test)
 add_test(NAME plugin COMMAND plugin_test $<TARGET_FILE:plugin_sample>)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
+# 系统集成：托盘、菜单栏、系统通知与文件关联（dry-run 计划）。
+add_executable(system_ui_test tests/system_ui_test.cpp)
+target_link_libraries(system_ui_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(system_ui_test)
+add_test(NAME system_ui COMMAND system_ui_test)
+
+add_executable(file_association_test tests/file_association_test.cpp)
+target_link_libraries(file_association_test PRIVATE fns_kernel)
+fns_apply_warnings(file_association_test)
+add_test(NAME file_association COMMAND file_association_test)
+
 add_executable(generated_registry_test tests/generated_registry_test.cpp)
 target_link_libraries(generated_registry_test PRIVATE fns_kernel fns_generated_demo)
 fns_apply_warnings(generated_registry_test)

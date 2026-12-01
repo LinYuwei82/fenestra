@@ -11,8 +11,11 @@
 #include "fns/kernel/csp.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
+#include "fns/kernel/menu.h"
+#include "fns/kernel/notification.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/security.h"
+#include "fns/kernel/tray.h"
 #include "fns/kernel/webview.h"
 #include "fns/kernel/window.h"
 
@@ -76,6 +79,17 @@ class Runtime {
     Window* window_at(std::size_t index) noexcept;
     WebView* webview_at(std::size_t index) noexcept;
 
+    // 托盘图标：首次调用时按平台创建；无头后端 supported() 为 false。
+    TrayIcon& tray() noexcept;
+
+    // 系统通知；平台不支持或内容非法时返回 false。
+    bool notify(const Notification& notification);
+
+    // 为全部窗口（含之后新建的窗口）安装应用菜单栏。
+    // 命令选择以主题 "menu.command" 发布到 EventBus，payload 为命令 id。
+    bool set_menu_bar(Menu menu);
+    const Menu& menu_bar() const noexcept;
+
    private:
     // 单窗口槽位：析构顺序为 IPC 桥 -> WebView -> 窗口，回调不会悬空。
     struct WindowSlot {
@@ -85,6 +99,8 @@ class Runtime {
     };
 
     bool add_window(const WindowOptions& options, std::string_view url, std::string_view html);
+    // 把当前菜单栏安装到指定窗口；菜单为空时跳过。
+    void apply_menu_bar(WindowSlot& slot);
 
     RuntimeConfig config_;
     std::unique_ptr<Platform> platform_;
@@ -96,6 +112,9 @@ class Runtime {
     CommandRegistry commands_;
     EventBus events_;
     CapabilityPolicy security_;
+    // tray_ 最后声明：析构早于 platform_，避免回调落到已释放后端。
+    std::unique_ptr<TrayIcon> tray_;
+    Menu menu_bar_;
 };
 
 }  // namespace fns::kernel

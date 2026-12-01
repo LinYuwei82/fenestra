@@ -26,152 +26,19 @@
 #include "fns/kernel/platform.h"
 #include "webview2_asset.h"
 #include "win32_dpi.h"
+#include "win32_system.h"
 #include "win32_task_queue.h"
+#include "win32_util.h"
+#include "win32_window.h"
 
 namespace fns::kernel {
 namespace {
 
-// UTF-8 → UTF-16：Win32 宽字符 API 的入参桥接。
-std::wstring utf8_to_utf16(std::string_view text) {
-    if (text.empty()) {
-        return {};
-    }
-    const int size =
-        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
-    if (size <= 0) {
-        return {};
-    }
-    std::wstring wide(static_cast<std::size_t>(size), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), size);
-    return wide;
-}
-
-// UTF-16 → UTF-8：WebView2 回传的 JSON 为宽字符，需转换后再交给回调。
-std::string utf16_to_utf8(std::wstring_view text) {
-    if (text.empty()) {
-        return {};
-    }
-    const int size = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
-                                         nullptr, 0, nullptr, nullptr);
-    if (size <= 0) {
-        return {};
-    }
-    std::string utf8(static_cast<std::size_t>(size), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), utf8.data(), size,
-                        nullptr, nullptr);
-    return utf8;
-}
-
-constexpr wchar_t kWindowClass[] = L"FenestraWindow";
-
-// 最小 Win32 窗口：只负责句柄生命周期、显示与标题。
-class Win32Window final : public Window {
-   public:
-    Win32Window() = default;
-    ~Win32Window() override {
-        if (hwnd_ != nullptr) {
-            DestroyWindow(hwnd_);
-            hwnd_ = nullptr;
-        }
-    }
-
-    // 由平台层在 CreateWindowExW 之后回填句柄。
-    void attach(HWND hwnd) noexcept {
-        hwnd_ = hwnd;
-        open_ = true;
-    }
-
-    // WebView2 需要宿主窗口句柄；未创建时返回 nullptr。
-    HWND hwnd() const noexcept { return hwnd_; }
-
-    void show() override {
-        if (hwnd_ != nullptr) {
-            ShowWindow(hwnd_, SW_SHOW);
-        }
-        open_ = true;
-    }
-
-    void hide() override {
-        if (hwnd_ != nullptr) {
-            ShowWindow(hwnd_, SW_HIDE);
-        }
-    }
-
-    // 走标准关闭路径：WM_CLOSE -> DestroyWindow -> WM_DESTROY。
-    void close() override {
-        if (hwnd_ != nullptr) {
-            SendMessageW(hwnd_, WM_CLOSE, 0, 0);
-        }
-    }
-
-    bool is_open() const override { return open_; }
-
-    void set_title(std::string_view title) override {
-        if (hwnd_ == nullptr) {
-            return;
-        }
-        const std::wstring wide = utf8_to_utf16(title);
-        SetWindowTextW(hwnd_, wide.c_str());
-    }
-
-    static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-        auto* self = reinterpret_cast<Win32Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-
-        switch (message) {
-            case WM_NCCREATE: {
-                const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lparam);
-                self = static_cast<Win32Window*>(create->lpCreateParams);
-                SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
-                if (self != nullptr) {
-                    self->hwnd_ = hwnd;
-                }
-                break;
-            }
-            case WM_CLOSE:
-                DestroyWindow(hwnd);
-                return 0;
-            case WM_DESTROY:
-                if (self != nullptr) {
-                    self->open_ = false;
-                }
-                PostQuitMessage(0);
-                return 0;
-            case WM_NCDESTROY:
-                // 句柄已失效，清空以免析构时重复 DestroyWindow。
-                if (self != nullptr) {
-                    self->hwnd_ = nullptr;
-                }
-                break;
-            case WM_SIZE:
-                // TODO(milestone-3): 按客户区尺寸同步 WebView。
-                break;
-            default:
-                break;
-        }
-        return DefWindowProcW(hwnd, message, wparam, lparam);
-    }
-
-   private:
-    HWND hwnd_ = nullptr;
-    bool open_ = false;
-};
-
-// 进程内只注册一次窗口类；重复注册视为已就绪。
-bool register_window_class() {
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_HREDRAW | CS_VREDRAW;
-    wc.lpfnWndProc = &Win32Window::window_proc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
-    wc.lpszClassName = kWindowClass;
-
-    if (RegisterClassExW(&wc) == 0) {
-        return GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
-    }
-    return true;
-}
+using win32_detail::kWindowClass;
+using win32_detail::register_window_class;
+using win32_detail::utf16_to_utf8;
+using win32_detail::utf8_to_utf16;
+using win32_detail::Win32Window;
 
 // 真实 WebView2 后端：环境与控制器均异步创建，就绪前的导航先缓存。
 class Win32WebView final : public WebView {
@@ -478,9 +345,36 @@ class Win32Platform final : public Platform {
 
     void post(std::function<void()> task) override { tasks_.post(std::move(task)); }
 
+    bool tray_supported() const override { return system_.tray_supported(); }
+    bool tray_show(const TrayOptions& options) override { return system_.tray_show(options); }
+    void tray_hide() override { system_.tray_hide(); }
+    bool tray_set_tooltip(std::string_view tooltip) override {
+        return system_.tray_set_tooltip(tooltip);
+    }
+    bool tray_set_menu(const Menu& menu) override { return system_.tray_set_menu(menu); }
+    void tray_set_handlers(std::function<void()> activate,
+                           std::function<void(std::string_view)> command) override {
+        system_.tray_set_handlers(std::move(activate), std::move(command));
+    }
+    bool notify(const Notification& notification) override { return system_.notify(notification); }
+    bool set_menu_bar(Window& window, const Menu& menu,
+                      std::function<void(std::string_view)> command) override {
+        auto* win32_window = dynamic_cast<Win32Window*>(&window);
+        if (win32_window == nullptr) {
+            return false;
+        }
+        if (!system_.set_menu_bar(win32_window->hwnd(), menu, std::move(command))) {
+            return false;
+        }
+        win32_window->set_menu_command_handler(
+            [this](UINT command_id) { (void)system_.dispatch_menu_command(command_id); });
+        return true;
+    }
+
    private:
     HRESULT com_hr_ = E_FAIL;
     win32_detail::TaskQueue tasks_;
+    win32_detail::SystemIntegration system_;
 };
 
 }  // namespace
