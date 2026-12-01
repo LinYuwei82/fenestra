@@ -375,6 +375,7 @@ heartbeat_ms = 5000                # 0 表示关闭探活
 | `plugin.h` | `kPluginAbiVersion`、`PluginHost`、`PluginEntry`、`Plugin::open/attach`；稳定 C ABI，`FNS_PLUGIN_EXPORT` |
 | `plugin_host.h` | `PluginHostOptions`、`PluginHostProcess::launch/attach/detach/alive/kill`；独立进程宿主客户端（详见 [plugin-host.md](plugin-host.md)） |
 | `plugin_protocol.h` | `kPluginHostProtocolVersion`、握手/加载报文编解码、`PluginCommandInfo`；主进程与 `fns_plugin_host` 之间的线协议 |
+| `plugin_signature.h` | `PluginSignaturePolicy`（`AllowUnsigned`/`Require`）、`PluginSignatureOptions`、`verify_plugin_signature`；对插件字节做 Ed25519 验签，签名文件为 `<plugin>.sig` |
 | `database.h` | 可选 SQLite：`Database::available/open`、`execute`、`query`、`last_insert_row_id` |
 
 剪贴板与钥匙串不支持的平台返回 `false` / `nullopt`；`Platform::post` 是把工作线程结果切回 UI 线程的唯一推荐方式。

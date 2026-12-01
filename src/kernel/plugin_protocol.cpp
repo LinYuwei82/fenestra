@@ -92,9 +92,15 @@ std::optional<PluginHostHello> parse_plugin_hello(std::string_view payload) {
 }
 
 std::string encode_plugin_load(const PluginHostLoadRequest& request) {
-    std::string out = std::to_string(request.command_timeout_ms);
+    std::string out = "v2";
+    out.push_back('\0');
+    out += std::to_string(request.command_timeout_ms);
     out.push_back('\0');
     out.push_back(request.serial ? '1' : '0');
+    out.push_back('\0');
+    out.push_back(request.signature_policy == PluginSignaturePolicy::Require ? '1' : '0');
+    out.push_back('\0');
+    out += request.public_key;
     out.push_back('\0');
     const std::u8string utf8 = request.plugin.u8string();
     out.append(reinterpret_cast<const char*>(utf8.data()), utf8.size());
@@ -102,26 +108,49 @@ std::string encode_plugin_load(const PluginHostLoadRequest& request) {
 }
 
 std::optional<PluginHostLoadRequest> parse_plugin_load(std::string_view payload) {
-    const std::size_t first = payload.find('\0');
-    if (first == std::string_view::npos) {
+    constexpr std::string_view prefix = "v2";
+    if (!payload.starts_with(prefix) || payload.size() < prefix.size() + 1 ||
+        payload[prefix.size()] != '\0') {
         return std::nullopt;
     }
-    const std::size_t second = payload.find('\0', first + 1);
-    if (second == std::string_view::npos || second != first + 2) {
+
+    std::size_t cursor = prefix.size() + 1;
+    auto take_field = [&](std::string_view& out) {
+        const std::size_t end = payload.find('\0', cursor);
+        if (end == std::string_view::npos) {
+            return false;
+        }
+        out = payload.substr(cursor, end - cursor);
+        cursor = end + 1;
+        return true;
+    };
+
+    std::string_view timeout_text;
+    std::string_view serial_text;
+    std::string_view policy_text;
+    std::string_view public_key;
+    if (!take_field(timeout_text) || !take_field(serial_text) || !take_field(policy_text) ||
+        !take_field(public_key)) {
         return std::nullopt;
     }
-    const auto timeout = parse_int(payload.substr(0, first));
+    const auto timeout = parse_int(timeout_text);
     if (!timeout) {
         return std::nullopt;
     }
-    const char serial = payload[first + 1];
-    if (serial != '0' && serial != '1') {
+    if (serial_text != "0" && serial_text != "1") {
         return std::nullopt;
     }
+    if (policy_text != "0" && policy_text != "1") {
+        return std::nullopt;
+    }
+
     PluginHostLoadRequest request;
     request.command_timeout_ms = *timeout;
-    request.serial = serial == '1';
-    const std::string_view path = payload.substr(second + 1);
+    request.serial = serial_text == "1";
+    request.signature_policy =
+        policy_text == "1" ? PluginSignaturePolicy::Require : PluginSignaturePolicy::AllowUnsigned;
+    request.public_key = std::string(public_key);
+    const std::string_view path = payload.substr(cursor);
     const std::u8string utf8(reinterpret_cast<const char8_t*>(path.data()), path.size());
     request.plugin = std::filesystem::path(utf8);
     return request;

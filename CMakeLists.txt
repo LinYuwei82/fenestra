@@ -52,6 +52,17 @@ add_library(fns_ipc STATIC
 target_include_directories(fns_ipc PUBLIC include)
 fns_apply_warnings(fns_ipc)
 
+# ---------- Ed25519 验签 ----------
+# 插件签名与可选更新模块共用仓库内置的公有领域 TweetNaCl，无外部密码学依赖。
+# randombytes 只需在链接阶段解析符号：验签路径不会生成随机数。
+enable_language(C)
+add_library(fns_crypto STATIC
+    updater/third_party/tweetnacl/tweetnacl.c
+    updater/src/tweetnacl_randombytes.cpp
+    updater/src/signature_tweetnacl.cpp
+)
+target_include_directories(fns_crypto PUBLIC updater/include)
+
 # ---------- 命令生成器 ----------
 add_library(fns_cmdgen STATIC
     tools/cmdgen/src/lexer.cpp
@@ -122,9 +133,6 @@ endif()
 # ---------- 可选自动更新模块（默认关闭，不影响默认构建） ----------
 option(FENESTRA_ENABLE_UPDATER "Build optional auto-update module" OFF)
 if(FENESTRA_ENABLE_UPDATER)
-    # TweetNaCl 以 C 源码 vendored，需启用 C 语言规则编译。
-    enable_language(C)
-
     # 网络层按平台条件编译：Windows 用系统 WinHTTP，其他平台只有占位实现。
     if(WIN32)
         set(FNS_UPDATER_HTTP_SOURCE updater/src/http_winhttp.cpp)
@@ -140,13 +148,11 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/sha256.cpp
         updater/src/manifest.cpp
         updater/src/state.cpp
-        updater/src/signature_tweetnacl.cpp
-        updater/src/tweetnacl_randombytes.cpp
-        updater/third_party/tweetnacl/tweetnacl.c
         updater/src/updater.cpp
         ${FNS_UPDATER_HTTP_SOURCE}
     )
     target_include_directories(fns_updater PUBLIC updater/include)
+    target_link_libraries(fns_updater PUBLIC fns_crypto)
 
     # Ed25519 验签使用仓库内置的公有领域 TweetNaCl，无外部密码学依赖。
     if(WIN32)
@@ -212,6 +218,7 @@ add_library(fns_kernel STATIC
     src/kernel/metrics.cpp
     src/kernel/plugin.cpp
     src/kernel/plugin_protocol.cpp
+    src/kernel/plugin_signature.cpp
     src/kernel/plugin_host_io.cpp
     src/kernel/plugin_host.cpp
     src/kernel/plugin_host_path.cpp
@@ -231,7 +238,8 @@ add_library(fns_kernel STATIC
 )
 target_include_directories(fns_kernel PUBLIC include)
 # 插件加载依赖 dlopen（Linux 需显式链接 dl；macOS 由系统提供）。
-target_link_libraries(fns_kernel PUBLIC fns_ipc ${CMAKE_DL_LIBS})
+# 插件签名校验复用 fns_crypto 的 Ed25519 实现。
+target_link_libraries(fns_kernel PUBLIC fns_ipc PRIVATE fns_crypto ${CMAKE_DL_LIBS})
 if(WIN32)
     # 主题读取通过注册表 API（advapi32）；崩溃时生成 minidump（dbghelp）。
     target_link_libraries(fns_kernel PUBLIC advapi32 dbghelp)
@@ -541,13 +549,19 @@ fns_apply_warnings(plugin_test)
 add_test(NAME plugin
     COMMAND plugin_test $<TARGET_FILE:plugin_sample> $<TARGET_FILE:plugin_bad_capability>)
 
+# 插件签名：Ed25519 验签与策略分支（可独立运行）。
+add_executable(plugin_signature_test tests/plugin_signature_test.cpp)
+target_link_libraries(plugin_signature_test PRIVATE fns_kernel fns_crypto)
+fns_apply_warnings(plugin_signature_test)
+add_test(NAME plugin_signature COMMAND plugin_signature_test)
+
 # 独立进程宿主：崩溃样例在宿主内 abort，验证主进程不受影响。
 add_library(plugin_crash SHARED tests/plugin_crash.cpp)
 target_include_directories(plugin_crash PRIVATE include)
 fns_apply_warnings(plugin_crash)
 
 add_executable(plugin_host_test tests/plugin_host_test.cpp)
-target_link_libraries(plugin_host_test PRIVATE fns_kernel)
+target_link_libraries(plugin_host_test PRIVATE fns_kernel fns_crypto)
 fns_apply_warnings(plugin_host_test)
 add_dependencies(plugin_host_test fns_plugin_host plugin_sample plugin_crash
     plugin_bad_capability)

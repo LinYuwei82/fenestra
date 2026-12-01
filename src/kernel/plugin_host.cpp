@@ -112,6 +112,8 @@ struct PluginHostProcess::Impl {
         PluginHostLoadRequest load;
         load.command_timeout_ms = options.attach.command_timeout_ms;
         load.serial = options.attach.serial;
+        load.signature_policy = options.signature.policy;
+        load.public_key = options.signature.public_key_hex;
         load.plugin = options.plugin;
         const int startup_ms = static_cast<int>(options.startup_timeout.count());
         const auto reply = impl->request(ipc::FrameType::Invoke, kPluginHostLoadMethod,

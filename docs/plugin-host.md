@@ -30,9 +30,9 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 
 | 方向 | FrameType | method | payload |
 | --- | --- | --- | --- |
-| 宿主 → 主进程 | `Hello` | `host.hello` | `protocol=1\nabi=1\npid=<n>\n` |
+| 宿主 → 主进程 | `Hello` | `host.hello` | `protocol=2\nabi=1\npid=<n>\n` |
 | 主进程 → 宿主 | `Hello` | `host.ready` | 同样的键值文本 |
-| 主进程 → 宿主 | `Invoke` | `host.load` | `timeout_ms\0serial\0<utf8 path>` |
+| 主进程 → 宿主 | `Invoke` | `host.load` | `v2\0timeout_ms\0serial\0policy\0public_key\0<utf8 path>` |
 | 宿主 → 主进程 | `Response` | 空 | 命令清单：每行 `name\tcapability\n` |
 | 主进程 → 宿主 | `Invoke` | 插件命令名 | 原始命令 payload |
 | 宿主 → 主进程 | `Response` / `Error` | 空 | 结果文本 / 稳定错误码 |
@@ -44,6 +44,7 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 - 控制帧与业务帧共用同一编码器，协议版本独立于插件 ABI 版本，两者都在握手时校验。
 - 错误码使用 `status_name` 的稳定文本（`not_found`、`forbidden`、`timed_out`、`cancelled`、`failed`）。
 - 宿主在主进程关闭写端后读到 EOF 即退出，不依赖额外 shutdown 报文；后续阶段可加 `host.shutdown` 做优雅退出。
+- 协议 v2 的加载报文携带签名策略与公钥（`policy`：`0` = allow-unsigned，`1` = require）。宿主在 `Plugin::open` 之前对插件完整字节做 Ed25519 验签，签名文件固定为 `<plugin>.sig`（可选 `ed25519:` 前缀 + 128 位十六进制签名）。验签失败回 `signature_failed: <原因>`，插件代码不会进入宿主进程。
 
 ## 4. 生命周期
 
@@ -97,5 +98,7 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 ### 阶段三：工程化（进行中）
 
 - 已完成：宿主加入安装规则，随 `bin` 目录一起打包；`default_plugin_host_path()` 支持按应用可执行文件同目录查找宿主。
-- 待续：`Fenestra.toml` 声明插件与宿主策略、插件签名校验、宿主资源限制、健康检查与日志落盘。
+- 已完成：`Fenestra.toml` 的 `[plugins]` / `[host]` 声明（宿主路径、重建次数、超时、签名策略与公钥、资源上限、日志路径、探活间隔），全部带行号校验。
+- 已完成：插件签名校验（Ed25519，`AllowUnsigned` / `Require` 两种策略，宿主加载前验签）。
+- 待续：宿主资源限制、健康检查与日志落盘。
 - 待续：三平台真机验证与 CI 发布产物核对（CI 已随全量构建编译并运行宿主测试）。

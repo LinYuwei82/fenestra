@@ -28,6 +28,7 @@
 #include "fns/kernel/command_executor.h"
 #include "fns/kernel/plugin.h"
 #include "fns/kernel/plugin_protocol.h"
+#include "fns/kernel/plugin_signature.h"
 #include "kernel/plugin_host_io.h"
 #include "kernel/plugin_host_transport.h"
 
@@ -42,6 +43,7 @@ using fns::kernel::Plugin;
 using fns::kernel::PluginCommandInfo;
 using fns::kernel::PluginHostHello;
 using fns::kernel::PluginHostLoadRequest;
+using fns::kernel::PluginSignatureOptions;
 using fns::kernel::Result;
 
 std::uint32_t current_pid() {
@@ -188,6 +190,17 @@ class PluginHostServer {
             (void)writer_.send(FrameType::Error, frame.id, {}, "bad_load_request");
             return true;
         }
+        // 验签在 dlopen 之前完成：未通过策略时插件代码不会进入本进程。
+        PluginSignatureOptions signature;
+        signature.policy = request->signature_policy;
+        signature.public_key_hex = request->public_key;
+        const auto check = fns::kernel::verify_plugin_signature(request->plugin, signature);
+        if (!check.ok()) {
+            (void)writer_.send(FrameType::Error, frame.id, {},
+                               "signature_failed: " + check.message);
+            return true;
+        }
+
         std::string error;
         auto loaded = Plugin::open(request->plugin, error);
         if (!loaded) {

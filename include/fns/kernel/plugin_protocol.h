@@ -7,10 +7,13 @@
 #include <string_view>
 #include <vector>
 
+#include "fns/kernel/plugin_signature.h"
+
 namespace fns::kernel {
 
 // 主进程与插件宿主进程之间的协议版本；与插件 ABI 版本独立，握手时分别校验。
-inline constexpr std::uint32_t kPluginHostProtocolVersion = 1;
+// v2 起加载报文携带签名策略与公钥。
+inline constexpr std::uint32_t kPluginHostProtocolVersion = 2;
 
 // 控制面 method（帧头 method 字段）。业务命令直接使用插件命令名。
 inline constexpr std::string_view kPluginHostHelloMethod = "host.hello";
@@ -27,10 +30,13 @@ struct PluginHostHello {
 std::string encode_plugin_hello(const PluginHostHello& hello);
 std::optional<PluginHostHello> parse_plugin_hello(std::string_view payload);
 
-// 加载请求：timeout_ms\0serial\0utf8 路径（路径可含任意字节，按长度取剩余部分）。
+// 加载请求：v2\0timeout_ms\0serial\0signature_policy\0public_key\0utf8 路径
+// （路径可含任意字节，按长度取剩余部分）。
 struct PluginHostLoadRequest {
     int command_timeout_ms = 30000;
     bool serial = false;
+    PluginSignaturePolicy signature_policy = PluginSignaturePolicy::AllowUnsigned;
+    std::string public_key;
     std::filesystem::path plugin;
 };
 

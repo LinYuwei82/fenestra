@@ -9,6 +9,7 @@
 #include "fns/kernel/command.h"
 #include "fns/kernel/plugin.h"
 #include "fns/kernel/plugin_protocol.h"
+#include "fns/kernel/plugin_signature.h"
 
 namespace fns::kernel {
 
@@ -22,6 +23,8 @@ struct PluginHostOptions {
     std::chrono::milliseconds startup_timeout{5000};
     // 连续崩溃后最多重建宿主的次数；0 表示不重建。一次成功调用后计数清零。
     int max_restarts = 1;
+    // 宿主在加载插件前按此策略验签；默认兼容未签名插件。
+    PluginSignatureOptions signature;
 };
 
 // 在应用可执行文件同目录查找宿主程序（Windows 为 fns_plugin_host.exe）。
