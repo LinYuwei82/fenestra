@@ -58,11 +58,11 @@ std::string js_string_literal(std::string_view text) {
 namespace fns::kernel {
 namespace {
 
-class GtkWindow final : public Window {
+class X11Window final : public Window {
    public:
-    explicit GtkWindow(GtkWidget* window) : window_(window) {}
+    explicit X11Window(GtkWidget* window) : window_(window) {}
 
-    ~GtkWindow() override {
+    ~X11Window() override {
         if (window_ != nullptr) {
             gtk_widget_destroy(window_);
             window_ = nullptr;
@@ -249,11 +249,11 @@ class X11Platform final : public Platform {
         gtk_window_set_resizable(GTK_WINDOW(window), options.resizable ? TRUE : FALSE);
         g_signal_connect(window, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer) { gtk_main_quit(); }),
                          nullptr);
-        return std::make_unique<GtkWindow>(window);
+        return std::make_unique<X11Window>(window);
     }
 
     Result<std::unique_ptr<WebView>> create_webview(Window& window) override {
-        auto* gtk_window = dynamic_cast<GtkWindow*>(&window);
+        auto* gtk_window = dynamic_cast<X11Window*>(&window);
         if (gtk_window == nullptr) {
             return std::unexpected(Status::InvalidArgument);
         }
