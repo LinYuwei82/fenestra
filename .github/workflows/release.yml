@@ -256,7 +256,7 @@ jobs:
         with:
           pattern: fenestra-*
           merge-multiple: true
-          path: assets
+          path: dist
 
       - name: Build manifest signer
         run: |
@@ -272,7 +272,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/gen_release_manifest.py \
-            --assets assets \
+            --assets dist \
             --out-dir manifests \
             --version "${{ needs.meta.outputs.version }}" \
             --release-seq "${{ needs.meta.outputs.release_seq }}" \
@@ -303,7 +303,7 @@ jobs:
             echo "- macOS 签名：${MACOS_SIGNING:-unknown}；公证：${MACOS_NOTARY:-unknown}"
             echo
             echo "### 产物"
-            for file in assets/*; do
+            for file in dist/*; do
               [ -f "$file" ] && echo "- \`$(basename "$file")\`"
             done
             echo
@@ -325,7 +325,7 @@ jobs:
         run: |
           set -euo pipefail
           files=()
-          for file in assets/* manifests/*.json; do
+          for file in dist/* manifests/*.json; do
             [ -f "$file" ] && files+=("$file")
           done
           args=(release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
@@ -366,7 +366,7 @@ jobs:
             echo "- Gitee：failed（$response）" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          for file in assets/* manifests/*.json; do
+          for file in dist/* manifests/*.json; do
             [ -f "$file" ] || continue
             if ! curl -sS -X POST "${api}/releases/${release_id}/attach_files" \
               -F "access_token=${GITEE_TOKEN}" -F "file=@${file}" >/dev/null; then
