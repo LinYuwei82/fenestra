@@ -13,6 +13,7 @@
 
 #include "fns/kernel/asset.h"
 #include "fns/kernel/platform.h"
+#include "fns/kernel/url_policy.h"
 #include "x11_system_gtk.h"
 
 namespace {
@@ -152,6 +153,7 @@ class GtkWebView final : public WebView {
         web_ = webkit_web_view_new_with_user_content_manager(manager);
         g_signal_connect(web_, "load-changed", G_CALLBACK(on_load_changed), this);
         g_signal_connect(web_, "load-failed", G_CALLBACK(on_load_failed), this);
+        g_signal_connect(web_, "decide-policy", G_CALLBACK(on_decide_policy), this);
 #if WEBKIT_CHECK_VERSION(2, 34, 0)
         g_signal_connect(web_, "web-process-terminated", G_CALLBACK(on_web_process_terminated),
                          this);
@@ -256,6 +258,28 @@ class GtkWebView final : public WebView {
         return FALSE;
     }
 
+    // 外链交给系统浏览器，避免顶掉应用界面；app:// 与回环开发地址仍留在应用内。
+    static gboolean on_decide_policy(WebKitWebView* webview, WebKitPolicyDecision* decision,
+                                     WebKitPolicyDecisionType type, gpointer user_data) {
+        (void)webview;
+        (void)user_data;
+        if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) {
+            return FALSE;
+        }
+        auto* navigation = WEBKIT_NAVIGATION_POLICY_DECISION(decision);
+        WebKitURIRequest* request = webkit_navigation_policy_decision_get_request(navigation);
+        if (request == nullptr) {
+            return FALSE;
+        }
+        const gchar* uri = webkit_uri_request_get_uri(request);
+        if (uri == nullptr || !fns::kernel::should_open_in_system_browser(uri)) {
+            return FALSE;
+        }
+        webkit_policy_decision_ignore(decision);
+        g_app_info_launch_default_for_uri(uri, nullptr, nullptr);
+        return TRUE;
+    }
+
 #if WEBKIT_CHECK_VERSION(2, 34, 0)
     static void on_web_process_terminated(WebKitWebView* webview,
                                           WebKitWebProcessTerminationReason reason,
@@ -280,7 +304,8 @@ class GtkWebView final : public WebView {
             g_error_free(error);
             return;
         }
-        const auto content = self->assets_->load(*path);
+        bool used_404 = false;
+        const auto content = fns::kernel::load_asset_or_404(*self->assets_, *path, used_404);
         if (!content.has_value()) {
             GError* error =
                 g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "asset not found");
@@ -289,7 +314,8 @@ class GtkWebView final : public WebView {
             return;
         }
 
-        const std::string mime(fns::kernel::mime_type_for(*path));
+        const std::string mime =
+            used_404 ? std::string("text/html") : std::string(fns::kernel::mime_type_for(*path));
         GInputStream* stream =
             g_memory_input_stream_new_from_data(g_memdup2(content->data(), content->size()),
                                                 static_cast<gssize>(content->size()), g_free);

@@ -269,4 +269,18 @@ std::unique_ptr<AssetProvider> make_memory_asset_provider(
     return std::make_unique<MemoryAssetProvider>(std::move(assets));
 }
 
+std::optional<std::string> load_asset_or_404(const AssetProvider& provider, std::string_view path,
+                                             bool& used_404_page) {
+    used_404_page = false;
+    if (auto content = provider.load(path)) {
+        return content;
+    }
+    auto page = provider.load("404.html");
+    if (!page) {
+        return std::nullopt;
+    }
+    used_404_page = true;
+    return page;
+}
+
 }  // namespace fns::kernel

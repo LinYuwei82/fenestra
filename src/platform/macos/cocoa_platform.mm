@@ -11,172 +11,9 @@
 
 #include "fns/kernel/asset.h"
 #include "fns/kernel/platform.h"
+#include "fns/kernel/url_policy.h"
+#include "cocoa_delegates.h"
 #include "cocoa_system.h"
-
-namespace {
-
-std::string to_utf8(NSString* text) {
-    if (text == nil) {
-        return {};
-    }
-    const char* raw = text.UTF8String;
-    return raw == nullptr ? std::string{} : std::string(raw);
-}
-
-NSString* to_ns(std::string_view text) {
-    return [[NSString alloc] initWithBytes:text.data()
-                                    length:text.size()
-                                  encoding:NSUTF8StringEncoding];
-}
-
-// 生成 JS 字符串字面量，供 evaluateJavaScript 注入下行消息。
-NSString* js_string_literal(NSString* text) {
-    NSMutableString* out = [NSMutableString stringWithString:@"\""];
-    for (NSUInteger i = 0; i < text.length; ++i) {
-        const unichar c = [text characterAtIndex:i];
-        switch (c) {
-            case '"':
-                [out appendString:@"\\\""];
-                break;
-            case '\\':
-                [out appendString:@"\\\\"];
-                break;
-            case '\n':
-                [out appendString:@"\\n"];
-                break;
-            case '\r':
-                [out appendString:@"\\r"];
-                break;
-            case '\t':
-                [out appendString:@"\\t"];
-                break;
-            default:
-                if (c < 0x20) {
-                    [out appendFormat:@"\\u%04x", c];
-                } else {
-                    [out appendFormat:@"%C", c];
-                }
-                break;
-        }
-    }
-    [out appendString:@"\""];
-    return out;
-}
-
-}  // namespace
-
-// app:// 协议处理器：把请求路径交给 AssetProvider，按扩展名回 Content-Type。
-@interface FnsAssetHandler : NSObject <WKURLSchemeHandler>
-@property(nonatomic, assign) const fns::kernel::AssetProvider* provider;
-@end
-
-@implementation FnsAssetHandler
-
-- (void)webView:(WKWebView*)webView startURLSchemeTask:(id<WKURLSchemeTask>)task {
-    (void)webView;
-    NSURL* url = task.request.URL;
-    const auto path = fns::kernel::asset_path_from_url(to_utf8(url.absoluteString));
-    std::optional<std::string> content;
-    if (path.has_value() && self.provider != nullptr) {
-        content = self.provider->load(*path);
-    }
-    if (!content.has_value()) {
-        NSData* body = [NSData dataWithBytes:"asset not found" length:15];
-        NSHTTPURLResponse* response =
-            [[NSHTTPURLResponse alloc] initWithURL:url
-                                        statusCode:404
-                                       HTTPVersion:@"HTTP/1.1"
-                                      headerFields:@{@"Content-Type" : @"text/plain"}];
-        [task didReceiveResponse:response];
-        [task didReceiveData:body];
-        [task didFinish];
-        return;
-    }
-
-    NSData* body = [NSData dataWithBytes:content->data() length:content->size()];
-    NSString* mime = to_ns(fns::kernel::mime_type_for(*path));
-    NSHTTPURLResponse* response =
-        [[NSHTTPURLResponse alloc] initWithURL:url
-                                    statusCode:200
-                                   HTTPVersion:@"HTTP/1.1"
-                                  headerFields:@{@"Content-Type" : mime,
-                                                 @"Cache-Control" : @"no-cache"}];
-    [task didReceiveResponse:response];
-    [task didReceiveData:body];
-    [task didFinish];
-}
-
-- (void)webView:(WKWebView*)webView stopURLSchemeTask:(id<WKURLSchemeTask>)task {
-    (void)webView;
-    (void)task;
-}
-
-@end
-
-// 前端消息（window.webkit.messageHandlers.fns）转交内核回调。
-@interface FnsMessageHandler : NSObject <WKScriptMessageHandler>
-@property(nonatomic, copy) void (^on_message)(NSString*);
-@end
-
-@implementation FnsMessageHandler
-
-- (void)userContentController:(WKUserContentController*)controller
-      didReceiveScriptMessage:(WKScriptMessage*)message {
-    (void)controller;
-    if (self.on_message == nil || ![message.body isKindOfClass:[NSString class]]) {
-        return;
-    }
-    self.on_message((NSString*)message.body);
-}
-
-@end
-
-// 导航完成与渲染进程崩溃回调。
-@interface FnsNavigationDelegate : NSObject <WKNavigationDelegate>
-@property(nonatomic, copy) void (^on_finish)(BOOL);
-@property(nonatomic, copy) void (^on_crash)(void);
-@end
-
-@implementation FnsNavigationDelegate
-
-- (void)webViewWebContentProcessDidTerminate:(WKWebView*)webView {
-    (void)webView;
-    if (self.on_crash != nil) {
-        self.on_crash();
-    }
-}
-
-- (void)webView:(WKWebView*)webView didFinishNavigation:(WKNavigation*)navigation {
-    (void)webView;
-    (void)navigation;
-    if (self.on_finish != nil) {
-        self.on_finish(YES);
-    }
-}
-
-- (void)webView:(WKWebView*)webView
-    didFailNavigation:(WKNavigation*)navigation
-            withError:(NSError*)error {
-    (void)webView;
-    (void)navigation;
-    (void)error;
-    if (self.on_finish != nil) {
-        self.on_finish(NO);
-    }
-}
-
-- (void)webView:(WKWebView*)webView
-    didFailProvisionalNavigation:(WKNavigation*)navigation
-                       withError:(NSError*)error {
-    (void)webView;
-    (void)navigation;
-    (void)error;
-    if (self.on_finish != nil) {
-        self.on_finish(NO);
-    }
-}
-
-@end
 
 namespace fns::kernel {
 namespace {
@@ -201,7 +38,7 @@ class CocoaWindow final : public Window {
 
     bool is_open() const override { return open_; }
 
-    void set_title(std::string_view title) override { window_.title = to_ns(title); }
+    void set_title(std::string_view title) override { window_.title = cocoa_detail::cocoa_detail::to_ns(title); }
 
     Extent client_size() const override {
         NSView* content = window_.contentView;
@@ -283,7 +120,7 @@ class CocoaWebView final : public WebView {
 
         message_handler_.on_message = ^(NSString* text) {
           if (message_cb_) {
-              message_cb_(to_utf8(text));
+              message_cb_(cocoa_detail::to_utf8(text));
           }
         };
         navigation_delegate_.on_finish = ^(BOOL success) {
@@ -308,7 +145,7 @@ class CocoaWebView final : public WebView {
     }
 
     bool load_url(std::string_view url) override {
-        NSURL* target = [NSURL URLWithString:to_ns(url)];
+        NSURL* target = [NSURL URLWithString:cocoa_detail::to_ns(url)];
         if (target == nil) {
             return false;
         }
@@ -317,12 +154,12 @@ class CocoaWebView final : public WebView {
     }
 
     bool load_html(std::string_view html) override {
-        [webview_ loadHTMLString:to_ns(html) baseURL:[NSURL URLWithString:@"app://localhost/"]];
+        [webview_ loadHTMLString:cocoa_detail::to_ns(html) baseURL:[NSURL URLWithString:@"app://localhost/"]];
         return true;
     }
 
     void eval(std::string_view script) override {
-        [webview_ evaluateJavaScript:to_ns(script) completionHandler:nil];
+        [webview_ evaluateJavaScript:cocoa_detail::to_ns(script) completionHandler:nil];
     }
 
     void resize(int width, int height) override {
@@ -341,7 +178,7 @@ class CocoaWebView final : public WebView {
     CrashCallback crash_callback() const { return crash_cb_; }
 
     void post_text(std::string_view text) override {
-        NSString* literal = js_string_literal(to_ns(text));
+        NSString* literal = cocoa_detail::js_string_literal(cocoa_detail::cocoa_detail::to_ns(text));
         NSString* script =
             [NSString stringWithFormat:@"window.__fns&&window.__fns._receive(%@);", literal];
         [webview_ evaluateJavaScript:script completionHandler:nil];
@@ -387,7 +224,7 @@ class CocoaPlatform final : public Platform {
             if (window == nil) {
                 return std::unexpected(Status::Failed);
             }
-            window.title = to_ns(options.title);
+            window.title = cocoa_detail::cocoa_detail::to_ns(options.title);
             [window center];
             return std::make_unique<CocoaWindow>(window);
         }

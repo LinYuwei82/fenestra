@@ -9,6 +9,8 @@
 #endif
 #include <windows.h>
 
+#include <shellapi.h>
+
 #include <objbase.h>
 #include <wrl.h>
 #include <wrl/client.h>
@@ -24,6 +26,7 @@
 #include <utility>
 
 #include "fns/kernel/platform.h"
+#include "fns/kernel/url_policy.h"
 #include "webview2_asset.h"
 #include "win32_dpi.h"
 #include "win32_system.h"
@@ -188,6 +191,33 @@ class Win32WebView final : public WebView {
         (void)controller_->put_Bounds(bounds);
         (void)controller_->put_IsVisible(TRUE);
 
+        // 外链默认交给系统浏览器，避免 http(s) 页面顶掉应用界面。
+        (void)webview_->add_NavigationStarting(
+            Microsoft::WRL::Callback<ICoreWebView2NavigationStartingEventHandler>(
+                [this](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+                    if (args == nullptr) {
+                        return S_OK;
+                    }
+                    BOOL user_initiated = FALSE;
+                    (void)args->get_IsUserInitiated(&user_initiated);
+                    LPWSTR raw = nullptr;
+                    if (FAILED(args->get_Uri(&raw)) || raw == nullptr) {
+                        return S_OK;
+                    }
+                    const std::string uri = utf16_to_utf8(raw);
+                    CoTaskMemFree(raw);
+                    if (user_initiated != FALSE &&
+                        fns::kernel::should_open_in_system_browser(uri)) {
+                        (void)args->put_Cancel(TRUE);
+                        const std::wstring wide = utf8_to_utf16(uri);
+                        (void)ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
+                                            SW_SHOWNORMAL);
+                    }
+                    return S_OK;
+                })
+                .Get(),
+            &navigation_starting_token_);
+
         (void)webview_->add_NavigationCompleted(
             Microsoft::WRL::Callback<ICoreWebView2NavigationCompletedEventHandler>(
                 [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT {
@@ -309,6 +339,7 @@ class Win32WebView final : public WebView {
     CrashCallback crash_cb_;
     const AssetProvider* assets_ = nullptr;
     EventRegistrationToken navigation_token_{};
+    EventRegistrationToken navigation_starting_token_{};
     EventRegistrationToken message_token_{};
     EventRegistrationToken process_failed_token_{};
     EventRegistrationToken asset_token_{};

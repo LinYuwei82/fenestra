@@ -174,6 +174,7 @@ add_library(fns_kernel STATIC
     src/kernel/config.cpp
     src/kernel/crash.cpp
     src/kernel/csp.cpp
+    src/kernel/url_policy.cpp
     src/kernel/database.cpp
     src/kernel/dev_metrics_panel.cpp
     src/kernel/dev_reload.cpp
@@ -380,6 +381,12 @@ target_link_libraries(csp_test PRIVATE fns_kernel)
 fns_apply_warnings(csp_test)
 add_test(NAME csp COMMAND csp_test)
 
+# 导航拦截：外链交给系统浏览器，回环与应用内地址留在应用内。
+add_executable(navigation_test tests/navigation_test.cpp)
+target_link_libraries(navigation_test PRIVATE fns_kernel)
+fns_apply_warnings(navigation_test)
+add_test(NAME navigation COMMAND navigation_test)
+
 # 系统集成：单实例守卫。
 add_executable(single_instance_test tests/single_instance_test.cpp)
 target_link_libraries(single_instance_test PRIVATE fns_kernel)
@@ -518,6 +525,10 @@ add_executable(directory_smoke examples/directory_smoke/main.cpp)
 target_link_libraries(directory_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(directory_smoke)
 
+add_executable(not_found_smoke examples/not_found_smoke/main.cpp)
+target_link_libraries(not_found_smoke PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(not_found_smoke)
+
 if(FENESTRA_ENABLE_UPDATER)
     add_executable(update_smoke examples/update_smoke/main.cpp)
     target_link_libraries(update_smoke PRIVATE fns_kernel fns_platform fns_updater)
@@ -526,7 +537,7 @@ endif()
 
 if(WIN32)
     foreach(target webview_smoke ipc_smoke generated_smoke asset_smoke multi_window_smoke
-                   directory_smoke)
+                   directory_smoke not_found_smoke)
         fns_copy_webview2_loader(${target})
     endforeach()
     if(FENESTRA_ENABLE_UPDATER)
@@ -560,6 +571,7 @@ fns_add_e2e_test(generated generated_smoke)
 fns_add_e2e_test(asset asset_smoke)
 fns_add_e2e_test(multi_window multi_window_smoke)
 fns_add_e2e_test(directory directory_smoke)
+fns_add_e2e_test(not_found not_found_smoke)
 if(FENESTRA_ENABLE_UPDATER)
     fns_add_e2e_test(update update_smoke)
 endif()

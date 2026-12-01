@@ -86,7 +86,8 @@ void handle_request(const AssetProvider& provider, ICoreWebView2Environment* env
         return;
     }
 
-    const auto content = provider.load(*path);
+    bool used_404 = false;
+    const auto content = load_asset_or_404(provider, *path, used_404);
     if (!content) {
         attach_response(args, environment, 404, L"Not Found", L"Content-Type: text/plain\r\n",
                         "asset not found");
@@ -94,9 +95,10 @@ void handle_request(const AssetProvider& provider, ICoreWebView2Environment* env
     }
 
     std::wstring headers = L"Content-Type: ";
-    headers += utf8_to_utf16(mime_type_for(*path));
+    headers += utf8_to_utf16(used_404 ? std::string_view("text/html") : mime_type_for(*path));
     headers += L"\r\nCache-Control: no-cache";
-    attach_response(args, environment, 200, L"OK", headers, *content);
+    attach_response(args, environment, used_404 ? 404 : 200, used_404 ? L"Not Found" : L"OK",
+                    headers, *content);
 }
 
 }  // namespace

@@ -1,12 +1,11 @@
 #pragma once
 
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "fns/kernel/asset.h"
+#include "fns/kernel/url_policy.h"
 
 namespace fns::kernel {
 
@@ -37,14 +36,7 @@ bool is_loopback_dev_url(std::string_view url);
 std::string select_content_security_policy(std::string_view strict_policy, bool dev_mode,
                                            std::string_view page_url);
 
-// 校验并规范化外部源：仅接受 http/https 的精确 origin（可带端口），
-// 拒绝路径、查询串、凭据、通配符、IPv6 与非法端口。合法时返回去掉末尾 '/' 的值。
-std::optional<std::string> normalize_connect_origin(std::string_view origin);
-
-// 把外部源白名单追加到 CSP 的 connect-src；非法或重复项被忽略。
-// policy 为空（关闭 CSP）时原样返回空串；默认不传白名单即保持严格策略。
-std::string append_connect_origins(std::string_view policy,
-                                   const std::vector<std::string>& origins);
+// 校验并规范化外部源、追加 connect-src 白名单见 url_policy.h（统一 URL 策略引擎）。
 
 // 是否属于受信任的本地 app:// 源：仅接受空 authority 或 localhost（大小写不敏感）。
 bool is_local_app_url(std::string_view url);

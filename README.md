@@ -21,7 +21,8 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
-- **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；目录式 URL（`/xiaotu/`）自动回退到 `index.html`，MIME 按扩展名或目录推断；拒绝绝对路径与 `..` 越界。
+- **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；目录式 URL（`/xiaotu/`）自动回退到 `index.html`，MIME 按扩展名或目录推断；资源未命中时回退到站点自带的 `404.html`；拒绝绝对路径与 `..` 越界。
+- **导航拦截**：`http(s)` 外链与 `mailto:`/`tel:` 默认交给系统浏览器打开，不顶掉应用界面；`app://`、`about:`、`blob:`、`data:`、`file:` 与回环开发地址（`127.0.0.1`/`localhost`/`[::1]`）留在应用内。
 - **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`SingleInstance` 以命名互斥体或文件锁保证唯一实例；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
 - **开发态热更新**：`fns dev` 默认启动内置 Vite（绑定 127.0.0.1，HMR）；`--no-vite` 回退到 `DevReloader` 资源目录指纹轮询。开发态 CSP 仅对回环地址放宽，`--strict-csp` / `FNS_STRICT_CSP=1` 强制生产策略。
 - **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源；外部接口通过 `RuntimeConfig::allowed_connect_origins` 显式放行，默认保持严格；CI 端到端测试固定严格模式。
@@ -67,6 +68,7 @@ fenestra/
 ├─ examples/asset_smoke/          # app:// 文档与子资源加载验收样例
 ├─ examples/multi_window_smoke/   # 双窗口独立 IPC 桥与多 WebView 验收样例
 ├─ examples/directory_smoke/      # 目录式 URL 回退 index.html 与 MIME 验收样例
+├─ examples/not_found_smoke/      # 资源未命中回退站点 404.html 验收样例
 ├─ examples/update_smoke/         # 页面触发更新检查→下载校验的端到端样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
 ├─ .clang-format / .clang-tidy
@@ -309,7 +311,9 @@ fns::kernel::Runtime runtime(config, fns::kernel::make_win32_platform());
 
 - `asset_path_from_url` 负责 `app://` URL 归一化与百分号解码，拒绝 `..`、反斜杠与盘符；`/xiaotu/` 这类目录式 URL 会映射到 `xiaotu/index.html`；
 - `make_directory_asset_provider` / `make_memory_asset_provider` 分别面向磁盘目录与内嵌资源；精确路径未命中时也会尝试 `<path>/index.html`；
-- 响应按扩展名推断 `Content-Type`，目录式或无扩展名路径按 `text/html` 处理，未命中返回 404。
+- 响应按扩展名推断 `Content-Type`，目录式或无扩展名路径按 `text/html` 处理；
+- 资源未命中时交由 `load_asset_or_404` 处理：存在站点根目录的 `404.html` 则回退到该页面（Windows/macOS 返回 404 状态码），否则返回 404 文本；
+- 页面内的外部链接（`http(s)` 非回环、`mailto:`、`tel:`）由平台层 `NavigationStarting` / `decide-policy` / `decidePolicyForNavigationAction` 拦截，转交系统浏览器；
 - 需要访问外部接口时显式配置，默认仍只允许同源：
 
 ```cpp
