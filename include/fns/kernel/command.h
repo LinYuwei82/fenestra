@@ -45,6 +45,9 @@ class CommandRegistry {
     // 执行命令并回传结果；未注册返回 NotFound，处理器抛异常转为 Failed。
     Result<std::string> invoke(std::string_view name, std::string_view payload) const;
 
+    // 摘除命令；不存在返回 false。用于插件卸载前清理注册项。
+    bool remove(std::string_view name);
+
     std::size_t size() const;
 
     // 拷贝快照，按名称升序；供遍历时避免长时间持锁。

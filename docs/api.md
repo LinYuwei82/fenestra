@@ -323,6 +323,12 @@ public_key = "ed25519:..."
 
 剪贴板与钥匙串不支持的平台返回 `false` / `nullopt`；`Platform::post` 是把工作线程结果切回 UI 线程的唯一推荐方式。
 
+插件约束（`plugin.h`）：
+
+- `register_command` 要求名称、**非空 capability** 与处理器齐全；空 capability 直接拒绝并使 `attach` 失败，不再有“空能力即公开命令”的漏洞；
+- 注册为 `ExecOn::Worker`，`Plugin::AttachOptions::command_timeout_ms` 控制超时；超时由 `CommandExecutor` 标记 `TimedOut`、丢弃晚到结果并释放串行许可；
+- `Plugin::detach()` 摘除该插件登记的全部命令；析构函数先 detach 再 `FreeLibrary/dlclose`，避免注册表残留指向已卸载代码。首次注册失败会回滚同一次 attach 中已加入的命令。
+
 ## 10. 命令运行时（`fns/command_runtime.h`）
 
 供 `fns gen` 生成物使用：

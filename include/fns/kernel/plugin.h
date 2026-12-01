@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "fns/kernel/command.h"
 
@@ -30,9 +31,15 @@ struct PluginHost {
 // 插件入口：abi_version 与宿主不一致时必须拒绝加载。
 using PluginEntry = int (*)(std::uint32_t abi_version, const PluginHost* host);
 
-// 已加载插件；析构时卸载动态库。
+// 已加载插件；析构时先摘除已注册命令再卸载动态库，避免悬空调用。
 class Plugin {
    public:
+    // 插件命令的调度参数：Worker 执行，超时由 CommandExecutor 丢弃结果并释放。
+    struct AttachOptions {
+        int command_timeout_ms = 30000;
+        bool serial = false;
+    };
+
     ~Plugin();
 
     Plugin(const Plugin&) = delete;
@@ -41,8 +48,11 @@ class Plugin {
     // 打开动态库并解析入口符号；失败返回 nullptr 并填充 error。
     static std::unique_ptr<Plugin> open(const std::filesystem::path& path, std::string& error);
 
-    // 调用插件入口把命令注册进注册表；重复调用或入口失败返回 false。
-    bool attach(CommandRegistry& commands, std::string& error);
+    // 调用插件入口把命令注册进注册表；空名、空 capability、重复注册或入口失败返回 false。
+    bool attach(CommandRegistry& commands, std::string& error, AttachOptions options = {});
+
+    // 摘除该插件注册的全部命令；未附加返回 false。
+    bool detach();
 
     bool attached() const noexcept;
     const std::filesystem::path& path() const noexcept;
@@ -54,6 +64,8 @@ class Plugin {
     void* handle_ = nullptr;
     PluginEntry entry_ = nullptr;
     bool attached_ = false;
+    CommandRegistry* attached_registry_ = nullptr;
+    std::vector<std::string> registered_names_;
 };
 
 }  // namespace fns::kernel

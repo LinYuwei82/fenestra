@@ -3,6 +3,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -19,18 +20,46 @@ namespace {
 
 constexpr char kEntrySymbol[] = "fns_plugin_entry";
 
-// 宿主注册回调：把插件提供的 C 函数包装成 CommandRegistry 处理器。
+// 注册上下文：宿主回调只拿到 void*，这里携带注册表、调度参数与已注册命令名。
+struct RegistrationContext {
+    CommandRegistry* registry = nullptr;
+    Plugin::AttachOptions options;
+    std::vector<std::string>* names = nullptr;
+    bool rejected = false;
+    std::string error;
+};
+
+// 宿主注册回调：把插件提供的 C 函数包装成 Worker 命令。
+// 名称、capability 与处理器缺一不可；capability 为空即拒绝，杜绝公开命令漏洞。
 int host_register_command(void* user, const char* name, const char* capability,
                           const char* (*handler)(const char*, std::size_t, void*)) {
-    if (user == nullptr || name == nullptr || handler == nullptr) {
+    auto* context = static_cast<RegistrationContext*>(user);
+    if (context == nullptr || context->registry == nullptr || context->names == nullptr) {
         return 1;
     }
-    auto* registry = static_cast<CommandRegistry*>(user);
+    if (name == nullptr || *name == '\0') {
+        context->rejected = true;
+        context->error = "插件命令缺少名称";
+        return 1;
+    }
+    if (capability == nullptr || *capability == '\0') {
+        context->rejected = true;
+        context->error = std::string("插件命令 ") + name + " 缺少 capability";
+        return 1;
+    }
+    if (handler == nullptr) {
+        context->rejected = true;
+        context->error = std::string("插件命令 ") + name + " 缺少处理器";
+        return 1;
+    }
+
     CommandDescriptor descriptor;
     descriptor.name = name;
-    descriptor.capability = capability != nullptr ? capability : "";
-    descriptor.exec_on = ExecOn::Main;
-    descriptor.timeout_ms = 30000;
+    descriptor.capability = capability;
+    // 插件调用可能阻塞：放到工作线程，超时由 CommandExecutor 丢弃结果并释放。
+    descriptor.exec_on = ExecOn::Worker;
+    descriptor.timeout_ms = context->options.command_timeout_ms;
+    descriptor.serial = context->options.serial;
     descriptor.handler = [handler](std::string_view payload) -> Result<std::string> {
         const char* result = handler(payload.data(), payload.size(), nullptr);
         if (result == nullptr) {
@@ -38,7 +67,13 @@ int host_register_command(void* user, const char* name, const char* capability,
         }
         return std::string(result);
     };
-    return registry->add(std::move(descriptor)) ? 0 : 1;
+    if (!context->registry->add(std::move(descriptor))) {
+        context->rejected = true;
+        context->error = std::string("插件命令 ") + name + " 注册失败（重名或无效）";
+        return 1;
+    }
+    context->names->push_back(name);
+    return 0;
 }
 
 }  // namespace
@@ -47,6 +82,8 @@ Plugin::Plugin(std::filesystem::path path, void* handle, PluginEntry entry)
     : path_(std::move(path)), handle_(handle), entry_(entry) {}
 
 Plugin::~Plugin() {
+    // 先摘除注册命令，再卸载动态库，避免注册表残留指向已卸载代码的处理器。
+    (void)detach();
     if (handle_ == nullptr) {
         return;
     }
@@ -96,7 +133,7 @@ std::unique_ptr<Plugin> Plugin::open(const std::filesystem::path& path, std::str
 #endif
 }
 
-bool Plugin::attach(CommandRegistry& commands, std::string& error) {
+bool Plugin::attach(CommandRegistry& commands, std::string& error, AttachOptions options) {
     if (entry_ == nullptr) {
         error = "plugin has no entry";
         return false;
@@ -105,14 +142,37 @@ bool Plugin::attach(CommandRegistry& commands, std::string& error) {
         error = "plugin already attached";
         return false;
     }
+    RegistrationContext context;
+    context.registry = &commands;
+    context.options = options;
+    context.names = &registered_names_;
     PluginHost host;
-    host.user = &commands;
+    host.user = &context;
     host.register_command = &host_register_command;
-    if (entry_(kPluginAbiVersion, &host) != 0) {
-        error = "plugin entry rejected host";
+    if (entry_(kPluginAbiVersion, &host) != 0 || context.rejected) {
+        // 回滚本次已注册的命令，避免半附加状态。
+        for (const std::string& name : registered_names_) {
+            (void)commands.remove(name);
+        }
+        registered_names_.clear();
+        error = context.error.empty() ? "plugin entry rejected host" : context.error;
         return false;
     }
     attached_ = true;
+    attached_registry_ = &commands;
+    return true;
+}
+
+bool Plugin::detach() {
+    if (!attached_ || attached_registry_ == nullptr) {
+        return false;
+    }
+    for (const std::string& name : registered_names_) {
+        (void)attached_registry_->remove(name);
+    }
+    registered_names_.clear();
+    attached_registry_ = nullptr;
+    attached_ = false;
     return true;
 }
 

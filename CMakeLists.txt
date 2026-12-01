@@ -488,10 +488,16 @@ add_library(plugin_sample SHARED tests/plugin_sample.cpp)
 target_include_directories(plugin_sample PRIVATE include)
 fns_apply_warnings(plugin_sample)
 
+# 非法样例：注册空 capability，验证宿主拒绝。
+add_library(plugin_bad_capability SHARED tests/plugin_bad_capability.cpp)
+target_include_directories(plugin_bad_capability PRIVATE include)
+fns_apply_warnings(plugin_bad_capability)
+
 add_executable(plugin_test tests/plugin_test.cpp)
 target_link_libraries(plugin_test PRIVATE fns_kernel)
 fns_apply_warnings(plugin_test)
-add_test(NAME plugin COMMAND plugin_test $<TARGET_FILE:plugin_sample>)
+add_test(NAME plugin
+    COMMAND plugin_test $<TARGET_FILE:plugin_sample> $<TARGET_FILE:plugin_bad_capability>)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 # 系统集成：托盘、菜单栏、系统通知与文件关联（dry-run 计划）。
