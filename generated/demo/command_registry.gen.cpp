@@ -1,0 +1,52 @@
+// 自动生成，请勿手改
+#include <cstddef>
+#include <iterator>
+#include <string_view>
+#include <utility>
+#include "fns/command_runtime.h"
+#include "demo_commands.h"
+
+namespace fns::gen {
+
+static fns::Value fn_greet(fns::Value::View args) {
+    auto arg0 = args.require<std::string>("name");
+    return fns::Value::from(::greet(arg0));
+}
+
+static fns::Value fn_add(fns::Value::View args) {
+    auto arg0 = args.require<int>("a");
+    auto arg1 = args.require<int>("b");
+    return fns::Value::from(::add(arg0, arg1));
+}
+
+const fns::CommandEntry kCommands[] = {
+    {"greet", fn_greet, "app.greet", fns::ExecOn::Main, 30000, false},
+    {"add", fn_add, "app.add", fns::ExecOn::Main, 30000, false},
+};
+constexpr std::size_t kCommandCount = std::size(kCommands);
+
+void register_commands(::fns::kernel::CommandRegistry& registry) {
+    for (const auto& entry : kCommands) {
+        ::fns::kernel::CommandDescriptor descriptor;
+        descriptor.name = entry.name;
+        descriptor.capability = entry.capability;
+        descriptor.exec_on = entry.exec_on;
+        descriptor.timeout_ms = entry.timeout_ms;
+        descriptor.one_way = entry.one_way;
+        descriptor.handler = [fn = entry.fn](std::string_view payload)
+            -> ::fns::kernel::Result<std::string> {
+            auto value = ::fns::Value::parse(payload);
+            if (!value) {
+                return std::unexpected(::fns::kernel::Status::InvalidArgument);
+            }
+            ::fns::Value result = fn(value->view());
+            if (result.is_error()) {
+                return std::unexpected(::fns::kernel::Status::Failed);
+            }
+            return result.to_json();
+        };
+        registry.add(std::move(descriptor));
+    }
+}
+
+}  // namespace fns::gen

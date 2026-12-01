@@ -30,8 +30,7 @@ bool write_file(const std::filesystem::path& path, const std::string& content) {
     return static_cast<bool>(out);
 }
 
-int check_outputs(const std::filesystem::path& outdir,
-                  const fns::cmdgen::EmitResult& result) {
+int check_outputs(const std::filesystem::path& outdir, const fns::cmdgen::EmitResult& result) {
     const auto registry = outdir / "command_registry.gen.cpp";
     const auto bindings = outdir / "bindings.gen.ts";
 
@@ -85,7 +84,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    fns::cmdgen::Emitter emitter(*module);
+    fns::cmdgen::Emitter emitter(*module, input.filename().generic_string());
     const auto result = emitter.run();
 
     if (check_mode) {
@@ -95,8 +94,7 @@ int main(int argc, char** argv) {
     std::error_code ec;
     std::filesystem::create_directories(outdir, ec);
     if (ec) {
-        std::cerr << "fns-gen: cannot create " << outdir.string() << ": " << ec.message()
-                  << "\n";
+        std::cerr << "fns-gen: cannot create " << outdir.string() << ": " << ec.message() << "\n";
         return 1;
     }
 

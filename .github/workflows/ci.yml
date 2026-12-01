@@ -21,7 +21,9 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure
 
       - name: Check generated bindings are up to date
-        run: .\build\Release\fns-gen.exe --check examples\commands.h generated
+        run: |
+          .\build\Release\fns-gen.exe --check examples\commands.h generated
+          .\build\Release\fns-gen.exe --check examples\demo_commands.h generated\demo
 
   unix:
     strategy:
@@ -51,7 +53,7 @@ jobs:
 
       - name: Check formatting (kernel & platform)
         run: |
-          files=$(git ls-files | grep -E '^(include/fns/kernel/|src/kernel/|src/platform/)' | grep -E '\.(h|hpp|c|cc|cpp)$' || true)
+          files=$(git ls-files | grep -E '^(include/fns/kernel/|include/fns/command_runtime\.h$|src/kernel/|src/platform/)' | grep -E '\.(h|hpp|c|cc|cpp)$' || true)
           if [ -n "$files" ]; then clang-format --dry-run --Werror $files; fi
 
       - name: Check 500-line limit

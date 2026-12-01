@@ -58,20 +58,51 @@ EmitResult Emitter::run() {
     walk(module_, *this);
 
     EmitResult result;
-    result.registry_cpp.reserve(adapters_.size() + table_.size() + 512);
+    result.registry_cpp.reserve(adapters_.size() + table_.size() + 1024);
     result.registry_cpp +=
         "// 自动生成，请勿手改\n"
         "#include <cstddef>\n"
         "#include <iterator>\n"
-        "#include \"fns/command_runtime.h\"\n\n"
+        "#include <string_view>\n"
+        "#include <utility>\n"
+        "#include \"fns/command_runtime.h\"\n";
+    if (!source_header_.empty()) {
+        result.registry_cpp += "#include \"" + source_header_ + "\"\n";
+    }
+    result.registry_cpp +=
+        "\n"
         "namespace fns::gen {\n\n";
     result.registry_cpp += adapters_;
-    result.registry_cpp +=
-        "const fns::CommandEntry kCommands[] = {\n";
+    result.registry_cpp += "const fns::CommandEntry kCommands[] = {\n";
     result.registry_cpp += table_;
     result.registry_cpp +=
         "};\n"
-        "constexpr std::size_t kCommandCount = std::size(kCommands);\n\n"
+        "constexpr std::size_t kCommandCount = std::size(kCommands);\n"
+        "\n"
+        "void register_commands(::fns::kernel::CommandRegistry& registry) {\n"
+        "    for (const auto& entry : kCommands) {\n"
+        "        ::fns::kernel::CommandDescriptor descriptor;\n"
+        "        descriptor.name = entry.name;\n"
+        "        descriptor.capability = entry.capability;\n"
+        "        descriptor.exec_on = entry.exec_on;\n"
+        "        descriptor.timeout_ms = entry.timeout_ms;\n"
+        "        descriptor.one_way = entry.one_way;\n"
+        "        descriptor.handler = [fn = entry.fn](std::string_view payload)\n"
+        "            -> ::fns::kernel::Result<std::string> {\n"
+        "            auto value = ::fns::Value::parse(payload);\n"
+        "            if (!value) {\n"
+        "                return std::unexpected(::fns::kernel::Status::InvalidArgument);\n"
+        "            }\n"
+        "            ::fns::Value result = fn(value->view());\n"
+        "            if (result.is_error()) {\n"
+        "                return std::unexpected(::fns::kernel::Status::Failed);\n"
+        "            }\n"
+        "            return result.to_json();\n"
+        "        };\n"
+        "        registry.add(std::move(descriptor));\n"
+        "    }\n"
+        "}\n"
+        "\n"
         "}  // namespace fns::gen\n";
 
     result.bindings_ts.reserve(structs_.size() + functions_.size() + 64);
@@ -99,8 +130,8 @@ void Emitter::visit_command(const CommandDecl& decl) {
         ts_params.push_back(param.name + ": " + ts_of(param.type));
     }
 
-    const std::string ts_return =
-        is_expected(decl.return_type) ? ts_of(expected_value_type(decl.return_type))
+    const std::string ts_return = is_expected(decl.return_type)
+                                      ? ts_of(expected_value_type(decl.return_type))
                                       : ts_of(decl.return_type);
 
     functions_ += "/** @capability ";
@@ -117,11 +148,11 @@ void Emitter::visit_command(const CommandDecl& decl) {
         const std::string var = "arg" + std::to_string(i);
         const std::string base = strip_cv_ref(param.type);
         if (is_struct_like(base)) {
-            adapters_ += "    auto " + var + " = fns::Codec<" + base +
-                         ">::from(args.at(\"" + param.name + "\"));\n";
+            adapters_ += "    auto " + var + " = fns::Codec<" + base + ">::from(args.at(\"" +
+                         param.name + "\"));\n";
         } else {
-            adapters_ += "    auto " + var + " = args.require<" + base + ">(\"" +
-                         param.name + "\");\n";
+            adapters_ +=
+                "    auto " + var + " = args.require<" + base + ">(\"" + param.name + "\");\n";
         }
         call_args.push_back(var);
     }

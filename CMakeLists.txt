@@ -98,11 +98,22 @@ add_library(fns_kernel STATIC
     src/kernel/app.cpp
     src/kernel/runtime.cpp
     src/kernel/command.cpp
+    src/kernel/command_runtime.cpp
     src/kernel/ipc_bridge.cpp
 )
 target_include_directories(fns_kernel PUBLIC include)
 target_link_libraries(fns_kernel PUBLIC fns_ipc)
 fns_apply_warnings(fns_kernel)
+
+# ---------- 生成物 demo：命令注册表接线 ----------
+# 生成文件通过 #include "demo_commands.h" 取到声明，故需 examples 作为包含目录。
+add_library(fns_generated_demo STATIC
+    generated/demo/command_registry.gen.cpp
+    examples/demo_commands.cpp
+)
+target_include_directories(fns_generated_demo PRIVATE include examples)
+target_link_libraries(fns_generated_demo PUBLIC fns_kernel)
+fns_apply_warnings(fns_generated_demo)
 
 # ---------- 平台层：按当前平台条件编译 ----------
 # 真实后端（Win32 + WebView2）与占位后端（Cocoa/X11）保持同一接口，
@@ -169,6 +180,12 @@ target_link_libraries(ipc_test PRIVATE fns_kernel)
 fns_apply_warnings(ipc_test)
 add_test(NAME ipc COMMAND ipc_test)
 
+# 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
+add_executable(generated_registry_test tests/generated_registry_test.cpp)
+target_link_libraries(generated_registry_test PRIVATE fns_kernel fns_generated_demo)
+fns_apply_warnings(generated_registry_test)
+add_test(NAME generated_registry COMMAND generated_registry_test)
+
 # 里程碑 1 人工验收样例：真实 Win32 窗口，仅 Windows 构建。
 if(WIN32)
     add_executable(hello_window examples/hello_window/main.cpp)
@@ -187,5 +204,11 @@ if(WIN32)
     target_link_libraries(ipc_smoke PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(ipc_smoke)
     fns_copy_webview2_loader(ipc_smoke)
+
+    # 里程碑 4 端到端样例：生成命令 -> 注册表 -> IPC -> 回包拼装后退出。
+    add_executable(generated_smoke examples/generated_smoke/main.cpp)
+    target_link_libraries(generated_smoke PRIVATE fns_kernel fns_generated_demo fns_platform)
+    fns_apply_warnings(generated_smoke)
+    fns_copy_webview2_loader(generated_smoke)
 endif()
 
