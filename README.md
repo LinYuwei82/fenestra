@@ -1,0 +1,112 @@
+# Fenestra
+
+[![CI](https://github.com/LinYuwei82/fenestra/actions/workflows/ci.yml/badge.svg)](https://github.com/LinYuwei82/fenestra/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框架设计。核心与后端逻辑用 C++ 编写，前端可使用任意能编译为 HTML / JavaScript / CSS 的技术栈；运行时复用系统 WebView，追求极致的轻量与性能。
+
+本仓库是其中的**可编译参考实现**，当前覆盖两块核心：
+
+- **IPC 帧编解码**：带版本号的二进制帧协议，负责前端与 C++ 内核之间的命令调用与事件传递。
+- **命令绑定生成器**：解析带注解的 C++ 声明，生成后端命令注册表与前端 TypeScript 类型绑定。
+
+> 生成器内置自包含的词法 / AST 解析，不依赖 libclang；生成物已入库，使用者无需安装生成器即可直接使用。
+
+## 特性
+
+- **C++23**：`std::expected`、`std::span`、`std::string_view` 等现代设施，热路径不依赖异常控制流。
+- **紧凑帧协议**：20 字节定长头 + 方法名 + 载荷，全部小端，单帧上限 64 MiB。
+- **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
+- **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名。
+- **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
+- **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
+
+## 目录结构
+
+```
+fenestra/
+├─ include/fns/ipc/        # 帧类型、错误码、编解码接口
+├─ src/ipc/                # 编解码实现
+├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
+├─ tests/                  # 帧编解码与生成器单元测试
+├─ examples/commands.h     # 生成器示例输入
+├─ generated/              # 已入库的生成物（*.gen.*）
+├─ .github/workflows/ci.yml
+├─ CMakeLists.txt
+└─ LICENSE
+```
+
+## 构建
+
+依赖：CMake ≥ 3.28、支持 C++23 的 MSVC（或等价工具链）。Windows 下推荐使用 Visual Studio 生成器：
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+```
+
+## 测试
+
+```powershell
+ctest --test-dir build -C Release --output-on-failure
+```
+
+或直接运行单个测试：
+
+```powershell
+build\Release\frame_codec_test.exe
+build\Release\cmdgen_test.exe
+```
+
+## 生成命令绑定
+
+```powershell
+# 生成到 generated/（入库目录）
+build\Release\fns-gen.exe examples\commands.h generated
+
+# 校验生成物是否与源码一致（CI 使用，漂移时返回非 0）
+build\Release\fns-gen.exe --check examples\commands.h generated
+```
+
+示例输入：
+
+```cpp
+struct ReadFileArgs {
+    std::string path;
+    bool binary = false;
+};
+
+FNS_COMMAND
+std::string greet(const std::string& name);
+
+FNS_COMMAND_ARGS(thread = "worker", capability = "fs.read", timeout_ms = 5000)
+std::expected<std::string, fns::Error> read_file(const ReadFileArgs& args);
+```
+
+生成结果：
+
+- `generated/command_registry.gen.cpp`：命令适配器与静态注册表。
+- `generated/bindings.gen.ts`：类型化前端调用封装。
+
+## 帧协议摘要
+
+| 偏移 | 长度 | 字段 | 说明 |
+| ---- | ---- | ---- | ---- |
+| 0 | 4 | magic | `"FNS1"`（小端 `0x31534E46`） |
+| 4 | 1 | version | 协议主版本，当前 `1` |
+| 5 | 1 | type | Invoke / Response / Event / Error / Cancel / Hello |
+| 6 | 2 | flags | 压缩 / 二进制 / 单向 / 分片 |
+| 8 | 4 | id | 请求关联 id，事件为 0 |
+| 12 | 4 | method_len | 方法名或主题的 UTF-8 字节数 |
+| 16 | 4 | payload_len | 载荷字节数 |
+| 20 | 变长 | method | 方法名 / 事件主题 |
+| … | 变长 | payload | JSON 或二进制 |
+
+## 许可证
+
+本项目采用 [Apache-2.0](LICENSE) 许可证。
+
+## 仓库
+
+- GitHub：https://github.com/LinYuwei82/fenestra
+- Gitee：https://gitee.com/lin-yuwei168/fenestra
