@@ -22,3 +22,45 @@ jobs:
 
       - name: Check generated bindings are up to date
         run: .\build\Release\fns-gen.exe --check examples\commands.h generated
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y clang-format clang-tidy
+
+      - name: Check formatting (kernel & platform)
+        run: |
+          files=$(git ls-files | grep -E '^(include/fns/kernel/|src/kernel/|src/platform/)' | grep -E '\.(h|hpp|c|cc|cpp)$' || true)
+          if [ -n "$files" ]; then clang-format --dry-run --Werror $files; fi
+
+      - name: Check 500-line limit
+        run: python3 scripts/check_line_limit.py
+
+      - name: Configure for clang-tidy
+        run: cmake -S . -B build-tidy -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Run clang-tidy (kernel & platform)
+        run: |
+          files=$(git ls-files | grep -E '^(src/kernel/|src/platform/)' | grep -E '\.(cpp|cc)$' || true)
+          if [ -n "$files" ]; then clang-tidy -p build-tidy $files; fi

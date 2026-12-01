@@ -29,18 +29,30 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 
 ```
 fenestra/
+├─ include/fns/kernel/     # 内核对外接口（纯头文件：app/window/webview/ipc/command/event/security）
 ├─ include/fns/ipc/        # 帧类型、错误码、编解码接口
+├─ src/kernel/             # 内核实现（骨架阶段留空，按里程碑逐步填充）
 ├─ src/ipc/                # 编解码实现
+├─ src/platform/           # 三平台占位：win32/webview2、cocoa/wkwebview、x11/webkitgtk
 ├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
 ├─ updater/                # 可选自动更新模块（默认不编译）
 ├─ docs/                   # 技术方案文档及其资源（_shared / assets）
-├─ tests/                  # 帧编解码与生成器单元测试
+├─ scripts/                # 质量闸门脚本（单文件 500 行检查）
+├─ tests/                  # 帧编解码、生成器、内核头文件与平台占位测试
 ├─ examples/commands.h     # 生成器示例输入
 ├─ generated/              # 已入库的生成物（*.gen.*）
+├─ .clang-format / .clang-tidy
 ├─ .github/workflows/ci.yml
 ├─ CMakeLists.txt
 └─ LICENSE
 ```
+
+## 质量闸门
+
+- **warnings-as-errors**：MSVC `/W4 /WX`，其他编译器 `-Wall -Wextra -Werror`。
+- **格式与静态检查**：`.clang-format` / `.clang-tidy`，CI 的 `quality` 任务执行。
+- **单文件 500 行**：`python scripts/check_line_limit.py`（第三方 vendored 代码豁免）。
+- **三平台矩阵**：CI 在 Windows / Ubuntu / macOS 上配置、构建并运行测试。
 
 ## 构建
 

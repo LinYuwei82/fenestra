@@ -10,11 +10,21 @@ if(MSVC)
     add_compile_options(/utf-8)
 endif()
 
+# 质量闸门：第一方目标从骨架阶段起启用 warnings-as-errors。
+function(fns_apply_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /WX /permissive-)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
+    endif()
+endfunction()
+
 # ---------- IPC 帧编解码 ----------
 add_library(fns_ipc STATIC
     src/ipc/frame_codec.cpp
 )
 target_include_directories(fns_ipc PUBLIC include)
+fns_apply_warnings(fns_ipc)
 
 # ---------- 命令生成器 ----------
 add_library(fns_cmdgen STATIC
@@ -25,16 +35,20 @@ add_library(fns_cmdgen STATIC
     tools/cmdgen/src/emitter.cpp
 )
 target_include_directories(fns_cmdgen PUBLIC tools/cmdgen/include)
+fns_apply_warnings(fns_cmdgen)
 
 add_executable(fns-gen tools/cmdgen/src/main.cpp)
 target_link_libraries(fns-gen PRIVATE fns_cmdgen)
+fns_apply_warnings(fns-gen)
 
 # ---------- 测试 ----------
 add_executable(frame_codec_test tests/frame_codec_test.cpp)
 target_link_libraries(frame_codec_test PRIVATE fns_ipc)
+fns_apply_warnings(frame_codec_test)
 
 add_executable(cmdgen_test tests/cmdgen_test.cpp)
 target_link_libraries(cmdgen_test PRIVATE fns_cmdgen)
+fns_apply_warnings(cmdgen_test)
 
 enable_testing()
 add_test(NAME frame_codec COMMAND frame_codec_test)
@@ -78,4 +92,44 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(updater_test PRIVATE fns_updater)
     add_test(NAME updater COMMAND updater_test)
 endif()
+
+# ---------- 内核接口（纯头文件） ----------
+add_library(fns_kernel INTERFACE)
+target_include_directories(fns_kernel INTERFACE include)
+target_link_libraries(fns_kernel INTERFACE fns_ipc)
+
+# ---------- 平台层占位（三平台配平） ----------
+# 三个后端当前均为占位实现，统一参与编译以验证接口一致；
+# 接入真实窗口/WebView 后按平台条件编译。
+add_library(fns_platform_null STATIC src/platform/null/null_platform.cpp)
+target_link_libraries(fns_platform_null PUBLIC fns_kernel)
+fns_apply_warnings(fns_platform_null)
+
+add_library(fns_platform_win32 STATIC src/platform/windows/win32_platform.cpp)
+add_library(fns_platform_cocoa STATIC src/platform/macos/cocoa_platform.cpp)
+add_library(fns_platform_x11 STATIC src/platform/linux/x11_platform.cpp)
+foreach(platform_target fns_platform_win32 fns_platform_cocoa fns_platform_x11)
+    target_link_libraries(${platform_target} PUBLIC fns_kernel)
+    fns_apply_warnings(${platform_target})
+endforeach()
+
+if(WIN32)
+    add_library(fns_platform ALIAS fns_platform_win32)
+elseif(APPLE)
+    add_library(fns_platform ALIAS fns_platform_cocoa)
+else()
+    add_library(fns_platform ALIAS fns_platform_x11)
+endif()
+
+# 头文件自包含检查，以及三平台占位后端的行为检查。
+add_executable(kernel_headers_test tests/kernel_headers_test.cpp)
+target_link_libraries(kernel_headers_test PRIVATE fns_kernel)
+fns_apply_warnings(kernel_headers_test)
+add_test(NAME kernel_headers COMMAND kernel_headers_test)
+
+add_executable(platform_stub_test tests/platform_stub_test.cpp)
+target_link_libraries(platform_stub_test PRIVATE fns_platform_null fns_platform_win32 fns_platform_cocoa
+                                                 fns_platform_x11)
+fns_apply_warnings(platform_stub_test)
+add_test(NAME platform_stub COMMAND platform_stub_test)
 
