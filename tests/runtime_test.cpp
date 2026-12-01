@@ -45,6 +45,18 @@ int main() {
     CHECK(runtime.initialize());
     CHECK(runtime.window() != nullptr);
     CHECK(runtime.webview() != nullptr);
+
+    // 导航回调：null 平台在 load_html 成功后应立即回传 success=true。
+    bool navigated = false;
+    bool nav_success = false;
+    runtime.webview()->on_navigation_completed([&](bool success) {
+        navigated = true;
+        nav_success = success;
+    });
+    CHECK(runtime.webview()->load_html("<html><body>nav</body></html>"));
+    CHECK(navigated);
+    CHECK(nav_success);
+
     CHECK(!runtime.window()->is_open());
     CHECK(runtime.run() == 0);
     CHECK(runtime.window()->is_open());

@@ -51,3 +51,11 @@ _deps/
 Thumbs.db
 .vscode/
 .idea/
+
+# 第三方预编译运行库（WebView2 SDK，需入库）
+!third_party/webview2/bin/
+!third_party/webview2/bin/x64/
+!third_party/webview2/bin/x64/WebView2Loader.dll
+!third_party/webview2/lib/
+!third_party/webview2/lib/x64/
+!third_party/webview2/lib/x64/WebView2Loader.dll.lib

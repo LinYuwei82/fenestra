@@ -102,38 +102,56 @@ target_include_directories(fns_kernel PUBLIC include)
 target_link_libraries(fns_kernel PUBLIC fns_ipc)
 fns_apply_warnings(fns_kernel)
 
-# ---------- 平台层占位（三平台配平） ----------
-# 三个后端当前均为占位实现，统一参与编译以验证接口一致；
-# 接入真实窗口/WebView 后按平台条件编译。
+# ---------- 平台层：按当前平台条件编译 ----------
+# 真实后端（Win32 + WebView2）与占位后端（Cocoa/X11）保持同一接口，
+# 但只编译当前平台所需的那一份，避免跨平台无关依赖泄漏。
 add_library(fns_platform_null STATIC src/platform/null/null_platform.cpp)
 target_link_libraries(fns_platform_null PUBLIC fns_kernel)
 fns_apply_warnings(fns_platform_null)
 
-add_library(fns_platform_win32 STATIC src/platform/windows/win32_platform.cpp)
-add_library(fns_platform_cocoa STATIC src/platform/macos/cocoa_platform.cpp)
-add_library(fns_platform_x11 STATIC src/platform/linux/x11_platform.cpp)
-foreach(platform_target fns_platform_win32 fns_platform_cocoa fns_platform_x11)
-    target_link_libraries(${platform_target} PUBLIC fns_kernel)
-    fns_apply_warnings(${platform_target})
-endforeach()
-
 if(WIN32)
+    set(FNS_WEBVIEW2_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2)
+
+    add_library(fns_platform_win32 STATIC src/platform/windows/win32_platform.cpp)
+    # 第三方头整体按 SYSTEM 处理，抑制其内部告警，同时不放松本工程 /W4 /WX。
+    target_include_directories(fns_platform_win32 SYSTEM PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2/include)
+    target_link_libraries(fns_platform_win32 PUBLIC fns_kernel
+        ${FNS_WEBVIEW2_DIR}/lib/x64/WebView2Loader.dll.lib ole32 oleaut32)
+    fns_apply_warnings(fns_platform_win32)
+
+    # WebView2Loader.dll 为运行时依赖：构建后复制到可执行文件同目录。
+    function(fns_copy_webview2_loader target)
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${FNS_WEBVIEW2_DIR}/bin/x64/WebView2Loader.dll
+                $<TARGET_FILE_DIR:${target}>
+            COMMENT "Copying WebView2Loader.dll next to ${target}")
+    endfunction()
+
     add_library(fns_platform ALIAS fns_platform_win32)
 elseif(APPLE)
+    add_library(fns_platform_cocoa STATIC src/platform/macos/cocoa_platform.cpp)
+    target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel)
+    fns_apply_warnings(fns_platform_cocoa)
+
     add_library(fns_platform ALIAS fns_platform_cocoa)
 else()
+    add_library(fns_platform_x11 STATIC src/platform/linux/x11_platform.cpp)
+    target_link_libraries(fns_platform_x11 PUBLIC fns_kernel)
+    fns_apply_warnings(fns_platform_x11)
+
     add_library(fns_platform ALIAS fns_platform_x11)
 endif()
 
-# 头文件自包含检查，以及三平台占位后端的行为检查。
+# 头文件自包含检查，以及当前平台后端的行为检查。
 add_executable(kernel_headers_test tests/kernel_headers_test.cpp)
 target_link_libraries(kernel_headers_test PRIVATE fns_kernel)
 fns_apply_warnings(kernel_headers_test)
 add_test(NAME kernel_headers COMMAND kernel_headers_test)
 
 add_executable(platform_stub_test tests/platform_stub_test.cpp)
-target_link_libraries(platform_stub_test PRIVATE fns_platform_null fns_platform_win32 fns_platform_cocoa
-                                                 fns_platform_x11)
+target_link_libraries(platform_stub_test PRIVATE fns_platform_null fns_platform)
 fns_apply_warnings(platform_stub_test)
 add_test(NAME platform_stub COMMAND platform_stub_test)
 
@@ -148,5 +166,12 @@ if(WIN32)
     add_executable(hello_window examples/hello_window/main.cpp)
     target_link_libraries(hello_window PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(hello_window)
+    fns_copy_webview2_loader(hello_window)
+
+    # 里程碑 2 人工验收样例：真实 WebView2 载入内联 HTML，导航完成后自动退出。
+    add_executable(webview_smoke examples/webview_smoke/main.cpp)
+    target_link_libraries(webview_smoke PRIVATE fns_kernel fns_platform)
+    fns_apply_warnings(webview_smoke)
+    fns_copy_webview2_loader(webview_smoke)
 endif()
 

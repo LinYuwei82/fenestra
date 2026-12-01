@@ -17,6 +17,7 @@ namespace fns::kernel {
 struct RuntimeConfig {
     WindowOptions window;
     std::string start_url;
+    std::string start_html;
     std::filesystem::path asset_root;
 };
 

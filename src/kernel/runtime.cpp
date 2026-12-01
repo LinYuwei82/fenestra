@@ -59,9 +59,13 @@ bool Runtime::initialize() {
         assets_ = std::make_unique<PendingDirectoryAssetProvider>(config_.asset_root);
     }
 
-    if (webview_ && !config_.start_url.empty()) {
-        // 导航失败不阻断初始化：窗口先起，加载问题交由页面自身反馈。
-        (void)webview_->load_url(config_.start_url);
+    if (webview_) {
+        // 内联 HTML 优先于 URL；导航失败不阻断初始化，加载问题交由页面自身反馈。
+        if (!config_.start_html.empty()) {
+            (void)webview_->load_html(config_.start_html);
+        } else if (!config_.start_url.empty()) {
+            (void)webview_->load_url(config_.start_url);
+        }
     }
     return true;
 }

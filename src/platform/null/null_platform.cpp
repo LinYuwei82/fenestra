@@ -26,10 +26,29 @@ class NullWindow final : public Window {
 // 无头 WebView：加载调用直接成功，不执行任何脚本。
 class NullWebView final : public WebView {
    public:
-    bool load_url(std::string_view) override { return true; }
-    bool load_html(std::string_view) override { return true; }
+    bool load_url(std::string_view) override {
+        notify_navigation();
+        return true;
+    }
+    bool load_html(std::string_view) override {
+        notify_navigation();
+        return true;
+    }
     void eval(std::string_view) override {}
     void resize(int, int) override {}
+    void on_navigation_completed(NavigationCallback callback) override {
+        nav_cb_ = std::move(callback);
+    }
+
+   private:
+    // 无头后端没有真实引擎，加载成功即视为导航完成。
+    void notify_navigation() {
+        if (nav_cb_) {
+            nav_cb_(true);
+        }
+    }
+
+    NavigationCallback nav_cb_;
 };
 
 class NullPlatform final : public Platform {

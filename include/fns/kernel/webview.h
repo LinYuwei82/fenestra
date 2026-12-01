@@ -1,8 +1,12 @@
 #pragma once
 
+#include <functional>
 #include <string_view>
 
 namespace fns::kernel {
+
+// 导航完成回调：参数为 true 表示加载成功。
+using NavigationCallback = std::function<void(bool)>;
 
 // WebView 抽象：骨架阶段只描述导航、脚本求值与尺寸同步，不绑定具体引擎。
 class WebView {
@@ -18,6 +22,9 @@ class WebView {
 
     // 与宿主窗口尺寸同步。
     virtual void resize(int width, int height) = 0;
+
+    // 注册导航完成回调；后注册覆盖先注册的回调。
+    virtual void on_navigation_completed(NavigationCallback callback) = 0;
 };
 
 }  // namespace fns::kernel

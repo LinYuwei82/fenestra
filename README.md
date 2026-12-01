@@ -31,15 +31,17 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 fenestra/
 ├─ include/fns/kernel/     # 内核对外接口（纯头文件：app/window/webview/ipc/command/event/security）
 ├─ include/fns/ipc/        # 帧类型、错误码、编解码接口
-├─ src/kernel/             # 内核实现（骨架阶段留空，按里程碑逐步填充）
+├─ src/kernel/             # 内核实现：Runtime/App 生命周期（后续里程碑继续填充）
 ├─ src/ipc/                # 编解码实现
-├─ src/platform/           # 三平台占位：win32/webview2、cocoa/wkwebview、x11/webkitgtk
+├─ src/platform/           # 平台后端：win32/webview2 已接入；cocoa/wkwebview、x11/webkitgtk 占位
+├─ third_party/webview2/   # WebView2 SDK x64 最小集（头文件 + loader，BSD-3-Clause）
 ├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
 ├─ updater/                # 可选自动更新模块（默认不编译）
 ├─ docs/                   # 技术方案文档及其资源（_shared / assets）
 ├─ scripts/                # 质量闸门脚本（单文件 500 行检查）
-├─ tests/                  # 帧编解码、生成器、内核头文件与平台占位测试
+├─ tests/                  # 帧编解码、生成器、内核头文件、平台与生命周期测试
 ├─ examples/commands.h     # 生成器示例输入
+├─ examples/webview_smoke/ # Windows WebView2 加载验收样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
 ├─ .clang-format / .clang-tidy
 ├─ .github/workflows/ci.yml
@@ -61,6 +63,14 @@ fenestra/
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
+```
+
+Windows 的 WebView2 运行时是系统依赖（Windows 10/11 通常已预装）；SDK 头文件与 x64 `WebView2Loader.dll` 已 vendored 在 `third_party/webview2/`，无需额外安装。构建后 loader 会自动复制到可执行文件目录。
+
+WebView2 加载验收样例：
+
+```powershell
+build\Release\webview_smoke.exe   # 数秒内输出 webview_smoke: OK 并退出
 ```
 
 ## 测试

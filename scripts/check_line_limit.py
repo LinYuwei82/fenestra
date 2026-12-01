@@ -9,7 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSIONS = {".h", ".hpp", ".c", ".cc", ".cpp", ".mm"}
-EXEMPT_PREFIXES = ("updater/third_party/",)
+EXEMPT_PREFIXES = ("updater/third_party/", "third_party/")
 LIMIT = 500
 
 

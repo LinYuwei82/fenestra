@@ -6,13 +6,13 @@
 
 namespace {
 
-bool check_win32_real() {
-    const auto platform = fns::kernel::make_win32_platform();
+bool check_supported(const std::unique_ptr<fns::kernel::Platform>& platform, std::string_view name,
+                     std::string_view webview) {
     if (!platform) {
         return false;
     }
     const auto info = platform->info();
-    return info.name == "win32" && info.webview == "webview2" && info.supported;
+    return info.name == name && info.webview == webview && info.supported;
 }
 
 bool check_stub(const std::unique_ptr<fns::kernel::Platform>& platform, std::string_view name,
@@ -34,14 +34,19 @@ bool check_stub(const std::unique_ptr<fns::kernel::Platform>& platform, std::str
 }  // namespace
 
 int main() {
-    using fns::kernel::make_cocoa_platform;
     using fns::kernel::make_null_platform;
-    using fns::kernel::make_x11_platform;
 
-    // Win32 自里程碑 1 起为真实后端：只校验元信息，窗口创建由 runtime 测试与 hello_window 覆盖。
-    bool ok = check_win32_real();
-    ok = check_stub(make_cocoa_platform(), "cocoa", "wkwebview") && ok;
-    ok = check_stub(make_x11_platform(), "x11", "webkitgtk") && ok;
+    // 只引用当前平台的后端工厂，其他平台库不参与编译与链接。
+#if defined(_WIN32)
+    // Windows：真实 Win32 + WebView2 后端；只校验元信息，不创建真实窗口。
+    bool ok = check_supported(fns::kernel::make_win32_platform(), "win32", "webview2");
+#elif defined(__APPLE__)
+    // macOS：Cocoa 仍为占位后端。
+    bool ok = check_stub(fns::kernel::make_cocoa_platform(), "cocoa", "wkwebview");
+#else
+    // 其他 UNIX：X11 仍为占位后端。
+    bool ok = check_stub(fns::kernel::make_x11_platform(), "x11", "webkitgtk");
+#endif
 
     auto null_platform = make_null_platform();
     if (!null_platform || !null_platform->info().supported) {

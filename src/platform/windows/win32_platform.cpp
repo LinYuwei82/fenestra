@@ -9,6 +9,13 @@
 #endif
 #include <windows.h>
 
+#include <objbase.h>
+#include <wrl/client.h>
+#include <wrl/event.h>
+
+#include <WebView2.h>
+
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -52,6 +59,9 @@ class Win32Window final : public Window {
         hwnd_ = hwnd;
         open_ = true;
     }
+
+    // WebView2 需要宿主窗口句柄；未创建时返回 nullptr。
+    HWND hwnd() const noexcept { return hwnd_; }
 
     void show() override {
         if (hwnd_ != nullptr) {
@@ -112,7 +122,7 @@ class Win32Window final : public Window {
                 }
                 break;
             case WM_SIZE:
-                // TODO(milestone-2): 按客户区尺寸同步 WebView。
+                // TODO(milestone-3): 按客户区尺寸同步 WebView。
                 break;
             default:
                 break;
@@ -142,8 +152,185 @@ bool register_window_class() {
     return true;
 }
 
+// 真实 WebView2 后端：环境与控制器均异步创建，就绪前的导航先缓存。
+class Win32WebView final : public WebView {
+   public:
+    explicit Win32WebView(HWND hwnd) : hwnd_(hwnd) {
+        std::error_code ec;
+        const std::filesystem::path user_data_folder =
+            std::filesystem::temp_directory_path(ec) / "fenestra-webview2";
+        std::filesystem::create_directories(user_data_folder, ec);
+        const std::wstring folder = user_data_folder.wstring();
+
+        const HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
+            nullptr, folder.c_str(), nullptr,
+            Microsoft::WRL::Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
+                [this](HRESULT result, ICoreWebView2Environment* environment) -> HRESULT {
+                    if (FAILED(result) || environment == nullptr) {
+                        notify_navigation(false);
+                        return result;
+                    }
+                    environment_ = environment;
+                    const HRESULT create_hr = environment_->CreateCoreWebView2Controller(
+                        hwnd_, Microsoft::WRL::Callback<
+                                   ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+                                   [this](HRESULT controller_result,
+                                          ICoreWebView2Controller* controller) -> HRESULT {
+                                       if (FAILED(controller_result) || controller == nullptr) {
+                                           notify_navigation(false);
+                                           return controller_result;
+                                       }
+                                       attach(controller);
+                                       return S_OK;
+                                   })
+                                   .Get());
+                    if (FAILED(create_hr)) {
+                        notify_navigation(false);
+                    }
+                    return S_OK;
+                })
+                .Get());
+        if (FAILED(hr)) {
+            // 运行时缺失等同步失败：回调尚未注册时静默，由调用方判断 WebView 状态。
+            notify_navigation(false);
+        }
+    }
+
+    ~Win32WebView() override {
+        if (controller_ != nullptr) {
+            controller_->Close();
+            controller_.Reset();
+        }
+        webview_.Reset();
+        environment_.Reset();
+    }
+
+    bool load_url(std::string_view url) override {
+        if (!ready_) {
+            pending_url_ = std::string(url);
+            pending_html_.clear();
+            return true;
+        }
+        return navigate_url(url);
+    }
+
+    bool load_html(std::string_view html) override {
+        if (!ready_) {
+            pending_html_ = std::string(html);
+            pending_url_.clear();
+            return true;
+        }
+        return navigate_html(html);
+    }
+
+    void eval(std::string_view script) override {
+        if (webview_ == nullptr) {
+            return;
+        }
+        const std::wstring wide = utf8_to_utf16(script);
+        (void)webview_->ExecuteScript(wide.c_str(), nullptr);
+    }
+
+    void resize(int width, int height) override {
+        if (controller_ == nullptr) {
+            return;
+        }
+        RECT bounds{0, 0, width, height};
+        (void)controller_->put_Bounds(bounds);
+    }
+
+    void on_navigation_completed(NavigationCallback callback) override {
+        nav_cb_ = std::move(callback);
+    }
+
+   private:
+    // 控制器就绪：绑定 CoreWebView2、同步尺寸与可见性、挂接导航完成事件。
+    void attach(ICoreWebView2Controller* controller) {
+        controller_ = controller;
+        if (FAILED(controller_->get_CoreWebView2(&webview_)) || webview_ == nullptr) {
+            notify_navigation(false);
+            return;
+        }
+
+        RECT bounds{};
+        GetClientRect(hwnd_, &bounds);
+        (void)controller_->put_Bounds(bounds);
+        (void)controller_->put_IsVisible(TRUE);
+
+        (void)webview_->add_NavigationCompleted(
+            Microsoft::WRL::Callback<ICoreWebView2NavigationCompletedEventHandler>(
+                [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT {
+                    BOOL success = FALSE;
+                    if (args != nullptr) {
+                        (void)args->get_IsSuccess(&success);
+                    }
+                    notify_navigation(success != FALSE);
+                    return S_OK;
+                })
+                .Get(),
+            &navigation_token_);
+
+        ready_ = true;
+        apply_pending();
+    }
+
+    // 就绪后补齐就绪前的导航请求。
+    void apply_pending() {
+        if (!pending_html_.empty()) {
+            const std::string html = std::move(pending_html_);
+            pending_html_.clear();
+            (void)navigate_html(html);
+        } else if (!pending_url_.empty()) {
+            const std::string url = std::move(pending_url_);
+            pending_url_.clear();
+            (void)navigate_url(url);
+        }
+    }
+
+    bool navigate_html(std::string_view html) {
+        if (webview_ == nullptr) {
+            return false;
+        }
+        const std::wstring wide = utf8_to_utf16(html);
+        return SUCCEEDED(webview_->NavigateToString(wide.c_str()));
+    }
+
+    bool navigate_url(std::string_view url) {
+        if (webview_ == nullptr) {
+            return false;
+        }
+        const std::wstring wide = utf8_to_utf16(url);
+        return SUCCEEDED(webview_->Navigate(wide.c_str()));
+    }
+
+    void notify_navigation(bool success) {
+        if (nav_cb_) {
+            nav_cb_(success);
+        }
+    }
+
+    HWND hwnd_ = nullptr;
+    bool ready_ = false;
+    std::string pending_html_;
+    std::string pending_url_;
+    NavigationCallback nav_cb_;
+    EventRegistrationToken navigation_token_{};
+    Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_;
+    Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller_;
+    Microsoft::WRL::ComPtr<ICoreWebView2> webview_;
+};
+
 class Win32Platform final : public Platform {
    public:
+    // WebView2 要求 UI 线程以 STA 初始化；同一线程重复初始化会返回 RPC_E_CHANGED_MODE。
+    Win32Platform() : com_hr_(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) {}
+
+    ~Win32Platform() override {
+        if (SUCCEEDED(com_hr_)) {
+            CoUninitialize();
+        }
+    }
+
     PlatformInfo info() const override { return {"win32", "webview2", true}; }
 
     Result<std::unique_ptr<Window>> create_window(const WindowOptions& options) override {
@@ -177,9 +364,12 @@ class Win32Platform final : public Platform {
         return window;
     }
 
-    // TODO(milestone-2): 接入 WebView2（ICoreWebView2）后端。
-    Result<std::unique_ptr<WebView>> create_webview(Window&) override {
-        return std::unexpected(Status::NotSupported);
+    Result<std::unique_ptr<WebView>> create_webview(Window& window) override {
+        auto* win32_window = dynamic_cast<Win32Window*>(&window);
+        if (win32_window == nullptr || win32_window->hwnd() == nullptr) {
+            return std::unexpected(Status::InvalidArgument);
+        }
+        return std::make_unique<Win32WebView>(win32_window->hwnd());
     }
 
     int run() override {
@@ -192,6 +382,9 @@ class Win32Platform final : public Platform {
     }
 
     void quit() override { PostQuitMessage(0); }
+
+   private:
+    HRESULT com_hr_ = E_FAIL;
 };
 
 }  // namespace
