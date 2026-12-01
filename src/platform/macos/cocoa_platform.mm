@@ -378,7 +378,8 @@ class CocoaPlatform final : public Platform {
         if (cocoa_window == nullptr) {
             return false;
         }
-        return system_.set_menu_bar(cocoa_window->handle(), menu, std::move(command));
+        return system_.set_menu_bar((__bridge void*)cocoa_window->handle(), menu,
+                                    std::move(command));
     }
 
    private:

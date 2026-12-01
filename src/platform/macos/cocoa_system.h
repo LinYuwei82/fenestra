@@ -1,7 +1,5 @@
 #pragma once
 
-#import <Cocoa/Cocoa.h>
-
 #include <functional>
 #include <string_view>
 
@@ -9,12 +7,10 @@
 #include "fns/kernel/notification.h"
 #include "fns/kernel/tray.h"
 
-@class FnsMenuTarget;
-@class FnsTrayTarget;
-
 namespace fns::kernel::cocoa_detail {
 
 // NSStatusItem / NSMenu / NSUserNotification 的 Cocoa 实现。
+// 头文件保持纯 C++（ObjC 对象以 void* 持有），便于格式与头文件检查。
 // 必须在主线程调用（AppKit 要求）。
 class SystemIntegration {
    public:
@@ -32,16 +28,17 @@ class SystemIntegration {
     void tray_set_handlers(std::function<void()> activate,
                            std::function<void(std::string_view)> command);
     bool notify(const Notification& notification);
-    bool set_menu_bar(NSWindow* window, const Menu& menu,
+    // window 为 NSWindow*；AppKit 主菜单是进程级，参数仅用于接口对齐。
+    bool set_menu_bar(void* window, const Menu& menu,
                       std::function<void(std::string_view)> command);
 
    private:
-    NSStatusItem* status_item_ = nil;
-    NSMenu* tray_menu_ = nil;
-    NSMenu* bar_menu_ = nil;
-    FnsMenuTarget* tray_menu_target_ = nil;
-    FnsTrayTarget* tray_target_ = nil;
-    FnsMenuTarget* bar_target_ = nil;
+    void* status_item_ = nullptr;
+    void* tray_menu_ = nullptr;
+    void* bar_menu_ = nullptr;
+    void* tray_menu_target_ = nullptr;
+    void* tray_target_ = nullptr;
+    void* bar_target_ = nullptr;
     std::function<void()> activate_;
     std::function<void(std::string_view)> tray_command_;
     std::function<void(std::string_view)> bar_command_;

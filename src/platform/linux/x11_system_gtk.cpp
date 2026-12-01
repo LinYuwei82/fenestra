@@ -169,9 +169,8 @@ bool SystemIntegration::notify(const Notification& notification) {
                      const_cast<gchar*>(notification.title.c_str()),
                      const_cast<gchar*>(notification.body.c_str()), nullptr};
     GError* error = nullptr;
-    const gboolean spawned =
-        g_spawn_async(nullptr, argv, nullptr, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
-                      nullptr, nullptr, nullptr, &error);
+    const gboolean spawned = g_spawn_async(nullptr, argv, nullptr, G_SPAWN_SEARCH_PATH, nullptr,
+                                           nullptr, nullptr, &error);
     if (error != nullptr) {
         g_error_free(error);
     }

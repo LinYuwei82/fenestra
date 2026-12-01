@@ -103,19 +103,25 @@ SystemIntegration::SystemIntegration() = default;
 
 SystemIntegration::~SystemIntegration() {
     tray_hide();
-    bar_menu_ = nil;
+    bar_menu_ = nullptr;
+    tray_menu_ = nullptr;
+    tray_menu_target_ = nullptr;
+    bar_target_ = nullptr;
+    tray_target_ = nullptr;
 }
 
 bool SystemIntegration::tray_show(const TrayOptions& options) {
     @autoreleasepool {
-        if (status_item_ == nil) {
-            status_item_ = [[NSStatusBar systemStatusBar]
+        NSStatusItem* status_item = (__bridge NSStatusItem*)status_item_;
+        if (status_item == nil) {
+            status_item = [[NSStatusBar systemStatusBar]
                 statusItemWithLength:NSVariableStatusItemLength];
+            status_item_ = (__bridge void*)status_item;
         }
-        if (status_item_ == nil) {
+        if (status_item == nil) {
             return false;
         }
-        NSStatusBarButton* button = status_item_.button;
+        NSStatusBarButton* button = status_item.button;
         if (button != nil) {
             NSImage* image = nil;
             if (!options.icon_path.empty()) {
@@ -127,28 +133,31 @@ bool SystemIntegration::tray_show(const TrayOptions& options) {
             button.image = image;
             button.toolTip = to_ns(options.tooltip.empty() ? std::string("Fenestra")
                                                            : options.tooltip);
-            if (tray_target_ == nil) {
-                tray_target_ = [[FnsTrayTarget alloc] init];
+            FnsTrayTarget* target = (__bridge FnsTrayTarget*)tray_target_;
+            if (target == nil) {
+                target = [[FnsTrayTarget alloc] init];
+                tray_target_ = (__bridge void*)target;
             }
-            tray_target_.on_activate = ^{
+            target.on_activate = ^{
               if (activate_) {
                   activate_();
               }
             };
-            button.target = tray_target_;
+            button.target = target;
             button.action = @selector(onActivate:);
         }
-        if (tray_menu_ != nil) {
-            status_item_.menu = tray_menu_;
+        if (tray_menu_ != nullptr) {
+            status_item.menu = (__bridge NSMenu*)tray_menu_;
         }
         return true;
     }
 }
 
 void SystemIntegration::tray_hide() {
-    if (status_item_ != nil) {
-        [[NSStatusBar systemStatusBar] removeStatusItem:status_item_];
-        status_item_ = nil;
+    NSStatusItem* status_item = (__bridge NSStatusItem*)status_item_;
+    if (status_item != nil) {
+        [[NSStatusBar systemStatusBar] removeStatusItem:status_item];
+        status_item_ = nullptr;
     }
 }
 
@@ -156,8 +165,9 @@ bool SystemIntegration::tray_set_tooltip(std::string_view tooltip) {
     if (tooltip.empty()) {
         return false;
     }
-    if (status_item_ != nil && status_item_.button != nil) {
-        status_item_.button.toolTip = to_ns(tooltip);
+    NSStatusItem* status_item = (__bridge NSStatusItem*)status_item_;
+    if (status_item != nil && status_item.button != nil) {
+        status_item.button.toolTip = to_ns(tooltip);
     }
     return true;
 }
@@ -167,21 +177,24 @@ bool SystemIntegration::tray_set_menu(const Menu& menu) {
         return false;
     }
     if (menu.empty()) {
-        tray_menu_ = nil;
-        tray_menu_target_ = nil;
+        tray_menu_ = nullptr;
+        tray_menu_target_ = nullptr;
     } else {
-        if (tray_menu_target_ == nil) {
-            tray_menu_target_ = [[FnsMenuTarget alloc] init];
+        FnsMenuTarget* target = (__bridge FnsMenuTarget*)tray_menu_target_;
+        if (target == nil) {
+            target = [[FnsMenuTarget alloc] init];
+            tray_menu_target_ = (__bridge void*)target;
         }
-        tray_menu_target_.on_command = ^(NSString* identifier) {
+        target.on_command = ^(NSString* identifier) {
           if (tray_command_) {
               tray_command_(to_utf8(identifier));
           }
         };
-        tray_menu_ = build_menu(menu, tray_menu_target_);
+        tray_menu_ = (__bridge void*)build_menu(menu, target);
     }
-    if (status_item_ != nil) {
-        status_item_.menu = tray_menu_;
+    NSStatusItem* status_item = (__bridge NSStatusItem*)status_item_;
+    if (status_item != nil) {
+        status_item.menu = (__bridge NSMenu*)tray_menu_;
     }
     return true;
 }
@@ -211,17 +224,18 @@ bool SystemIntegration::notify(const Notification& notification) {
     return true;
 }
 
-bool SystemIntegration::set_menu_bar(NSWindow* window, const Menu& menu,
+bool SystemIntegration::set_menu_bar(void* window, const Menu& menu,
                                      std::function<void(std::string_view)> command) {
     (void)window;
     if (!validate_menu(menu).empty()) {
         return false;
     }
     @autoreleasepool {
-        if (bar_target_ == nil) {
-            bar_target_ = [[FnsMenuTarget alloc] init];
+        FnsMenuTarget* target = (__bridge FnsMenuTarget*)bar_target_;
+        if (target == nil) {
+            target = [[FnsMenuTarget alloc] init];
+            bar_target_ = (__bridge void*)target;
         }
-        FnsMenuTarget* target = (FnsMenuTarget*)bar_target_;
         target.on_command = ^(NSString* identifier) {
           if (bar_command_) {
               bar_command_(to_utf8(identifier));
@@ -233,19 +247,21 @@ bool SystemIntegration::set_menu_bar(NSWindow* window, const Menu& menu,
         main.autoenablesItems = NO;
 
         // macOS 约定：首项为应用菜单，至少提供退出命令。
-        NSMenuItem* app_item = [[NSMenuItem alloc] initWithTitle:@"" action:nil
-                                                    keyEquivalent:@""];
+        NSMenuItem* app_item = [[NSMenuItem alloc] initWithTitle:@""
+                                                          action:nil
+                                                   keyEquivalent:@""];
         NSMenu* app_menu = [[NSMenu alloc] initWithTitle:@""];
-        NSString* quit_title = [@"Quit " stringByAppendingString:
-                                           NSProcessInfo.processInfo.processName];
+        NSString* quit_title =
+            [@"Quit " stringByAppendingString:NSProcessInfo.processInfo.processName];
         NSMenuItem* quit = [[NSMenuItem alloc] initWithTitle:quit_title
                                                       action:@selector(terminate:)
                                                keyEquivalent:@"q"];
         [app_menu addItem:quit];
         app_item.submenu = app_menu;
         [main addItem:app_item];
+
         for (const MenuItem& item : menu) {
-            // 顶层命令直接复用 build_menu 的转换逻辑。
+            // 顶层命令逐项转换，复用 build_menu 的递归逻辑。
             Menu single{item};
             NSMenu* converted = build_menu(single, target);
             while (converted.numberOfItems > 0) {
@@ -254,7 +270,7 @@ bool SystemIntegration::set_menu_bar(NSWindow* window, const Menu& menu,
                 [main addItem:entry];
             }
         }
-        bar_menu_ = main;
+        bar_menu_ = (__bridge void*)main;
         [NSApp setMainMenu:main];
     }
     return true;
