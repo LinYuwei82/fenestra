@@ -144,7 +144,12 @@ std::string_view platform_name() noexcept {
 #endif
 }
 
-SystemSnapshot system_snapshot() { return SystemSnapshot{read_dark_theme(), read_locale()}; }
+SystemSnapshot system_snapshot() {
+    SystemSnapshot snapshot;
+    snapshot.dark_theme = read_dark_theme();
+    snapshot.locale = read_locale();
+    return snapshot;
+}
 
 std::vector<MonitorInfo> list_monitors() {
 #if defined(_WIN32)
