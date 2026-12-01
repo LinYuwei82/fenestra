@@ -6,6 +6,7 @@
 
 namespace {
 
+#if defined(_WIN32)
 bool check_supported(const std::unique_ptr<fns::kernel::Platform>& platform, std::string_view name,
                      std::string_view webview) {
     if (!platform) {
@@ -14,7 +15,7 @@ bool check_supported(const std::unique_ptr<fns::kernel::Platform>& platform, std
     const auto info = platform->info();
     return info.name == name && info.webview == webview && info.supported;
 }
-
+#else
 bool check_stub(const std::unique_ptr<fns::kernel::Platform>& platform, std::string_view name,
                 std::string_view webview) {
     if (!platform) {
@@ -30,6 +31,7 @@ bool check_stub(const std::unique_ptr<fns::kernel::Platform>& platform, std::str
     }
     return true;
 }
+#endif
 
 }  // namespace
 
