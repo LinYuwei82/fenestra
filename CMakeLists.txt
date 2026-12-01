@@ -127,17 +127,23 @@ add_library(fns_kernel STATIC
     src/kernel/asset.cpp
     src/kernel/command.cpp
     src/kernel/command_runtime.cpp
+    src/kernel/config.cpp
+    src/kernel/crash.cpp
     src/kernel/csp.cpp
     src/kernel/dev_reload.cpp
+    src/kernel/i18n.cpp
     src/kernel/ipc_bridge.cpp
     src/kernel/log.cpp
     src/kernel/metrics.cpp
+    src/kernel/plugin.cpp
     src/kernel/single_instance.cpp
+    src/kernel/state.cpp
     src/kernel/event.cpp
     src/kernel/security.cpp
 )
 target_include_directories(fns_kernel PUBLIC include)
-target_link_libraries(fns_kernel PUBLIC fns_ipc)
+# 插件加载依赖 dlopen（Linux 需显式链接 dl；macOS 由系统提供）。
+target_link_libraries(fns_kernel PUBLIC fns_ipc ${CMAKE_DL_LIBS})
 fns_apply_warnings(fns_kernel)
 
 # ---------- 生成物 demo：命令注册表接线 ----------
@@ -271,6 +277,40 @@ add_executable(observability_test tests/observability_test.cpp)
 target_link_libraries(observability_test PRIVATE fns_kernel)
 fns_apply_warnings(observability_test)
 add_test(NAME observability COMMAND observability_test)
+
+# 崩溃处理：报告格式与处理器安装/恢复。
+add_executable(crash_test tests/crash_test.cpp)
+target_link_libraries(crash_test PRIVATE fns_kernel)
+fns_apply_warnings(crash_test)
+add_test(NAME crash COMMAND crash_test)
+
+# 配置：Fenestra.toml 子集解析。
+add_executable(config_test tests/config_test.cpp)
+target_link_libraries(config_test PRIVATE fns_kernel)
+fns_apply_warnings(config_test)
+add_test(NAME config COMMAND config_test)
+
+# 状态持久化：JSON 键值存储的原子保存与重新加载。
+add_executable(state_test tests/state_test.cpp)
+target_link_libraries(state_test PRIVATE fns_kernel)
+fns_apply_warnings(state_test)
+add_test(NAME state COMMAND state_test)
+
+# 国际化：语言回退链与文件加载。
+add_executable(i18n_test tests/i18n_test.cpp)
+target_link_libraries(i18n_test PRIVATE fns_kernel)
+fns_apply_warnings(i18n_test)
+add_test(NAME i18n COMMAND i18n_test)
+
+# 扩展机制：动态库插件加载与命令注册（样例插件作为动态库构建）。
+add_library(plugin_sample SHARED tests/plugin_sample.cpp)
+target_link_libraries(plugin_sample PRIVATE fns_kernel)
+fns_apply_warnings(plugin_sample)
+
+add_executable(plugin_test tests/plugin_test.cpp)
+target_link_libraries(plugin_test PRIVATE fns_kernel)
+fns_apply_warnings(plugin_test)
+add_test(NAME plugin COMMAND plugin_test $<TARGET_FILE:plugin_sample>)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 add_executable(generated_registry_test tests/generated_registry_test.cpp)
