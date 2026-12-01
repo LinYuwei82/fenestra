@@ -25,6 +25,7 @@ fns::kernel::RuntimeConfig make_config() {
     config.window.width = 320;
     config.window.height = 200;
     config.start_url = "about:blank";
+    config.dev_metrics_panel = true;
     return config;
 }
 
@@ -59,6 +60,11 @@ int main() {
     CHECK(runtime.webview_at(1) != nullptr);
     CHECK(runtime.window_at(2) == nullptr);
     CHECK(runtime.webview_at(2) == nullptr);
+
+    // 客户区尺寸来自平台；无头后端回落到创建参数。
+    const fns::kernel::Extent client = runtime.window()->client_size();
+    CHECK(client.width > 0);
+    CHECK(client.height > 0);
 
     // 焦点与层级：null 平台不实现父子/模态，但索引越界与首窗口焦点可判定。
     CHECK(runtime.focus_window(0));

@@ -13,6 +13,12 @@ struct WindowOptions {
     bool resizable = true;
 };
 
+// 客户区尺寸（像素）。
+struct Extent {
+    int width = 0;
+    int height = 0;
+};
+
 // 窗口抽象：只暴露生命周期与标题等最小表面，具体实现由平台层提供。
 class Window {
    public:
@@ -23,6 +29,9 @@ class Window {
     virtual void close() = 0;
     virtual bool is_open() const = 0;
     virtual void set_title(std::string_view title) = 0;
+
+    // 客户区尺寸；无头后端返回创建时配置的尺寸。
+    virtual Extent client_size() const { return {}; }
 
     // 请求窗口获得焦点；无头后端静默忽略。
     virtual void focus() {}

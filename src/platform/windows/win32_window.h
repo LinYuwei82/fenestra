@@ -69,6 +69,18 @@ class Win32Window final : public Window {
 
     bool is_open() const override { return open_; }
 
+    Extent client_size() const override {
+        if (hwnd_ == nullptr) {
+            return {};
+        }
+        RECT area{};
+        if (GetClientRect(hwnd_, &area) == FALSE) {
+            return {};
+        }
+        return Extent{static_cast<int>(area.right - area.left),
+                      static_cast<int>(area.bottom - area.top)};
+    }
+
     void set_title(std::string_view title) override {
         if (hwnd_ == nullptr) {
             return;

@@ -17,6 +17,7 @@ class NullWindow final : public Window {
     void close() override { open_ = false; }
     bool is_open() const override { return open_; }
     void set_title(std::string_view title) override { options_.title = std::string(title); }
+    Extent client_size() const override { return Extent{options_.width, options_.height}; }
 
    private:
     WindowOptions options_;

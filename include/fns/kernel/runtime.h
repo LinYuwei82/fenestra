@@ -24,6 +24,7 @@
 namespace fns::kernel {
 
 class DevReloader;
+class DevMetricsPanel;
 
 struct RuntimeConfig {
     WindowOptions window;
@@ -41,6 +42,8 @@ struct RuntimeConfig {
     std::string content_security_policy{kDefaultCsp};
     // 是否同样向内联 start_html 注入 CSP meta（默认关闭，避免破坏内联脚本）。
     bool csp_inline_html = false;
+    // 开发态指标面板：在每个窗口页面上叠加实时 metrics 浮层。
+    bool dev_metrics_panel = false;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
@@ -110,11 +113,12 @@ class Runtime {
     const Menu& menu_bar() const noexcept;
 
    private:
-    // 单窗口槽位：析构顺序为 IPC 桥 -> WebView -> 窗口，回调不会悬空。
+    // 单窗口槽位：析构顺序为指标面板 -> IPC 桥 -> WebView -> 窗口，回调不会悬空。
     struct WindowSlot {
         std::unique_ptr<Window> window;
         std::unique_ptr<WebView> webview;
         std::unique_ptr<IpcBridge> ipc;
+        std::unique_ptr<DevMetricsPanel> metrics_panel;
     };
 
     bool add_window(const WindowOptions& options, std::string_view url, std::string_view html);

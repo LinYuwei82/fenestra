@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "fns/kernel/dev_metrics_panel.h"
 #include "fns/kernel/dev_reload.h"
 #include "fns/kernel/log.h"
 
@@ -145,6 +146,11 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
 
         // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
         slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view);
+
+        // 开发态指标面板：随窗口创建，析构早于 WebView。
+        if (config_.dev_metrics_panel) {
+            slot.metrics_panel = std::make_unique<DevMetricsPanel>(*platform_, view);
+        }
 
         // 内联 HTML 优先于 URL；导航失败不阻断创建，加载问题交由页面自身反馈。
         if (!html.empty()) {

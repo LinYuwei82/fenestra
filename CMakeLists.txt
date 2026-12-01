@@ -130,6 +130,7 @@ add_library(fns_kernel STATIC
     src/kernel/config.cpp
     src/kernel/crash.cpp
     src/kernel/csp.cpp
+    src/kernel/dev_metrics_panel.cpp
     src/kernel/dev_reload.cpp
     src/kernel/i18n.cpp
     src/kernel/ipc_bridge.cpp
@@ -358,6 +359,11 @@ add_executable(secret_store_test tests/secret_store_test.cpp)
 target_link_libraries(secret_store_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(secret_store_test)
 add_test(NAME secret_store COMMAND secret_store_test)
+
+add_executable(dev_metrics_panel_test tests/dev_metrics_panel_test.cpp)
+target_link_libraries(dev_metrics_panel_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(dev_metrics_panel_test)
+add_test(NAME dev_metrics_panel COMMAND dev_metrics_panel_test)
 
 add_executable(generated_registry_test tests/generated_registry_test.cpp)
 target_link_libraries(generated_registry_test PRIVATE fns_kernel fns_generated_demo)

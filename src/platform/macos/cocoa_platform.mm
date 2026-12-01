@@ -195,6 +195,16 @@ class CocoaWindow final : public Window {
 
     void set_title(std::string_view title) override { window_.title = to_ns(title); }
 
+    Extent client_size() const override {
+        NSView* content = window_.contentView;
+        if (content == nil) {
+            return {};
+        }
+        const NSRect bounds = content.bounds;
+        return Extent{static_cast<int>(bounds.size.width),
+                      static_cast<int>(bounds.size.height)};
+    }
+
     void focus() override {
         [window_ makeKeyAndOrderFront:nil];
         open_ = true;

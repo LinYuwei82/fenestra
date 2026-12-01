@@ -95,6 +95,15 @@ class X11Window final : public Window {
         gtk_window_set_title(GTK_WINDOW(window_), text.c_str());
     }
 
+    Extent client_size() const override {
+        if (box_ == nullptr) {
+            return {};
+        }
+        GtkAllocation allocation{};
+        gtk_widget_get_allocation(box_, &allocation);
+        return Extent{allocation.width, allocation.height};
+    }
+
     void focus() override {
         gtk_window_present(GTK_WINDOW(window_));
         open_ = true;

@@ -2,6 +2,7 @@
 #include "fns/kernel/app.h"
 #include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
+#include "fns/kernel/dev_metrics_panel.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/file_association.h"
 #include "fns/kernel/ipc.h"
