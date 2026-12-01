@@ -60,7 +60,6 @@ EmitResult Emitter::run() {
     result.registry_cpp += table_;
     result.registry_cpp +=
         "};\n"
-        "constexpr std::size_t kCommandCount = std::size(kCommands);\n"
         "\n"
         "void register_commands(::fns::kernel::CommandRegistry& registry) {\n"
         "    for (const auto& entry : kCommands) {\n"

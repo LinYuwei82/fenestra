@@ -23,7 +23,6 @@ const fns::CommandEntry kCommands[] = {
     {"greet", fn_greet, "app.greet", fns::ExecOn::Main, 30000, false},
     {"add", fn_add, "app.add", fns::ExecOn::Main, 30000, false},
 };
-constexpr std::size_t kCommandCount = std::size(kCommands);
 
 void register_commands(::fns::kernel::CommandRegistry& registry) {
     for (const auto& entry : kCommands) {
