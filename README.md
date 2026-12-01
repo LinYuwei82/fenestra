@@ -56,7 +56,7 @@ fenestra/
 ├─ third_party/webview2/   # WebView2 SDK x64 最小集（头文件 + loader，BSD-3-Clause）
 ├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
 ├─ tools/cli/              # fns CLI：init / embed / build / dev
-├─ bench/                  # 性能基准（启动、分发、帧往返、常驻内存）
+├─ bench/                  # 性能基准（启动、分发、帧往返、常驻内存）与历史曲线
 ├─ updater/                # 可选自动更新模块（默认不编译）
 ├─ docs/                   # 技术方案文档及其资源（_shared / assets）
 ├─ scripts/                # 质量闸门脚本（单文件 500 行检查）
@@ -130,6 +130,18 @@ python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 
 基准输出内核启动（`startup_us`）、命令分发（`dispatch_ns`）、帧文本往返（`wire_ns`）、资源读取（`asset_ns`）、配置解析（`config_us`）、指标写入（`metrics_ns`）与常驻内存（`rss_kb`）；
 每项重复采样取中位数以降低共享 CI 抖动，超过预算返回非零；`FNS_BENCH_NO_BUDGET=1` 可仅观测不判定。CI 的 `perf` 任务在 Windows/Ubuntu 上执行并附带 3 MB 体积预算。
+
+### 历史曲线
+
+`scripts/bench_history.py` 把每次结果追加到 `bench/history/history.jsonl`（按平台分组），并与同平台最近一条对比：
+
+```powershell
+build-bench\Release\fns_bench.exe | Tee-Object bench.log
+python scripts\bench_history.py --log bench.log --history bench\history\history.jsonl `
+  --platform windows --commit local --tolerance 0.30
+```
+
+CI 从 `bench-history` 分支恢复历史、运行基准并对比，超过 30% 判为回归；随后 `bench-history` 任务汇总 artifact 并推回专用分支，README 与 `bench/history/README.md` 记录格式与阈值。
 
 ## 内核能力速览
 

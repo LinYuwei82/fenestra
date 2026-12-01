@@ -179,12 +179,90 @@ jobs:
       - name: Build
         run: cmake --build build-perf --config Release --parallel 4
 
+      - name: Restore benchmark history
+        shell: bash
+        run: |
+          mkdir -p bench/history
+          if git fetch origin bench-history --depth 1 2>/dev/null; then
+            git show origin/bench-history:bench/history/history.jsonl > bench/history/history.jsonl 2>/dev/null || true
+          fi
+
       - name: Benchmark and size budget
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then BIN=build-perf/Release/fns_bench.exe; else BIN=build-perf/fns_bench; fi
-          "$BIN"
+          set -o pipefail
+          "$BIN" | tee bench.log
           python scripts/check_binary_size.py "$BIN" 3145728
+          python scripts/bench_history.py --log bench.log --history bench/history/history.jsonl \
+            --platform "$RUNNER_OS" --commit "$GITHUB_SHA" --tolerance 0.30 --summary bench-summary.md
+          cat bench-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload benchmark history
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-history-${{ matrix.os }}
+          path: bench/history/history.jsonl
+          if-no-files-found: ignore
+
+  bench-history:
+    needs: perf
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore history branch
+        run: |
+          mkdir -p bench/history
+          if git fetch origin bench-history --depth 1 2>/dev/null; then
+            git show origin/bench-history:bench/history/history.jsonl > bench/history/history.jsonl 2>/dev/null || true
+          fi
+
+      - name: Download run history
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bench-history-*
+          path: bench-artifacts
+
+      - name: Merge and push history
+        run: |
+          for file in bench-artifacts/*/history.jsonl; do
+            [ -f "$file" ] && cat "$file" >> bench/history/history.jsonl
+          done
+          python3 - <<'PY'
+          import json, pathlib
+          path = pathlib.Path("bench/history/history.jsonl")
+          seen, rows = set(), []
+          for line in path.read_text(encoding="utf-8").splitlines():
+              line = line.strip()
+              if not line:
+                  continue
+              try:
+                  entry = json.loads(line)
+              except json.JSONDecodeError:
+                  continue
+              key = (entry.get("timestamp"), entry.get("platform"), entry.get("commit"))
+              if key in seen:
+                  continue
+              seen.add(key)
+              rows.append(entry)
+          rows.sort(key=lambda e: (e.get("timestamp", ""), e.get("platform", "")))
+          path.write_text(
+              "\n".join(json.dumps(e, ensure_ascii=False, sort_keys=True) for e in rows) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          git checkout -B bench-history
+          git add bench/history/history.jsonl
+          git -c user.name="github-actions" -c user.email="actions@github.com" \
+            commit -m "chore(bench): 记录性能基准历史" || echo "no history changes"
+          git push origin bench-history
 
   quality:
     # Ubuntu 24.04 的 clang-tidy 18 无法解析 libstdc++ 的 C++23 <expected>；
