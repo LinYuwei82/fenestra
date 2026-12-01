@@ -37,14 +37,18 @@ struct PluginCommand {
     std::string capability;
 };
 
+// 插件命令的调度参数：Worker 执行，超时由 CommandExecutor 丢弃结果并释放。
+// 定义在命名空间作用域而非 Plugin 内部：GCC 不允许嵌套类型的默认成员初始化器
+// 在其外层类尚未完成时被默认实参使用（Plugin::AttachOptions = {} 会编译失败）。
+struct PluginAttachOptions {
+    int command_timeout_ms = 30000;
+    bool serial = false;
+};
+
 // 已加载插件；析构时先摘除已注册命令再卸载动态库，避免悬空调用。
 class Plugin {
    public:
-    // 插件命令的调度参数：Worker 执行，超时由 CommandExecutor 丢弃结果并释放。
-    struct AttachOptions {
-        int command_timeout_ms = 30000;
-        bool serial = false;
-    };
+    using AttachOptions = PluginAttachOptions;
 
     ~Plugin();
 
