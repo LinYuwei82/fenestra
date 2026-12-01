@@ -186,6 +186,8 @@ endif()
 add_library(fns_kernel STATIC
     src/kernel/app.cpp
     src/kernel/runtime.cpp
+    src/kernel/runtime_accessibility.cpp
+    src/kernel/accessibility.cpp
     src/kernel/instance_runtime.cpp
     src/kernel/asset.cpp
     src/kernel/asset_bundle.cpp
@@ -283,6 +285,7 @@ if(WIN32)
     add_library(fns_platform_win32 STATIC
         src/platform/windows/win32_platform.cpp
         src/platform/windows/win32_system.cpp
+        src/platform/windows/win32_accessibility.cpp
         src/platform/windows/webview2_asset.cpp)
     # 第三方头整体按 SYSTEM 处理，抑制其内部告警，同时不放松本工程 /W4 /WX。
     target_include_directories(fns_platform_win32 SYSTEM PRIVATE
@@ -309,7 +312,8 @@ elseif(APPLE)
     set_source_files_properties(src/platform/macos/cocoa_platform.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
-        "-framework Cocoa" "-framework WebKit" "-framework Security" "-framework CoreServices")
+        "-framework Cocoa" "-framework WebKit" "-framework Security" "-framework CoreServices"
+        "-framework ApplicationServices")
     fns_apply_warnings(fns_platform_cocoa)
 
     add_library(fns_platform ALIAS fns_platform_cocoa)
@@ -324,7 +328,8 @@ else()
     if(WEBKITGTK_FOUND)
         add_library(fns_platform_x11 STATIC
             src/platform/linux/x11_platform_gtk.cpp
-            src/platform/linux/x11_system_gtk.cpp)
+            src/platform/linux/x11_system_gtk.cpp
+            src/platform/linux/x11_accessibility_gtk.cpp)
         target_link_libraries(fns_platform_x11 PUBLIC fns_kernel PkgConfig::WEBKITGTK)
         target_compile_definitions(fns_platform_x11 PUBLIC FNS_X11_REAL=1)
         if(LIBSECRET_FOUND)
@@ -491,6 +496,12 @@ add_executable(system_test tests/system_test.cpp)
 target_link_libraries(system_test PRIVATE fns_kernel)
 fns_apply_warnings(system_test)
 add_test(NAME system COMMAND system_test)
+
+# 无障碍：可访问名称/角色、系统偏好注入、焦点管理与原生控件名称。
+add_executable(accessibility_test tests/accessibility_test.cpp)
+target_link_libraries(accessibility_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(accessibility_test)
+add_test(NAME accessibility COMMAND accessibility_test)
 
 # 扩展机制：动态库插件加载与命令注册（样例插件只依赖公开头文件）。
 add_library(plugin_sample SHARED tests/plugin_sample.cpp)

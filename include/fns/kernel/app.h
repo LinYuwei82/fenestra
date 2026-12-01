@@ -30,6 +30,13 @@ class App {
     CapabilityPolicy& security() noexcept;
     AssetProvider& assets() noexcept;
 
+    // 无障碍：可访问名称/角色、WebView 焦点与系统偏好转发。
+    AccessibilitySupport accessibility_support() const noexcept;
+    AccessibilityPreferences accessibility_preferences() const noexcept;
+    Status apply_accessibility(const AccessibilityOptions& options, std::size_t index = 0);
+    bool focus_webview(std::size_t index = 0);
+    void refresh_accessibility();
+
    private:
     Runtime runtime_;
 };

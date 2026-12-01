@@ -1,5 +1,6 @@
 // Cocoa / WKWebView 后端：NSWindow + WKWebView + app:// 协议 + messageHandlers.fns。
 #include <Cocoa/Cocoa.h>
+#include <ApplicationServices/ApplicationServices.h>
 #include <CoreServices/CoreServices.h>
 #include <WebKit/WebKit.h>
 #include <dispatch/dispatch.h>
@@ -16,6 +17,7 @@
 #include "fns/kernel/url_policy.h"
 #include "cocoa_delegates.h"
 #include "cocoa_system.h"
+#include "../webview_accessibility.h"
 
 namespace {
 // NSAppleEventManager 只支持 target/selector 形式，回调经文件级桥接转交。
@@ -75,6 +77,37 @@ class CocoaWindow final : public Window {
     bool is_open() const override { return open_; }
 
     void set_title(std::string_view title) override { window_.title = cocoa_detail::cocoa_detail::to_ns(title); }
+
+    // NSWindow 遵循 NSAccessibility：直接写入 accessible label，屏幕阅读器优先朗读。
+    Status set_accessible_name(std::string_view name) override {
+        if (name.empty()) {
+            return Status::InvalidArgument;
+        }
+        @autoreleasepool {
+            [window_ setAccessibilityLabel:cocoa_detail::cocoa_detail::to_ns(name)];
+        }
+        return Status::Ok;
+    }
+
+    // 窗口角色固定为 window；对话框/警告框通过子角色表达。
+    Status set_accessible_role(AccessibleRole role) override {
+        @autoreleasepool {
+            switch (role) {
+                case AccessibleRole::Window:
+                    [window_ setAccessibilitySubrole:NSAccessibilityStandardWindowSubrole];
+                    return Status::Ok;
+                case AccessibleRole::Dialog:
+                    [window_ setAccessibilitySubrole:NSAccessibilityDialogSubrole];
+                    return Status::Ok;
+                case AccessibleRole::Alert:
+                    [window_ setAccessibilitySubrole:NSAccessibilitySystemDialogSubrole];
+                    return Status::Ok;
+                case AccessibleRole::Application:
+                    break;
+            }
+        }
+        return Status::NotSupported;
+    }
 
     Extent client_size() const override {
         NSView* content = window_.contentView;
@@ -139,7 +172,7 @@ class CocoaWindow final : public Window {
     bool open_ = false;
 };
 
-class CocoaWebView final : public WebView {
+class CocoaWebView final : public detail::WebViewAccessibilityBase {
    public:
     explicit CocoaWebView(NSWindow* window) {
         WKWebViewConfiguration* config = [[WKWebViewConfiguration alloc] init];
@@ -161,6 +194,7 @@ class CocoaWebView final : public WebView {
           }
         };
         navigation_delegate_.on_finish = ^(BOOL success) {
+          reapply_accessibility();
           if (nav_cb_) {
               nav_cb_(success != NO);
           }
@@ -223,6 +257,26 @@ class CocoaWebView final : public WebView {
 
     void set_asset_provider(const AssetProvider* provider) override {
         asset_handler_.provider = provider;
+    }
+
+   protected:
+    // WKWebView 是 NSView，可直接设置 native accessible label。
+    Status set_accessible_name(std::string_view name) override {
+        if (name.empty()) {
+            return Status::InvalidArgument;
+        }
+        @autoreleasepool {
+            [webview_ setAccessibilityLabel:cocoa_detail::to_ns(name)];
+        }
+        return Status::Ok;
+    }
+
+    Status focus_webview_impl() override {
+        if (webview_.window == nil) {
+            return Status::Failed;
+        }
+        [webview_.window makeFirstResponder:webview_];
+        return Status::Ok;
     }
 
    private:
@@ -366,6 +420,33 @@ class CocoaPlatform final : public Platform {
         }
         return system_.set_menu_bar((__bridge void*)cocoa_window->handle(), menu,
                                     std::move(command));
+    }
+
+    AccessibilitySupport accessibility_support() const override {
+        AccessibilitySupport support;
+        support.screen_reader = true;
+        support.focus_management = true;
+        support.system_preferences = true;
+        support.menu_accessible_names = true;
+        support.tray_accessible_names = true;
+        support.notification_accessible_names = true;
+        return support;
+    }
+
+    // AppKit 提供高对比度/减少动画查询；VoiceOver 等辅助技术启用时 AXAPIEnabled 为真。
+    AccessibilityPreferences accessibility_preferences() const override {
+        AccessibilityPreferences preferences;
+        preferences.supported = true;
+        @autoreleasepool {
+            NSWorkspace* workspace = [NSWorkspace sharedWorkspace];
+            preferences.high_contrast = workspace.accessibilityDisplayShouldIncreaseContrast;
+            preferences.reduce_motion = workspace.accessibilityDisplayShouldReduceMotion;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+            preferences.screen_reader = AXAPIEnabled() != 0;
+#pragma clang diagnostic pop
+        }
+        return preferences;
     }
 
     // macOS 的协议启动由 LaunchServices 以 AppleEvent 投递 URL，运行期可注册处理。

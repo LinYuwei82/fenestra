@@ -157,6 +157,7 @@ CI 从 `bench-history` 分支恢复历史、运行基准并对比，超过 30% �
 | `fns/kernel/log.h` / `metrics.h` | JSON Lines 日志、进程级计数器与 gauge |
 | `fns/kernel/crash.h` | 未处理异常/致命信号报告（`crash-<app>-<pid>.json`；Windows 额外生成 `.dmp`） |
 | `fns/kernel/system.h` | 平台名、系统语言/深浅色、深链接解析、变化轮询与显示器枚举 |
+| `fns/kernel/accessibility.h` | 可访问名称/角色、系统辅助功能偏好（屏幕阅读器/高对比度/减少动画）、WebView Tab 焦点循环 |
 | `fns/kernel/menu.h` | 平台无关菜单模型、构建器与结构校验 |
 | `fns/kernel/tray.h` | 托盘图标显示/隐藏、提示、右键菜单与激活回调 |
 | `fns/kernel/notification.h` | 系统通知内容校验 |

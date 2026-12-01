@@ -16,6 +16,10 @@ class Platform;
 struct TrayOptions {
     std::string tooltip = "Fenestra";
     std::string icon_path;
+    // 屏幕阅读器朗读的名称；为空时回退到 tooltip。
+    // 后端不支持独立名称时（可通过 accessibility_support().tray_accessible_names 查询）
+    // 退回 tooltip。
+    std::string accessible_name;
 };
 
 // 托盘图标：显示/隐藏、提示文案、右键菜单与激活回调。

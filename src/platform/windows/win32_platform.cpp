@@ -31,6 +31,7 @@
 #include "webview2_asset.h"
 #include "webview2_navigation.h"
 #include "webview2_new_window.h"
+#include "win32_accessibility.h"
 #include "win32_dpi.h"
 #include "win32_system.h"
 #include "win32_task_queue.h"
@@ -49,7 +50,7 @@ using win32_detail::Win32Window;
 using win32_detail::environment_host;
 
 // 真实 WebView2 后端：环境为进程级共享，控制器异步创建，就绪前的导航先缓存。
-class Win32WebView final : public WebView {
+class Win32WebView final : public detail::WebViewAccessibilityBase {
    public:
     explicit Win32WebView(HWND hwnd) : hwnd_(hwnd) {
         environment_host().with_environment([this, life = life_](ICoreWebView2Environment* env) {
@@ -156,6 +157,15 @@ class Win32WebView final : public WebView {
         return SUCCEEDED(controller4->put_AllowExternalDrop(enabled ? TRUE : FALSE));
     }
 
+   protected:
+    Status focus_webview_impl() override {
+        return controller_ != nullptr &&
+                       SUCCEEDED(controller_->MoveFocus(
+                           COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC))
+                   ? Status::Ok
+                   : Status::Failed;
+    }
+
    private:
     // 销毁顺序必须是先摘事件、再关控制器、最后释放接口：
     // 事件处理器与 WebResource 过滤器若不摘除，会延长 WebView2 对象存活并泄漏句柄。
@@ -227,6 +237,8 @@ class Win32WebView final : public WebView {
                     document_404_uri_.clear();
                     notify_navigation(win32_detail::effective_navigation_success(
                         success != FALSE, document_used_404));
+                    // 导航会重建页面 DOM，重新下发可访问名称与焦点循环设置。
+                    reapply_accessibility();
                     return S_OK;
                 })
                 .Get(),
@@ -362,53 +374,44 @@ class Win32WebView final : public WebView {
     Microsoft::WRL::ComPtr<ICoreWebView2> webview_;
 };
 
-class Win32Platform final : public Platform {
+class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
    public:
     // WebView2 要求 UI 线程以 STA 初始化；同一线程重复初始化会返回 RPC_E_CHANGED_MODE。
     Win32Platform() : com_hr_(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) {
         win32_detail::enable_dpi_awareness();
         tasks_.bind_thread();
     }
-
     ~Win32Platform() override {
         if (SUCCEEDED(com_hr_)) {
             CoUninitialize();
         }
     }
-
     PlatformInfo info() const override { return {"win32", "webview2", true}; }
-
     Result<std::unique_ptr<Window>> create_window(const WindowOptions& options) override {
         static const bool registered = register_window_class();
         if (!registered) {
             return std::unexpected(Status::Failed);
         }
-
         auto window = std::make_unique<Win32Window>();
         const std::wstring title = utf8_to_utf16(options.title);
-
         DWORD style = WS_OVERLAPPEDWINDOW;
         if (!options.resizable) {
             style &= ~static_cast<DWORD>(WS_THICKFRAME | WS_MAXIMIZEBOX);
         }
-
         // 按客户区尺寸反推窗口外框，保证内容区域与调用方要求一致。
         RECT rect{0, 0, options.width, options.height};
         AdjustWindowRectEx(&rect, style, FALSE, 0);
         const int width = static_cast<int>(rect.right - rect.left);
         const int height = static_cast<int>(rect.bottom - rect.top);
-
         HWND hwnd = CreateWindowExW(0, kWindowClass, title.c_str(), style, CW_USEDEFAULT,
                                     CW_USEDEFAULT, width, height, nullptr, nullptr,
                                     GetModuleHandleW(nullptr), window.get());
         if (hwnd == nullptr) {
             return std::unexpected(Status::Failed);
         }
-
         window->attach(hwnd);
         return window;
     }
-
     Result<std::unique_ptr<WebView>> create_webview(Window& window) override {
         auto* win32_window = dynamic_cast<Win32Window*>(&window);
         if (win32_window == nullptr || win32_window->hwnd() == nullptr) {
@@ -416,7 +419,6 @@ class Win32Platform final : public Platform {
         }
         return std::make_unique<Win32WebView>(win32_window->hwnd());
     }
-
     int run() override {
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -429,11 +431,8 @@ class Win32Platform final : public Platform {
         }
         return static_cast<int>(msg.wParam);
     }
-
     void quit() override { PostQuitMessage(0); }
-
     void post(std::function<void()> task) override { tasks_.post(std::move(task)); }
-
     bool simulate_webview_crash(WebView& view) override {
         auto* win32_view = dynamic_cast<Win32WebView*>(&view);
         if (win32_view == nullptr) {

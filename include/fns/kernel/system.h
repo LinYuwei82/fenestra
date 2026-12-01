@@ -8,12 +8,16 @@
 #include <string_view>
 #include <vector>
 
+#include "fns/kernel/accessibility.h"
+
 namespace fns::kernel {
 
-// 系统快照：主题与语言。主题变化通常由系统事件触发，这里用轮询收敛跨平台差异。
+// 系统快照：主题、语言与辅助功能偏好。
+// 主题变化通常由系统事件触发，这里用轮询收敛跨平台差异。
 struct SystemSnapshot {
     bool dark_theme = false;
     std::string locale;
+    AccessibilityPreferences accessibility;
 };
 
 // 平台名（windows / macos / linux / unknown）。

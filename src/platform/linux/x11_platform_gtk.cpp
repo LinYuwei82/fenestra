@@ -14,6 +14,8 @@
 #include "fns/kernel/asset.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
+#include "../webview_accessibility.h"
+#include "x11_accessibility_gtk.h"
 #include "x11_system_gtk.h"
 
 namespace {
@@ -96,6 +98,15 @@ class X11Window final : public Window {
         gtk_window_set_title(GTK_WINDOW(window_), text.c_str());
     }
 
+    // GTK 通过 ATK 暴露组件名称；窗口标题与无障碍名称可独立设置。
+    Status set_accessible_name(std::string_view name) override {
+        return gtk_detail::apply_accessible_name(window_, name);
+    }
+
+    Status set_accessible_role(AccessibleRole role) override {
+        return gtk_detail::apply_accessible_role(window_, role);
+    }
+
     Extent client_size() const override {
         if (box_ == nullptr) {
             return {};
@@ -142,7 +153,7 @@ class X11Window final : public Window {
     bool open_ = false;
 };
 
-class GtkWebView final : public WebView {
+class GtkWebView final : public detail::WebViewAccessibilityBase {
    public:
     explicit GtkWebView(GtkWidget* container) {
         WebKitUserContentManager* manager = webkit_user_content_manager_new();
@@ -215,6 +226,15 @@ class GtkWebView final : public WebView {
 
     void set_asset_provider(const AssetProvider* provider) override { assets_ = provider; }
 
+   protected:
+    Status focus_webview_impl() override {
+        if (web_ == nullptr) {
+            return Status::Failed;
+        }
+        gtk_widget_grab_focus(web_);
+        return Status::Ok;
+    }
+
    private:
     static void on_script_message(WebKitUserContentManager* manager, WebKitJavascriptResult* result,
                                   gpointer user_data) {
@@ -240,8 +260,11 @@ class GtkWebView final : public WebView {
             return;
         }
         auto* self = static_cast<GtkWebView*>(user_data);
-        if (self != nullptr && self->nav_cb_) {
-            self->nav_cb_(true);
+        if (self != nullptr) {
+            self->reapply_accessibility();
+            if (self->nav_cb_) {
+                self->nav_cb_(true);
+            }
         }
     }
 
@@ -331,7 +354,7 @@ class GtkWebView final : public WebView {
     CrashCallback crash_cb_;
 };
 
-class X11Platform final : public Platform {
+class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
    public:
     X11Platform() : initialized_(gtk_init_check(nullptr, nullptr) != FALSE) {}
 

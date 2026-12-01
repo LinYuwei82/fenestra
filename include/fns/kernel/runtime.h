@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "fns/kernel/asset.h"
+#include "fns/kernel/accessibility.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/command_executor.h"
 #include "fns/kernel/crash.h"
@@ -28,6 +29,17 @@ namespace fns::kernel {
 
 class DevReloader;
 class DevMetricsPanel;
+class SystemWatcher;
+
+// 无障碍选项：窗口与 WebView 的可访问名称/角色，以及 Tab 焦点循环。
+// 名称为空表示不改动该对象已有的名称。
+struct AccessibilityOptions {
+    std::string name;
+    std::string webview_name;
+    AccessibleRole role = AccessibleRole::Window;
+    // 为真时 Tab 焦点限制在页面内首尾循环；为假时使用原生绕出行为。
+    bool tab_cycle = false;
+};
 
 struct RuntimeConfig {
     WindowOptions window;
@@ -76,6 +88,10 @@ struct RuntimeConfig {
     std::string crash_app_id = "fenestra";
     // 崩溃报告中的应用版本；为空时使用内核版本 kVersionString。
     std::string crash_app_version;
+    // 启动时应用的无障碍选项；默认只保留平台原生语义。
+    AccessibilityOptions accessibility;
+    // 是否把系统辅助功能偏好注入 WebView，并在变化时发布 accessibility.changed。
+    bool forward_accessibility_preferences = true;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
@@ -170,6 +186,19 @@ class Runtime {
     bool set_menu_bar(Menu menu);
     const Menu& menu_bar() const noexcept;
 
+    // ---------- 无障碍 ----------
+    // 平台无障碍能力声明；无头后端全部为 false。
+    AccessibilitySupport accessibility_support() const noexcept;
+    // 最近一次读取的系统偏好（initialize 后有效）。
+    AccessibilityPreferences accessibility_preferences() const noexcept;
+    // 应用无障碍选项并把偏好注入该窗口 WebView。
+    // 任一子项不受支持返回 NotSupported；索引越界或窗口缺失返回 InvalidArgument。
+    Status apply_accessibility(const AccessibilityOptions& options, std::size_t index = 0);
+    // 把键盘焦点移入 WebView；索引越界或后端不支持返回 false。
+    bool focus_webview(std::size_t index = 0);
+    // 重新读取系统偏好，发布 accessibility.changed 并推送到全部 WebView。
+    void refresh_accessibility();
+
    private:
     // 单窗口槽位：析构顺序为指标面板 -> IPC 桥 -> WebView -> 窗口，回调不会悬空。
     struct WindowSlot {
@@ -182,6 +211,8 @@ class Runtime {
         std::string last_html;
         // 窗口标题：崩溃报告据此记录“当前窗口”。
         std::string title;
+        // 无障碍选项：WebView 重建后据此恢复注入的名称与角色。
+        AccessibilityOptions accessibility;
         unsigned restarts = 0;
     };
 
@@ -193,6 +224,11 @@ class Runtime {
     void on_webview_crashed(std::size_t index);
     // 把当前菜单栏安装到指定窗口；菜单为空时跳过。
     void apply_menu_bar(WindowSlot& slot);
+    // 把系统偏好与窗口语义注入指定槽位的 WebView。
+    void push_accessibility(WindowSlot& slot);
+    // 读取系统偏好并按需启动监听；析构前必须停止。
+    void start_accessibility_watching();
+    void stop_accessibility_watching();
     // 安装崩溃处理器、读取上次崩溃并写入版本/平台/窗口上下文。
     void initialize_crash_handling();
     // 首个实例收到转发命令行：激活主窗口并发布事件。
@@ -221,6 +257,9 @@ class Runtime {
     bool instance_attempted_ = false;
     // 上次启动的崩溃记录；仅用于向应用暴露，不参与生命周期管理。
     std::optional<CrashRecord> last_crash_;
+    // 系统偏好快照与变化监听；最后声明，析构早于窗口与平台。
+    AccessibilityPreferences accessibility_;
+    std::unique_ptr<SystemWatcher> accessibility_watcher_;
 };
 
 }  // namespace fns::kernel

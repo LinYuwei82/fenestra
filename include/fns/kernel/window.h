@@ -3,6 +3,9 @@
 #include <string>
 #include <string_view>
 
+#include "fns/kernel/accessibility.h"
+#include "fns/kernel/status.h"
+
 namespace fns::kernel {
 
 // 窗口创建参数：宽高按窗口尺寸处理，具体客户区换算由平台层决定。
@@ -46,6 +49,19 @@ class Window {
     virtual bool set_modal(bool modal) {
         (void)modal;
         return false;
+    }
+
+    // 可访问名称：屏幕阅读器朗读的窗口名。空名称视为非法参数。
+    // 后端无独立名称机制时返回 NotSupported，调用方可回退到 set_title。
+    virtual Status set_accessible_name(std::string_view name) {
+        (void)name;
+        return Status::NotSupported;
+    }
+
+    // 可访问角色：窗口 / 对话框 / 警告框。后端不支持该语义时返回 NotSupported。
+    virtual Status set_accessible_role(AccessibleRole role) {
+        (void)role;
+        return Status::NotSupported;
     }
 };
 

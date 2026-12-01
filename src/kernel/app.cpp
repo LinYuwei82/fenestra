@@ -26,4 +26,20 @@ CapabilityPolicy& App::security() noexcept { return runtime_.security(); }
 
 AssetProvider& App::assets() noexcept { return runtime_.assets(); }
 
+AccessibilitySupport App::accessibility_support() const noexcept {
+    return runtime_.accessibility_support();
+}
+
+AccessibilityPreferences App::accessibility_preferences() const noexcept {
+    return runtime_.accessibility_preferences();
+}
+
+Status App::apply_accessibility(const AccessibilityOptions& options, std::size_t index) {
+    return runtime_.apply_accessibility(options, index);
+}
+
+bool App::focus_webview(std::size_t index) { return runtime_.focus_webview(index); }
+
+void App::refresh_accessibility() { runtime_.refresh_accessibility(); }
+
 }  // namespace fns::kernel

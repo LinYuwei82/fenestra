@@ -78,6 +78,9 @@ NSMenu* build_menu(const Menu& items, FnsMenuTarget* target) {
                 NSMenuItem* parent = [[NSMenuItem alloc] initWithTitle:to_ns(item.label)
                                                                 action:nil
                                                          keyEquivalent:@""];
+                if (!item.accessible_name.empty()) {
+                    [parent setAccessibilityLabel:to_ns(item.accessible_name)];
+                }
                 parent.submenu = build_menu(item.children, target);
                 [menu addItem:parent];
                 break;
@@ -86,6 +89,9 @@ NSMenu* build_menu(const Menu& items, FnsMenuTarget* target) {
                 NSMenuItem* entry = [[NSMenuItem alloc] initWithTitle:to_ns(item.label)
                                                                action:@selector(onMenu:)
                                                         keyEquivalent:@""];
+                if (!item.accessible_name.empty()) {
+                    [entry setAccessibilityLabel:to_ns(item.accessible_name)];
+                }
                 entry.target = target;
                 entry.representedObject = to_ns(item.id);
                 entry.enabled = item.enabled ? YES : NO;
@@ -134,6 +140,9 @@ bool SystemIntegration::tray_show(const TrayOptions& options) {
             button.image = image;
             button.toolTip = to_ns(options.tooltip.empty() ? std::string("Fenestra")
                                                            : options.tooltip);
+            if (button != nil && !options.accessible_name.empty()) {
+                button.accessibilityLabel = to_ns(options.accessible_name);
+            }
             FnsTrayTarget* target = (__bridge FnsTrayTarget*)tray_target_;
             if (target == nil) {
                 target = [[FnsTrayTarget alloc] init];
@@ -214,7 +223,8 @@ bool SystemIntegration::notify(const Notification& notification) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
         NSUserNotification* note = [[NSUserNotification alloc] init];
-        note.title = to_ns(notification.title);
+        note.title = to_ns(notification.accessible_name.empty() ? notification.title
+                                                               : notification.accessible_name);
         note.informativeText = to_ns(notification.body);
         if (notification.silent) {
             note.soundName = nil;

@@ -3,6 +3,9 @@
 #include <functional>
 #include <string_view>
 
+#include "fns/kernel/accessibility.h"
+#include "fns/kernel/status.h"
+
 namespace fns::kernel {
 
 class AssetProvider;
@@ -58,6 +61,22 @@ class WebView {
     // 绑定 app:// 资源提供者；传 nullptr 表示不启用自定义协议拦截。
     // provider 生命周期需长于 WebView，调用方保证其存活。
     virtual void set_asset_provider(const AssetProvider* provider) = 0;
+
+    // 可访问名称：屏幕阅读器朗读的 Web 内容名称；后端无此能力时返回 NotSupported。
+    virtual Status set_accessible_name(std::string_view name) {
+        (void)name;
+        return Status::NotSupported;
+    }
+
+    // 把键盘焦点移入 Web 内容（Tab 进入页面）；不支持时返回 NotSupported。
+    virtual Status focus_webview() { return Status::NotSupported; }
+
+    // Tab 焦点循环：cycle 为真时限制在页面内首尾循环，为假时使用原生绕出。
+    // 不支持的后端返回 NotSupported。
+    virtual Status set_tab_cycle(bool cycle) {
+        (void)cycle;
+        return Status::NotSupported;
+    }
 };
 
 }  // namespace fns::kernel

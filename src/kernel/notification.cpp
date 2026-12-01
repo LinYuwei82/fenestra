@@ -20,7 +20,9 @@ bool valid_notification(const Notification& notification) noexcept {
     if (notification.title.empty()) {
         return false;
     }
-    return !has_control_character(notification.title) && !has_control_character(notification.body);
+    return !has_control_character(notification.title) &&
+           !has_control_character(notification.body) &&
+           !has_control_character(notification.accessible_name);
 }
 
 }  // namespace fns::kernel

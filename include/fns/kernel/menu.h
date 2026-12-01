@@ -22,6 +22,10 @@ struct MenuItem {
     bool checked = false;
     // 仅 Submenu 使用。
     std::vector<MenuItem> children;
+    // 屏幕阅读器朗读的名称；为空时回退到 label。
+    // 后端不支持独立名称（如 Win32 菜单句柄）时忽略，可通过
+    // Platform::accessibility_support().menu_accessible_names 查询。
+    std::string accessible_name;
 };
 
 using Menu = std::vector<MenuItem>;

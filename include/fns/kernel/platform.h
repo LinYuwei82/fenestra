@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "fns/kernel/accessibility.h"
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
 #include "fns/kernel/secret_store.h"
@@ -47,6 +48,11 @@ class Platform {
         (void)view;
         return false;
     }
+
+    // ---------- 无障碍（可选能力）----------
+    // 默认实现统一表示“当前后端不支持”，真实后端按平台覆盖。
+    virtual AccessibilitySupport accessibility_support() const { return {}; }
+    virtual AccessibilityPreferences accessibility_preferences() const { return {}; }
 
     // ---------- 系统集成（可选能力）----------
     // 默认实现统一表示“当前后端不支持”，真实后端按平台覆盖，

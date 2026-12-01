@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "fns/kernel/notification.h"
+#include "x11_accessibility_gtk.h"
 
 #if defined(FNS_HAVE_LIBSECRET)
 #include <libsecret/secret.h>
@@ -58,6 +59,9 @@ void SystemIntegration::append_items(GtkWidget* shell, const Menu& items,
             }
             case MenuItemKind::Submenu: {
                 GtkWidget* parent = gtk_menu_item_new_with_label(item.label.c_str());
+                if (!item.accessible_name.empty()) {
+                    (void)apply_accessible_name(parent, item.accessible_name);
+                }
                 GtkWidget* child = gtk_menu_new();
                 append_items(child, item.children, command_callback, owner);
                 gtk_menu_item_set_submenu(GTK_MENU_ITEM(parent), child);
@@ -70,6 +74,9 @@ void SystemIntegration::append_items(GtkWidget* shell, const Menu& items,
                                        : gtk_menu_item_new_with_label(item.label.c_str());
                 if (item.checked) {
                     gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(entry), TRUE);
+                }
+                if (!item.accessible_name.empty()) {
+                    (void)apply_accessible_name(entry, item.accessible_name);
                 }
                 gtk_widget_set_sensitive(entry, item.enabled ? TRUE : FALSE);
                 g_object_set_data_full(G_OBJECT(entry), kCommandKey, g_strdup(item.id.c_str()),
@@ -98,6 +105,10 @@ bool SystemIntegration::tray_show(const TrayOptions& options) {
     }
     const std::string tooltip = options.tooltip.empty() ? std::string("Fenestra") : options.tooltip;
     gtk_status_icon_set_tooltip_text(status_icon_, tooltip.c_str());
+    // GtkStatusIcon 的 title 是 ATK 无障碍名称，可与 tooltip 独立设置。
+    if (!options.accessible_name.empty()) {
+        gtk_status_icon_set_title(status_icon_, options.accessible_name.c_str());
+    }
     gtk_status_icon_set_visible(status_icon_, TRUE);
     return true;
 }
@@ -186,7 +197,9 @@ bool SystemIntegration::notify(const Notification& notification) {
     g_free(program);
 
     gchar* argv[] = {const_cast<gchar*>("notify-send"), const_cast<gchar*>("--app-name=Fenestra"),
-                     const_cast<gchar*>(notification.title.c_str()),
+                     const_cast<gchar*>(notification.accessible_name.empty()
+                                            ? notification.title.c_str()
+                                            : notification.accessible_name.c_str()),
                      const_cast<gchar*>(notification.body.c_str()), nullptr};
     GError* error = nullptr;
     const gboolean spawned = g_spawn_async(nullptr, argv, nullptr, G_SPAWN_SEARCH_PATH, nullptr,

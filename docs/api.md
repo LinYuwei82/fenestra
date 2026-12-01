@@ -54,6 +54,8 @@ template <class T> using Result = std::expected<T, Status>;
 | `startup_args` | `std::vector<std::string>` | 启动命令行（一般来自 `argv`），二次启动时转发给首个实例 |
 | `deep_link_scheme` | `std::string` | 深链接 scheme（如 `fenestra`），非空时解析并发布 `deep_link.opened` |
 | `activate_on_forward` | `bool` | 收到转发命令行后是否激活主窗口，默认开启 |
+| `accessibility` | `AccessibilityOptions` | 启动时应用的可访问名称/角色、WebView 名称与 Tab 焦点循环 |
+| `forward_accessibility_preferences` | `bool` | 把屏幕阅读器/高对比度/减少动画偏好注入 WebView，默认开启 |
 | `crash_handler_enabled` | `bool` | 安装全局崩溃处理器，默认开启 |
 | `crash_dump_dir` | `std::filesystem::path` | 崩溃报告目录；为空时只写 stderr，不落文件 |
 | `crash_app_id` | `std::string` | 崩溃报告中的应用标识，默认 `fenestra`；为空时禁用处理器 |
@@ -88,6 +90,10 @@ template <class T> using Result = std::expected<T, Status>;
 | `bool restart_webview(std::size_t index)` | 重建指定窗口 WebView 并重载最后导航目标 |
 | `unsigned webview_restart_count(std::size_t index)` | 已发生重建次数 |
 | `std::string_view content_security_policy() const` | 初始化后实际生效的 CSP |
+| `accessibility_support() / accessibility_preferences()` | 平台无障碍能力与最近一次系统偏好快照 |
+| `apply_accessibility(AccessibilityOptions, index = 0)` | 设置窗口/WebView 可访问名称、角色与 Tab 焦点循环；不受支持返回 `NotSupported` |
+| `focus_webview(index = 0)` | 把键盘焦点移入 WebView |
+| `refresh_accessibility()` | 重新读取系统偏好、发布 `accessibility.changed` 并推送到全部 WebView |
 
 崩溃隔离：平台检测到渲染进程退出后回调 `WebView::on_crashed`，Runtime 发布 `webview.crashed` 事件（payload 为窗口索引），并在配置允许时按要求重建 WebView、IPC 桥与指标面板后重载最近一次导航目标；超过 `webview_max_restarts` 后只发布事件并记录 `webview.restart_exhausted`。
 
@@ -113,6 +119,8 @@ class Window {
     virtual void focus();
     virtual bool set_parent(Window* parent);   // 传 nullptr 解除
     virtual bool set_modal(bool modal);
+    virtual Status set_accessible_name(std::string_view);  // 不支持返回 NotSupported
+    virtual Status set_accessible_role(AccessibleRole);    // Window/Dialog/Alert/Application
 };
 ```
 
@@ -129,6 +137,9 @@ class Window {
 | `post_text` | 向下行发送纯文本（IPC 帧的 Base64） |
 | `set_asset_provider` | 绑定 `app://` 拦截，provider 生命周期需长于 WebView |
 | `set_file_drop_enabled` | 是否允许拖入文件，不支持时返回 `false` |
+| `set_accessible_name` | Web 内容的可访问名称，不支持时返回 `NotSupported` |
+| `focus_webview` | 把键盘焦点移入 Web 内容（Tab 进入页面） |
+| `set_tab_cycle` | Tab 焦点在页面内首尾循环，关闭时使用原生绕出 |
 
 回调类型：`NavigationCallback`、`MessageCallback`、`CrashCallback`。
 
@@ -146,6 +157,7 @@ class Platform {
     virtual void post(std::function<void()> task) = 0;   // 投递到平台主线程
     virtual bool simulate_webview_crash(WebView&);      // 诊断/测试用
     // 系统集成可选能力：托盘、通知、剪贴板、钥匙串、菜单栏（默认不支持）
+    // 无障碍可选能力：accessibility_support / accessibility_preferences（默认不支持）
 };
 ```
 
@@ -332,6 +344,7 @@ public_key = "ed25519:..."
 | `file_association.h` | `validate_file_association`、`plan_file_association`、`register/unregister_file_association(..., dry_run = true)` |
 | `protocol_registration.h` | `validate_protocol_registration`、`plan_protocol_registration`、`register/unregister_protocol(..., dry_run = true)`；默认 dry-run，macOS 注册需安装包 Info.plist |
 | `system.h` | 另含 `deep_link_from_arguments(args, scheme)`：从命令行提取深链接 URL（Windows/Linux 协议启动方式） |
+| `accessibility.h` | `AccessibleRole`、`AccessibilitySupport`、`AccessibilityPreferences`、`accessibility_preferences_json`、`accessible_name_script`、`tab_cycle_script`、`accessibility_bootstrap_script` |
 | `plugin.h` | `kPluginAbiVersion`、`PluginHost`、`PluginEntry`、`Plugin::open/attach`；稳定 C ABI，`FNS_PLUGIN_EXPORT` |
 | `database.h` | 可选 SQLite：`Database::available/open`、`execute`、`query`、`last_insert_row_id` |
 

@@ -34,6 +34,9 @@ std::string validate_items(const Menu& menu, std::unordered_set<std::string>& se
                 if (!empty_or_valid(item.label)) {
                     return "submenu label contains control characters";
                 }
+                if (!empty_or_valid(item.accessible_name)) {
+                    return "submenu accessible name contains control characters";
+                }
                 if (item.children.empty()) {
                     return "submenu must not be empty";
                 }
@@ -46,7 +49,7 @@ std::string validate_items(const Menu& menu, std::unordered_set<std::string>& se
                     return "command id must not be empty";
                 }
                 if (!empty_or_valid(item.id) || !empty_or_valid(item.label) ||
-                    !empty_or_valid(item.accelerator)) {
+                    !empty_or_valid(item.accelerator) || !empty_or_valid(item.accessible_name)) {
                     return "command contains control characters";
                 }
                 if (!seen.insert(item.id).second) {

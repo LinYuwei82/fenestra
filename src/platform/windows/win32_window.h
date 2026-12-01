@@ -89,6 +89,23 @@ class Win32Window final : public Window {
         SetWindowTextW(hwnd_, wide.c_str());
     }
 
+    // Win32 的 MSAA/UIA 从窗口标题派生可访问名称；这里同步写入标题。
+    Status set_accessible_name(std::string_view name) override {
+        if (hwnd_ == nullptr) {
+            return Status::Failed;
+        }
+        if (name.empty()) {
+            return Status::InvalidArgument;
+        }
+        SetWindowTextW(hwnd_, utf8_to_utf16(name).c_str());
+        return Status::Ok;
+    }
+
+    // 顶层窗口的原生角色固定为 window；对话框/警告框语义没有公开设置入口。
+    Status set_accessible_role(AccessibleRole role) override {
+        return role == AccessibleRole::Window ? Status::Ok : Status::NotSupported;
+    }
+
     void focus() override {
         if (hwnd_ != nullptr) {
             // 最小化时先还原，否则 SetForegroundWindow 不会把窗口带到前台。

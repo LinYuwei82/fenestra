@@ -11,6 +11,7 @@
 #include "fns/kernel/dev_metrics_panel.h"
 #include "fns/kernel/dev_reload.h"
 #include "fns/kernel/log.h"
+#include "fns/kernel/system.h"
 #include "fns/kernel/version.h"
 
 namespace fns::kernel {
@@ -89,7 +90,8 @@ Runtime::~Runtime() {
     if (single_instance_) {
         single_instance_.reset();
     }
-    // 先停轮询线程与命令线程池，避免回调落到即将销毁的窗口与 IPC 桥。
+    // 先停系统偏好监听与轮询线程，避免回调落到即将销毁的窗口与 IPC 桥。
+    stop_accessibility_watching();
     if (dev_reloader_) {
         dev_reloader_->stop();
     }
@@ -147,6 +149,7 @@ bool Runtime::initialize() {
     if (!add_window(config_.window, config_.start_url, config_.start_html)) {
         return false;
     }
+    start_accessibility_watching();
 
     // 主实例：监听后续实例转发的命令行，回调切回平台主线程再激活窗口。
     if (instance_state_ == InstanceState::Primary && single_instance_) {
@@ -209,6 +212,7 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
     slot.last_url = std::string(url);
     slot.last_html = std::string(html);
     slot.title = options.title;
+    slot.accessibility = config_.accessibility;
 
     const std::size_t index = windows_.size();
     windows_.push_back(std::move(slot));
@@ -217,6 +221,7 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
 
     // WebView 可能不可用（例如运行时未安装）：窗口仍然保留，行为与 initialize 一致。
     (void)attach_webview(windows_.back(), index, url, html);
+    (void)apply_accessibility(windows_.back().accessibility, index);
     return true;
 }
 
@@ -251,6 +256,13 @@ bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_vi
     // 崩溃回调按槽位索引登记，重建后重新指向新的 WebView。
     view.on_crashed([this, index] { on_webview_crashed(index); });
 
+    // 页面导航会重置注入脚本，导航完成后重新下发系统偏好与窗口语义。
+    view.on_navigation_completed([this, index](bool) {
+        if (index < windows_.size()) {
+            push_accessibility(windows_[index]);
+        }
+    });
+
     // 内联 HTML 优先于 URL；导航失败不阻断创建，加载问题交由页面自身反馈。
     if (!html.empty()) {
         const std::string body = config_.csp_inline_html
@@ -260,6 +272,7 @@ bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_vi
     } else if (!url.empty()) {
         (void)view.load_url(url);
     }
+    push_accessibility(slot);
     return true;
 }
 

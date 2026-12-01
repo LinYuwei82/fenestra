@@ -162,7 +162,10 @@ bool SystemIntegration::tray_show(const TrayOptions& options) {
     if (sink_ == nullptr) {
         return false;
     }
-    tooltip_ = utf8_to_utf16(options.tooltip.empty() ? std::string("Fenestra") : options.tooltip);
+    // szTip 是屏幕阅读器朗读的托盘名称；显式无障碍名称优先于提示文案。
+    const std::string& name =
+        options.accessible_name.empty() ? options.tooltip : options.accessible_name;
+    tooltip_ = utf8_to_utf16(name.empty() ? std::string("Fenestra") : name);
     load_icon(options.icon_path);
 
     NOTIFYICONDATAW data{};
@@ -410,7 +413,9 @@ bool SystemIntegration::notify(const Notification& notification) {
     data.uID = kTrayId;
     data.uFlags = NIF_INFO;
     data.dwInfoFlags = notification.silent ? NIIF_NOSOUND : NIIF_INFO;
-    wcsncpy_s(data.szInfoTitle, utf8_to_utf16(notification.title).c_str(), _TRUNCATE);
+    const std::string& title =
+        notification.accessible_name.empty() ? notification.title : notification.accessible_name;
+    wcsncpy_s(data.szInfoTitle, utf8_to_utf16(title).c_str(), _TRUNCATE);
     wcsncpy_s(data.szInfo, utf8_to_utf16(notification.body).c_str(), _TRUNCATE);
 
     const bool shown = Shell_NotifyIconW(NIM_MODIFY, &data) != FALSE;
