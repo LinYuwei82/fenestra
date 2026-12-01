@@ -185,7 +185,7 @@ bool install_crash_handler(std::string_view app_id, const std::filesystem::path&
 #if defined(_WIN32)
     (void)SetUnhandledExceptionFilter(&unhandled_filter);
 #else
-    sigaction action;
+    struct sigaction action;
     std::memset(&action, 0, sizeof(action));
     action.sa_handler = &fatal_signal;
     sigemptyset(&action.sa_mask);
@@ -207,7 +207,7 @@ void uninstall_crash_handler() {
 #if defined(_WIN32)
     (void)SetUnhandledExceptionFilter(nullptr);
 #else
-    sigaction action;
+    struct sigaction action;
     std::memset(&action, 0, sizeof(action));
     action.sa_handler = SIG_DFL;
     sigemptyset(&action.sa_mask);
