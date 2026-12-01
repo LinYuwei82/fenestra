@@ -10,6 +10,7 @@ enum class Status {
     NotSupported,
     InvalidArgument,
     NotFound,
+    Forbidden,
     Failed,
 };
 

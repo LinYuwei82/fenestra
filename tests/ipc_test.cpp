@@ -6,7 +6,9 @@
 #include <utility>
 
 #include "fns/kernel/command.h"
+#include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
+#include "fns/kernel/security.h"
 #include "fns/kernel/status.h"
 #include "fns/kernel/webview.h"
 
@@ -82,7 +84,10 @@ int main() {
     CHECK(commands.size() == 1);
 
     FakeWebView webview;
-    const auto bridge = make_kernel_ipc_bridge(commands, webview);
+    // 测试命令均为空能力：默认拒绝策略下也应放行。
+    fns::kernel::CapabilityPolicy security;
+    fns::kernel::EventBus events;
+    const auto bridge = make_kernel_ipc_bridge(commands, security, events, webview);
 
     // 正常调用：id / ok / result 都应出现在回包中。
     webview.fire_message(R"({"id":7,"method":"test.echo","payload":"hello"})");

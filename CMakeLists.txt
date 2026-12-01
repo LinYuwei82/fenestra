@@ -100,6 +100,8 @@ add_library(fns_kernel STATIC
     src/kernel/command.cpp
     src/kernel/command_runtime.cpp
     src/kernel/ipc_bridge.cpp
+    src/kernel/event.cpp
+    src/kernel/security.cpp
 )
 target_include_directories(fns_kernel PUBLIC include)
 target_link_libraries(fns_kernel PUBLIC fns_ipc)
@@ -179,6 +181,12 @@ add_executable(ipc_test tests/ipc_test.cpp)
 target_link_libraries(ipc_test PRIVATE fns_kernel)
 fns_apply_warnings(ipc_test)
 add_test(NAME ipc COMMAND ipc_test)
+
+# 里程碑 5：事件总线与能力策略，以及 IPC 权限判定与事件回传。
+add_executable(events_security_test tests/events_security_test.cpp)
+target_link_libraries(events_security_test PRIVATE fns_kernel)
+fns_apply_warnings(events_security_test)
+add_test(NAME events_security COMMAND events_security_test)
 
 # 里程碑 4：生成物 register_commands 注册的 demo 命令可直接经注册表调用。
 add_executable(generated_registry_test tests/generated_registry_test.cpp)

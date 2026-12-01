@@ -54,6 +54,10 @@ int main() {
     // 生成命令必须在 initialize 之前注册：页面首帧的调用可能早于主循环。
     fns::gen::register_commands(runtime.commands());
 
+    // 生成物声明了能力，默认拒绝策略下需显式放行；app.ack 为空能力，无需授权。
+    runtime.security().allow("app.greet");
+    runtime.security().allow("app.add");
+
     std::string ack;
     const bool ack_added = runtime.commands().add(CommandDescriptor{
         .name = "app.ack",
