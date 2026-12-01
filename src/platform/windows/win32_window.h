@@ -77,6 +77,45 @@ class Win32Window final : public Window {
         SetWindowTextW(hwnd_, wide.c_str());
     }
 
+    void focus() override {
+        if (hwnd_ != nullptr) {
+            ShowWindow(hwnd_, SW_SHOW);
+            SetForegroundWindow(hwnd_);
+            open_ = true;
+        }
+    }
+
+    // 通过所有者窗口（GWLP_HWNDPARENT）建立父子层级。
+    bool set_parent(Window* parent) override {
+        if (hwnd_ == nullptr) {
+            return false;
+        }
+        if (parent == nullptr) {
+            SetWindowLongPtrW(hwnd_, GWLP_HWNDPARENT, 0);
+            owner_ = nullptr;
+            return true;
+        }
+        auto* other = dynamic_cast<Win32Window*>(parent);
+        if (other == nullptr || other->hwnd() == nullptr) {
+            return false;
+        }
+        SetWindowLongPtrW(hwnd_, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(other->hwnd()));
+        owner_ = other->hwnd();
+        return true;
+    }
+
+    // 模态：禁用/恢复所有者窗口，阻止其接收输入。
+    bool set_modal(bool modal) override {
+        if (owner_ == nullptr) {
+            return false;
+        }
+        EnableWindow(owner_, modal ? FALSE : TRUE);
+        if (!modal) {
+            SetActiveWindow(owner_);
+        }
+        return true;
+    }
+
     static LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
         auto* self = reinterpret_cast<Win32Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
 
@@ -123,6 +162,7 @@ class Win32Window final : public Window {
 
    private:
     HWND hwnd_ = nullptr;
+    HWND owner_ = nullptr;
     bool open_ = false;
     std::function<void(UINT)> menu_command_;
 };

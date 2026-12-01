@@ -195,10 +195,56 @@ class CocoaWindow final : public Window {
 
     void set_title(std::string_view title) override { window_.title = to_ns(title); }
 
+    void focus() override {
+        [window_ makeKeyAndOrderFront:nil];
+        open_ = true;
+    }
+
+    bool set_parent(Window* parent) override {
+        if (parent == nullptr) {
+            if (parent_ != nil) {
+                [parent_ removeChildWindow:window_];
+                parent_ = nil;
+            }
+            return true;
+        }
+        auto* other = dynamic_cast<CocoaWindow*>(parent);
+        if (other == nullptr || other->handle() == nil) {
+            return false;
+        }
+        [other->handle() addChildWindow:window_ ordered:NSWindowAbove];
+        parent_ = other->handle();
+        return true;
+    }
+
+    // 使用 macOS 原生 sheet 呈现模态窗口。
+    bool set_modal(bool modal) override {
+        if (parent_ == nil) {
+            return false;
+        }
+        @autoreleasepool {
+            if (modal) {
+                if (window_.visible) {
+                    [window_ orderOut:nil];
+                }
+                [NSApp beginSheet:window_
+                    modalForWindow:parent_
+                     modalDelegate:nil
+                    didEndSelector:nil
+                       contextInfo:nil];
+            } else {
+                [NSApp endSheet:window_];
+                [window_ orderOut:nil];
+            }
+        }
+        return true;
+    }
+
     NSWindow* handle() const { return window_; }
 
    private:
     NSWindow* window_;
+    __weak NSWindow* parent_ = nil;
     bool open_ = false;
 };
 

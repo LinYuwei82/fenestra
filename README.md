@@ -22,7 +22,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；拒绝绝对路径与 `..` 越界。
-- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`SingleInstance` 以命名互斥体或文件锁保证唯一实例。
+- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`SingleInstance` 以命名互斥体或文件锁保证唯一实例；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
 - **开发态热更新**：`DevReloader` 轮询资源目录指纹，变化时经平台主线程重载页面；`fns dev` 自动开启。
 - **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源。
 - **可观测性**：结构化日志（JSON Lines）、进程级指标与跨平台崩溃报告。

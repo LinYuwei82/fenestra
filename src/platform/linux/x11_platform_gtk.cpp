@@ -95,6 +95,32 @@ class X11Window final : public Window {
         gtk_window_set_title(GTK_WINDOW(window_), text.c_str());
     }
 
+    void focus() override {
+        gtk_window_present(GTK_WINDOW(window_));
+        open_ = true;
+    }
+
+    bool set_parent(Window* parent) override {
+        if (parent == nullptr) {
+            gtk_window_set_transient_for(GTK_WINDOW(window_), nullptr);
+            return true;
+        }
+        auto* other = dynamic_cast<X11Window*>(parent);
+        if (other == nullptr) {
+            return false;
+        }
+        gtk_window_set_transient_for(GTK_WINDOW(window_), GTK_WINDOW(other->handle()));
+        return true;
+    }
+
+    bool set_modal(bool modal) override {
+        if (gtk_window_get_transient_for(GTK_WINDOW(window_)) == nullptr) {
+            return false;
+        }
+        gtk_window_set_modal(GTK_WINDOW(window_), modal ? TRUE : FALSE);
+        return true;
+    }
+
     GtkWidget* handle() const { return window_; }
 
     // WebView 与菜单栏的挂载容器。

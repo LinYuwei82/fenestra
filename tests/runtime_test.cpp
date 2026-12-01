@@ -60,6 +60,13 @@ int main() {
     CHECK(runtime.window_at(2) == nullptr);
     CHECK(runtime.webview_at(2) == nullptr);
 
+    // 焦点与层级：null 平台不实现父子/模态，但索引越界与首窗口焦点可判定。
+    CHECK(runtime.focus_window(0));
+    CHECK(runtime.focus_window(1));
+    CHECK(!runtime.focus_window(2));
+    CHECK(!runtime.set_window_parent(*runtime.window_at(1), runtime.window_at(0)));
+    CHECK(!runtime.set_window_modal(*runtime.window_at(1), true));
+
     // 导航回调：null 平台在 load_html 成功后应立即回传 success=true。
     bool navigated = false;
     bool nav_success = false;

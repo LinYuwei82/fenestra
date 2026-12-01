@@ -23,6 +23,21 @@ class Window {
     virtual void close() = 0;
     virtual bool is_open() const = 0;
     virtual void set_title(std::string_view title) = 0;
+
+    // 请求窗口获得焦点；无头后端静默忽略。
+    virtual void focus() {}
+
+    // 父子层级：parent 为 nullptr 时解除关系；不支持时返回 false。
+    virtual bool set_parent(Window* parent) {
+        (void)parent;
+        return false;
+    }
+
+    // 模态：需先建立父窗口；不支持时返回 false。
+    virtual bool set_modal(bool modal) {
+        (void)modal;
+        return false;
+    }
 };
 
 }  // namespace fns::kernel

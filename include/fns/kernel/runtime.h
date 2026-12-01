@@ -81,6 +81,11 @@ class Runtime {
     Window* window_at(std::size_t index) noexcept;
     WebView* webview_at(std::size_t index) noexcept;
 
+    // 焦点与层级：request 失败或索引越界返回 false。
+    bool focus_window(std::size_t index);
+    bool set_window_parent(Window& child, Window* parent);
+    bool set_window_modal(Window& window, bool modal);
+
     // 托盘图标：首次调用时按平台创建；无头后端 supported() 为 false。
     TrayIcon& tray() noexcept;
 

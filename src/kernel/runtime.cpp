@@ -218,6 +218,19 @@ WebView* Runtime::webview_at(std::size_t index) noexcept {
     return index < windows_.size() ? windows_[index].webview.get() : nullptr;
 }
 
+bool Runtime::focus_window(std::size_t index) {
+    Window* target = window_at(index);
+    if (target == nullptr) {
+        return false;
+    }
+    target->focus();
+    return true;
+}
+
+bool Runtime::set_window_parent(Window& child, Window* parent) { return child.set_parent(parent); }
+
+bool Runtime::set_window_modal(Window& window, bool modal) { return window.set_modal(modal); }
+
 TrayIcon& Runtime::tray() noexcept {
     if (!tray_) {
         tray_ = std::make_unique<TrayIcon>(*platform_);
