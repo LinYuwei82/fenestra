@@ -70,6 +70,7 @@ fenestra/
 ├─ examples/multi_window_smoke/   # 双窗口独立 IPC 桥与多 WebView 验收样例
 ├─ examples/directory_smoke/      # 目录式 URL 回退 index.html 与 MIME 验收样例
 ├─ examples/not_found_smoke/      # 资源未命中回退站点 404.html 验收样例
+├─ examples/async_ipc_smoke/      # Worker 异步命令 + AbortSignal 取消 + 超时验收样例
 ├─ packages/fenestra-client/      # npm 前端 API 包（纯类型 + window.__fns 薄封装）
 ├─ examples/update_smoke/         # 页面触发更新检查→下载校验的端到端样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
@@ -89,6 +90,7 @@ build\Release\fns.exe init  my-app --template vanilla-ts  # Vite + TypeScript
 build\Release\fns.exe init  my-app --template vue-ts      # Vue 3 + TypeScript
 build\Release\fns.exe init  my-app --template react-ts    # React + TypeScript
 build\Release\fns.exe init  my-app --template svelte      # Svelte 5 + Vite
+build\Release\fns.exe init  my-app --template solid       # Solid + Vite
 build\Release\fns.exe embed frontend generated\assets.gen.cpp
 build\Release\fns.exe gen bindings src\commands.h generated   # 生成注册表与前端绑定
 build\Release\fns.exe icon  assets\icon.png build\icons       # icon.ico + icon.icns + 多尺寸 PNG

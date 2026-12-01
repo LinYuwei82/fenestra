@@ -246,11 +246,11 @@ const std::vector<TemplateFile> kReactFiles = {
 }  // namespace
 
 std::string_view template_names() {
-    return "plain, vue, react, vanilla-ts, vue-ts, react-ts, svelte";
+    return "plain, vue, react, vanilla-ts, vue-ts, react-ts, svelte, solid";
 }
 bool is_known_template(std::string_view name) {
     return name == "plain" || name == "vue" || name == "react" || name == "vanilla-ts" ||
-           name == "vue-ts" || name == "react-ts" || name == "svelte";
+           name == "vue-ts" || name == "react-ts" || name == "svelte" || name == "solid";
 }
 
 bool write_frontend_template(std::string_view name, const std::filesystem::path& frontend,
@@ -295,8 +295,9 @@ constexpr std::string_view kProjectMainTemplate = R"CPP(#include <memory>
                                                             fns::kernel::RuntimeConfig config;
                                                             config.window.title = "@NAME@";
                                                             config.asset_provider = fns::gen::make_embedded_assets();
-                                                            config.start_url = "app://localhost/"
-                                                                               "index.html";
+                                                            config.start_url =
+                                                                "app://localhost/"
+                                                                "index.html";
 
 #if defined(_WIN32)
                                                             auto platform = fns::kernel::make_win32_platform();

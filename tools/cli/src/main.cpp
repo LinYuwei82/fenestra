@@ -420,16 +420,17 @@ int command_gen(int argc, char** argv) {
 }
 
 void print_usage() {
-    std::cout << "usage: fns <command> [options]\n"
-                 "  fns init <dir> [--template NAME]     创建工程脚手架\n"
-                 "      模板: plain | vue | react | vanilla-ts | vue-ts | react-ts | svelte\n"
-                 "  fns embed <frontend> <out.cpp>       嵌入为 C++ 资源表（zstd 压缩 + 清单）\n"
-                 "  --no-compress                        嵌入/构建时关闭 zstd 压缩\n"
-                 "  fns gen bindings <input.h> [outdir] [--check]  生成命令注册表与前端绑定\n"
-                 "  fns icon <source.png> [outdir]       生成 icon.ico / icon.icns 与 PNG 集\n"
-                 "  fns build --dir <project>            嵌入资源并构建\n"
-                 "  fns dev --dir <project>              启动内置 Vite（127.0.0.1）并运行应用\n"
-                 "  dev 选项: --port <n> --host <loopback> --strict-csp --no-vite\n";
+    std::cout
+        << "usage: fns <command> [options]\n"
+           "  fns init <dir> [--template NAME]     创建工程脚手架\n"
+           "      模板: plain | vue | react | vanilla-ts | vue-ts | react-ts | svelte | solid\n"
+           "  fns embed <frontend> <out.cpp>       嵌入为 C++ 资源表（zstd 压缩 + 清单）\n"
+           "  --no-compress                        嵌入/构建时关闭 zstd 压缩\n"
+           "  fns gen bindings <input.h> [outdir] [--check]  生成命令注册表与前端绑定\n"
+           "  fns icon <source.png> [outdir]       生成 icon.ico / icon.icns 与 PNG 集\n"
+           "  fns build --dir <project>            嵌入资源并构建\n"
+           "  fns dev --dir <project>              启动内置 Vite（127.0.0.1）并运行应用\n"
+           "  dev 选项: --port <n> --host <loopback> --strict-csp --no-vite\n";
 }
 
 }  // namespace

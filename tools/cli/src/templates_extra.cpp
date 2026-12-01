@@ -333,6 +333,61 @@ constexpr std::string_view kSvelteStyle =
     R"CSS(body { margin: 0; }
 )CSS";
 
+// solid
+constexpr std::string_view kSolidIndex = R"HTML(<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>@NAME@</title>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>
+)HTML";
+
+constexpr std::string_view kSolidPackage = R"JSON({
+  "name": "@SLUG@",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "solid-js": "^1.9.3"
+  },
+  "devDependencies": {
+    "vite": "^6.0.7",
+    "vite-plugin-solid": "^2.11.0"
+  }
+}
+)JSON";
+
+constexpr std::string_view kSolidMain = R"JSX(import { render } from "solid-js/web";
+import App from "./App.jsx";
+
+render(() => <App />, document.getElementById("root"));
+)JSX";
+
+constexpr std::string_view kSolidApp = R"JSX(export default function App() {
+  return (
+    <main>
+      <h1>@NAME@</h1>
+      <p>Fenestra + Solid</p>
+    </main>
+  );
+}
+)JSX";
+
+constexpr std::string_view kSolidStyle =
+    R"CSS(main { font-family: system-ui, sans-serif; margin: 3rem; }
+h1 { font-size: 2rem; }
+)CSS";
+
 bool fail_write(std::string_view template_name, const std::filesystem::path& frontend,
                 std::string& error) {
     error = "cannot write " + std::string(template_name) + " template into " + frontend.string();
@@ -371,6 +426,16 @@ bool write_extra_template(std::string_view name, const std::filesystem::path& fr
             {"tsconfig.json", kReactTsConfig}, {"vite.config.js", config},
             {"src/main.tsx", kReactTsMain},    {"src/App.tsx", kReactTsApp},
             {"src/app.css", kReactTsStyle},
+        };
+        return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
+    }
+    if (name == "solid") {
+        const std::string config = make_vite_config(R"(import solid from "vite-plugin-solid";)",
+                                                    "solid(), fenestraDevCsp");
+        const std::vector<TemplateFile> files = {
+            {"index.html", kSolidIndex}, {"package.json", kSolidPackage},
+            {"vite.config.js", config},  {"src/main.jsx", kSolidMain},
+            {"src/App.jsx", kSolidApp},  {"src/app.css", kSolidStyle},
         };
         return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
     }

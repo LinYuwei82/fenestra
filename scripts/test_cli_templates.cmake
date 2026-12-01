@@ -47,6 +47,9 @@ expect_files(react-ts index.html package.json tsconfig.json vite.config.js src/m
 run_init(svelte svelte)
 expect_files(svelte index.html package.json vite.config.js src/main.js src/App.svelte)
 
+run_init(solid solid)
+expect_files(solid index.html package.json vite.config.js src/main.jsx src/App.jsx)
+
 execute_process(
     COMMAND "${CLI}" init "${OUT}/bad" --template angular
     RESULT_VARIABLE result
