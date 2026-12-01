@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "fns/updater/channel.h"
 #include "fns/updater/error.h"
 #include "fns/updater/version.h"
 
@@ -25,6 +26,8 @@ struct Manifest {
     std::string sha256_hex;
     std::uint64_t size = 0;
     std::string notes;
+    // 发布渠道；清单缺省为 stable，显式提供时必须为 stable/beta。
+    ReleaseChannel channel = ReleaseChannel::Stable;
 };
 
 // 解析外层 JSON；缺少 payload/signature 或类型不符时返回 InvalidEnvelope。

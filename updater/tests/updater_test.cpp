@@ -25,12 +25,12 @@ using namespace fns::updater;
 int g_failures = 0;
 std::filesystem::path g_temp;
 
-#define CHECK(cond)                                                            \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
             std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-            ++g_failures;                                                      \
-        }                                                                      \
+            ++g_failures;                                                        \
+        }                                                                        \
     } while (false)
 
 // ---------- 固定签名向量（Ed25519 预生成，测试内不依赖文件/网络） ----------
@@ -59,7 +59,7 @@ constexpr std::string_view kTestSha256 =
 // ---------- 测试辅助 ----------
 
 class FakeHttpClient final : public HttpClient {
-public:
+   public:
     std::expected<HttpResponse, UpdateError> get(std::string_view url) override {
         ++request_count;
         requested_url = std::string(url);
@@ -100,9 +100,7 @@ std::string envelope_body(std::string_view signature = kSignatureB64) {
     return body;
 }
 
-HttpResponse ok_response(std::string body) {
-    return HttpResponse{200, std::move(body)};
-}
+HttpResponse ok_response(std::string body) { return HttpResponse{200, std::move(body)}; }
 
 std::string read_file(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
@@ -147,10 +145,8 @@ void test_version() {
 // ---------- 2) SHA-256 已知向量 ----------
 
 void test_sha256() {
-    CHECK(sha256_hex("") ==
-          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-    CHECK(sha256_hex("abc") ==
-          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(sha256_hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    CHECK(sha256_hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     CHECK(sha256_hex("test") == kTestSha256);
 }
 
@@ -166,9 +162,8 @@ void test_base64() {
     for (int i = 0; i < 256; ++i) {
         all.push_back(static_cast<std::byte>(i));
     }
-    for (const auto& sample :
-         std::vector<std::vector<std::byte>>{{}, bytes_of("f"), bytes_of("fo"),
-                                             bytes_of("hello world"), all}) {
+    for (const auto& sample : std::vector<std::vector<std::byte>>{
+             {}, bytes_of("f"), bytes_of("fo"), bytes_of("hello world"), all}) {
         const std::string encoded = base64_encode(span_of(sample));
         auto decoded = base64_decode(encoded);
         CHECK(decoded.has_value());
@@ -242,6 +237,7 @@ void test_check_success() {
         CHECK(info->sha256_hex == kTestSha256);
         CHECK(info->size == 4u);
         CHECK(info->notes == "test build");
+        CHECK(info->channel == ReleaseChannel::Stable);
     }
     CHECK(fixture.fake->requested_url == "https://example.com/manifest.json");
 
@@ -256,8 +252,7 @@ void test_check_success() {
     auto second = fixture.updater.check_now();
     CHECK(second.has_value());
     auto state_again = load_state(config.state_file);
-    CHECK(state_again && state_again->last_seq == 42u &&
-          state_again->last_version == "1.4.2");
+    CHECK(state_again && state_again->last_seq == 42u && state_again->last_version == "1.4.2");
 }
 
 // ---------- 6) 降级拒绝 ----------
@@ -306,8 +301,8 @@ void test_signature_invalid() {
     std::string tampered_b64;
     if (decoded) {
         auto tampered = *decoded;
-        tampered.back() = static_cast<std::byte>(
-            static_cast<std::uint8_t>(tampered.back()) ^ 0x01u);
+        tampered.back() =
+            static_cast<std::byte>(static_cast<std::uint8_t>(tampered.back()) ^ 0x01u);
         tampered_b64 = base64_encode(span_of(tampered));
     }
 
@@ -400,8 +395,7 @@ void test_state_persistence() {
     auto overwritten = save_state(path, UpdateState{8, "2.3.5"});
     CHECK(overwritten.has_value());
     auto loaded_again = load_state(path);
-    CHECK(loaded_again && loaded_again->last_seq == 8u &&
-          loaded_again->last_version == "2.3.5");
+    CHECK(loaded_again && loaded_again->last_seq == 8u && loaded_again->last_version == "2.3.5");
     std::filesystem::path temp_path = path;
     temp_path += ".tmp";
     CHECK(!std::filesystem::exists(temp_path));

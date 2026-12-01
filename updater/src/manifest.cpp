@@ -11,9 +11,7 @@ namespace {
 
 using json::Value;
 
-std::unexpected<UpdateError> fail(UpdateError error) {
-    return std::unexpected(error);
-}
+std::unexpected<UpdateError> fail(UpdateError error) { return std::unexpected(error); }
 
 // 从 JSON 数字取无符号整数；负数、小数或溢出视为非法。
 std::optional<std::uint64_t> as_u64(const Value* value) {
@@ -61,8 +59,7 @@ std::expected<SignedEnvelope, UpdateError> parse_envelope(std::string_view body)
 
     const Value* payload = root->find("payload");
     const Value* signature = root->find("signature");
-    if (payload == nullptr || signature == nullptr ||
-        payload->type != Value::Type::String ||
+    if (payload == nullptr || signature == nullptr || payload->type != Value::Type::String ||
         signature->type != Value::Type::String) {
         return fail(UpdateError::InvalidEnvelope);
     }
@@ -131,6 +128,15 @@ std::expected<Manifest, UpdateError> parse_manifest(std::string_view payload_jso
         }
     }
 
+    // 渠道字段可缺省（视为 stable）；显式提供时必须是已知渠道名。
+    ReleaseChannel channel = ReleaseChannel::Stable;
+    if (const Value* channel_value = root->find("channel")) {
+        auto channel_text = as_string(channel_value);
+        if (!channel_text || !parse_channel(*channel_text, channel)) {
+            return fail(UpdateError::InvalidManifest);
+        }
+    }
+
     Manifest manifest;
     manifest.schema = *schema;
     manifest.version = *version;
@@ -139,6 +145,7 @@ std::expected<Manifest, UpdateError> parse_manifest(std::string_view payload_jso
     manifest.sha256_hex = std::move(*sha256);
     manifest.size = *size;
     manifest.notes = std::move(notes);
+    manifest.channel = channel;
     return manifest;
 }
 

@@ -34,8 +34,7 @@ std::string lower_hex(std::string text) {
 }  // namespace
 
 Updater::Updater(UpdateConfig config, std::unique_ptr<HttpClient> http)
-    : config_(std::move(config)),
-      http_(http ? std::move(http) : make_system_http_client()) {}
+    : config_(std::move(config)), http_(http ? std::move(http) : make_system_http_client()) {}
 
 std::expected<UpdateInfo, UpdateError> Updater::check_now() {
     if (!http_) {
@@ -83,6 +82,11 @@ std::expected<UpdateInfo, UpdateError> Updater::check_now() {
         return std::unexpected(manifest.error());
     }
 
+    // 渠道过滤先于状态判定：被渠道挡住发布不应污染防重放状态。
+    if (!channel_accepts(config_.channel, manifest->channel)) {
+        return std::unexpected(UpdateError::ChannelNotAllowed);
+    }
+
     // 第三步：防重放/防降级判定。
     auto state = load_state(config_.state_file);
     if (!state) {
@@ -118,6 +122,7 @@ std::expected<UpdateInfo, UpdateError> Updater::check_now() {
     info.sha256_hex = lower_hex(manifest->sha256_hex);
     info.size = manifest->size;
     info.notes = manifest->notes;
+    info.channel = manifest->channel;
     return info;
 }
 

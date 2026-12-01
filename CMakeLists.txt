@@ -88,6 +88,7 @@ if(FENESTRA_ENABLE_UPDATER)
 
     add_library(fns_updater STATIC
         updater/src/version.cpp
+        updater/src/channel.cpp
         updater/src/json.cpp
         updater/src/base64.cpp
         updater/src/sha256.cpp
@@ -114,6 +115,12 @@ if(FENESTRA_ENABLE_UPDATER)
     add_executable(sign_test updater/tests/sign_test.cpp)
     target_link_libraries(sign_test PRIVATE fns_updater)
     add_test(NAME sign COMMAND sign_test)
+
+    # 发布渠道：解析、清单 channel 字段与订阅过滤。
+    add_executable(channel_test updater/tests/channel_test.cpp)
+    target_include_directories(channel_test PRIVATE updater/src)
+    target_link_libraries(channel_test PRIVATE fns_updater)
+    add_test(NAME channel COMMAND channel_test)
 
     # 发布清单签名工具：签名与校验更新信封（Ed25519）。
     add_executable(fns-sign tools/sign/src/main.cpp)
