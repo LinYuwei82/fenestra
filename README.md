@@ -21,6 +21,10 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
 
+## 文档
+
+- [技术方案（HTML）](docs/cpp-desktop-framework.html) —— 架构、IPC、命令生成、性能与自动更新设计；下载后用浏览器打开。
+
 ## 目录结构
 
 ```
@@ -29,6 +33,7 @@ fenestra/
 ├─ src/ipc/                # 编解码实现
 ├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
 ├─ updater/                # 可选自动更新模块（默认不编译）
+├─ docs/                   # 技术方案文档及其资源（_shared / assets）
 ├─ tests/                  # 帧编解码与生成器单元测试
 ├─ examples/commands.h     # 生成器示例输入
 ├─ generated/              # 已入库的生成物（*.gen.*）
