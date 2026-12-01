@@ -101,18 +101,75 @@ config.allowed_connect_origins = {"https://api.example.com"};
 
 发布清单现已使用 Ed25519 签名；若你使用官方发布流程，请确认应用内 `public_key_hex` 与 README 中记录的当前公钥一致。
 
-## 6. 构建与产物
+## 6. 本轮新增能力与行为变化
+
+### 6.1 命令默认异步与 `sync_ok`
+
+`CommandDescriptor::exec_on` 的默认值已从 `Main` 改为 `Worker`。升级时逐项确认：
+
+- 需要触碰窗口、WebView 或平台 UI 的命令显式标 `exec_on = ExecOn::Main`，否则会在工作线程执行；
+- 纯内存读取可设 `sync_ok = true` 留在 IPC/UI 线程同步执行，但处理器不得阻塞（该选项仅对 `Worker` 命令生效）；
+- `serial = true` 的排队任务现在同样受 `timeout_ms` 约束：队首长期占用串行许可时，后续任务会按时超时，超时/取消会从同名队列摘除并释放串行许可；依赖旧行为的重试逻辑需要改为显式取消或放宽超时；
+- 前端错误对象统一带 `code`：`cancelled` → `AbortError`，`timed_out` → `TimeoutError`，`bad_request` / `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed` 为普通 `Error`。
+
+### 6.2 崩溃恢复与渲染进程重建
+
+`RuntimeConfig` 新增崩溃恢复字段：
+
+| 字段 | 默认值 | 说明 |
+| ---- | ---- | ---- |
+| `crash_handler_enabled` | `true` | 安装宿主进程崩溃处理器 |
+| `crash_dump_dir` | 空 | 报告目录；为空时只写 stderr |
+| `crash_app_id` | `"fenestra"` | 报告中的应用标识；置空禁用处理器 |
+| `crash_app_version` | 空 | 为空时使用内核 `kVersionString` |
+
+- 报告写入 `crash-<app_id>-<pid>.json`，Windows 同时生成 `.dmp`；同一进程多次崩溃追加写入，不覆盖。
+- 需要在启动时处理上次崩溃的应用，应在 `initialize()` 之前订阅 `crash.recovered`，或在 `initialize()` 后读取 `last_crash()`；事件 payload 为原始 JSON。
+- `webview.crashed` 表示渲染进程崩溃（payload 为窗口索引），与宿主进程崩溃处理器是两条链路。`webview_auto_restart` 默认开启，`webview_max_restarts` 默认 3；达到上限只记录 `webview.restart_exhausted` 日志，不再重建。
+- 重建会销毁并重建 WebView 与 IPC 桥，之前保存的裸指针需要重新获取。Windows 端 WebView2 环境改为进程级共享，销毁时先摘除事件处理器与 `app://` 资源过滤器，重建不再累积句柄和 `msedgewebview2` 子进程。
+
+### 6.3 单实例与深链接
+
+```cpp
+config.single_instance_id = "com.example.demo";
+config.startup_args = {argv[0], argv[1]};   // 通常直接来自 main
+config.deep_link_scheme = "demo";
+config.activate_on_forward = true;          // 默认值
+```
+
+- 从实例 `claim_instance()` 返回 `Secondary` 表示已转发命令行，应直接 `return 0`；此时 `initialize()` 返回 false 且不创建窗口（未显式调用时 `initialize` 会自动判定一次）。
+- 主实例在 UI 线程发布 `instance.forwarded`（参数 JSON 数组）与 `deep_link.opened`（原始 URL）；首次启动自带的深链接在 `initialize()` 内发布，订阅者需提前注册。
+- Windows 用命名互斥体 + 命名管道，POSIX 用临时目录文件锁 + UNIX 域套接字。运行期深链接仅 macOS 通过 `enable_deep_link_events()`（AppleEvent）支持；Windows/Linux 返回 `NotSupported`，依赖二次启动命令行转发。
+- 协议注册仍默认 dry-run，未显式关闭 `dry_run` 不会改动系统状态。
+
+### 6.4 无障碍
+
+新增 `AccessibilityOptions`、`apply_accessibility`、`focus_webview`、`refresh_accessibility` 与 `accessibility_support`；`forward_accessibility_preferences` 默认开启，系统偏好变化时发布 `accessibility.changed` 并重新注入页面。
+
+能力需按平台如实降级：
+
+- Windows 以窗口标题作为可访问名称，`set_accessible_role` 只接受 `Window`，对话框/警告框角色与菜单独立名称不支持；
+- macOS 用 `NSAccessibilityLabel` / `NSAccessibilitySubrole` 表达名称与对话框/警告框语义；
+- Linux 通过 ATK 设置角色，`Application` 角色不支持。
+
+不要假定 `set_accessible_role` / `set_accessible_name` 在所有平台成功，先查 `accessibility_support()` 再选择降级路径。
+
+## 7. 构建与产物
 
 - CMake 最低版本提升到 3.28，编译器需要 C++23；
 - 前端资源默认用 zstd 压缩后嵌入；若资源本身已压缩导致体积变大，会自动回退为原样存储，无需手工干预；
 - Windows 缺少签名证书时产物名带 `-unsigned` 后缀，这是预期行为，不影响运行；
 - Windows 运行环境需要 WebView2 Runtime，Linux 需要 WebKitGTK 4.1 运行库。
 
-## 7. 升级检查清单
+## 8. 升级检查清单
 
 - [ ] `fns gen bindings ... --check` 通过；
 - [ ] `runtime.security().allow(...)` 与生成的能力名一致；
 - [ ] 命令在 `initialize()` 之前注册；
+- [ ] UI 亲和性命令已标记 `exec_on = ExecOn::Main`，内存级读取按需设置 `sync_ok`；
+- [ ] 需要同步处理的 `crash.recovered` 已在 `initialize()` 之前订阅；
+- [ ] 单实例从实例路径直接返回 0，深链接 scheme 与协议注册一致；
+- [ ] 无障碍能力按 `accessibility_support()` 降级；
 - [ ] 前端入口与构建产物目录（`frontend/dist`）匹配；
 - [ ] 更新配置的渠道与 `release_seq` 正确；
 - [ ] 全量单元测试与 `e2e_*` 端到端测试通过。

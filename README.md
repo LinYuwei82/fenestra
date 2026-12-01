@@ -17,21 +17,22 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **C++23**：`std::expected`、`std::span`、`std::string_view` 等现代设施，热路径不依赖异常控制流。
 - **紧凑帧协议**：20 字节定长头 + 方法名 + 载荷，全部小端，单帧上限 64 MiB。
 - **二进制 IPC 通路**：内核桥直接收发二进制帧，经 Base64 文本承载于 WebView 消息通道；前端用内置 `window.__fns.invoke/onEvent` 封装。
-- **异步 IPC**：命令默认进入固定大小线程池，前端 Promise 支持 `AbortSignal`；`sync_ok = true` 的内存级快命令可留在 UI 线程同步执行；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行，错误码经 Error 帧完整回传。
+- **异步 IPC**：命令默认进入固定大小线程池（`ipc_workers`，0 表示按硬件并发度取 2..8），前端 Promise 支持 `AbortSignal`；`sync_ok = true` 的内存级快命令可留在 IPC/UI 线程同步执行；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行，排队中的串行任务同样受 `timeout_ms` 约束，超时/取消会摘出等待队列并释放串行许可；错误码经 Error 帧完整回传，`cancelled`/`timed_out` 分别映射为 `AbortError`/`TimeoutError`，其余为带 `code` 的 `Error`。
 - **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
 - **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；生成的函数直接依赖 npm 包 `packages/fenestra-client`（纯 JS + 类型声明，无原生绑定）。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；目录式 URL（`/xiaotu/`）自动回退到 `index.html`，MIME 按扩展名或目录推断；资源未命中时回退到站点自带的 `404.html`；拒绝绝对路径与 `..` 越界。
 - **导航拦截**：`http(s)` 外链与 `mailto:`/`tel:` 默认交给系统浏览器打开，不顶掉应用界面；`target="_blank"`/`window.open` 走 `NewWindowRequested`，外链交给系统浏览器、其余拦截；`app://`、`about:`、`blob:`、`data:`、`file:` 与回环开发地址（`127.0.0.1`/`localhost`/`[::1]`）留在应用内。资源回退到站点 `404.html` 时，Windows 会把 HTTP 404 的 `NavigationCompleted.IsSuccess=false` 修正为成功，页面已渲染不会被误判为加载失败。
-- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`SingleInstance` 以命名互斥体或文件锁保证唯一实例，第二次启动会把命令行/深链接经命名管道或 UNIX 域套接字转发给首个实例并激活其主窗口；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
+- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`RuntimeConfig::single_instance_id` 非空时启用单实例，Windows 用命名互斥体 + 命名管道，POSIX（Linux/macOS）用临时目录文件锁 + UNIX 域套接字。从实例把 `startup_args` 转发后应直接退出 0（`initialize` 返回 false 且不建窗口），主实例按 `activate_on_forward` 激活主窗口并发布 `instance.forwarded`（参数 JSON 数组）与 `deep_link.opened`（原始 URL）；`deep_link_scheme` 非空时启动参数与转发参数都会解析。运行期深链接仅 macOS 通过 `enable_deep_link_events()`（AppleEvent）推送，Windows/Linux 返回 `NotSupported`，依赖二次启动命令行转发；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
 - **开发态热更新**：`fns dev` 默认启动内置 Vite（绑定 127.0.0.1，HMR）；`--no-vite` 回退到 `DevReloader` 资源目录指纹轮询。开发态 CSP 仅对回环地址放宽，`--strict-csp` / `FNS_STRICT_CSP=1` 强制生产策略。
 - **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源；外部接口通过 `RuntimeConfig::allowed_connect_origins` 显式放行，默认保持严格；CI 端到端测试固定严格模式。
-- **可观测性**：结构化日志（JSON Lines，`install_file_log_sink` 支持按大小滚动、保留历史文件）、进程级指标、开发态指标浮层（`RuntimeConfig::dev_metrics_panel`）与跨平台崩溃报告。
+- **可观测性与崩溃恢复**：结构化日志（JSON Lines，`install_file_log_sink` 支持按大小滚动、保留历史文件）、进程级指标、开发态指标浮层（`RuntimeConfig::dev_metrics_panel`）与跨平台崩溃报告。`crash_handler_enabled` 默认开启，`crash_dump_dir` 指定报告目录（为空时只写 stderr），`crash_app_id`（默认 `fenestra`，置空禁用）与 `crash_app_version` 写入报告；报告名为 `crash-<app_id>-<pid>.json`，Windows 额外生成 `.dmp` minidump。重启后 `Runtime::last_crash()` 返回最近一条记录并发布 `crash.recovered`。渲染进程崩溃由 `webview.crashed`（窗口索引）上报，`webview_auto_restart` / `webview_max_restarts` 控制自动重建与上限；WebView2 环境改为进程级共享，重建时先摘除事件处理器与 `app://` 资源过滤器再关闭控制器，避免句柄与 `msedgewebview2` 子进程泄漏。
 - **配置 / 状态 / 国际化**：`Fenestra.toml` 声明式配置（窗口、权限、打包、更新，校验失败给出行号）、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG/DEB）；`fns icon` 从一张源图产出多尺寸 `.ico`/`.icns`/PNG 集；Linux 可选 `FENESTRA_ENABLE_APPIMAGE=ON` 生成 `appimage` 目标（需 linuxdeploy，打包 `fns` CLI 为 `Fenestra-x86_64.AppImage`，无 FUSE 环境可设 `APPIMAGE_EXTRACT_AND_RUN=1`）；`fns-sign` 提供 Ed25519 清单签名/校验。
 - **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件关联与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `WebView::set_file_drop_enabled` / `register_protocol`；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。深链接启动参数由 `deep_link_from_arguments` 解析；macOS 运行期经 AppleEvent 推送（`Runtime::enable_deep_link_events`），Windows/Linux 依赖转发到已运行实例的命令行并如实返回 `NotSupported`。
+- **无障碍**：`AccessibilityOptions` 设置窗口/WebView 可访问名称、角色与 WebView Tab 焦点循环；`forward_accessibility_preferences` 默认开启，约 1 秒轮询屏幕阅读器/高对比度/减少动画偏好，注入 `window.__fnsAccessibility` 与 `data-fns-*`，变化时发布 `accessibility.changed`。能力按平台如实降级：Win32 以窗口标题作为可访问名称，对话框/警告框角色与菜单独立名称不可设置（`menu_accessible_names = false`）；macOS 用 `NSAccessibilitySubrole` 表达对话框/警告框；Linux 通过 ATK 设置角色，`Application` 角色不支持。可用 `accessibility_support()` 查询后再决定降级路径。
 - **系统钥匙串**：`Runtime::set_secret` / `secret` / `delete_secret` 按 service/account 存取凭据；Windows 凭据管理器、macOS Keychain 与 Linux libsecret 原生实现（libsecret 缺失时自动降级为不支持）。
 - **多显示器**：`list_monitors()` 返回显示器几何与主屏标记（Windows 原生枚举，其他平台暂返回空）。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。

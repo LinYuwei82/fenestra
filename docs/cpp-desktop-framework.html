@@ -725,6 +725,13 @@ std::unique_ptr&lt;IWindow&gt; <span class="f">create_window</span>(<span class=
         注册消息回调与资源请求拦截 → 导航到 <code>app://localhost/index.html</code>。
         为保证启动速度，采用<strong>先显示窗口骨架、异步初始化 WebView、就绪后再填充</strong>的策略。
       </p>
+      <p>
+        崩溃重启或页面重建会反复创建/销毁 WebView，因此 WebView2 环境按<strong>进程级共享</strong>：
+        同一用户数据目录只保留一个浏览器进程，重建时复用环境。销毁顺序固定为
+        <strong>先摘除事件处理器与 <code>app://</code> 资源过滤器，再关闭控制器并释放接口</strong>，
+        避免事件回调延长对象存活、累积句柄或遗留 <code>msedgewebview2</code> 子进程；
+        异步创建回调带存活标记，析构后到达的回调只做清理，不再访问已释放对象。
+      </p>
 <pre><code><span class="c">// webview_win32.cpp（片段）— 注册消息与资源拦截</span>
 env-&gt;<span class="f">CreateCoreWebView2Controller</span>(hwnd, handler);
 controller-&gt;<span class="f">get_CoreWebView2</span>(&amp;webview);
@@ -864,31 +871,35 @@ stateDiagram-v2
       <h4>5.4.5 错误模型</h4>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>错误码</th><th>触发场景</th><th>前端处理建议</th></tr></thead>
+          <thead><tr><th>错误码（Error 帧 payload）</th><th>触发场景</th><th>前端 Promise 映射</th></tr></thead>
           <tbody>
-            <tr><td><code>InvalidRequest</code></td><td>magic / 长度 / 结构非法</td><td>视为框架缺陷，记录并上报</td></tr>
-            <tr><td><code>UnsupportedVersion</code></td><td>协议主版本不匹配</td><td>提示升级应用</td></tr>
-            <tr><td><code>UnknownMethod</code></td><td>命令未注册</td><td>开发期即为错误，构建期应拦截</td></tr>
-            <tr><td><code>PermissionDenied</code></td><td>能力未声明或作用域不足</td><td>引导用户授权或检查清单</td></tr>
-            <tr><td><code>InvalidArgs</code></td><td>参数缺失 / 类型不符</td><td>返回表单级错误提示</td></tr>
-            <tr><td><code>NotFound</code></td><td>资源或文件不存在</td><td>展示空态</td></tr>
-            <tr><td><code>Timeout</code></td><td>超过命令时限</td><td>允许重试或降级</td></tr>
-            <tr><td><code>Cancelled</code></td><td>用户或调用方取消</td><td>静默忽略</td></tr>
-            <tr><td><code>PayloadTooLarge</code></td><td>超出 <code>kMaxFrame</code></td><td>改用分片或共享内存</td></tr>
-            <tr><td><code>Busy</code></td><td>在途或队列超限</td><td>退避重试</td></tr>
-            <tr><td><code>Internal</code></td><td>业务未捕获异常</td><td>上报并展示通用错误</td></tr>
+            <tr><td><code>bad_request</code></td><td>Base64 / 帧结构非法，未进入命令分发</td><td>带 <code>code</code> 的 <code>Error</code></td></tr>
+            <tr><td><code>invalid_argument</code></td><td>参数缺失 / 类型不符</td><td>带 <code>code</code> 的 <code>Error</code></td></tr>
+            <tr><td><code>not_found</code></td><td>命令或资源不存在</td><td>带 <code>code</code> 的 <code>Error</code></td></tr>
+            <tr><td><code>forbidden</code></td><td>能力未放行</td><td>带 <code>code</code> 的 <code>Error</code></td></tr>
+            <tr><td><code>not_supported</code></td><td>当前平台不支持该能力</td><td>带 <code>code</code> 的 <code>Error</code></td></tr>
+            <tr><td><code>failed</code></td><td>处理器返回失败或抛出异常</td><td>带 <code>code</code> 的 <code>Error</code></td></tr>
+            <tr><td><code>timed_out</code></td><td>超过 <code>timeout_ms</code></td><td><code>TimeoutError</code>，<code>code === "timed_out"</code></td></tr>
+            <tr><td><code>cancelled</code></td><td>收到 <code>Cancel</code> 帧或 <code>AbortSignal</code> 中止</td><td><code>AbortError</code>，<code>code === "cancelled"</code></td></tr>
           </tbody>
         </table>
       </div>
-      <p>C++ 侧统一以 <code>std::expected&lt;T, Error&gt;</code> 表达可预期失败；仅在系统边界（COM、文件、第三方库）捕获异常并转换为 <code>Error</code>，热路径不依赖异常控制流。</p>
+      <p>
+        线格式错误码由内核的稳定状态名（<code>status_name</code>）生成，前端统一在错误对象上暴露 <code>code</code>：
+        <code>cancelled</code> 映射为 <code>AbortError</code>，<code>timed_out</code> 映射为 <code>TimeoutError</code>，
+        其余为带 <code>code</code> 的普通 <code>Error</code>。C++ 侧统一以
+        <code>std::expected&lt;T, Error&gt;</code> 表达可预期失败；仅在系统边界（COM、文件、第三方库）捕获异常并转换为
+        <code>Error</code>，热路径不依赖异常控制流。
+      </p>
 
       <h4>5.4.6 并发与背压</h4>
       <ul>
-        <li><strong>主线程快路径</strong>：轻量命令直接在 UI 线程执行，省去线程切换；耗时或阻塞型命令由注册时标注的线程策略投递到工作线程。</li>
-        <li><strong>序列化位置</strong>：响应在工作线程完成序列化，再投递主线程发送，缩短主线程占用。</li>
-        <li><strong>有界队列</strong>：每类执行队列设上限，满则返回 <code>Busy</code>，不做无界堆积。</li>
-        <li><strong>分片与共享内存</strong>：载荷超过阈值（如 256 KiB）优先走共享内存；必须走帧时按 <code>kChunked</code> 分片，携带 <code>id + seq + total</code> 重组。</li>
-        <li><strong>事件合并</strong>：同一主题在同一帧周期内的事件可合并为数组，减少跨边界次数。</li>
+        <li><strong>默认异步</strong>：命令默认在固定大小线程池执行（<code>ipc_workers</code>，0 表示按硬件并发度取 2..8），结果由平台消息循环切回 UI 线程回包，不阻塞界面。</li>
+        <li><strong><code>sync_ok</code> 快路径</strong>：仅对 Worker 命令生效；为真时桥接层跳过线程池，在 IPC/UI 线程直接执行，适合 <code>get_window_size</code> 这类内存级读取，处理器不得阻塞。需要 UI 亲和性的命令显式标 <code>ExecOn::Main</code>。</li>
+        <li><strong>同名串行</strong>：<code>serial = true</code> 时同一命令名通过独立 lane 串行；排队中的任务同样受 <code>timeout_ms</code> 约束，队首长期占用许可不会让后续任务免于超时，超时/取消会从等待队列摘除并释放许可。</li>
+        <li><strong>超时与取消</strong>：独立计时线程把任务标记为 <code>TimedOut</code> 或由 <code>Cancel</code> 帧标记为 <code>Cancelled</code>，之后到达的结果一律丢弃；取消不会抢占已开始的工作线程。</li>
+        <li><strong>诊断</strong>：<code>CommandExecutor::pending_count()</code> 返回尚未回收的任务数，全部终态后应回到 0。</li>
+        <li><strong>分片与共享内存（后续）</strong>：载荷超过阈值（如 256 KiB）优先走共享内存；必须走帧时按 <code>kChunked</code> 分片，携带 <code>id + seq + total</code> 重组。</li>
       </ul>
 
       <h4>5.4.7 版本协商与安全</h4>
@@ -1414,15 +1425,17 @@ document.body.textContent = message;</code></pre>
       <h3>11.3 可观测性与崩溃处理</h3>
       <ul>
         <li><strong>日志</strong>：分级、可运行时开启、滚动文件；默认不采集用户数据。</li>
-        <li><strong>崩溃</strong>：捕获未处理异常与信号，生成 minidump，可选上报；渲染侧独立进程时做崩溃隔离与自动重启。</li>
-        <li><strong>指标</strong>：首帧耗时、IPC 次数与耗时、资源解压耗时，dev 模式下以面板可视化。</li>
+        <li><strong>宿主崩溃</strong>：<code>RuntimeConfig</code> 的 <code>crash_handler_enabled</code>（默认开启）、<code>crash_dump_dir</code>、<code>crash_app_id</code>、<code>crash_app_version</code> 控制全局处理器；捕获未处理异常与致命信号，写 <code>crash-&lt;app_id&gt;-&lt;pid&gt;.json</code>（Windows 额外生成 <code>.dmp</code>），目录为空时只写 stderr。重启后 <code>last_crash()</code> 读取最近报告并发布 <code>crash.recovered</code>。</li>
+        <li><strong>渲染崩溃</strong>：平台回调 <code>on_crashed</code> 后发布 <code>webview.crashed</code>（窗口索引）；<code>webview_auto_restart</code> 与 <code>webview_max_restarts</code> 控制自动重建与上限，达到上限只记录 <code>webview.restart_exhausted</code> 日志。Windows WebView2 环境进程级共享，重建不累积句柄与子进程。</li>
+        <li><strong>指标</strong>：首帧耗时、IPC 次数与耗时、资源解压耗时，dev 模式下以面板可视化；<code>CommandExecutor::pending_count()</code> 可用于排查任务表泄漏。</li>
       </ul>
 
       <h3>11.4 多窗口与系统集成</h3>
       <ul>
-        <li><strong>窗口管理</strong>：统一的多窗口 / 多 WebView 管理器，处理生命周期、焦点、模态与层级。</li>
-        <li><strong>系统能力</strong>：菜单栏、托盘、系统通知、文件关联、深链接、单实例（第二实例唤起首实例）。</li>
-        <li><strong>交互细节</strong>：拖拽与文件拖放、剪贴板、打印、多显示器与高 DPI、键盘导航与无障碍基础支持。</li>
+        <li><strong>窗口管理</strong>：统一的多窗口 / 多 WebView 管理器，处理生命周期、焦点、模态与层级；重建 WebView 后旧指针失效，需要重新获取。</li>
+        <li><strong>单实例与深链接</strong>：<code>single_instance_id</code> 非空时启用；Windows 用命名互斥体 + 命名管道，POSIX 用文件锁 + UNIX 域套接字。从实例转发 <code>startup_args</code> 后直接退出 0，主实例激活窗口并发布 <code>instance.forwarded</code>（参数 JSON 数组）与 <code>deep_link.opened</code>（原始 URL）。运行期深链接仅 macOS 通过 AppleEvent 支持，Windows/Linux 依赖二次启动命令行转发并如实返回 <code>NotSupported</code>。</li>
+        <li><strong>其他系统能力</strong>：菜单栏、托盘、系统通知、文件关联与协议注册（默认 dry-run）。</li>
+        <li><strong>交互与无障碍</strong>：拖拽与文件拖放、剪贴板、打印、多显示器与高 DPI；可访问名称/角色、WebView Tab 焦点循环与系统偏好转发。能力按平台如实降级：Win32 以窗口标题作为名称，对话框/警告框角色与菜单独立名称不支持；macOS 用 <code>NSAccessibilitySubrole</code>；Linux 通过 ATK 设置角色。应用应查询 <code>accessibility_support()</code> 后降级。</li>
       </ul>
 
       <h3>11.5 配置、状态与国际化</h3>

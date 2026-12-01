@@ -76,7 +76,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `bool initialize()` | 创建主窗口、WebView、IPC 桥与资源提供者 |
 | `Window* create_window(const WindowOptions&, std::string_view start_url = {})` | 追加窗口；返回指针在 Runtime 生命周期内有效 |
 | `int run()` / `void quit()` | 进入/退出平台主循环；未初始化时 `run()` 返回非零 |
-| `commands() / events() / security() / assets() / platform()` | 子系统访问器，`initialize` 后可用 |
+| `commands() / events() / security() / assets() / platform()` | 子系统访问器；`events()` 在 `initialize` 之前即可用于订阅 `crash.recovered` / `deep_link.opened` 等启动事件 |
 | `window() / webview() / ipc()` | 第一个窗口及其附属对象 |
 | `window_count() / window_at(i) / webview_at(i)` | 多窗口访问，越界返回 `nullptr` |
 | `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级 |
@@ -89,15 +89,20 @@ template <class T> using Result = std::expected<T, Status>;
 | `set_menu_bar(Menu) / menu_bar()` | 为全部窗口安装应用菜单栏 |
 | `bool restart_webview(std::size_t index)` | 重建指定窗口 WebView 并重载最后导航目标 |
 | `unsigned webview_restart_count(std::size_t index)` | 已发生重建次数 |
+| `last_crash()` | 上次启动留下的最近一条崩溃记录（`CrashRecord{path, json}`），未启用或无记录为 `nullopt` |
 | `std::string_view content_security_policy() const` | 初始化后实际生效的 CSP |
 | `accessibility_support() / accessibility_preferences()` | 平台无障碍能力与最近一次系统偏好快照 |
 | `apply_accessibility(AccessibilityOptions, index = 0)` | 设置窗口/WebView 可访问名称、角色与 Tab 焦点循环；不受支持返回 `NotSupported` |
 | `focus_webview(index = 0)` | 把键盘焦点移入 WebView |
 | `refresh_accessibility()` | 重新读取系统偏好、发布 `accessibility.changed` 并推送到全部 WebView |
 
-崩溃隔离：平台检测到渲染进程退出后回调 `WebView::on_crashed`，Runtime 发布 `webview.crashed` 事件（payload 为窗口索引），并在配置允许时按要求重建 WebView、IPC 桥与指标面板后重载最近一次导航目标；超过 `webview_max_restarts` 后只发布事件并记录 `webview.restart_exhausted`。
+崩溃隔离：平台检测到渲染进程退出后回调 `WebView::on_crashed`，Runtime 发布 `webview.crashed` 事件（payload 为窗口索引），并在配置允许时按要求重建 WebView、IPC 桥与指标面板后重载最近一次导航目标；超过 `webview_max_restarts` 后只记录 `webview.restart_exhausted` 日志，不再重建。
 
-单实例：首个实例取得锁并监听命名管道（Windows）或 UNIX 域套接字（POSIX）；后续实例把 `startup_args` 转发后应直接退出，首个实例激活主窗口并发布 `instance.forwarded`（JSON 数组）与 `deep_link.opened`（原始 URL）。首次启动自带的深链接在 `initialize` 时发布，订阅者应在 `initialize` 之前注册。
+WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”的顺序析构再重建，并重载 `last_url` / `last_html`。Windows 的 WebView2 环境为进程级共享，销毁时先摘除全部 `remove_*` 事件处理器与 `app://` 资源过滤器，再 `Close` 控制器并释放接口，避免反复重建累积句柄与 `msedgewebview2` 子进程。重建后旧的 `webview()` / `ipc()` 指针失效，需要重新获取。
+
+单实例：`single_instance_id` 非空时启用。Windows 用命名互斥体判重并监听命名管道，POSIX（Linux/macOS）用临时目录文件锁并监听 UNIX 域套接字；后续实例把 `startup_args` 转发后应直接退出 0（`initialize` 对 `Secondary` / `Failed` 返回 false 且不创建窗口；未显式调用时 `initialize` 会自动调用一次 `claim_instance`）。主实例在 UI 线程按 `activate_on_forward` 激活主窗口，并发布 `instance.forwarded`（payload 为参数 JSON 数组）与 `deep_link.opened`（payload 为原始 URL）；转发参数会逐个匹配 `deep_link_scheme`。首次启动自带的深链接在 `initialize` 时发布，订阅者应在 `initialize` 之前注册。运行期深链接仅 macOS 通过 `enable_deep_link_events()` 安装 AppleEvent 处理器；Windows/Linux 无运行期推送，返回 `NotSupported`，深链接依赖二次启动命令行转发（协议注册见 `protocol_registration.h`，默认 dry-run）。
+
+无障碍：`apply_accessibility` 返回第一个非 `Ok` 的子项状态；`AccessibleRole::Application` 在窗口后端不支持。`forward_accessibility_preferences = true` 时初始化读取系统偏好并以约 1 秒间隔轮询，变化时发布 `accessibility.changed`（payload 为 camelCase JSON），同时把偏好、名称与角色注入 `window.__fnsAccessibility` 与 `documentElement` 的 `data-fns-*` 属性，导航完成后自动重新注入。平台能力按实际机制如实降级：Win32 的 `set_accessible_name` 改写窗口标题（MSAA/UIA 从标题派生名称），`set_accessible_role` 仅接受 `Window`，对话框/警告框角色返回 `NotSupported`，菜单句柄不支持独立名称（`menu_accessible_names = false`，屏幕阅读器读取菜单文本）；macOS 用 `NSAccessibilityLabel` 与 `NSAccessibilitySubrole`（Dialog/SystemDialog）表达；Linux 通过 ATK 设置角色，`Application` 角色不支持。应用应先查询 `accessibility_support()` 再决定降级路径，不要假定所有子项都成功。
 
 `App` 仅转发 `initialize / run / commands / events / security / assets / claim_instance / instance_state / enable_deep_link_events`。
 
@@ -185,12 +190,13 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 
 默认异步：`CommandDescriptor::exec_on` 默认 `ExecOn::Worker`，命令经 `CommandExecutor` 的固定大小线程池执行（`RuntimeConfig::ipc_workers`，0 表示按硬件并发度取 2..8）；结果由平台消息循环切回 UI 线程回包，不阻塞界面。
 
-- 同步快路径：`sync_ok = true` 的 Worker 命令在 IPC/UI 线程内联执行，适合 `get_window_size` 这类内存级读取；必须触碰 UI 的命令显式标 `exec_on = ExecOn::Main`。
+- 同步快路径：`sync_ok` 仅对 `ExecOn::Worker` 命令生效；为真时桥接层跳过线程池，在 IPC/UI 线程直接调用处理器，适合 `get_window_size` 这类内存级读取，处理器不得阻塞。必须触碰 UI 的命令仍应显式标 `exec_on = ExecOn::Main`。
 - 同名串行：`CommandDescriptor::serial = true` 时同一命令名不会并发执行，适合写同一资源。
-- 状态机：`Pending -> Running -> Responded / Failed / Cancelled / TimedOut`；`Timeout` 或 `Cancel` 之后到达的结果一律丢弃。
-- 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。排队中的同名串行任务同样受超时约束。
+- 状态机：`Pending -> Running -> Responded / Failed / Cancelled / TimedOut`；`Pending` 或 `Running` 阶段都可能进入 `Cancelled` / `TimedOut`，之后到达的结果一律丢弃。
+- 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。排队中的同名串行任务同样受超时约束，队首长期占用串行许可不会让后续任务免于超时；超时/取消会从等待队列摘除并释放串行许可。
 - 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`；排队中与运行中的任务都可取消，取消不会抢占已开始的工作线程，只是丢弃其结果。
-- 错误传播：工作线程返回的 `Status` 完整映射为线格式错误码（`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`），异常统一为 `failed`。
+- 错误传播：工作线程返回的 `Status` 完整映射为线格式错误码（`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`），异常统一为 `failed`；非法 Base64 或非法帧回 `bad_request`。
+- 诊断：`CommandExecutor::pending_count()` 返回请求表中尚未回收的任务数，全部终态后应回到 0，可用于排查超时/取消后的记录泄漏。
 - `Main` 命令仍在 UI 线程同步执行（不能在其执行期间接收 Cancel），阻塞型工作请使用默认的 Worker 调度。
 
 ### IpcBridge（`fns/kernel/ipc.h`）
@@ -273,8 +279,9 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 - `EventBus`（`event.h`）：`subscribe(topic, handler)` 返回非零 `SubscriptionId`，`unsubscribe`、`publish`；发布时复制处理器列表，回调内可安全退订。
 - `Metrics`（`metrics.h`）：计数器与 gauge 线程安全，`snapshot_json()` 输出 `{"counters":{...},"gauges":{...}}`；`metrics()` 返回进程级默认实例。
 - 日志（`log.h`）：`LogLevel`、`LogRecord`、`set_log_sink`、`set_log_level`、`log_info/log_warn/log_error`；`format_log_record` 生成单行 JSON。`install_file_log_sink(path, max_bytes, max_files)` 安装滚动文件出口（JSON Lines，按大小轮转）。
-- 崩溃（`crash.h`）：`CrashReport`、`format_crash_report`、`install_crash_handler(app_id, dump_dir)`、`uninstall_crash_handler()`；Windows 额外生成 minidump。报告包含应用标识、版本、平台、当前窗口、时间、异常/信号码、最近 16 条 IPC 命令与可用的堆栈帧地址（Windows minidump 可还原符号栈）。
-- 重启读取：`read_last_crash(dump_dir, app_id)` 返回最新的 `crash-<app_id>-*.json`；Runtime 在 `initialize` 时读取并通过 `last_crash()` 暴露，同时发布 `crash.recovered` 事件（payload 为原始 JSON）。
+- 崩溃（`crash.h`）：`CrashReport`、`format_crash_report`、`install_crash_handler(app_id, dump_dir)`、`uninstall_crash_handler()`；`set_crash_context` / `set_crash_window` / `record_recent_command` 由 Runtime 填充版本、平台、当前窗口与最近命令。报告写到 `crash-<app_id>-<pid>.json`（同一进程多次进入处理器时追加，不覆盖），Windows 额外生成同名 `.dmp` minidump。报告包含应用标识、版本、平台、当前窗口、时间、异常/信号码、最近 16 条 IPC 命令与可用的堆栈帧地址（Windows minidump 可还原符号栈）。处理器捕获宿主进程的未处理异常与致命信号，不做渲染进程隔离；渲染侧崩溃走 `webview.crashed`。
+- 重启读取：`read_last_crash(dump_dir, app_id)` 返回最新的 `crash-<app_id>-*.json`；Runtime 在 `initialize` 时读取并通过 `last_crash()` 暴露，同时发布 `crash.recovered` 事件（payload 为原始 JSON）。该事件在 `initialize` 期间发布，需要在启动时处理的订阅者应在调用 `initialize` 之前订阅 `events()`。`crash_dump_dir` 为空时只写 stderr，不会读取或发布恢复事件；`crash_app_id` 为空会禁用处理器，`crash_app_version` 为空回退 `kVersionString`。
+- 内核事件主题：`webview.crashed`（窗口索引）、`crash.recovered`（原始 JSON）、`instance.forwarded`（参数 JSON 数组）、`deep_link.opened`（原始 URL）、`accessibility.changed`（偏好 JSON）、`menu.command`（命令 id）。
 
 ## 8. 配置、状态与国际化
 
