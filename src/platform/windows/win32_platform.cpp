@@ -28,6 +28,8 @@
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
 #include "webview2_asset.h"
+#include "webview2_navigation.h"
+#include "webview2_new_window.h"
 #include "win32_dpi.h"
 #include "win32_system.h"
 #include "win32_task_queue.h"
@@ -192,31 +194,8 @@ class Win32WebView final : public WebView {
         (void)controller_->put_IsVisible(TRUE);
 
         // 外链默认交给系统浏览器，避免 http(s) 页面顶掉应用界面。
-        (void)webview_->add_NavigationStarting(
-            Microsoft::WRL::Callback<ICoreWebView2NavigationStartingEventHandler>(
-                [this](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
-                    if (args == nullptr) {
-                        return S_OK;
-                    }
-                    BOOL user_initiated = FALSE;
-                    (void)args->get_IsUserInitiated(&user_initiated);
-                    LPWSTR raw = nullptr;
-                    if (FAILED(args->get_Uri(&raw)) || raw == nullptr) {
-                        return S_OK;
-                    }
-                    const std::string uri = utf16_to_utf8(raw);
-                    CoTaskMemFree(raw);
-                    if (user_initiated != FALSE &&
-                        fns::kernel::should_open_in_system_browser(uri)) {
-                        (void)args->put_Cancel(TRUE);
-                        const std::wstring wide = utf8_to_utf16(uri);
-                        (void)ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
-                                            SW_SHOWNORMAL);
-                    }
-                    return S_OK;
-                })
-                .Get(),
-            &navigation_starting_token_);
+        (void)win32_detail::install_external_navigation_guard(
+            webview_.Get(), navigation_starting_token_, &document_404_uri_);
 
         (void)webview_->add_NavigationCompleted(
             Microsoft::WRL::Callback<ICoreWebView2NavigationCompletedEventHandler>(
@@ -225,7 +204,11 @@ class Win32WebView final : public WebView {
                     if (args != nullptr) {
                         (void)args->get_IsSuccess(&success);
                     }
-                    notify_navigation(success != FALSE);
+                    // 主文档回退到站点 404 页时 WebView2 会报 IsSuccess=false，但页面已渲染。
+                    const bool document_used_404 = !document_404_uri_.empty();
+                    document_404_uri_.clear();
+                    notify_navigation(win32_detail::effective_navigation_success(
+                        success != FALSE, document_used_404));
                     return S_OK;
                 })
                 .Get(),
@@ -257,6 +240,9 @@ class Win32WebView final : public WebView {
                 .Get(),
             &message_token_);
 
+        // target="_blank" / window.open：外链交给系统浏览器，其余一律拦截。
+        (void)win32_detail::install_new_window_interception(webview_.Get(), new_window_token_);
+
         // 渲染/浏览器进程异常退出时上报崩溃，交由 Runtime 决定隔离与重启。
         (void)webview_->add_ProcessFailed(
             Microsoft::WRL::Callback<ICoreWebView2ProcessFailedEventHandler>(
@@ -281,8 +267,9 @@ class Win32WebView final : public WebView {
 
         // 资源拦截需在首次导航前就绪，否则页面首帧的子资源请求会落空。
         if (assets_ != nullptr) {
-            (void)win32_detail::attach_asset_interceptor(webview_.Get(), environment_.Get(),
-                                                         *assets_, asset_token_);
+            (void)win32_detail::attach_asset_interceptor(
+                webview_.Get(), environment_.Get(), *assets_, asset_token_,
+                [this](std::string_view uri) { document_404_uri_.assign(uri); });
         }
 
         ready_ = true;
@@ -338,8 +325,11 @@ class Win32WebView final : public WebView {
     MessageCallback message_cb_;
     CrashCallback crash_cb_;
     const AssetProvider* assets_ = nullptr;
+    // 主文档回退到 404 页时记录 URI，供 NavigationCompleted 修正成功状态。
+    std::string document_404_uri_;
     EventRegistrationToken navigation_token_{};
     EventRegistrationToken navigation_starting_token_{};
+    EventRegistrationToken new_window_token_{};
     EventRegistrationToken message_token_{};
     EventRegistrationToken process_failed_token_{};
     EventRegistrationToken asset_token_{};

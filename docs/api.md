@@ -57,7 +57,7 @@ template <class T> using Result = std::expected<T, Status>;
 
 外部源白名单与导航拦截共用 `fns/kernel/url_policy.h` 这一套 URL 策略引擎：`parse_url` 统一解析 scheme/host/port，`normalize_connect_origin` 负责 CSP 白名单校验，`should_open_in_system_browser` 负责导航判定。因此两处对“什么算外部地址、什么算回环地址”的判断始终一致。
 
-导航策略：`http(s)` 的非回环地址与 `mailto:`/`tel:` 交由系统浏览器打开（Windows `NavigationStarting`、Linux `decide-policy`、macOS `decidePolicyForNavigationAction`），`app:`、`about:`、`blob:`、`data:`、`file:` 与回环开发地址留在应用内。资源未命中时由 `load_asset_or_404` 回退到站点根目录的 `404.html`；不存在该页面时返回 404 文本。
+导航策略：`http(s)` 的非回环地址与 `mailto:`/`tel:` 交由系统浏览器打开（Windows `NavigationStarting`、Linux `decide-policy`、macOS `decidePolicyForNavigationAction`），`app:`、`about:`、`blob:`、`data:`、`file:` 与回环开发地址留在应用内。`target="_blank"`/`window.open` 在 Windows 走 `NewWindowRequested`：外链转交系统浏览器，其余拦截（`Handled=TRUE`）。资源未命中时由 `load_asset_or_404` 回退到站点根目录的 `404.html`；不存在该页面时返回 404 文本。Windows 主文档回退到 404 页时，`NavigationCompleted.IsSuccess=false`（HTTP 404）会被修正为成功，避免应用误判加载失败。
 
 ### Runtime
 

@@ -69,7 +69,8 @@ void attach_response(ICoreWebView2WebResourceRequestedEventArgs* args,
 }
 
 void handle_request(const AssetProvider& provider, ICoreWebView2Environment* environment,
-                    ICoreWebView2WebResourceRequestedEventArgs* args) {
+                    ICoreWebView2WebResourceRequestedEventArgs* args,
+                    const DocumentFallbackCallback& on_document_404) {
     Microsoft::WRL::ComPtr<ICoreWebView2WebResourceRequest> request;
     LPWSTR raw_uri = nullptr;
     if (FAILED(args->get_Request(request.GetAddressOf())) || request == nullptr ||
@@ -94,6 +95,15 @@ void handle_request(const AssetProvider& provider, ICoreWebView2Environment* env
         return;
     }
 
+    // 主文档走 404 回退时记录 URI：HTTP 404 会让 NavigationCompleted 报失败。
+    if (used_404 && on_document_404) {
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL;
+        (void)args->get_ResourceContext(&context);
+        if (context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT) {
+            on_document_404(uri);
+        }
+    }
+
     std::wstring headers = L"Content-Type: ";
     headers += utf8_to_utf16(used_404 ? std::string_view("text/html") : mime_type_for(*path));
     headers += L"\r\nCache-Control: no-cache";
@@ -104,7 +114,8 @@ void handle_request(const AssetProvider& provider, ICoreWebView2Environment* env
 }  // namespace
 
 bool attach_asset_interceptor(ICoreWebView2* webview, ICoreWebView2Environment* environment,
-                              const AssetProvider& provider, EventRegistrationToken& token) {
+                              const AssetProvider& provider, EventRegistrationToken& token,
+                              DocumentFallbackCallback on_document_404) {
     if (webview == nullptr || environment == nullptr) {
         return false;
     }
@@ -114,10 +125,10 @@ bool attach_asset_interceptor(ICoreWebView2* webview, ICoreWebView2Environment* 
     }
     return SUCCEEDED(webview->add_WebResourceRequested(
         Microsoft::WRL::Callback<ICoreWebView2WebResourceRequestedEventHandler>(
-            [&provider, environment](ICoreWebView2*,
-                                     ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
+            [&provider, environment, on_document_404](
+                ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
                 if (args != nullptr) {
-                    handle_request(provider, environment, args);
+                    handle_request(provider, environment, args, on_document_404);
                 }
                 return S_OK;
             })

@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <string_view>
 
+#include "../src/platform/windows/webview2_navigation.h"
 #include "fns/kernel/url_policy.h"
 
 namespace {
@@ -48,6 +49,22 @@ int main() {
     CHECK(!opens("http://LOCALHOST:8080/"));
     CHECK(!opens("https://localhost:5173/"));
     CHECK(!opens("http://[::1]:5173/"));
+
+    // WebView2 404 回退：主文档用站点 404 页应答时，HTTP 404 的失败状态按成功处理。
+    using fns::kernel::win32_detail::effective_navigation_success;
+    using fns::kernel::win32_detail::new_window_action;
+    using fns::kernel::win32_detail::NewWindowAction;
+    CHECK(effective_navigation_success(true, false));
+    CHECK(effective_navigation_success(true, true));
+    CHECK(effective_navigation_success(false, true));
+    CHECK(!effective_navigation_success(false, false));
+
+    // NewWindowRequested：外链交给系统浏览器，应用内与回环地址一律拦截。
+    CHECK(new_window_action("https://example.com") == NewWindowAction::OpenInSystemBrowser);
+    CHECK(new_window_action("mailto:a@b.com") == NewWindowAction::OpenInSystemBrowser);
+    CHECK(new_window_action("app://localhost/index.html") == NewWindowAction::Block);
+    CHECK(new_window_action("http://127.0.0.1:5173/") == NewWindowAction::Block);
+    CHECK(new_window_action("") == NewWindowAction::Block);
 
     if (g_failures == 0) {
         std::printf("navigation_test: OK\n");
