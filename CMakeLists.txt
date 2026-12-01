@@ -400,6 +400,12 @@ if(WIN32)
     target_link_libraries(asset_smoke PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(asset_smoke)
     fns_copy_webview2_loader(asset_smoke)
+
+    # 系统集成人工验收样例：托盘、菜单栏、通知、剪贴板。
+    add_executable(system_smoke examples/system_smoke/main.cpp)
+    target_link_libraries(system_smoke PRIVATE fns_kernel fns_platform)
+    fns_apply_warnings(system_smoke)
+    fns_copy_webview2_loader(system_smoke)
 endif()
 
 # ---------- 安装与打包 ----------
