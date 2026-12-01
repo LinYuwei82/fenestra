@@ -24,6 +24,8 @@ struct CommandDescriptor {
     ExecOn exec_on = ExecOn::Main;
     int timeout_ms = 30000;
     bool one_way = false;
+    // Worker 命令的同名串行：为真时同一命令不会并发执行，避免并发写同一资源。
+    bool serial = false;
     CommandHandler handler;
 };
 

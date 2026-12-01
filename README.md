@@ -17,6 +17,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **C++23**：`std::expected`、`std::span`、`std::string_view` 等现代设施，热路径不依赖异常控制流。
 - **紧凑帧协议**：20 字节定长头 + 方法名 + 载荷，全部小端，单帧上限 64 MiB。
 - **二进制 IPC 通路**：内核桥直接收发二进制帧，经 Base64 文本承载于 WebView 消息通道；前端用内置 `window.__fns.invoke/onEvent` 封装。
+- **异步 IPC**：`ExecOn::Worker` 命令进入固定大小线程池，前端 Promise 支持 `AbortSignal`；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行。
 - **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
 - **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。

@@ -170,6 +170,7 @@ add_library(fns_kernel STATIC
     src/kernel/asset.cpp
     src/kernel/asset_bundle.cpp
     src/kernel/command.cpp
+    src/kernel/command_executor.cpp
     src/kernel/command_runtime.cpp
     src/kernel/config.cpp
     src/kernel/crash.cpp
@@ -347,6 +348,12 @@ add_executable(ipc_test tests/ipc_test.cpp)
 target_link_libraries(ipc_test PRIVATE fns_kernel)
 fns_apply_warnings(ipc_test)
 add_test(NAME ipc COMMAND ipc_test)
+
+# 异步 IPC：线程池、同名串行、取消与超时状态机。
+add_executable(async_ipc_test tests/async_ipc_test.cpp)
+target_link_libraries(async_ipc_test PRIVATE fns_kernel)
+fns_apply_warnings(async_ipc_test)
+add_test(NAME async_ipc COMMAND async_ipc_test)
 
 # 里程碑 5：事件总线与能力策略，以及 IPC 权限判定与事件回传。
 add_executable(events_security_test tests/events_security_test.cpp)

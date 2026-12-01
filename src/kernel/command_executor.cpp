@@ -1,0 +1,346 @@
+#include "fns/kernel/command_executor.h"
+
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace fns::kernel {
+
+std::string_view command_state_name(CommandState state) noexcept {
+    switch (state) {
+        case CommandState::Pending:
+            return "pending";
+        case CommandState::Running:
+            return "running";
+        case CommandState::Responded:
+            return "responded";
+        case CommandState::Failed:
+            return "failed";
+        case CommandState::Cancelled:
+            return "cancelled";
+        case CommandState::TimedOut:
+            return "timed_out";
+    }
+    return "unknown";
+}
+
+bool command_state_is_terminal(CommandState state) noexcept {
+    return state == CommandState::Responded || state == CommandState::Failed ||
+           state == CommandState::Cancelled || state == CommandState::TimedOut;
+}
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+struct Completion {
+    bool notify = false;
+    std::uint32_t request_id = 0;
+    CommandState state = CommandState::Pending;
+    std::string payload;
+    CommandOutcomeSink sink;
+};
+
+std::size_t default_workers() noexcept {
+    const unsigned hinted = std::thread::hardware_concurrency();
+    const std::size_t value = hinted == 0 ? 4 : static_cast<std::size_t>(hinted);
+    return std::clamp<std::size_t>(value, 2, 8);
+}
+
+}  // namespace
+
+struct CommandExecutor::Impl {
+    struct Task {
+        std::uint32_t request_id = 0;
+        std::string name;
+        CommandJob job;
+        CommandOutcomeSink sink;
+        bool serial = false;
+        bool holds_serial_slot = false;
+        Clock::time_point deadline = Clock::time_point::max();
+        CommandState state = CommandState::Pending;
+        std::string payload;
+    };
+    using TaskPtr = std::shared_ptr<Task>;
+
+    explicit Impl(std::size_t count) {
+        workers_.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            workers_.emplace_back([this] { worker_loop(); });
+        }
+        timer_ = std::thread([this] { timer_loop(); });
+    }
+
+    ~Impl() { stop(); }
+
+    void stop() {
+        {
+            std::lock_guard lock(mutex_);
+            if (stopping_) {
+                return;
+            }
+            // 丢弃未开始的任务；运行中的任务等待其自然结束。
+            stopping_ = true;
+            queue_.clear();
+            serial_lanes_.clear();
+            serial_busy_.clear();
+            active_.clear();
+        }
+        work_cv_.notify_all();
+        timer_cv_.notify_all();
+        for (std::thread& worker : workers_) {
+            if (worker.joinable()) {
+                worker.join();
+            }
+        }
+        if (timer_.joinable()) {
+            timer_.join();
+        }
+        workers_.clear();
+    }
+
+    void submit(std::uint32_t request_id, std::string name, CommandJob job, int timeout_ms,
+                bool serial, CommandOutcomeSink sink) {
+        if (!job) {
+            return;
+        }
+        auto task = std::make_shared<Task>();
+        task->request_id = request_id;
+        task->name = std::move(name);
+        task->job = std::move(job);
+        task->sink = std::move(sink);
+        task->serial = serial;
+        if (timeout_ms > 0) {
+            task->deadline = Clock::now() + std::chrono::milliseconds(timeout_ms);
+        }
+
+        {
+            std::lock_guard lock(mutex_);
+            if (stopping_) {
+                return;
+            }
+            active_[request_id] = task;
+            if (serial) {
+                if (serial_busy_.contains(task->name)) {
+                    // 同名任务排队，前序完成后再进入工作队列。
+                    serial_lanes_[task->name].push_back(task);
+                    return;
+                }
+                serial_busy_.insert(task->name);
+                task->holds_serial_slot = true;
+            }
+            queue_.push_back(task);
+        }
+        work_cv_.notify_one();
+        timer_cv_.notify_all();
+    }
+
+    bool cancel(std::uint32_t request_id) {
+        Completion completion;
+        {
+            std::lock_guard lock(mutex_);
+            const auto it = active_.find(request_id);
+            if (it == active_.end()) {
+                return false;
+            }
+            const TaskPtr& task = it->second;
+            if (command_state_is_terminal(task->state)) {
+                return false;
+            }
+            task->state = CommandState::Cancelled;
+            task->payload = "cancelled";
+            active_.erase(it);
+            release_serial_locked(task);
+            completion.notify = true;
+            completion.request_id = request_id;
+            completion.state = CommandState::Cancelled;
+            completion.payload = "cancelled";
+            completion.sink = task->sink;
+        }
+        deliver(completion);
+        return true;
+    }
+
+    std::optional<CommandState> state_of(std::uint32_t request_id) const {
+        std::lock_guard lock(mutex_);
+        const auto it = active_.find(request_id);
+        if (it == active_.end()) {
+            return std::nullopt;
+        }
+        return it->second->state;
+    }
+
+    void worker_loop() {
+        for (;;) {
+            TaskPtr task;
+            {
+                std::unique_lock lock(mutex_);
+                work_cv_.wait(lock, [this] { return stopping_ || !queue_.empty(); });
+                if (stopping_ && queue_.empty()) {
+                    return;
+                }
+                task = queue_.front();
+                queue_.pop_front();
+                if (task->state == CommandState::Pending) {
+                    task->state = CommandState::Running;
+                }
+            }
+
+            if (task->state != CommandState::Running) {
+                // 排队期间已被取消或超时：跳过并释放串行许可。
+                deliver(finish(task, task->state, {}));
+                continue;
+            }
+
+            Result<std::string> result = std::unexpected(Status::Failed);
+            try {
+                result = task->job();
+            } catch (...) {
+                result = std::unexpected(Status::Failed);
+            }
+            if (result) {
+                deliver(finish(task, CommandState::Responded, std::move(*result)));
+            } else {
+                deliver(finish(task, CommandState::Failed, "failed"));
+            }
+        }
+    }
+
+    void timer_loop() {
+        std::unique_lock lock(mutex_);
+        while (!stopping_) {
+            Clock::time_point next = Clock::time_point::max();
+            for (const auto& [id, task] : active_) {
+                (void)id;
+                if (!command_state_is_terminal(task->state)) {
+                    next = std::min(next, task->deadline);
+                }
+            }
+            if (next == Clock::time_point::max()) {
+                timer_cv_.wait(lock, [this] { return stopping_; });
+                continue;
+            }
+            if (timer_cv_.wait_until(lock, next) != std::cv_status::timeout) {
+                continue;
+            }
+
+            const Clock::time_point now = Clock::now();
+            std::vector<TaskPtr> expired;
+            for (auto it = active_.begin(); it != active_.end();) {
+                const TaskPtr& task = it->second;
+                if (!command_state_is_terminal(task->state) && task->deadline <= now) {
+                    task->state = CommandState::TimedOut;
+                    task->payload = "timed_out";
+                    expired.push_back(task);
+                    it = active_.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+            for (const TaskPtr& task : expired) {
+                release_serial_locked(task);
+            }
+            lock.unlock();
+            for (const TaskPtr& task : expired) {
+                Completion completion;
+                completion.notify = true;
+                completion.request_id = task->request_id;
+                completion.state = CommandState::TimedOut;
+                completion.payload = "timed_out";
+                completion.sink = task->sink;
+                deliver(completion);
+            }
+            lock.lock();
+        }
+    }
+
+    // 完成任务并释放串行许可；已被取消/超时的任务只做清理，不重复回报。
+    Completion finish(const TaskPtr& task, CommandState state, std::string payload) {
+        Completion completion;
+        {
+            std::lock_guard lock(mutex_);
+            if (!command_state_is_terminal(task->state)) {
+                task->state = state;
+                task->payload = std::move(payload);
+                completion.notify = true;
+                completion.request_id = task->request_id;
+                completion.state = task->state;
+                completion.payload = task->payload;
+                completion.sink = task->sink;
+            }
+            active_.erase(task->request_id);
+            release_serial_locked(task);
+        }
+        return completion;
+    }
+
+    // 仅持有串行许可的任务能释放并推进同名队列。
+    void release_serial_locked(const TaskPtr& task) {
+        if (!task->serial || !task->holds_serial_slot) {
+            return;
+        }
+        task->holds_serial_slot = false;
+        serial_busy_.erase(task->name);
+        const auto lane = serial_lanes_.find(task->name);
+        if (lane == serial_lanes_.end() || lane->second.empty()) {
+            return;
+        }
+        TaskPtr next = lane->second.front();
+        lane->second.pop_front();
+        if (lane->second.empty()) {
+            serial_lanes_.erase(lane);
+        }
+        next->holds_serial_slot = true;
+        serial_busy_.insert(next->name);
+        queue_.push_back(next);
+        work_cv_.notify_one();
+    }
+
+    static void deliver(const Completion& completion) {
+        if (completion.notify && completion.sink) {
+            completion.sink(completion.request_id, completion.state, completion.payload);
+        }
+    }
+
+    mutable std::mutex mutex_;
+    std::condition_variable work_cv_;
+    std::condition_variable timer_cv_;
+    std::deque<TaskPtr> queue_;
+    std::map<std::string, std::deque<TaskPtr>> serial_lanes_;
+    std::set<std::string> serial_busy_;
+    std::map<std::uint32_t, TaskPtr> active_;
+    std::vector<std::thread> workers_;
+    std::thread timer_;
+    bool stopping_ = false;
+};
+
+CommandExecutor::CommandExecutor(std::size_t workers)
+    : impl_(std::make_unique<Impl>(workers == 0 ? default_workers() : workers)) {}
+
+CommandExecutor::~CommandExecutor() = default;
+
+void CommandExecutor::submit(std::uint32_t request_id, std::string name, CommandJob job,
+                             int timeout_ms, bool serial, CommandOutcomeSink sink) {
+    impl_->submit(request_id, std::move(name), std::move(job), timeout_ms, serial, std::move(sink));
+}
+
+bool CommandExecutor::cancel(std::uint32_t request_id) { return impl_->cancel(request_id); }
+
+std::optional<CommandState> CommandExecutor::state(std::uint32_t request_id) const {
+    return impl_->state_of(request_id);
+}
+
+void CommandExecutor::stop() { impl_->stop(); }
+
+std::size_t CommandExecutor::worker_count() const noexcept { return impl_->workers_.size(); }
+
+}  // namespace fns::kernel

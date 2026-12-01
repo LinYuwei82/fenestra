@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -12,6 +14,7 @@ class CommandRegistry;
 class CapabilityPolicy;
 class EventBus;
 class WebView;
+class CommandExecutor;
 
 // 一次前端到后端的调用请求。payload 为线格式（v1 为 JSON 文本）。
 struct InvokeRequest {
@@ -37,8 +40,11 @@ class IpcBridge {
 
 // 创建内核侧最小 IPC 桥：接管 WebView 的前端消息并转发到命令注册表。
 // 命令能力由 security 判定；emit_event 同时投递到 events 并回传页面。
-std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(CommandRegistry& commands,
-                                                  CapabilityPolicy& security, EventBus& events,
-                                                  WebView& webview);
+// executor 非空时 Worker 命令异步执行；post_to_ui 把结果回调切回 UI 线程
+// （为空时直接在当前线程回调，仅建议在测试或单线程平台使用）。
+std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
+    CommandRegistry& commands, CapabilityPolicy& security, EventBus& events, WebView& webview,
+    CommandExecutor* executor = nullptr,
+    std::function<void(std::function<void()>)> post_to_ui = {});
 
 }  // namespace fns::kernel

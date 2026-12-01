@@ -80,12 +80,16 @@ std::string env_string(const char* name) {
 Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
     : config_(std::move(config)),
       platform_(std::move(platform)),
+      executor_(std::make_unique<CommandExecutor>(config_.ipc_workers)),
       assets_(std::make_shared<NullAssetProvider>()) {}
 
 Runtime::~Runtime() {
-    // 先停轮询线程再销毁窗口，避免回调落到已释放对象上。
+    // 先停轮询线程与命令线程池，避免回调落到即将销毁的窗口与 IPC 桥。
     if (dev_reloader_) {
         dev_reloader_->stop();
+    }
+    if (executor_) {
+        executor_->stop();
     }
     windows_.clear();
 }
@@ -194,7 +198,11 @@ bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_vi
     view.set_asset_provider(assets_.get());
 
     // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
-    slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view);
+    // Worker 命令结果经平台消息循环切回 UI 线程再回包。
+    slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view, executor_.get(),
+                                      [platform = platform_.get()](std::function<void()> task) {
+                                          platform->post(std::move(task));
+                                      });
 
     // 开发态指标面板：随窗口创建，析构早于 WebView。
     if (config_.dev_metrics_panel) {

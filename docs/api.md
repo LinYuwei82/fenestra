@@ -146,7 +146,7 @@ class Platform {
 ```cpp
 enum class ExecOn { Main, Worker };
 using CommandHandler = std::function<Result<std::string>(std::string_view)>;
-struct CommandDescriptor { std::string name, capability; ExecOn exec_on; int timeout_ms; bool one_way; CommandHandler handler; };
+struct CommandDescriptor { std::string name, capability; ExecOn exec_on; int timeout_ms; bool one_way; bool serial; CommandHandler handler; };
 
 bool add(CommandDescriptor);                                  // 重名/空处理器拒绝
 const CommandDescriptor* find(std::string_view) const;
@@ -156,6 +156,16 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 ```
 
 注册表线程安全；`find` 返回的指针在表未变更期间有效，`invoke` 会把处理器异常统一转为 `Status::Failed`。
+
+### 异步执行（`fns/kernel/command_executor.h`）
+
+`RuntimeConfig::ipc_workers` 控制固定大小线程池（0 表示按硬件并发度取 2..8）。`ExecOn::Worker` 的命令经 `CommandExecutor` 异步执行，结果由平台消息循环切回 UI 线程回包，不阻塞界面。
+
+- 同名串行：`CommandDescriptor::serial = true` 时同一命令名不会并发执行，适合写同一资源。
+- 状态机：`Pending -> Running -> Responded / Failed / Cancelled / TimedOut`；`Timeout` 或 `Cancel` 之后到达的结果一律丢弃。
+- 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。
+- 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`。
+- `Main` 命令仍在 UI 线程同步执行（不能在其执行期间接收 Cancel），阻塞型工作请标记为 `Worker`。
 
 ### IpcBridge（`fns/kernel/ipc.h`）
 
@@ -180,7 +190,15 @@ std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(CommandRegistry&, CapabilityPo
 
 ### 前端客户端（`fns/frontend/ipc_client.h`）
 
-注入 `kIpcClientJs` 后页面获得 `window.__fns.invoke(method, payload)` 与 `window.__fns.onEvent(handler)`；帧构造与解析均在 JS 侧完成。
+注入 `kIpcClientJs` 后页面获得 `window.__fns.invoke(method, payload, options)` 与 `window.__fns.onEvent(handler)`；帧构造与解析均在 JS 侧完成。
+
+`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。错误码 `cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，其余为普通 `Error`。
+
+```js
+const controller = new AbortController();
+const pending = window.__fns.invoke("report.export", { format: "pdf" }, { signal: controller.signal });
+controller.abort(); // Promise 以 AbortError 拒绝；内核标记 Cancelled
+```
 
 ## 6. 资源与安全
 

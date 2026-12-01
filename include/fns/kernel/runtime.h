@@ -9,6 +9,7 @@
 
 #include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
+#include "fns/kernel/command_executor.h"
 #include "fns/kernel/csp.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
@@ -54,6 +55,8 @@ struct RuntimeConfig {
     bool webview_auto_restart = true;
     // 单窗口允许的自动/手动重建次数上限，避免崩溃循环；超过后停止重建。
     unsigned webview_max_restarts = 3;
+    // Worker 命令线程池大小；0 表示按硬件并发度取 2..8 的固定值。
+    unsigned ipc_workers = 0;
 };
 
 // 组合根：持有平台、窗口、WebView 与各子系统，只负责装配与生命周期。
@@ -156,6 +159,8 @@ class Runtime {
 
     RuntimeConfig config_;
     std::unique_ptr<Platform> platform_;
+    // Worker 命令线程池：必须先于窗口槽位停止，避免回调落到已销毁的 IPC 桥。
+    std::unique_ptr<CommandExecutor> executor_;
     // assets_ 必须先于窗口槽位声明：槽位析构时 WebView 仍可安全读取资源。
     std::shared_ptr<AssetProvider> assets_;
     std::vector<WindowSlot> windows_;

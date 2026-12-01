@@ -117,6 +117,30 @@ inline constexpr std::string_view kIpcClientJs = R"JS((function () {
   var pending = new Map();
   var listeners = [];
 
+  function namedError(name, message) {
+    if (typeof DOMException !== "undefined") {
+      return new DOMException(message, name);
+    }
+    var error = new Error(message);
+    error.name = name;
+    return error;
+  }
+
+  function abortError() {
+    return namedError("AbortError", "The operation was aborted.");
+  }
+
+  // C++ 侧错误码到前端异常：取消/超时使用带 name 的标准错误，其余保持 Error。
+  function errorFor(code) {
+    if (code === "cancelled") {
+      return abortError();
+    }
+    if (code === "timed_out") {
+      return namedError("TimeoutError", "The command timed out.");
+    }
+    return new Error(code);
+  }
+
   function dispatch(raw) {
     if (typeof raw !== "string") {
       return;
@@ -139,7 +163,7 @@ inline constexpr std::string_view kIpcClientJs = R"JS((function () {
       if (frame.type === 2) {
         entry.resolve(frame.payload);
       } else {
-        entry.reject(new Error(frame.payload));
+        entry.reject(errorFor(frame.payload));
       }
       return;
     }
@@ -162,11 +186,37 @@ inline constexpr std::string_view kIpcClientJs = R"JS((function () {
   }
 
   var api = {
-    invoke: function (method, payload) {
+    // invoke(method, payload, { signal })：Promise 支持 AbortSignal；
+    // 中止时发送 Cancel 帧（type 5），C++ 侧标记结果丢弃。
+    invoke: function (method, payload, options) {
+      var opts = options || {};
+      var signal = opts.signal;
+      if (signal && signal.aborted) {
+        return Promise.reject(abortError());
+      }
       var id = nextId++;
       var body = typeof payload === "string" ? payload : JSON.stringify(payload === undefined ? null : payload);
       return new Promise(function (resolve, reject) {
-        pending.set(id, { resolve: resolve, reject: reject });
+        var onAbort = function () {
+          if (!pending.has(id)) {
+            return;
+          }
+          pending.delete(id);
+          nativePost(toBase64(buildFrame(5, id, method, "")));
+          reject(abortError());
+        };
+        var settle = function (fn) {
+          return function (value) {
+            if (signal && signal.removeEventListener) {
+              signal.removeEventListener("abort", onAbort);
+            }
+            fn(value);
+          };
+        };
+        pending.set(id, { resolve: settle(resolve), reject: settle(reject) });
+        if (signal && signal.addEventListener) {
+          signal.addEventListener("abort", onAbort, { once: true });
+        }
         nativePost(toBase64(buildFrame(1, id, method, body)));
       });
     },

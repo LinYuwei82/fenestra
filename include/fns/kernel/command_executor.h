@@ -1,0 +1,69 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "fns/kernel/status.h"
+
+namespace fns::kernel {
+
+// 命令执行状态机：Pending -> Running -> Responded / Failed / Cancelled / TimedOut。
+// Cancelled 与 TimedOut 可以在 Pending 或 Running 阶段发生，之后到达的结果一律丢弃。
+enum class CommandState : std::uint8_t {
+    Pending = 0,
+    Running,
+    Responded,
+    Failed,
+    Cancelled,
+    TimedOut,
+};
+
+std::string_view command_state_name(CommandState state) noexcept;
+bool command_state_is_terminal(CommandState state) noexcept;
+
+using CommandJob = std::function<Result<std::string>()>;
+
+// 终态回调：payload 在 Responded 时为结果文本，Failed 时为错误码；
+// 可能在超时线程或工作线程调用，调用方负责切回 UI 线程。
+using CommandOutcomeSink =
+    std::function<void(std::uint32_t request_id, CommandState state, std::string_view payload)>;
+
+// 固定大小工作线程池：
+// - 任务按提交顺序执行，串行选项保证同名任务不会并发；
+// - 内置超时线程，到点后把任务标记为 TimedOut 并回报，之后到达的结果丢弃；
+// - cancel 把排队中或运行中的任务标记为 Cancelled，同样丢弃晚到的结果。
+class CommandExecutor {
+   public:
+    // workers 为 0 时按硬件并发度取 2..8 之间的固定值。
+    explicit CommandExecutor(std::size_t workers = 0);
+    ~CommandExecutor();
+
+    CommandExecutor(const CommandExecutor&) = delete;
+    CommandExecutor& operator=(const CommandExecutor&) = delete;
+
+    // timeout_ms <= 0 表示不设超时。serial 为真时同名任务串行执行。
+    void submit(std::uint32_t request_id, std::string name, CommandJob job, int timeout_ms,
+                bool serial, CommandOutcomeSink sink);
+
+    // 取消尚未完成的任务并回报 Cancelled；任务已完成或不存在返回 false。
+    bool cancel(std::uint32_t request_id);
+
+    // 查询当前状态；已完成（无记录）返回 nullopt。
+    std::optional<CommandState> state(std::uint32_t request_id) const;
+
+    // 停止接收新任务并等待工作线程退出；未完成的排队任务被丢弃。
+    void stop();
+
+    std::size_t worker_count() const noexcept;
+
+   private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace fns::kernel
