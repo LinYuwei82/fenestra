@@ -1,0 +1,147 @@
+#include "cmdgen/emitter.h"
+
+#include <cctype>
+#include <vector>
+
+#include "cmdgen/type_map.h"
+
+namespace fns::cmdgen {
+namespace {
+
+std::string join(const std::vector<std::string>& items, std::string_view separator) {
+    std::string out;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (i != 0) {
+            out += separator;
+        }
+        out += items[i];
+    }
+    return out;
+}
+
+std::string ts_of(const std::string& cpp_type) {
+    auto mapped = to_ts_type(cpp_type);
+    return mapped ? *mapped : std::string("unknown");
+}
+
+bool is_struct_like(const std::string& cpp_type) {
+    const std::string base = strip_cv_ref(cpp_type);
+    const auto mapped = to_ts_type(base);
+    return mapped && *mapped == base;  // 结构体映射为自身名字
+}
+
+bool all_identifier(const std::string& text) {
+    if (text.empty()) {
+        return false;
+    }
+    const auto first = static_cast<unsigned char>(text[0]);
+    if (!(std::isalpha(first) || text[0] == '_')) {
+        return false;
+    }
+    for (char c : text) {
+        const auto u = static_cast<unsigned char>(c);
+        if (!(std::isalnum(u) || c == '_')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
+EmitResult Emitter::run() {
+    structs_.clear();
+    functions_.clear();
+    adapters_.clear();
+    table_.clear();
+
+    walk(module_, *this);
+
+    EmitResult result;
+    result.registry_cpp.reserve(adapters_.size() + table_.size() + 512);
+    result.registry_cpp +=
+        "// 自动生成，请勿手改\n"
+        "#include <cstddef>\n"
+        "#include <iterator>\n"
+        "#include \"fns/command_runtime.h\"\n\n"
+        "namespace fns::gen {\n\n";
+    result.registry_cpp += adapters_;
+    result.registry_cpp +=
+        "const fns::CommandEntry kCommands[] = {\n";
+    result.registry_cpp += table_;
+    result.registry_cpp +=
+        "};\n"
+        "constexpr std::size_t kCommandCount = std::size(kCommands);\n\n"
+        "}  // namespace fns::gen\n";
+
+    result.bindings_ts.reserve(structs_.size() + functions_.size() + 64);
+    result.bindings_ts += "// 自动生成，请勿手改\n\n";
+    result.bindings_ts += structs_;
+    result.bindings_ts += functions_;
+    return result;
+}
+
+void Emitter::visit_struct(const StructDecl& decl) {
+    structs_ += "export interface " + decl.name + " {\n";
+    for (const Field& field : decl.fields) {
+        structs_ += "  " + field.name;
+        if (field.has_default) {
+            structs_ += "?";
+        }
+        structs_ += ": " + ts_of(field.type) + ";\n";
+    }
+    structs_ += "}\n\n";
+}
+
+void Emitter::visit_command(const CommandDecl& decl) {
+    std::vector<std::string> ts_params;
+    for (const Param& param : decl.params) {
+        ts_params.push_back(param.name + ": " + ts_of(param.type));
+    }
+
+    const std::string ts_return =
+        is_expected(decl.return_type) ? ts_of(expected_value_type(decl.return_type))
+                                      : ts_of(decl.return_type);
+
+    functions_ += "/** @capability ";
+    functions_ += decl.attrs.capability.empty() ? ("app." + decl.name) : decl.attrs.capability;
+    functions_ += " */\nexport function ";
+    functions_ += to_camel(decl.name);
+    functions_ += "(" + join(ts_params, ", ") + "): Promise<" + ts_return + ">;\n";
+
+    adapters_ += "static fns::Value fn_" + decl.name + "(fns::Value::View args) {\n";
+
+    std::vector<std::string> call_args;
+    for (std::size_t i = 0; i < decl.params.size(); ++i) {
+        const Param& param = decl.params[i];
+        const std::string var = "arg" + std::to_string(i);
+        const std::string base = strip_cv_ref(param.type);
+        if (is_struct_like(base)) {
+            adapters_ += "    auto " + var + " = fns::Codec<" + base +
+                         ">::from(args.at(\"" + param.name + "\"));\n";
+        } else {
+            adapters_ += "    auto " + var + " = args.require<" + base + ">(\"" +
+                         param.name + "\");\n";
+        }
+        call_args.push_back(var);
+    }
+
+    const std::string call = "::" + decl.name + "(" + join(call_args, ", ") + ")";
+    if (is_expected(decl.return_type)) {
+        adapters_ += "    auto result = " + call + ";\n";
+        adapters_ += "    if (!result) return fns::Value::error(result.error());\n";
+        adapters_ += "    return fns::Value::from(*result);\n";
+    } else {
+        adapters_ += "    return fns::Value::from(" + call + ");\n";
+    }
+    adapters_ += "}\n\n";
+
+    const std::string capability =
+        decl.attrs.capability.empty() ? ("app." + decl.name) : decl.attrs.capability;
+    const std::string exec_on =
+        decl.attrs.thread == "worker" ? "fns::ExecOn::Worker" : "fns::ExecOn::Main";
+    table_ += "    {\"" + decl.name + "\", fn_" + decl.name + ", \"" + capability + "\", " +
+              exec_on + ", " + std::to_string(decl.attrs.timeout_ms) + ", false},\n";
+}
+
+}  // namespace fns::cmdgen
