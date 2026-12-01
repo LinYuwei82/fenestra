@@ -43,6 +43,9 @@ add_test(NAME cmdgen COMMAND cmdgen_test)
 # ---------- 可选自动更新模块（默认关闭，不影响默认构建） ----------
 option(FENESTRA_ENABLE_UPDATER "Build optional auto-update module" OFF)
 if(FENESTRA_ENABLE_UPDATER)
+    # TweetNaCl 以 C 源码 vendored，需启用 C 语言规则编译。
+    enable_language(C)
+
     # 网络层按平台条件编译：Windows 用系统 WinHTTP，其他平台只有占位实现。
     if(WIN32)
         set(FNS_UPDATER_HTTP_SOURCE updater/src/http_winhttp.cpp)
@@ -57,15 +60,15 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/sha256.cpp
         updater/src/manifest.cpp
         updater/src/state.cpp
-        updater/src/signature_openssl.cpp
+        updater/src/signature_tweetnacl.cpp
+        updater/src/tweetnacl_randombytes.cpp
+        updater/third_party/tweetnacl/tweetnacl.c
         updater/src/updater.cpp
         ${FNS_UPDATER_HTTP_SOURCE}
     )
     target_include_directories(fns_updater PUBLIC updater/include)
 
-    # Ed25519 只使用 OpenSSL EVP，不在仓库内自写曲线/哈希签名实现。
-    find_package(OpenSSL REQUIRED COMPONENTS Crypto)
-    target_link_libraries(fns_updater PUBLIC OpenSSL::Crypto)
+    # Ed25519 验签使用仓库内置的公有领域 TweetNaCl，无外部密码学依赖。
     if(WIN32)
         target_link_libraries(fns_updater PUBLIC winhttp)
     endif()

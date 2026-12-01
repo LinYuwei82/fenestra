@@ -33,7 +33,7 @@ std::filesystem::path g_temp;
         }                                                                      \
     } while (false)
 
-// ---------- 固定签名向量（openssl CLI 预生成，测试内不依赖文件/网络） ----------
+// ---------- 固定签名向量（Ed25519 预生成，测试内不依赖文件/网络） ----------
 // payload 原始 JSON：
 // {"schema":1,"version":"1.4.2","release_seq":42,"url":"https://example.com/setup.exe",
 //  "sha256":"9f86d081...f00a08","size":4,"notes":"test build"}

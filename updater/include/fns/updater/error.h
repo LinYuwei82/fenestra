@@ -16,7 +16,7 @@ enum class UpdateError : std::uint8_t {
     SignatureInvalid,    // Ed25519 验签失败
     DowngradeRejected,   // 版本低于当前安装版本
     ReplayDetected,      // release_seq 回退或同一序号对应不同版本
-    CryptoUnavailable,   // 加密后端不可用（如 OpenSSL 无 Ed25519）
+    CryptoUnavailable,   // 加密后端不可用（验签实现返回了未知状态）
     IoError,             // 本地文件读写失败
     SizeMismatch,        // 下载包大小与清单不符
     HashMismatch,        // 下载包 SHA-256 与清单不符

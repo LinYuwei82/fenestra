@@ -109,13 +109,12 @@ std::expected<std::string, fns::Error> read_file(const ReadFileArgs& args);
 
 ```powershell
 cmake -S . -B build-updater -G "Visual Studio 17 2022" -A x64 `
-  -DFENESTRA_ENABLE_UPDATER=ON `
-  -DOPENSSL_ROOT_DIR="C:/path/to/openssl"
+  -DFENESTRA_ENABLE_UPDATER=ON
 cmake --build build-updater --config Release
 ctest --test-dir build-updater -C Release --output-on-failure
 ```
 
-依赖：Ed25519 验签使用 OpenSSL Crypto（EVP），不在仓库内自写曲线运算；网络层在 Windows 上使用系统 WinHTTP，其他平台返回 `UnsupportedPlatform`，框架不携带 TLS 栈。
+依赖：Ed25519 验签使用仓库内置的公有领域 TweetNaCl 轻量实现，无外部密码学依赖；网络层在 Windows 上使用系统 WinHTTP，其他平台返回 `UnsupportedPlatform`，框架不携带 TLS 栈。
 
 ### v1 行为
 

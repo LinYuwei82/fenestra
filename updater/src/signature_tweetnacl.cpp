@@ -1,22 +1,21 @@
 #include "fns/updater/signature.h"
 
-#include <memory>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
-#include <openssl/evp.h>
+// TweetNaCl 的 tweetnacl.h 把 crypto_sign_open 宏映射为具体实现名；
+// 以 C 方式编译后真正导出的符号是 crypto_sign_ed25519_tweet_open。
+#define crypto_sign_open crypto_sign_ed25519_tweet_open
+extern "C" int crypto_sign_open(unsigned char* m, unsigned long long* mlen,
+                                const unsigned char* sm, unsigned long long n,
+                                const unsigned char* pk);
 
 namespace fns::updater {
 namespace {
-
-struct PkeyDeleter {
-    void operator()(EVP_PKEY* key) const noexcept { EVP_PKEY_free(key); }
-};
-
-struct CtxDeleter {
-    void operator()(EVP_MD_CTX* ctx) const noexcept { EVP_MD_CTX_free(ctx); }
-};
-
-using PkeyPtr = std::unique_ptr<EVP_PKEY, PkeyDeleter>;
-using CtxPtr = std::unique_ptr<EVP_MD_CTX, CtxDeleter>;
 
 bool is_hex_digit(char c) noexcept {
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
@@ -71,31 +70,28 @@ std::expected<bool, UpdateError> verify_ed25519(std::span<const std::byte> messa
         return false;
     }
 
-    PkeyPtr key(EVP_PKEY_new_raw_public_key(
-        EVP_PKEY_ED25519, nullptr,
-        reinterpret_cast<const unsigned char*>(public_key.data()), public_key.size()));
-    if (!key) {
-        return std::unexpected(UpdateError::CryptoUnavailable);
+    // TweetNaCl 要求输入为连续的“签名 || 消息”缓冲区。
+    std::vector<unsigned char> sm;
+    sm.reserve(signature.size() + message.size());
+    const auto* sig_begin = reinterpret_cast<const unsigned char*>(signature.data());
+    sm.insert(sm.end(), sig_begin, sig_begin + signature.size());
+    if (!message.empty()) {
+        const auto* msg_begin = reinterpret_cast<const unsigned char*>(message.data());
+        sm.insert(sm.end(), msg_begin, msg_begin + message.size());
     }
 
-    CtxPtr ctx(EVP_MD_CTX_new());
-    if (!ctx) {
-        return std::unexpected(UpdateError::CryptoUnavailable);
-    }
+    // TweetNaCl 会先把整个 sm 复制进输出缓冲区，因此输出容量必须是 sm.size()（64 + 消息长度），
+    // 不能只按消息长度分配，否则会越界写入。
+    std::vector<unsigned char> opened(sm.size());
+    unsigned long long opened_len = 0;
+    const int rc = crypto_sign_open(opened.data(), &opened_len, sm.data(),
+                                    static_cast<unsigned long long>(sm.size()),
+                                    reinterpret_cast<const unsigned char*>(public_key.data()));
 
-    // Ed25519 为纯签名算法，摘要参数传 nullptr。
-    if (EVP_DigestVerifyInit(ctx.get(), nullptr, nullptr, nullptr, key.get()) != 1) {
-        return std::unexpected(UpdateError::CryptoUnavailable);
-    }
-
-    const int result = EVP_DigestVerify(
-        ctx.get(), reinterpret_cast<const unsigned char*>(signature.data()), signature.size(),
-        reinterpret_cast<const unsigned char*>(message.data()), message.size());
-
-    if (result == 1) {
+    if (rc == 0) {
         return true;
     }
-    if (result == 0) {
+    if (rc == -1) {
         return false;
     }
     return std::unexpected(UpdateError::CryptoUnavailable);
