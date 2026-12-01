@@ -75,8 +75,12 @@ fenestra/
 
 ```powershell
 build\Release\fns.exe init  my-app                        # 原生 HTML/JS 模板
-build\Release\fns.exe init  my-app --template vue         # Vue 3 + Vite 模板
-build\Release\fns.exe init  my-app --template react       # React + Vite 模板
+build\Release\fns.exe init  my-app --template vue         # Vue 3 + Vite
+build\Release\fns.exe init  my-app --template react       # React + Vite
+build\Release\fns.exe init  my-app --template vanilla-ts  # Vite + TypeScript
+build\Release\fns.exe init  my-app --template vue-ts      # Vue 3 + TypeScript
+build\Release\fns.exe init  my-app --template react-ts    # React + TypeScript
+build\Release\fns.exe init  my-app --template svelte      # Svelte 5 + Vite
 build\Release\fns.exe embed frontend generated\assets.gen.cpp
 build\Release\fns.exe build --dir my-app    # 嵌入资源并构建（有 frontend/dist 时优先嵌入，需要 FENESTRA_ROOT）
 build\Release\fns.exe dev   --dir my-app    # 启动内置 Vite（127.0.0.1:5173，HMR）并运行应用

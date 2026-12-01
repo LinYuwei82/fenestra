@@ -1,0 +1,392 @@
+#include "templates_extra.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "templates_common.h"
+
+namespace fns::cli::detail {
+namespace {
+
+// 所有 Vite 模板共用的开发态配置：只放宽回环地址的 CSP，并写死 server.host。
+constexpr std::string_view kViteConfigTemplate = R"JS(import { defineConfig } from "vite";
+@IMPORT@
+// 开发态 CSP：只放宽到回环地址（与内核 kDevLoopbackCsp 保持一致）。
+const devCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' http://127.0.0.1:* http://localhost:*",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const fenestraDevCsp = {
+  name: "fenestra-dev-csp",
+  apply: "serve",
+  transformIndexHtml(html) {
+    return html.replace(
+      "</head>",
+      `<meta http-equiv="Content-Security-Policy" content="${devCsp}"></head>`
+    );
+  },
+};
+
+export default defineConfig({
+  base: "./",
+  // 硬性绑定回环地址：禁止 0.0.0.0 把开发服务器暴露到局域网。
+  server: { host: "127.0.0.1", strictPort: true },
+  plugins: [@PLUGINS@],
+  build: { outDir: "dist" },
+});
+)JS";
+
+std::string make_vite_config(std::string_view import_line, std::string_view plugins) {
+    std::string config(kViteConfigTemplate);
+    config = replace_all(config, "@IMPORT@", import_line);
+    return replace_all(config, "@PLUGINS@", plugins);
+}
+
+// vanilla-ts
+constexpr std::string_view kVanillaIndex = R"HTML(<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>@NAME@</title>
+</head>
+<body>
+  <main>
+    <h1>@NAME@</h1>
+    <p id="status">运行中</p>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
+)HTML";
+
+constexpr std::string_view kVanillaPackage = R"JSON({
+  "name": "@SLUG@",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
+)JSON";
+
+constexpr std::string_view kVanillaTsConfig = R"JSON({
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["src"]
+}
+)JSON";
+
+constexpr std::string_view kVanillaMain = R"TS(const status = document.getElementById("status");
+if (status !== null) {
+  status.textContent = "Fenestra 已加载 " + document.title;
+}
+)TS";
+
+constexpr std::string_view kVanillaStyle =
+    R"CSS(body { font-family: system-ui, sans-serif; margin: 3rem; }
+h1 { font-size: 2rem; }
+)CSS";
+
+// vue-ts
+constexpr std::string_view kVueTsIndex = R"HTML(<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>@NAME@</title>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
+)HTML";
+
+constexpr std::string_view kVueTsPackage = R"JSON({
+  "name": "@SLUG@",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
+)JSON";
+
+constexpr std::string_view kVueTsConfig = R"JSON({
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "jsx": "preserve",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue"]
+}
+)JSON";
+
+constexpr std::string_view kVueTsShims = R"TS(/// <reference types="vite/client" />
+
+declare module "*.vue" {
+  import type { DefineComponent } from "vue";
+  const component: DefineComponent<{}, {}, any>;
+  export default component;
+}
+)TS";
+
+constexpr std::string_view kVueTsMain = R"TS(import { createApp } from "vue";
+import App from "./App.vue";
+
+createApp(App).mount("#app");
+)TS";
+
+constexpr std::string_view kVueTsApp = R"VUE(<script setup lang="ts">
+import { ref } from "vue";
+
+const message = ref<string>("Fenestra + Vue + TypeScript");
+</script>
+
+<template>
+  <main>
+    <h1>@NAME@</h1>
+    <p>{{ message }}</p>
+  </main>
+</template>
+
+<style>
+main { font-family: system-ui, sans-serif; margin: 3rem; }
+h1 { font-size: 2rem; }
+</style>
+)VUE";
+
+// react-ts
+constexpr std::string_view kReactTsIndex = R"HTML(<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>@NAME@</title>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
+)HTML";
+
+constexpr std::string_view kReactTsPackage = R"JSON({
+  "name": "@SLUG@",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
+)JSON";
+
+constexpr std::string_view kReactTsConfig = R"JSON({
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["src"]
+}
+)JSON";
+
+constexpr std::string_view kReactTsMain = R"TSX(import { createRoot } from "react-dom/client";
+import App from "./App";
+import "./app.css";
+
+const root = document.getElementById("root");
+if (root !== null) {
+  createRoot(root).render(<App />);
+}
+)TSX";
+
+constexpr std::string_view kReactTsApp = R"TSX(export default function App() {
+  return (
+    <main>
+      <h1>@NAME@</h1>
+      <p>Fenestra + React + TypeScript</p>
+    </main>
+  );
+}
+)TSX";
+
+constexpr std::string_view kReactTsStyle =
+    R"CSS(main { font-family: system-ui, sans-serif; margin: 3rem; }
+h1 { font-size: 2rem; }
+)CSS";
+
+// svelte
+constexpr std::string_view kSvelteIndex = R"HTML(<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>@NAME@</title>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
+)HTML";
+
+constexpr std::string_view kSveltePackage = R"JSON({
+  "name": "@SLUG@",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "svelte": "^5.16.0",
+    "vite": "^6.0.7"
+  }
+}
+)JSON";
+
+constexpr std::string_view kSvelteMain = R"JS(import { mount } from "svelte";
+import App from "./App.svelte";
+import "./app.css";
+
+const target = document.getElementById("app");
+export default target === null ? undefined : mount(App, { target });
+)JS";
+
+constexpr std::string_view kSvelteApp = R"SVELTE(<script>
+  let message = "Fenestra + Svelte";
+</script>
+
+<main>
+  <h1>@NAME@</h1>
+  <p>{message}</p>
+</main>
+
+<style>
+main { font-family: system-ui, sans-serif; margin: 3rem; }
+h1 { font-size: 2rem; }
+</style>
+)SVELTE";
+
+constexpr std::string_view kSvelteStyle =
+    R"CSS(body { margin: 0; }
+)CSS";
+
+bool fail_write(std::string_view template_name, const std::filesystem::path& frontend,
+                std::string& error) {
+    error = "cannot write " + std::string(template_name) + " template into " + frontend.string();
+    return false;
+}
+
+}  // namespace
+
+bool write_extra_template(std::string_view name, const std::filesystem::path& frontend,
+                          const std::string& app_name, std::string& error) {
+    if (name == "vanilla-ts") {
+        const std::string config = make_vite_config("", "fenestraDevCsp");
+        const std::vector<TemplateFile> files = {
+            {"index.html", kVanillaIndex},       {"package.json", kVanillaPackage},
+            {"tsconfig.json", kVanillaTsConfig}, {"vite.config.js", config},
+            {"src/main.ts", kVanillaMain},       {"src/style.css", kVanillaStyle},
+        };
+        return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
+    }
+    if (name == "vue-ts") {
+        const std::string config =
+            make_vite_config(R"(import vue from "@vitejs/plugin-vue";)", "vue(), fenestraDevCsp");
+        const std::vector<TemplateFile> files = {
+            {"index.html", kVueTsIndex},         {"package.json", kVueTsPackage},
+            {"tsconfig.json", kVueTsConfig},     {"vite.config.js", config},
+            {"src/main.ts", kVueTsMain},         {"src/App.vue", kVueTsApp},
+            {"src/shims-vue.d.ts", kVueTsShims},
+        };
+        return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
+    }
+    if (name == "react-ts") {
+        const std::string config = make_vite_config(R"(import react from "@vitejs/plugin-react";)",
+                                                    "react(), fenestraDevCsp");
+        const std::vector<TemplateFile> files = {
+            {"index.html", kReactTsIndex},     {"package.json", kReactTsPackage},
+            {"tsconfig.json", kReactTsConfig}, {"vite.config.js", config},
+            {"src/main.tsx", kReactTsMain},    {"src/App.tsx", kReactTsApp},
+            {"src/app.css", kReactTsStyle},
+        };
+        return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
+    }
+    if (name == "svelte") {
+        const std::string config =
+            make_vite_config(R"(import { svelte } from "@sveltejs/vite-plugin-svelte";)",
+                             "svelte(), fenestraDevCsp");
+        const std::vector<TemplateFile> files = {
+            {"index.html", kSvelteIndex},   {"package.json", kSveltePackage},
+            {"vite.config.js", config},     {"src/main.js", kSvelteMain},
+            {"src/App.svelte", kSvelteApp}, {"src/app.css", kSvelteStyle},
+        };
+        return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
+    }
+    error = "未知模板: " + std::string(name);
+    return false;
+}
+
+}  // namespace fns::cli::detail

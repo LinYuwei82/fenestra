@@ -69,7 +69,12 @@ target_link_libraries(fns-gen PRIVATE fns_cmdgen)
 fns_apply_warnings(fns-gen)
 
 # 工程 CLI：init / embed / build / dev。
-add_executable(fns_cli tools/cli/src/main.cpp tools/cli/src/templates.cpp tools/cli/src/dev_server.cpp)
+add_executable(fns_cli
+    tools/cli/src/main.cpp
+    tools/cli/src/templates.cpp
+    tools/cli/src/templates_common.cpp
+    tools/cli/src/templates_extra.cpp
+    tools/cli/src/dev_server.cpp)
 target_link_libraries(fns_cli PRIVATE fns_cmdgen)
 if(WIN32)
     # 开发服务器就绪探测使用 Winsock。

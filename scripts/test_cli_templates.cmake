@@ -1,4 +1,4 @@
-# 验证 fns init 的三种前端模板与未知模板错误路径。
+# 验证 fns init 的内置前端模板与未知模板错误路径。
 # 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录> -P test_cli_templates.cmake
 
 file(REMOVE_RECURSE "${OUT}")
@@ -34,8 +34,21 @@ expect_files(vue index.html package.json vite.config.js src/main.js src/App.vue)
 run_init(react react)
 expect_files(react index.html package.json vite.config.js src/main.jsx src/App.jsx)
 
+run_init(vanilla-ts vanilla-ts)
+expect_files(vanilla-ts index.html package.json tsconfig.json vite.config.js src/main.ts)
+
+run_init(vue-ts vue-ts)
+expect_files(vue-ts index.html package.json tsconfig.json vite.config.js src/main.ts src/App.vue)
+expect_files(vue-ts src/shims-vue.d.ts)
+
+run_init(react-ts react-ts)
+expect_files(react-ts index.html package.json tsconfig.json vite.config.js src/main.tsx src/App.tsx)
+
+run_init(svelte svelte)
+expect_files(svelte index.html package.json vite.config.js src/main.js src/App.svelte)
+
 execute_process(
-    COMMAND "${CLI}" init "${OUT}/bad" --template svelte
+    COMMAND "${CLI}" init "${OUT}/bad" --template angular
     RESULT_VARIABLE result
     OUTPUT_QUIET
     ERROR_QUIET)

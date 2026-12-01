@@ -6,7 +6,8 @@
 
 namespace fns::cli {
 
-// 内置前端模板：plain（原生 HTML/JS）、vue、react（Vite 工程）。
+// 内置前端模板：plain（原生 HTML/JS）与 Vite 工程
+// （vue、react、vanilla-ts、vue-ts、react-ts、svelte）。
 std::string_view template_names();
 
 // 模板名是否受支持。

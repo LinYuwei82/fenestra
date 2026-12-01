@@ -78,8 +78,10 @@ fns init hello-fns --template vue
 | 模板 | 说明 |
 | ---- | ---- |
 | `plain` | 原生 HTML/CSS/JS，无构建步骤 |
-| `vue` | Vue 3 + Vite |
-| `react` | React + Vite |
+| `vue` / `vue-ts` | Vue 3 + Vite（JavaScript / TypeScript） |
+| `react` / `react-ts` | React + Vite（JavaScript / TypeScript） |
+| `vanilla-ts` | Vite + TypeScript，无框架 |
+| `svelte` | Svelte 5 + Vite |
 
 Vue / React 模板需要先安装依赖并产出 `frontend/dist`，`fns build` 会优先嵌入该目录：
 

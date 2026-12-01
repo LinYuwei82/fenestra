@@ -1,68 +1,19 @@
 #include "templates.h"
 
-#include <fstream>
-#include <system_error>
+#include <string>
+#include <string_view>
 #include <vector>
+
+#include "templates_common.h"
+#include "templates_extra.h"
 
 namespace fns::cli {
 namespace {
 
 namespace fs = std::filesystem;
 
-constexpr std::string_view kNameToken = "@NAME@";
-constexpr std::string_view kSlugToken = "@SLUG@";
-
-bool write_text(const fs::path& path, std::string_view content) {
-    std::error_code code;
-    fs::create_directories(path.parent_path(), code);
-    std::ofstream out(path, std::ios::binary);
-    if (!out) {
-        return false;
-    }
-    out << content;
-    return static_cast<bool>(out);
-}
-
-std::string replace_token(std::string_view text, std::string_view token, std::string_view value) {
-    std::string out;
-    out.reserve(text.size() + value.size());
-    std::size_t pos = 0;
-    while (pos < text.size()) {
-        const std::size_t found = text.find(token, pos);
-        if (found == std::string_view::npos) {
-            out.append(text.substr(pos));
-            break;
-        }
-        out.append(text.substr(pos, found - pos));
-        out.append(value);
-        pos = found + token.size();
-    }
-    return out;
-}
-
-// npm 包名只允许小写字母、数字、连字符与下划线。
-std::string slugify(std::string_view name) {
-    std::string slug;
-    slug.reserve(name.size());
-    for (const char c : name) {
-        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
-            slug.push_back(c);
-        } else if (c >= 'A' && c <= 'Z') {
-            slug.push_back(static_cast<char>(c - 'A' + 'a'));
-        } else {
-            slug.push_back('-');
-        }
-    }
-    if (slug.empty()) {
-        slug = "my-fenestra";
-    }
-    return slug;
-}
-
-struct TemplateFile {
-    const char* path;
-    std::string_view content;
-};
+using detail::TemplateFile;
+using detail::write_files;
 
 constexpr std::string_view kPlainIndex = R"HTML(<!doctype html>
 <html>
@@ -292,24 +243,14 @@ const std::vector<TemplateFile> kReactFiles = {
     {"src/App.jsx", kReactApp},           {"src/app.css", kReactStyle},
 };
 
-bool write_files(const std::vector<TemplateFile>& files, const fs::path& frontend,
-                 const std::string& app_name) {
-    const std::string slug = slugify(app_name);
-    for (const TemplateFile& file : files) {
-        const std::string content =
-            replace_token(replace_token(file.content, kNameToken, app_name), kSlugToken, slug);
-        if (!write_text(frontend / file.path, content)) {
-            return false;
-        }
-    }
-    return true;
-}
-
 }  // namespace
 
-std::string_view template_names() { return "plain, vue, react"; }
+std::string_view template_names() {
+    return "plain, vue, react, vanilla-ts, vue-ts, react-ts, svelte";
+}
 bool is_known_template(std::string_view name) {
-    return name == "plain" || name == "vue" || name == "react";
+    return name == "plain" || name == "vue" || name == "react" || name == "vanilla-ts" ||
+           name == "vue-ts" || name == "react-ts" || name == "svelte";
 }
 
 bool write_frontend_template(std::string_view name, const std::filesystem::path& frontend,
@@ -335,8 +276,7 @@ bool write_frontend_template(std::string_view name, const std::filesystem::path&
         }
         return true;
     }
-    error = "未知模板: " + std::string(name);
-    return false;
+    return detail::write_extra_template(name, frontend, app_name, error);
 }
 
 namespace {
@@ -402,10 +342,10 @@ target_link_libraries(@NAME@ PRIVATE fns_kernel fns_platform)
 
 bool scaffold_project(const std::string& app_name, const std::filesystem::path& dir,
                       std::string& error) {
-    const std::string main_cpp = replace_token(kProjectMainTemplate, kNameToken, app_name);
-    const std::string cmake = replace_token(kProjectCMakeTemplate, kNameToken, app_name);
-    if (!write_text(dir / "CMakeLists.txt", cmake) ||
-        !write_text(dir / "src" / "main.cpp", main_cpp)) {
+    const std::string main_cpp = detail::replace_all(kProjectMainTemplate, "@NAME@", app_name);
+    const std::string cmake = detail::replace_all(kProjectCMakeTemplate, "@NAME@", app_name);
+    if (!detail::write_text(dir / "CMakeLists.txt", cmake) ||
+        !detail::write_text(dir / "src" / "main.cpp", main_cpp)) {
         error = "cannot scaffold " + dir.string();
         return false;
     }
