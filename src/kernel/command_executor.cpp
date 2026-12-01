@@ -202,8 +202,8 @@ struct CommandExecutor::Impl {
 
     bool wait_idle(std::chrono::milliseconds timeout) {
         std::unique_lock lock(mutex_);
-        return idle_cv_.wait_for(
-                   lock, timeout, [this] { return active_.empty() && running_ == 0; }) &&
+        return idle_cv_.wait_for(lock, timeout,
+                                 [this] { return active_.empty() && running_ == 0; }) &&
                active_.empty() && running_ == 0;
     }
 

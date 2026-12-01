@@ -68,8 +68,8 @@ std::optional<SemanticVersion> parse_semantic_version(std::string_view text) {
         if ((field < 2) != (dot != std::string_view::npos)) {
             return std::nullopt;
         }
-        const std::string_view part =
-            text.substr(begin, dot == std::string_view::npos ? std::string_view::npos : dot - begin);
+        const std::string_view part = text.substr(
+            begin, dot == std::string_view::npos ? std::string_view::npos : dot - begin);
         const auto parsed = parse_version_component(part);
         if (!parsed) {
             return std::nullopt;
@@ -153,8 +153,8 @@ std::expected<PluginManifest, PluginManifestError> parse_plugin_manifest(std::st
             }
             const auto parsed = parse_semantic_version(value);
             if (!parsed) {
-                return std::unexpected(
-                    make_error(line_number, "version 不是合法的语义化版本（应为 major.minor.patch）"));
+                return std::unexpected(make_error(
+                    line_number, "version 不是合法的语义化版本（应为 major.minor.patch）"));
             }
             manifest.version = *parsed;
             seen_version = true;
@@ -227,13 +227,11 @@ PluginCompatibility check_plugin_compatibility(const PluginManifest& manifest,
         return {false, "插件 ABI " + std::to_string(manifest.abi) + " 与宿主 ABI " +
                            std::to_string(host_abi) + " 不一致"};
     }
-    if (manifest.min_host &&
-        compare_semantic_version(host_version, *manifest.min_host) < 0) {
+    if (manifest.min_host && compare_semantic_version(host_version, *manifest.min_host) < 0) {
         return {false, "宿主版本 " + host_version.to_string() + " 低于插件要求的最低版本 " +
                            manifest.min_host->to_string()};
     }
-    if (manifest.max_host &&
-        compare_semantic_version(host_version, *manifest.max_host) > 0) {
+    if (manifest.max_host && compare_semantic_version(host_version, *manifest.max_host) > 0) {
         return {false, "宿主版本 " + host_version.to_string() + " 高于插件声明的最高版本 " +
                            manifest.max_host->to_string()};
     }

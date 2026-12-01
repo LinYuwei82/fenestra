@@ -19,14 +19,6 @@ void append_u32(std::string& out, std::uint32_t value) {
     }
 }
 
-std::uint32_t read_u32(const char* data) {
-    std::uint32_t value = 0;
-    for (int index = 3; index >= 0; --index) {
-        value = (value << 8) | static_cast<unsigned char>(data[index]);
-    }
-    return value;
-}
-
 }  // namespace
 
 std::string sanitized_instance_id(std::string_view app_id) {

@@ -46,8 +46,8 @@ CommandDescriptor PluginHostProcess::make_proxy_descriptor(std::shared_ptr<Handl
     descriptor.timeout_ms = handle->options.attach.command_timeout_ms;
     descriptor.serial = handle->options.attach.serial;
     std::string name = command.name;
-    descriptor.handler = [handle = std::move(handle), name = std::move(name)](
-                             std::string_view payload) -> Result<std::string> {
+    descriptor.handler = [handle = std::move(handle),
+                          name = std::move(name)](std::string_view payload) -> Result<std::string> {
         auto impl = handle->acquire();
         if (!impl) {
             return std::unexpected(Status::Failed);
