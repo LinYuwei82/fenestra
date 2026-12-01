@@ -15,6 +15,7 @@
 #include <zstd.h>
 #endif
 
+#include "cmdgen/generator.h"
 #include "templates.h"
 
 namespace {
@@ -395,11 +396,41 @@ int command_build(const fs::path& project, bool include_dev_assets) {
     return run_shell("\"" + binary.string() + "\"");
 }
 
+int command_gen(int argc, char** argv) {
+    if (argc < 4 || std::string_view(argv[2]) != "bindings") {
+        fail("用法: fns gen bindings <input.h> [outdir] [--check]");
+        return 1;
+    }
+
+    bool check = false;
+    bool outdir_set = false;
+    const fs::path input = argv[3];
+    fs::path outdir = "generated";
+    for (int i = 4; i < argc; ++i) {
+        const std::string_view arg = argv[i];
+        if (arg == "--check") {
+            check = true;
+            continue;
+        }
+        if (arg == "--no-compress") {
+            continue;
+        }
+        if (outdir_set) {
+            fail("多余参数: " + std::string(arg));
+            return 1;
+        }
+        outdir = fs::path(arg);
+        outdir_set = true;
+    }
+    return fns::cmdgen::generate(input, outdir, check);
+}
+
 void print_usage() {
     std::cout << "usage: fns <command> [options]\n"
                  "  fns init <dir> [--template NAME]     创建工程脚手架（plain|vue|react）\n"
                  "  fns embed <frontend> <out.cpp>       嵌入为 C++ 资源表（zstd 压缩 + 清单）\n"
                  "  --no-compress                        嵌入/构建时关闭 zstd 压缩\n"
+                 "  fns gen bindings <input.h> [outdir] [--check]  生成命令注册表与前端绑定\n"
                  "  fns build --dir <project>            嵌入资源并构建\n"
                  "  fns dev --dir <project>              构建后以开发目录资源启动（自动热更新）\n";
 }
@@ -429,6 +460,9 @@ int main(int argc, char** argv) {
     }
     if (command == "embed" && argc >= 4) {
         return command_embed(argv[2], argv[3]);
+    }
+    if (command == "gen" && argc >= 3) {
+        return command_gen(argc, argv);
     }
     if (command == "build" || command == "dev") {
         fs::path project = ".";

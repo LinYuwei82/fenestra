@@ -34,6 +34,7 @@ add_library(fns_cmdgen STATIC
     tools/cmdgen/src/type_map.cpp
     tools/cmdgen/src/visitor.cpp
     tools/cmdgen/src/emitter.cpp
+    tools/cmdgen/src/generator.cpp
 )
 target_include_directories(fns_cmdgen PUBLIC tools/cmdgen/include)
 fns_apply_warnings(fns_cmdgen)
@@ -44,6 +45,7 @@ fns_apply_warnings(fns-gen)
 
 # 工程 CLI：init / embed / build / dev。
 add_executable(fns_cli tools/cli/src/main.cpp tools/cli/src/templates.cpp)
+target_link_libraries(fns_cli PRIVATE fns_cmdgen)
 set_target_properties(fns_cli PROPERTIES OUTPUT_NAME fns)
 fns_apply_warnings(fns_cli)
 
@@ -377,6 +379,14 @@ add_test(NAME cli_templates
         -DCLI=$<TARGET_FILE:fns_cli>
         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-templates
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_templates.cmake)
+
+# CLI 命令生成：bindings 与注册表生成、--check 漂移比对。
+add_test(NAME cli_gen
+    COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:fns_cli>
+        -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/examples/demo_commands.h
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-gen
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_gen.cmake)
 
 # 国际化：语言回退链与文件加载。
 add_executable(i18n_test tests/i18n_test.cpp)
