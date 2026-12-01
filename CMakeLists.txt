@@ -302,9 +302,9 @@ target_link_libraries(i18n_test PRIVATE fns_kernel)
 fns_apply_warnings(i18n_test)
 add_test(NAME i18n COMMAND i18n_test)
 
-# 扩展机制：动态库插件加载与命令注册（样例插件作为动态库构建）。
+# 扩展机制：动态库插件加载与命令注册（样例插件只依赖公开头文件）。
 add_library(plugin_sample SHARED tests/plugin_sample.cpp)
-target_link_libraries(plugin_sample PRIVATE fns_kernel)
+target_include_directories(plugin_sample PRIVATE include)
 fns_apply_warnings(plugin_sample)
 
 add_executable(plugin_test tests/plugin_test.cpp)

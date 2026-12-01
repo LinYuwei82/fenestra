@@ -105,6 +105,23 @@ void append_text(char* buffer, std::size_t& length, std::string_view text) noexc
     }
 }
 
+// 在信号处理器内拼出 crash 文件路径，避免任何堆分配。
+bool build_crash_path(char* buffer, std::size_t capacity, std::size_t& length) noexcept {
+    if (g_dump_dir[0] == '\0') {
+        return false;
+    }
+    for (std::size_t i = 0; g_dump_dir[i] != '\0' && length < capacity - 1; ++i) {
+        buffer[length++] = g_dump_dir[i];
+    }
+    append_text(buffer, length, "/crash-");
+    for (std::size_t i = 0; g_app_id[i] != '\0' && length < capacity - 1; ++i) {
+        buffer[length++] = g_app_id[i];
+    }
+    append_text(buffer, length, ".json");
+    buffer[length] = '\0';
+    return true;
+}
+
 // 信号处理器只使用 write() 等异步信号安全接口。
 void fatal_signal(int signal_number) {
     char buffer[kReportCapacity];
@@ -115,14 +132,18 @@ void fatal_signal(int signal_number) {
     append_uint(buffer, length, static_cast<unsigned long long>(signal_number));
     append_text(buffer, length, ",\"address\":0,\"detail\":\"fatal signal\"}\n");
 
-    const int fd = ::open(g_dump_dir[0] != '\0' ? g_dump_dir : "/dev/stderr",
-                          O_CREAT | O_WRONLY | O_APPEND, 0600);
-    if (fd >= 0) {
-        (void)::write(fd, buffer, length);
-        ::close(fd);
-    } else {
-        (void)::write(STDERR_FILENO, buffer, length);
+    char path[kMaxDir + kMaxId + 32];
+    std::size_t path_length = 0;
+    if (build_crash_path(path, sizeof(path), path_length)) {
+        const int fd = ::open(path, O_CREAT | O_WRONLY | O_APPEND, 0600);
+        if (fd >= 0) {
+            (void)::write(fd, buffer, length);
+            ::close(fd);
+            ::signal(signal_number, SIG_DFL);
+            ::raise(signal_number);
+        }
     }
+    (void)::write(STDERR_FILENO, buffer, length);
 
     ::signal(signal_number, SIG_DFL);
     ::raise(signal_number);
