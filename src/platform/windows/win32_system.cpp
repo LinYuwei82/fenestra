@@ -1,6 +1,7 @@
 #include "win32_system.h"
 
 #include <shellapi.h>
+#include <wincred.h>
 
 #include <cstring>
 #include <cwchar>
@@ -312,6 +313,57 @@ std::optional<std::string> SystemIntegration::clipboard_get_text() const {
     }
     CloseClipboard();
     return result;
+}
+
+// 凭据目标名使用单元分隔符，避免与 service/account 内合法字符冲突。
+std::wstring credential_target(std::string_view service, std::string_view account) {
+    std::string combined(service);
+    combined.push_back('\x1f');
+    combined.append(account);
+    return utf8_to_utf16(combined);
+}
+
+bool SystemIntegration::secret_write(const Secret& secret) {
+    if (validate_secret(secret) != Status::Ok) {
+        return false;
+    }
+    const std::wstring target = credential_target(secret.service, secret.account);
+    const std::wstring user = utf8_to_utf16(secret.account);
+
+    CREDENTIALW credential{};
+    credential.Type = CRED_TYPE_GENERIC;
+    credential.TargetName = const_cast<LPWSTR>(target.c_str());
+    credential.UserName = const_cast<LPWSTR>(user.c_str());
+    credential.CredentialBlobSize = static_cast<DWORD>(secret.secret.size());
+    credential.CredentialBlob = reinterpret_cast<LPBYTE>(const_cast<char*>(secret.secret.data()));
+    credential.Persist = CRED_PERSIST_LOCAL_MACHINE;
+    return CredWriteW(&credential, 0) != FALSE;
+}
+
+std::optional<std::string> SystemIntegration::secret_read(std::string_view service,
+                                                          std::string_view account) const {
+    const std::wstring target = credential_target(service, account);
+    PCREDENTIALW credential = nullptr;
+    if (CredReadW(target.c_str(), CRED_TYPE_GENERIC, 0, &credential) == FALSE ||
+        credential == nullptr) {
+        return std::nullopt;
+    }
+    std::string value;
+    if (credential->CredentialBlob != nullptr && credential->CredentialBlobSize > 0) {
+        value.assign(reinterpret_cast<const char*>(credential->CredentialBlob),
+                     credential->CredentialBlobSize);
+    }
+    CredFree(credential);
+    return value;
+}
+
+bool SystemIntegration::secret_delete(std::string_view service, std::string_view account) {
+    const std::wstring target = credential_target(service, account);
+    if (CredDeleteW(target.c_str(), CRED_TYPE_GENERIC, 0) != FALSE) {
+        return true;
+    }
+    // 条目不存在视为成功，保证删除幂等。
+    return GetLastError() == ERROR_NOT_FOUND;
 }
 
 bool SystemIntegration::set_menu_bar(HWND hwnd, const Menu& menu,

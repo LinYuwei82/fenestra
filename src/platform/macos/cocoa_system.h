@@ -31,6 +31,10 @@ class SystemIntegration {
     bool notify(const Notification& notification);
     bool clipboard_set_text(std::string_view text);
     std::optional<std::string> clipboard_get_text() const;
+    bool secret_write(const Secret& secret);
+    std::optional<std::string> secret_read(std::string_view service,
+                                           std::string_view account) const;
+    bool secret_delete(std::string_view service, std::string_view account);
     // window 为 NSWindow*；AppKit 主菜单是进程级，参数仅用于接口对齐。
     bool set_menu_bar(void* window, const Menu& menu,
                       std::function<void(std::string_view)> command);

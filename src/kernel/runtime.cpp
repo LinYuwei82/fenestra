@@ -245,6 +245,22 @@ bool Runtime::print_page() {
     return view != nullptr && view->print();
 }
 
+bool Runtime::set_secret(const Secret& secret) {
+    if (!platform_ || validate_secret(secret) != Status::Ok) {
+        return false;
+    }
+    return platform_->secret_write(secret);
+}
+
+std::optional<std::string> Runtime::secret(std::string_view service,
+                                           std::string_view account) const {
+    return platform_ ? platform_->secret_read(service, account) : std::nullopt;
+}
+
+bool Runtime::delete_secret(std::string_view service, std::string_view account) {
+    return platform_ ? platform_->secret_delete(service, account) : false;
+}
+
 bool Runtime::set_menu_bar(Menu menu) {
     if (!validate_menu(menu).empty()) {
         return false;

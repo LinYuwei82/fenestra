@@ -378,6 +378,14 @@ class CocoaPlatform final : public Platform {
     std::optional<std::string> clipboard_get_text() const override {
         return system_.clipboard_get_text();
     }
+    bool secret_write(const Secret& secret) override { return system_.secret_write(secret); }
+    std::optional<std::string> secret_read(std::string_view service,
+                                           std::string_view account) const override {
+        return system_.secret_read(service, account);
+    }
+    bool secret_delete(std::string_view service, std::string_view account) override {
+        return system_.secret_delete(service, account);
+    }
     bool set_menu_bar(Window& window, const Menu& menu,
                       std::function<void(std::string_view)> command) override {
         auto* cocoa_window = dynamic_cast<CocoaWindow*>(&window);

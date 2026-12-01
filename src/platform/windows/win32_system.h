@@ -18,6 +18,7 @@
 
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
+#include "fns/kernel/secret_store.h"
 #include "fns/kernel/tray.h"
 
 namespace fns::kernel::win32_detail {
@@ -42,6 +43,10 @@ class SystemIntegration {
     bool notify(const Notification& notification);
     bool clipboard_set_text(std::string_view text);
     std::optional<std::string> clipboard_get_text() const;
+    bool secret_write(const Secret& secret);
+    std::optional<std::string> secret_read(std::string_view service,
+                                           std::string_view account) const;
+    bool secret_delete(std::string_view service, std::string_view account);
     bool set_menu_bar(HWND hwnd, const Menu& menu, std::function<void(std::string_view)> command);
 
     // 由窗口的 WM_COMMAND 转发；命中已注册命令返回 true。

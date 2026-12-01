@@ -30,6 +30,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG）与 `fns-sign` Ed25519 清单签名/校验工具。
 - **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印与文件关联注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page`；文件关联默认 dry-run 生成计划）。
+- **系统钥匙串**：`Runtime::set_secret` / `secret` / `delete_secret` 按 service/account 存取凭据；Windows 凭据管理器与 macOS Keychain 原生实现，Linux 暂返回不支持。
 - **多显示器**：`list_monitors()` 返回显示器几何与主屏标记（Windows 原生枚举，其他平台暂返回空）。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
 
@@ -111,6 +112,7 @@ python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 | `fns/kernel/tray.h` | 托盘图标显示/隐藏、提示、右键菜单与激活回调 |
 | `fns/kernel/notification.h` | 系统通知内容校验 |
 | `fns/kernel/file_association.h` | 文件关联计划、注册/注销（默认 dry-run） |
+| `fns/kernel/secret_store.h` | 系统钥匙串条目校验（service/account/secret） |
 
 ## 质量闸门
 

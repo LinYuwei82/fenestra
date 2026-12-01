@@ -1,6 +1,7 @@
 #include "cocoa_system.h"
 
 #import <Cocoa/Cocoa.h>
+#import <Security/Security.h>
 
 #include <string>
 #include <utility>
@@ -240,6 +241,57 @@ std::optional<std::string> SystemIntegration::clipboard_get_text() const {
             return std::nullopt;
         }
         return to_utf8(text);
+    }
+}
+
+namespace {
+
+// 通用密码查询：service/account 组合唯一定位条目。
+NSMutableDictionary* secret_query(std::string_view service, std::string_view account) {
+    return [@{
+        (__bridge id)kSecClass : (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService : to_ns(service),
+        (__bridge id)kSecAttrAccount : to_ns(account)
+    } mutableCopy];
+}
+
+}  // namespace
+
+bool SystemIntegration::secret_write(const Secret& secret) {
+    if (validate_secret(secret) != Status::Ok) {
+        return false;
+    }
+    @autoreleasepool {
+        NSMutableDictionary* query = secret_query(secret.service, secret.account);
+        SecItemDelete((__bridge CFDictionaryRef)query);
+        NSMutableDictionary* attributes = [query mutableCopy];
+        attributes[(__bridge id)kSecValueData] =
+            [NSData dataWithBytes:secret.secret.data() length:secret.secret.size()];
+        return SecItemAdd((__bridge CFDictionaryRef)attributes, nullptr) == errSecSuccess;
+    }
+}
+
+std::optional<std::string> SystemIntegration::secret_read(std::string_view service,
+                                                           std::string_view account) const {
+    @autoreleasepool {
+        NSMutableDictionary* query = secret_query(service, account);
+        query[(__bridge id)kSecReturnData] = @YES;
+        query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
+        CFTypeRef result = nullptr;
+        if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) != errSecSuccess ||
+            result == nullptr) {
+            return std::nullopt;
+        }
+        NSData* data = (__bridge_transfer NSData*)result;
+        return std::string(static_cast<const char*>(data.bytes), data.length);
+    }
+}
+
+bool SystemIntegration::secret_delete(std::string_view service, std::string_view account) {
+    @autoreleasepool {
+        NSMutableDictionary* query = secret_query(service, account);
+        const OSStatus status = SecItemDelete((__bridge CFDictionaryRef)query);
+        return status == errSecSuccess || status == errSecItemNotFound;
     }
 }
 

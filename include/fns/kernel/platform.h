@@ -8,6 +8,7 @@
 
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
+#include "fns/kernel/secret_store.h"
 #include "fns/kernel/status.h"
 #include "fns/kernel/tray.h"
 #include "fns/kernel/webview.h"
@@ -55,6 +56,12 @@ class Platform {
     // 剪贴板纯文本读写；不支持的平台返回 false / nullopt。
     virtual bool clipboard_set_text(std::string_view) { return false; }
     virtual std::optional<std::string> clipboard_get_text() const { return std::nullopt; }
+    // 系统钥匙串：service/account 定位凭据；不支持时返回 false / nullopt。
+    virtual bool secret_write(const Secret&) { return false; }
+    virtual std::optional<std::string> secret_read(std::string_view, std::string_view) const {
+        return std::nullopt;
+    }
+    virtual bool secret_delete(std::string_view, std::string_view) { return false; }
     // 为窗口安装应用菜单栏；命令选择经回调回传。
     virtual bool set_menu_bar(Window&, const Menu&, std::function<void(std::string_view)>) {
         return false;

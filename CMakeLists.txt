@@ -143,6 +143,7 @@ add_library(fns_kernel STATIC
     src/kernel/file_association.cpp
     src/kernel/menu.cpp
     src/kernel/notification.cpp
+    src/kernel/secret_store.cpp
     src/kernel/tray.cpp
     src/kernel/security.cpp
 )
@@ -204,7 +205,7 @@ elseif(APPLE)
     set_source_files_properties(src/platform/macos/cocoa_platform.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
-        "-framework Cocoa" "-framework WebKit")
+        "-framework Cocoa" "-framework WebKit" "-framework Security")
     fns_apply_warnings(fns_platform_cocoa)
 
     add_library(fns_platform ALIAS fns_platform_cocoa)
@@ -343,6 +344,11 @@ add_executable(file_association_test tests/file_association_test.cpp)
 target_link_libraries(file_association_test PRIVATE fns_kernel)
 fns_apply_warnings(file_association_test)
 add_test(NAME file_association COMMAND file_association_test)
+
+add_executable(secret_store_test tests/secret_store_test.cpp)
+target_link_libraries(secret_store_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(secret_store_test)
+add_test(NAME secret_store COMMAND secret_store_test)
 
 add_executable(generated_registry_test tests/generated_registry_test.cpp)
 target_link_libraries(generated_registry_test PRIVATE fns_kernel fns_generated_demo)

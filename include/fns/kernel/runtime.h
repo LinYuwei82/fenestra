@@ -15,6 +15,7 @@
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
 #include "fns/kernel/platform.h"
+#include "fns/kernel/secret_store.h"
 #include "fns/kernel/security.h"
 #include "fns/kernel/tray.h"
 #include "fns/kernel/webview.h"
@@ -92,6 +93,11 @@ class Runtime {
 
     // 打印第一个窗口的页面；无 WebView 时返回 false。
     bool print_page();
+
+    // 系统钥匙串：按 service/account 读写凭据；不支持的平台返回 false / nullopt。
+    bool set_secret(const Secret& secret);
+    std::optional<std::string> secret(std::string_view service, std::string_view account) const;
+    bool delete_secret(std::string_view service, std::string_view account);
 
     // 为全部窗口（含之后新建的窗口）安装应用菜单栏。
     // 命令选择以主题 "menu.command" 发布到 EventBus，payload 为命令 id。

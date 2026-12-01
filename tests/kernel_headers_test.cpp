@@ -9,6 +9,7 @@
 #include "fns/kernel/notification.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
+#include "fns/kernel/secret_store.h"
 #include "fns/kernel/security.h"
 #include "fns/kernel/status.h"
 #include "fns/kernel/tray.h"
