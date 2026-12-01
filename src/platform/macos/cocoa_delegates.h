@@ -7,9 +7,9 @@
 #include <optional>
 #include <string>
 
+#include "cocoa_text.h"
 #include "fns/kernel/asset.h"
 #include "fns/kernel/url_policy.h"
-#include "cocoa_text.h"
 
 // app:// 协议处理器：把请求路径交给 AssetProvider，未命中回退站点 404.html。
 @interface FnsAssetHandler : NSObject <WKURLSchemeHandler>
@@ -43,12 +43,11 @@
     NSData* body = [NSData dataWithBytes:content->data() length:content->size()];
     NSString* mime =
         used_404 ? @"text/html" : cocoa_detail::to_ns(fns::kernel::mime_type_for(*path));
-    NSHTTPURLResponse* response =
-        [[NSHTTPURLResponse alloc] initWithURL:url
-                                    statusCode:used_404 ? 404 : 200
-                                   HTTPVersion:@"HTTP/1.1"
-                                  headerFields:@{@"Content-Type" : mime,
-                                                 @"Cache-Control" : @"no-cache"}];
+    NSHTTPURLResponse* response = [[NSHTTPURLResponse alloc]
+         initWithURL:url
+          statusCode:used_404 ? 404 : 200
+         HTTPVersion:@"HTTP/1.1"
+        headerFields:@{@"Content-Type" : mime, @"Cache-Control" : @"no-cache"}];
     [task didReceiveResponse:response];
     [task didReceiveData:body];
     [task didFinish];

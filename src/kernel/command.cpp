@@ -33,7 +33,12 @@ const CommandDescriptor* CommandRegistry::find(std::string_view name) const {
 
 bool CommandRegistry::remove(std::string_view name) {
     std::unique_lock lock(mutex_);
-    return descriptors_.erase(name) > 0;
+    const auto it = descriptors_.find(name);
+    if (it == descriptors_.end()) {
+        return false;
+    }
+    descriptors_.erase(it);
+    return true;
 }
 
 Result<std::string> CommandRegistry::invoke(std::string_view name, std::string_view payload) const {

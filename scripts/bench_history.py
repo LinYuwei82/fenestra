@@ -87,6 +87,11 @@ def render(rows: list[tuple[str, float, float | None]], platform: str, commit: s
 
 
 def main() -> int:
+    # Windows CI 的控制台默认使用 CP1252，直接打印中文会抛 UnicodeEncodeError。
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="记录并对比 Fenestra 性能基准历史")
     parser.add_argument("--log", required=True, help="fns_bench 输出日志")
     parser.add_argument("--history", required=True, help="JSONL 历史文件")
