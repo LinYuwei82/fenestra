@@ -1,0 +1,145 @@
+#include "fns/updater/manifest.h"
+
+#include <charconv>
+#include <optional>
+#include <string>
+
+#include "json.h"
+
+namespace fns::updater {
+namespace {
+
+using json::Value;
+
+std::unexpected<UpdateError> fail(UpdateError error) {
+    return std::unexpected(error);
+}
+
+// 从 JSON 数字取无符号整数；负数、小数或溢出视为非法。
+std::optional<std::uint64_t> as_u64(const Value* value) {
+    if (value == nullptr || value->type != Value::Type::Number) {
+        return std::nullopt;
+    }
+    if (value->text.empty() || value->text.front() == '-') {
+        return std::nullopt;
+    }
+    std::uint64_t out = 0;
+    const auto [ptr, ec] =
+        std::from_chars(value->text.data(), value->text.data() + value->text.size(), out);
+    if (ec != std::errc{} || ptr != value->text.data() + value->text.size()) {
+        return std::nullopt;
+    }
+    return out;
+}
+
+std::optional<int> as_int(const Value* value) {
+    auto number = as_u64(value);
+    if (!number || *number > 0x7FFF'FFFFull) {
+        return std::nullopt;
+    }
+    return static_cast<int>(*number);
+}
+
+std::optional<std::string> as_string(const Value* value) {
+    if (value == nullptr || value->type != Value::Type::String) {
+        return std::nullopt;
+    }
+    return value->text;
+}
+
+bool is_hex_digit(char c) noexcept {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+}  // namespace
+
+std::expected<SignedEnvelope, UpdateError> parse_envelope(std::string_view body) {
+    auto root = json::parse(body);
+    if (!root || root->type != Value::Type::Object) {
+        return fail(UpdateError::InvalidEnvelope);
+    }
+
+    const Value* payload = root->find("payload");
+    const Value* signature = root->find("signature");
+    if (payload == nullptr || signature == nullptr ||
+        payload->type != Value::Type::String ||
+        signature->type != Value::Type::String) {
+        return fail(UpdateError::InvalidEnvelope);
+    }
+
+    SignedEnvelope envelope;
+    envelope.payload_b64 = payload->text;
+    envelope.signature_b64 = signature->text;
+    return envelope;
+}
+
+std::expected<Manifest, UpdateError> parse_manifest(std::string_view payload_json) {
+    auto root = json::parse(payload_json);
+    if (!root || root->type != Value::Type::Object) {
+        return fail(UpdateError::InvalidManifest);
+    }
+
+    const auto schema = as_int(root->find("schema"));
+    if (!schema) {
+        return fail(UpdateError::InvalidManifest);
+    }
+    if (*schema != 1) {
+        return fail(UpdateError::UnsupportedSchema);
+    }
+
+    const auto version_text = as_string(root->find("version"));
+    if (!version_text) {
+        return fail(UpdateError::InvalidManifest);
+    }
+    auto version = parse_version(*version_text);
+    if (!version) {
+        return fail(UpdateError::InvalidManifest);
+    }
+
+    const auto release_seq = as_u64(root->find("release_seq"));
+    const auto size = as_u64(root->find("size"));
+    if (!release_seq || !size) {
+        return fail(UpdateError::InvalidManifest);
+    }
+
+    const auto url = as_string(root->find("url"));
+    if (!url || url->empty()) {
+        return fail(UpdateError::InvalidManifest);
+    }
+
+    auto sha256 = as_string(root->find("sha256"));
+    if (!sha256 || sha256->size() != 64) {
+        return fail(UpdateError::InvalidManifest);
+    }
+    for (char& c : *sha256) {
+        if (!is_hex_digit(c)) {
+            return fail(UpdateError::InvalidManifest);
+        }
+        if (c >= 'A' && c <= 'F') {
+            c = static_cast<char>(c - 'A' + 'a');  // 统一小写便于比较
+        }
+    }
+
+    std::string notes;
+    if (const Value* notes_value = root->find("notes")) {
+        if (notes_value->type != Value::Type::Null) {
+            auto text = as_string(notes_value);
+            if (!text) {
+                return fail(UpdateError::InvalidManifest);
+            }
+            notes = std::move(*text);
+        }
+    }
+
+    Manifest manifest;
+    manifest.schema = *schema;
+    manifest.version = *version;
+    manifest.release_seq = *release_seq;
+    manifest.url = std::move(*url);
+    manifest.sha256_hex = std::move(*sha256);
+    manifest.size = *size;
+    manifest.notes = std::move(notes);
+    return manifest;
+}
+
+}  // namespace fns::updater

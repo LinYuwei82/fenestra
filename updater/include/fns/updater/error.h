@@ -1,0 +1,48 @@
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+
+namespace fns::updater {
+
+// 自动更新模块的错误码；所有对外接口统一用它表达失败原因。
+enum class UpdateError : std::uint8_t {
+    None = 0,
+    Network,             // 系统网络请求失败（连接、发送、读取等）
+    HttpStatus,          // 服务端返回非 200
+    InvalidEnvelope,     // 外层 JSON 结构不合法
+    InvalidManifest,     // 清单字段不合法（版本、哈希、数字等）
+    InvalidBase64,       // payload/signature/公钥编码不合法
+    SignatureInvalid,    // Ed25519 验签失败
+    DowngradeRejected,   // 版本低于当前安装版本
+    ReplayDetected,      // release_seq 回退或同一序号对应不同版本
+    CryptoUnavailable,   // 加密后端不可用（如 OpenSSL 无 Ed25519）
+    IoError,             // 本地文件读写失败
+    SizeMismatch,        // 下载包大小与清单不符
+    HashMismatch,        // 下载包 SHA-256 与清单不符
+    UnsupportedSchema,   // 清单 schema 版本不支持
+    UnsupportedPlatform, // 当前平台没有可用的网络实现
+};
+
+constexpr std::string_view to_string(UpdateError code) noexcept {
+    switch (code) {
+        case UpdateError::None: return "none";
+        case UpdateError::Network: return "network";
+        case UpdateError::HttpStatus: return "http status";
+        case UpdateError::InvalidEnvelope: return "invalid envelope";
+        case UpdateError::InvalidManifest: return "invalid manifest";
+        case UpdateError::InvalidBase64: return "invalid base64";
+        case UpdateError::SignatureInvalid: return "signature invalid";
+        case UpdateError::DowngradeRejected: return "downgrade rejected";
+        case UpdateError::ReplayDetected: return "replay detected";
+        case UpdateError::CryptoUnavailable: return "crypto unavailable";
+        case UpdateError::IoError: return "io error";
+        case UpdateError::SizeMismatch: return "size mismatch";
+        case UpdateError::HashMismatch: return "hash mismatch";
+        case UpdateError::UnsupportedSchema: return "unsupported schema";
+        case UpdateError::UnsupportedPlatform: return "unsupported platform";
+    }
+    return "unknown";
+}
+
+}  // namespace fns::updater

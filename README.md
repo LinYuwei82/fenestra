@@ -28,6 +28,7 @@ fenestra/
 ├─ include/fns/ipc/        # 帧类型、错误码、编解码接口
 ├─ src/ipc/                # 编解码实现
 ├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
+├─ updater/                # 可选自动更新模块（默认不编译）
 ├─ tests/                  # 帧编解码与生成器单元测试
 ├─ examples/commands.h     # 生成器示例输入
 ├─ generated/              # 已入库的生成物（*.gen.*）
@@ -101,6 +102,50 @@ std::expected<std::string, fns::Error> read_file(const ReadFileArgs& args);
 | 16 | 4 | payload_len | 载荷字节数 |
 | 20 | 变长 | method | 方法名 / 事件主题 |
 | … | 变长 | payload | JSON 或二进制 |
+
+## 自动更新（可选模块）
+
+自动更新默认**不编译**，仅在显式开启时作为独立静态库 `fns_updater` 构建，不影响框架默认产物的体积。
+
+```powershell
+cmake -S . -B build-updater -G "Visual Studio 17 2022" -A x64 `
+  -DFENESTRA_ENABLE_UPDATER=ON `
+  -DOPENSSL_ROOT_DIR="C:/path/to/openssl"
+cmake --build build-updater --config Release
+ctest --test-dir build-updater -C Release --output-on-failure
+```
+
+依赖：Ed25519 验签使用 OpenSSL Crypto（EVP），不在仓库内自写曲线运算；网络层在 Windows 上使用系统 WinHTTP，其他平台返回 `UnsupportedPlatform`，框架不携带 TLS 栈。
+
+### v1 行为
+
+- **全量安装包**：清单指向完整安装器，下载后校验大小与 SHA-256，不执行安装。
+- **签名清单**：外层为 `{"payload":"<base64>","signature":"<base64>"}`；先对 payload 原始字节做 Ed25519 验签，再解析清单，避免篡改字段生效。
+- **防降级**：清单版本低于当前版本 → `DowngradeRejected`。
+- **防重放**：`release_seq` 小于已记录序号 → `ReplayDetected`；同序号但版本不一致同样拒绝；等值重复检查幂等通过。
+- **手动触发**：仅由调用方显式调用 `check_now()`，无后台轮询。
+
+### 使用
+
+```cpp
+#include "fns/updater/updater.h"
+
+fns::updater::UpdateConfig cfg;
+cfg.manifest_url = "https://example.com/fenestra/latest.json";
+cfg.public_key_hex = "<64 位十六进制 Ed25519 公钥>";
+cfg.current_version = *fns::updater::parse_version("1.4.1");
+cfg.state_file = "state/update_state.txt";
+
+fns::updater::Updater updater(cfg);
+if (auto info = updater.check_now()) {
+    // 手动确认后下载并校验
+    auto path = updater.download_now(*info, "downloads/fenestra-setup.exe");
+} else {
+    // info.error() 为 fns::updater::UpdateError
+}
+```
+
+清单 payload 字段：`schema`（当前为 1）、`version`、`release_seq`、`url`、`sha256`、`size`、`notes`。
 
 ## 许可证
 

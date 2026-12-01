@@ -39,3 +39,40 @@ target_link_libraries(cmdgen_test PRIVATE fns_cmdgen)
 enable_testing()
 add_test(NAME frame_codec COMMAND frame_codec_test)
 add_test(NAME cmdgen COMMAND cmdgen_test)
+
+# ---------- 可选自动更新模块（默认关闭，不影响默认构建） ----------
+option(FENESTRA_ENABLE_UPDATER "Build optional auto-update module" OFF)
+if(FENESTRA_ENABLE_UPDATER)
+    # 网络层按平台条件编译：Windows 用系统 WinHTTP，其他平台只有占位实现。
+    if(WIN32)
+        set(FNS_UPDATER_HTTP_SOURCE updater/src/http_winhttp.cpp)
+    else()
+        set(FNS_UPDATER_HTTP_SOURCE updater/src/http_none.cpp)
+    endif()
+
+    add_library(fns_updater STATIC
+        updater/src/version.cpp
+        updater/src/json.cpp
+        updater/src/base64.cpp
+        updater/src/sha256.cpp
+        updater/src/manifest.cpp
+        updater/src/state.cpp
+        updater/src/signature_openssl.cpp
+        updater/src/updater.cpp
+        ${FNS_UPDATER_HTTP_SOURCE}
+    )
+    target_include_directories(fns_updater PUBLIC updater/include)
+
+    # Ed25519 只使用 OpenSSL EVP，不在仓库内自写曲线/哈希签名实现。
+    find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+    target_link_libraries(fns_updater PUBLIC OpenSSL::Crypto)
+    if(WIN32)
+        target_link_libraries(fns_updater PUBLIC winhttp)
+    endif()
+
+    add_executable(updater_test updater/tests/updater_test.cpp)
+    target_include_directories(updater_test PRIVATE updater/src)
+    target_link_libraries(updater_test PRIVATE fns_updater)
+    add_test(NAME updater COMMAND updater_test)
+endif()
+
