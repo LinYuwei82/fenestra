@@ -510,10 +510,23 @@ add_executable(asset_smoke examples/asset_smoke/main.cpp)
 target_link_libraries(asset_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(asset_smoke)
 
+add_executable(multi_window_smoke examples/multi_window_smoke/main.cpp)
+target_link_libraries(multi_window_smoke PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(multi_window_smoke)
+
+if(FENESTRA_ENABLE_UPDATER)
+    add_executable(update_smoke examples/update_smoke/main.cpp)
+    target_link_libraries(update_smoke PRIVATE fns_kernel fns_platform fns_updater)
+    fns_apply_warnings(update_smoke)
+endif()
+
 if(WIN32)
-    foreach(target webview_smoke ipc_smoke generated_smoke asset_smoke)
+    foreach(target webview_smoke ipc_smoke generated_smoke asset_smoke multi_window_smoke)
         fns_copy_webview2_loader(${target})
     endforeach()
+    if(FENESTRA_ENABLE_UPDATER)
+        fns_copy_webview2_loader(update_smoke)
+    endif()
 endif()
 
 # Linux 无 DISPLAY 时用 Xvfb 提供虚拟显示；未安装时直接运行（本地桌面环境）。
@@ -540,6 +553,10 @@ fns_add_e2e_test(webview webview_smoke)
 fns_add_e2e_test(ipc ipc_smoke)
 fns_add_e2e_test(generated generated_smoke)
 fns_add_e2e_test(asset asset_smoke)
+fns_add_e2e_test(multi_window multi_window_smoke)
+if(FENESTRA_ENABLE_UPDATER)
+    fns_add_e2e_test(update update_smoke)
+endif()
 
 # 里程碑 1 人工验收样例与系统集成样例依赖 Windows 桌面能力，保持仅 Windows 构建。
 if(WIN32)

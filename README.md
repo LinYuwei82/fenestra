@@ -64,9 +64,11 @@ fenestra/
 ├─ examples/demo_commands.h/.cpp  # 生成器可编译 demo 命令
 ├─ examples/generated_smoke/      # 生成命令 → 注册表 → IPC 端到端样例
 ├─ examples/asset_smoke/          # app:// 文档与子资源加载验收样例
+├─ examples/multi_window_smoke/   # 双窗口独立 IPC 桥与多 WebView 验收样例
+├─ examples/update_smoke/         # 页面触发更新检查→下载校验的端到端样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
 ├─ .clang-format / .clang-tidy
-├─ .github/workflows/ci.yml
+├─ .github/workflows/ci.yml / release.yml
 ├─ CMakeLists.txt
 └─ LICENSE
 ```
