@@ -208,6 +208,35 @@ CI 打包步骤调用 `scripts/sign_windows.ps1` 对 `build-pack/Release` 下的
 
 脚本会创建临时 Code Signing 证书、导出 PFX、签名二进制副本、校验签名者指纹并清理证书与临时文件。自签名根不在受信任存储中，`Get-AuthenticodeSignature` 的 `Status` 通常为 `UnknownError`，只要签名者指纹匹配即视为链路可用。
 
+### macOS（可选）
+
+签名证书与公证凭据同样通过 Secrets 注入：
+
+| Secret | 内容 |
+| ---- | ---- |
+| `FNS_MACOS_SIGN_P12_BASE64` | 含 Developer ID Application 证书与私钥的 `.p12` Base64 |
+| `FNS_MACOS_SIGN_P12_PASSWORD` | 导入 p12 的密码 |
+| `FNS_MACOS_SIGN_IDENTITY` | 可选，指定完整证书名；缺省自动探测 |
+| `FNS_NOTARY_APPLE_ID` | Apple ID |
+| `FNS_NOTARY_PASSWORD` | App-Specific Password |
+| `FNS_NOTARY_TEAM_ID` | Team ID |
+
+CI 流程：`scripts/sign_macos.sh` 对 `build/fns` 执行 `codesign --options runtime --timestamp` 并验证；随后把二进制打成 zip 交由 `scripts/notarize_macos.sh` 调用 `notarytool submit --wait`。公证通过后，`.app/.dmg/.pkg` 会执行 `stapler staple`；zip 不支持直接 staple（解压后的签名仍然有效），脚本会明确跳过。
+
+本机已有证书时可直接使用钥匙串里的 Developer ID，并预先保存公证 profile：
+
+```bash
+security find-identity -v -p codesigning          # 确认 Developer ID Application
+xcrun notarytool store-credentials fenestra-notary \
+  --apple-id "<Apple ID>" --team-id "<Team ID>" --password "<App-Specific Password>"
+
+bash scripts/sign_macos.sh --path build/fns
+ditto -c -k --sequesterRsrc --keepParent build/fns build/Fenestra-macos.zip
+bash scripts/notarize_macos.sh --artifact build/Fenestra-macos.zip
+```
+
+缺少证书时跳过签名，macOS 产物重命名为 `*-unsigned.tgz` / `*-unsigned.zip`；缺少公证凭据时只跳过公证，不影响构建。凭据仅保存在 CI Secrets 与钥匙串，不进入仓库。
+
 ## 资源协议（app://）
 
 ```cpp

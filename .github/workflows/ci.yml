@@ -119,10 +119,43 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
-      - name: Package (tgz)
+      - name: Sign macOS binaries (credential-ready)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          FNS_MACOS_SIGN_IDENTITY: ${{ secrets.FNS_MACOS_SIGN_IDENTITY }}
+          FNS_MACOS_SIGN_P12_BASE64: ${{ secrets.FNS_MACOS_SIGN_P12_BASE64 }}
+          FNS_MACOS_SIGN_P12_PASSWORD: ${{ secrets.FNS_MACOS_SIGN_P12_PASSWORD }}
+        run: bash scripts/sign_macos.sh --path build/fns
+
+      - name: Notarize macOS zip (credential-ready)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          FNS_NOTARY_APPLE_ID: ${{ secrets.FNS_NOTARY_APPLE_ID }}
+          FNS_NOTARY_PASSWORD: ${{ secrets.FNS_NOTARY_PASSWORD }}
+          FNS_NOTARY_TEAM_ID: ${{ secrets.FNS_NOTARY_TEAM_ID }}
+        run: |
+          cd build
+          ditto -c -k --sequesterRsrc --keepParent fns Fenestra-macos.zip
+          if [ "${FNS_SIGNING_STATUS:-unsigned}" != "signed" ]; then
+            echo "skip notarization: binaries are unsigned"
+            mv Fenestra-macos.zip Fenestra-macos-unsigned.zip
+          else
+            ../scripts/notarize_macos.sh --artifact Fenestra-macos.zip
+          fi
+          echo "- macOS zip: $(ls Fenestra-macos*.zip | head -1) (signing: ${FNS_SIGNING_STATUS:-unsigned})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Package (tgz, unsigned fallback)
+        shell: bash
         run: |
           cd build
           cpack -G TGZ
+          if [ "$RUNNER_OS" = "macOS" ] && [ "${FNS_SIGNING_STATUS:-unsigned}" != "signed" ]; then
+            for archive in *.tar.gz; do
+              [ -e "$archive" ] && mv "$archive" "${archive%.tar.gz}-unsigned.tar.gz"
+            done
+          fi
 
   perf:
     strategy:
