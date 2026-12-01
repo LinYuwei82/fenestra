@@ -130,6 +130,7 @@ add_library(fns_kernel STATIC
     src/kernel/config.cpp
     src/kernel/crash.cpp
     src/kernel/csp.cpp
+    src/kernel/database.cpp
     src/kernel/dev_metrics_panel.cpp
     src/kernel/dev_reload.cpp
     src/kernel/i18n.cpp
@@ -154,6 +155,19 @@ target_link_libraries(fns_kernel PUBLIC fns_ipc ${CMAKE_DL_LIBS})
 if(WIN32)
     # 主题读取通过注册表 API（advapi32）；崩溃时生成 minidump（dbghelp）。
     target_link_libraries(fns_kernel PUBLIC advapi32 dbghelp)
+endif()
+
+# 可选 SQLite 持久化：仅在显式开启且找到 SQLite3 时启用，否则接口优雅降级。
+option(FENESTRA_ENABLE_SQLITE "Enable optional SQLite persistence backend" OFF)
+if(FENESTRA_ENABLE_SQLITE)
+    find_package(SQLite3 QUIET)
+    if(SQLite3_FOUND)
+        target_compile_definitions(fns_kernel PRIVATE FENESTRA_HAS_SQLITE=1)
+        target_link_libraries(fns_kernel PRIVATE SQLite::SQLite3)
+        message(STATUS "SQLite persistence backend enabled")
+    else()
+        message(WARNING "FENESTRA_ENABLE_SQLITE: SQLite3 not found; backend disabled")
+    endif()
 endif()
 fns_apply_warnings(fns_kernel)
 
@@ -320,6 +334,12 @@ add_executable(state_test tests/state_test.cpp)
 target_link_libraries(state_test PRIVATE fns_kernel)
 fns_apply_warnings(state_test)
 add_test(NAME state COMMAND state_test)
+
+# 可选 SQLite 后端：启用时验证内存库读写，未启用时验证优雅降级。
+add_executable(database_test tests/database_test.cpp)
+target_link_libraries(database_test PRIVATE fns_kernel)
+fns_apply_warnings(database_test)
+add_test(NAME database COMMAND database_test)
 
 # 国际化：语言回退链与文件加载。
 add_executable(i18n_test tests/i18n_test.cpp)
