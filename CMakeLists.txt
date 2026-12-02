@@ -395,6 +395,7 @@ if(WIN32)
         src/platform/windows/win32_webview_eval.cpp
         src/platform/windows/win32_webview_edit.cpp
         src/platform/windows/win32_system.cpp
+        src/platform/windows/win32_system_clipboard.cpp
         src/platform/windows/win32_dialog.cpp
         src/platform/windows/win32_accessibility.cpp
         src/platform/windows/webview2_asset.cpp)
