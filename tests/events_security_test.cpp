@@ -204,12 +204,18 @@ void test_ipc_security() {
         fns::kernel::Diagnostic::csp_violation("app://localhost/index.html", "connect-src");
     CHECK(csp_hint.find("connect-src") != std::string::npos);
     CHECK(csp_hint.find("allowed_connect_origins") != std::string::npos);
+    // 具体值：origin 从 URL 提取并回显，修复字段指向 TOML 配置段。
+    CHECK(csp_hint.find("'app://localhost'") != std::string::npos);
+    CHECK(csp_hint.find("[security] allowed_connect_origins") != std::string::npos);
     const auto csp_hint_empty =
         fns::kernel::Diagnostic::csp_violation("app://localhost/index.html", "");
     CHECK(csp_hint_empty.find("违反指令") == std::string::npos);
     const auto asset_hint = fns::kernel::Diagnostic::asset_miss("missing.js");
     CHECK(asset_hint.find("404.html") != std::string::npos);
     CHECK(asset_hint.find("fns embed") != std::string::npos);
+    // 修复字段指向实际 TOML 键与 C++ 字段。
+    CHECK(asset_hint.find("[build] frontend_dir") != std::string::npos);
+    CHECK(asset_hint.find("asset_root") != std::string::npos);
 
     // 空能力命令始终放行。
     webview.fire_message(fns::test::invoke_text(2, "public.ping", ""));
