@@ -50,6 +50,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `dev_metrics_panel` | `bool` | 每窗口叠加实时指标浮层 |
 | `webview_auto_restart` | `bool` | 渲染进程崩溃后自动重建，默认开启 |
 | `webview_max_restarts` | `unsigned` | 单窗口重建次数上限，默认 3，防崩溃循环 |
+| `ipc_workers` | `unsigned` | Worker 命令线程池大小；0 表示按硬件并发度取 2..8 |
 | `single_instance_id` | `std::string` | 非空时启用单实例；第二个进程转发命令行后退出 |
 | `startup_args` | `std::vector<std::string>` | 启动命令行（一般来自 `argv`），二次启动时转发给首个实例 |
 | `deep_link_scheme` | `std::string` | 深链接 scheme（如 `fenestra`），非空时解析并发布 `deep_link.opened` |
@@ -212,6 +213,24 @@ std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(CommandRegistry&, CapabilityPo
 ```
 
 桥接层把前端消息解码后分发到命令注册表，能力校验由 `CapabilityPolicy` 完成，事件同时投递到 `EventBus` 与页面。
+
+### 内置文件系统命令集（`fns/kernel/fs_commands.h`）
+
+```cpp
+struct FsOptions {
+    std::vector<std::filesystem::path> roots;  // 路径白名单；空 = 全部拒绝
+    std::uintmax_t max_read_bytes  = 10 * 1024 * 1024;
+    std::uintmax_t max_write_bytes = 10 * 1024 * 1024;
+    std::size_t max_list_entries   = 10000;
+};
+int register_fs_commands(CommandRegistry&, const FsOptions& = {});
+```
+
+- 命令与线格式：`fs.read {"path"}` → `{path,size,content}`；`fs.write {"path","content"}` → `{path,size}`；`fs.list {"path"}` → `{path,truncated,entries:[{name,type,size}]}`。前端经 `window.__fns.invoke(...)` 或生成绑定调用。
+- 能力对接：capability 与命令同名（`fs.read` / `fs.write` / `fs.list`），`CapabilityPolicy` 默认拒绝，需在 `[permissions] allow` 或 `security().allow()` 显式授予。
+- 路径边界：相对路径按第一个根解析；canonical（含符号链接展开）后必须落在某个根内，越界返回 `forbidden`（detail 指向 `FsOptions::roots`）；`roots` 为空时 fail-closed。
+- 上限：读/写字节数超限返回 `invalid_argument`（detail 指向 `max_read_bytes` / `max_write_bytes`）；`fs.list` 非递归，超过 `max_list_entries` 截断并置 `truncated: true`。
+- 调度：三条命令均为 `Worker` + `serial = true`，避免并发写同一文件。
 
 ### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）
 

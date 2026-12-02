@@ -24,6 +24,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；生成的函数直接依赖 npm 包 [`@fenestra-js/client`](https://www.npmjs.com/package/@fenestra-js/client)（纯 JS + 类型声明，无原生绑定）。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
+- **内置文件系统命令集**：`fs.read` / `fs.write` / `fs.list` 白名单命令（`FsOptions::roots` 路径边界 + 读写上限），capability 与命令同名接入 `CapabilityPolicy`，默认拒绝。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；目录式 URL（`/xiaotu/`）自动回退到 `index.html`，MIME 按扩展名或目录推断；资源未命中时回退到站点自带的 `404.html`；拒绝绝对路径与 `..` 越界。
 - **导航拦截**：`http(s)` 外链与 `mailto:`/`tel:` 默认交给系统浏览器打开，不顶掉应用界面；`target="_blank"`/`window.open` 走 `NewWindowRequested`，外链交给系统浏览器、其余拦截；`app://`、`about:`、`blob:`、`data:`、`file:` 与回环开发地址（`127.0.0.1`/`localhost`/`[::1]`）留在应用内。资源回退到站点 `404.html` 时，Windows 会把 HTTP 404 的 `NavigationCompleted.IsSuccess=false` 修正为成功，页面已渲染不会被误判为加载失败。
 - **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`RuntimeConfig::single_instance_id` 非空时启用单实例，Windows 用命名互斥体 + 命名管道，POSIX（Linux/macOS）用临时目录文件锁 + UNIX 域套接字。从实例把 `startup_args` 转发后应直接退出 0（`initialize` 返回 false 且不建窗口），主实例按 `activate_on_forward` 激活主窗口并发布 `instance.forwarded`（参数 JSON 数组）与 `deep_link.opened`（原始 URL）；`deep_link_scheme` 非空时启动参数与转发参数都会解析。运行期深链接仅 macOS 通过 `enable_deep_link_events()`（AppleEvent）推送，Windows/Linux 返回 `NotSupported`，依赖二次启动命令行转发；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
@@ -150,7 +151,7 @@ build\Release\fns.exe dev   --dir my-app    # 启动内置 Vite（127.0.0.1:5173
 `fns dev` 的默认行为：
 
 - 在 `frontend/` 下以 `--host 127.0.0.1 --strictPort` 启动 `npm run dev`，等待端口就绪后注入 `FNS_DEV_SERVER_URL` 加载 Vite 页面，退出时终止开发服务器。
-- `--port <n>` 改端口；`--no-vite` 回退到旧的开发目录资源 + 指纹热更新（`FNS_DEV_ASSETS`）。
+- `--port <n>` 改端口；`--no-vite` 回退到开发目录资源 + 指纹热更新（`FNS_DEV_ASSETS` / `FNS_DEV_RELOAD`）。
 - **绑定地址硬性限制**：只接受 `127.0.0.1` / `localhost`，`--host 0.0.0.0` 或任意非回环地址直接报错退出；生成的 `vite.config.js` 同样写死 `server.host = "127.0.0.1"`，避免把开发服务器暴露到局域网。
 - **CSP**：生产与 `app://` 资源默认使用严格策略；开发态仅当页面来自回环地址时改用 `kDevLoopbackCsp`（放行本机 HMR 的模块与 WebSocket）。`--strict-csp`（或环境变量 `FNS_STRICT_CSP=1`）强制始终使用生产策略；CI 的全部端到端测试固定设置该变量。需要访问受信任外部接口时，通过 `config.allowed_connect_origins` 显式加入精确 origin（如 `https://api.example.com`），只追加到 `connect-src`，非法项被忽略。
 

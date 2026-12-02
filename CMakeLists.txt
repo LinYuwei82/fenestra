@@ -270,6 +270,7 @@ add_library(fns_kernel STATIC
     src/kernel/system.cpp
     src/kernel/event.cpp
     src/kernel/file_association.cpp
+    src/kernel/fs_commands.cpp
     src/kernel/menu.cpp
     src/kernel/notification.cpp
     src/kernel/protocol_registration.cpp
@@ -488,6 +489,12 @@ add_executable(asset_test tests/asset_test.cpp)
 target_link_libraries(asset_test PRIVATE fns_kernel)
 fns_apply_warnings(asset_test)
 add_test(NAME asset COMMAND asset_test)
+
+# 内置文件系统命令集：路径白名单、读写上限与 capability 命名。
+add_executable(fs_commands_test tests/fs_commands_test.cpp)
+target_link_libraries(fs_commands_test PRIVATE fns_kernel)
+fns_apply_warnings(fs_commands_test)
+add_test(NAME fs_commands COMMAND fs_commands_test)
 
 # 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
 add_executable(asset_bundle_test tests/asset_bundle_test.cpp)

@@ -6,7 +6,7 @@ C++23 桌面应用框架：**内核 + 命令网关 + Web 前端**。写 C++ 命�
 
 - **单二进制交付**：前端资源内嵌，`fns build` 直接出可执行文件
 - **命令网关**：`CommandDescriptor` 声明 C++ 命令，`fns gen bindings` 自动生成类型化前端绑定
-- **声明式窗口**：`Fenestra.toml` 配置窗口、URL 与 IPC 客户端脚本
+- **声明式配置**：`Fenestra.toml` 配置窗口、安全、单实例、崩溃报告与运行时调优
 - **插件进程隔离**：插件跑在独立进程宿主中，崩溃不带走主进程
 - **诊断事件**：`navigation.intercepted` / `csp.violated` / `asset.miss` 推送到前端
 - **三平台**：WebView2（Windows）、WKWebView（macOS）、WebKitGTK（Linux）
