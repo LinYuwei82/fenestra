@@ -174,7 +174,9 @@ jobs:
         run: |
           cd build
           archive=$(ls *.tar.gz | head -1)
-          tar -tzf "$archive" | grep -q '/bin/fns_plugin_host$'
+          # 不用 grep -q：Actions 的 bash 默认 pipefail，grep 提前退出会让
+          # tar 收到 SIGPIPE 而假失败；改为全量消费管道输入。
+          tar -tzf "$archive" | grep '/bin/fns_plugin_host$' >/dev/null
 
   perf:
     strategy:
@@ -276,7 +278,16 @@ jobs:
               encoding="utf-8",
           )
           PY
-          git checkout -B bench-history
+          # 在远端分支之上提交：从 main checkout -B 会丢分支历史，push 必非 fast-forward。
+          # 合并结果先暂存，切分支后恢复。
+          cp bench/history/history.jsonl "$RUNNER_TEMP/history.jsonl"
+          if git fetch origin bench-history --depth 1 2>/dev/null && git rev-parse origin/bench-history >/dev/null 2>&1; then
+            git checkout -B bench-history origin/bench-history
+          else
+            git checkout -B bench-history
+          fi
+          mkdir -p bench/history
+          cp "$RUNNER_TEMP/history.jsonl" bench/history/history.jsonl
           git add bench/history/history.jsonl
           git -c user.name="github-actions" -c user.email="actions@github.com" \
             commit -m "chore(bench): 记录性能基准历史" || echo "no history changes"
