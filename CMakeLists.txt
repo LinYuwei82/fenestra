@@ -758,6 +758,15 @@ if(WIN32)
     target_link_libraries(e2e_guard PRIVATE wtsapi32)
     fns_apply_warnings(e2e_guard)
     set(FNS_E2E_LAUNCHER $<TARGET_FILE:e2e_guard>)
+    # 计划任务环境的 PATH 可能不含 WindowsPowerShell，这里固定绝对路径。
+    find_program(FNS_POWERSHELL_EXE NAMES powershell.exe
+        HINTS "C:/Windows/System32/WindowsPowerShell/v1.0")
+    if(NOT FNS_POWERSHELL_EXE)
+        # CI 的 Configure 阶段 PATH 同样可能不含该目录（已实测触发），
+        # 兜底固定绝对路径：guard 用 _wspawnvp 转发，裸名依赖子进程
+        # PATH 解析，errno=2 不可靠。
+        set(FNS_POWERSHELL_EXE "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe")
+    endif()
 endif()
 
 function(fns_add_e2e_test name target)
@@ -822,7 +831,8 @@ if(WIN32)
         "Run the Windows real-process acceptance harness in CTest" ON)
     if(FENESTRA_ENABLE_ACCEPTANCE_TESTS)
         add_test(NAME e2e_acceptance_windows
-            COMMAND ${FNS_E2E_LAUNCHER} powershell -NoProfile -ExecutionPolicy Bypass -File
+            COMMAND ${FNS_E2E_LAUNCHER} ${FNS_POWERSHELL_EXE}
+                -NoProfile -ExecutionPolicy Bypass -File
                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/acceptance_windows.ps1
                 -Exe $<TARGET_FILE:fenestra_acceptance>
                 -OutDir ${CMAKE_CURRENT_BINARY_DIR}/acceptance-out)

@@ -16,14 +16,12 @@ struct DialogContext {
 };
 
 // 收集当前选择；路径无法本地化（如远端 URI）时跳过该项。
+// GTK3 的 gtk_file_chooser_get_files 返回 GSList*（GListModel 是 GTK4
+// 的签名），取 URI 列表再经 GFile 归一为本地路径最稳。
 void collect_paths(GtkFileChooserNative* native, FileDialogResult& result) {
-    GListModel* files = gtk_file_chooser_get_files(GTK_FILE_CHOOSER(native));
-    if (files == nullptr) {
-        return;
-    }
-    const guint count = g_list_model_get_n_items(files);
-    for (guint i = 0; i < count; ++i) {
-        GFile* file = G_FILE(g_list_model_get_item(files, i));
+    GSList* uris = gtk_file_chooser_get_uris(GTK_FILE_CHOOSER(native));
+    for (GSList* it = uris; it != nullptr; it = g_slist_next(it)) {
+        GFile* file = g_file_new_for_uri(static_cast<const gchar*>(it->data));
         if (file == nullptr) {
             continue;
         }
@@ -34,7 +32,7 @@ void collect_paths(GtkFileChooserNative* native, FileDialogResult& result) {
         }
         g_object_unref(file);
     }
-    g_object_unref(files);
+    g_slist_free_full(uris, g_free);
 }
 
 void on_response(GtkNativeDialog* dialog, int response, gpointer user_data) {

@@ -26,6 +26,21 @@ powershell -File scripts/acceptance_windows.ps1 `
 cmake -S . -B build-acc -DFENESTRA_ENABLE_ACCEPTANCE_TESTS=OFF
 ```
 
+## 无交互桌面时跳过 GUI e2e
+
+SSH、服务或无桌面的计划任务会话里 WebView2 无法创建控制器（`0x8007139F`），GUI e2e 必然失败。
+Windows 上所有 `e2e_*` 测试都经 `e2e_guard` 包裹：检测不到交互桌面（WTS 状态非 Active 或窗口站非 `WinSta0`）时返回 77，
+CTest 记为 `***Skipped` 并在 `ctest -V` 输出中写明原因，例如：
+
+```text
+e2e_guard: SKIP GUI e2e: no interactive desktop (session=0, wts_state=Disconnected, window_station=Service-0x0-...$)
+```
+
+- 测试带 `e2e`、`gui` 标签，可用 `ctest -L gui` 只选 GUI e2e，或 `ctest -LE gui` 排除。
+- `FNS_E2E_ALLOW_HEADLESS=1`（或 `true`/`yes`）可绕过检测强制执行，仅用于排查。
+- 需要真实运行 GUI e2e 时，用登录用户的交互会话执行，例如 `schtasks /Create ... /IT` 后 `schtasks /Run`，
+  并将输出重定向到文件后读回；会话是 RDP 时先 `tscon <id> /dest:console` 送回控制台。
+
 ## 验收结果
 
 | 能力 | 验证方式 | 结果 |

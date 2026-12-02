@@ -126,7 +126,8 @@ int wmain(int argc, wchar_t** argv) {
         }
     }
 
-    const intptr_t result = _wspawnv(_P_WAIT, argv[1], argv + 1);
+    // 用带 PATH 搜索的版本：计划任务环境里 powershell 未必给出绝对路径。
+    const intptr_t result = _wspawnvp(_P_WAIT, argv[1], argv + 1);
     if (result == -1) {
         std::fwprintf(stderr, L"e2e_guard: failed to spawn %ls (errno=%d)\n", argv[1], errno);
         return 1;
