@@ -1,4 +1,6 @@
 // macOS 深链接：承接 LaunchServices 以 AppleEvent 投递的 kAEGetURL。
+// 本文件按 MRC 编译（未启用 -fobjc-arc）：target/delegate 是进程级单例（有意
+// 不释放），回调始终在主线程，不跨线程持有 Objective-C 对象。
 #import "cocoa_deeplink.h"
 
 #import <Cocoa/Cocoa.h>

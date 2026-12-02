@@ -1,3 +1,5 @@
+// 本文件按 MRC 编译（未启用 -fobjc-arc）：ObjC 对象只在主线程使用，
+// 不跨线程/block 传递；跨调用持有的是进程级单例（有意不释放）。
 #include "cocoa_system.h"
 
 #import <Cocoa/Cocoa.h>

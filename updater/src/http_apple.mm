@@ -44,11 +44,14 @@ class AppleHttpClient final : public HttpClient {
             request.HTTPMethod = @"GET";
 
             dispatch_semaphore_t done = dispatch_semaphore_create(0);
-            // 结果写进堆对象，两侧各持一份 shared_ptr：invalidateAndCancel 会
-            // 销毁 block 及其 __block byref（completion signal 与 dispose 存在
-            // 竞态，Worker 线程唤醒慢时读到野指针——狗粮 mdpad 实测崩溃，
+            // 本文件按 ARC 编译：block 会 retain 捕获的 Objective-C 对象，
+            // __block 变量也不再是 MRC 下的非持有语义。
+            // 结果另经 shared_ptr 堆对象传递：invalidateAndCancel 会销毁 block
+            // 及其捕获/__block 状态（completion signal 与 dispose 存在竞态，
+            // Worker 线程唤醒慢时读到野指针——狗粮 mdpad 实测崩溃，
             // EXC_BAD_ACCESS at objc_msgSend$length）。堆对象不依赖 block
-            // 生命周期，completion 线程就地取值，get 线程只读 C++ 结果。
+            // 生命周期；completion 线程就地取值（body 转 std::string），
+            // get 线程只读 C++ 结果，不跨线程持有任何 Objective-C 对象。
             auto result = std::make_shared<std::expected<HttpResponse, UpdateError>>(
                 std::unexpected(UpdateError::Network));
 
@@ -61,7 +64,7 @@ class AppleHttpClient final : public HttpClient {
                     } else {
                         if (response != nil && [response isKindOfClass:[NSHTTPURLResponse class]]) {
                             value.status = static_cast<int>(
-                                reinterpret_cast<NSHTTPURLResponse*>(response).statusCode);
+                                static_cast<NSHTTPURLResponse*>(response).statusCode);
                         }
                         if (data != nil && data.length > 0) {
                             value.body.assign(reinterpret_cast<const char*>(data.bytes),

@@ -1,4 +1,7 @@
 // Cocoa 文件对话框实现：NSOpenPanel / NSSavePanel，sheet 或独立窗口呈现。
+// 本文件按 MRC 编译（未启用 -fobjc-arc）：completion 由 AppKit 在主线程回调，
+// 捕获的 FileDialogCallback 是 C++ std::function（随 block 复制），不跨线程持有
+// Objective-C 对象。
 #import "cocoa_dialog.h"
 
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
