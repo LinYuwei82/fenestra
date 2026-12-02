@@ -1,6 +1,6 @@
 {
   "name": "@fenestra-js/client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Fenestra 前端 IPC 薄封装：Promise 化 invoke、AbortSignal 取消与事件订阅，纯 JS + TypeScript 类型，无原生绑定",
   "type": "module",
   "main": "index.js",

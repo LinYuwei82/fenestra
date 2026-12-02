@@ -47,11 +47,44 @@ export function onEvent(handler: EventHandler): () => void;
 export interface FenestraClient {
   invoke: typeof invoke;
   onEvent: typeof onEvent;
+  messageBox: typeof messageBox;
+  confirm: typeof confirm;
+  ask: typeof ask;
 }
 
 export function client(): FenestraClient;
 
 export default client;
+
+// ---------- 对话框（WebView 内 HTML 实现） ----------
+
+export interface MessageBoxOptions {
+  /** 标题；缺省时不渲染标题行。 */
+  title?: string;
+  /** 正文（纯文本渲染，支持换行）。 */
+  message: string;
+  /** 确定按钮文案，默认「确定」。 */
+  okText?: string;
+}
+
+export interface ConfirmOptions extends MessageBoxOptions {
+  /** 取消按钮文案，默认「取消」。 */
+  cancelText?: string;
+}
+
+export interface AskOptions extends ConfirmOptions {
+  /** 输入框默认值。 */
+  defaultValue?: string;
+}
+
+/** 消息提示：单个确定按钮，resolve "ok"。 */
+export function messageBox(options: MessageBoxOptions): Promise<"ok">;
+
+/** 确认框：resolve true（确定）或 false（取消 / Escape）。 */
+export function confirm(options: ConfirmOptions): Promise<boolean>;
+
+/** 输入框：resolve 输入文本（可为空串）或 null（取消 / Escape）。 */
+export function ask(options: AskOptions): Promise<string | null>;
 
 declare global {
   interface Window {

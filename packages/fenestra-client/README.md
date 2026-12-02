@@ -25,4 +25,23 @@ off();
 - `bad_request` / `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`
   → 普通 `Error`，`code` 为对应错误码
 
+## 对话框
+
+WebView 内 HTML 实现，无原生依赖，深浅色自适应，Escape 取消、Enter 确认；文案按纯文本渲染，无注入面。
+
+```ts
+import { messageBox, confirm, ask } from "@fenestra-js/client";
+
+await messageBox({ title: "已保存", message: "文档已写入磁盘。" });
+
+if (await confirm({ title: "未保存的修改", message: "关闭将丢弃未保存的修改，继续？" })) {
+  window.close();
+}
+
+const name = await ask({ title: "新建文档", message: "文档名称：", defaultValue: "未命名" });
+if (name !== null) {
+  await invoke("doc.create", { name });
+}
+```
+
 类型声明见 `index.d.ts`；运行时只做参数透传与事件分发。
