@@ -56,6 +56,12 @@ std::function<void(std::string_view)>& fns_deep_link_callback() {
 namespace fns::kernel {
 namespace {
 
+// cocoa_text.h 的文本辅助位于全局 cocoa_detail；显式 using 声明避免与
+// fns::kernel::cocoa_detail 同名，也避免 ObjC 消息参数里出现前导 ::。
+using ::cocoa_detail::js_string_literal;
+using ::cocoa_detail::to_ns;
+using ::cocoa_detail::to_utf8;
+
 class CocoaWindow final : public Window {
    public:
     explicit CocoaWindow(NSWindow* window) : window_(window) {}
@@ -77,7 +83,7 @@ class CocoaWindow final : public Window {
     bool is_open() const override { return open_; }
 
     void set_title(std::string_view title) override {
-        window_.title = ::cocoa_detail::to_ns(title);
+        window_.title = to_ns(title);
     }
 
     // NSWindow 遵循 NSAccessibility：直接写入 accessible label，屏幕阅读器优先朗读。
@@ -86,7 +92,7 @@ class CocoaWindow final : public Window {
             return Status::InvalidArgument;
         }
         @autoreleasepool {
-            [window_ setAccessibilityLabel:::cocoa_detail::to_ns(name)];
+            [window_ setAccessibilityLabel:to_ns(name)];
         }
         return Status::Ok;
     }
@@ -192,7 +198,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
 
         message_handler_.on_message = ^(NSString* text) {
           if (message_cb_) {
-              message_cb_(::cocoa_detail::to_utf8(text));
+              message_cb_(to_utf8(text));
           }
         };
         navigation_delegate_.on_finish = ^(BOOL success) {
@@ -218,7 +224,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
     }
 
     bool load_url(std::string_view url) override {
-        NSURL* target = [NSURL URLWithString:::cocoa_detail::to_ns(url)];
+        NSURL* target = [NSURL URLWithString:to_ns(url)];
         if (target == nil) {
             return false;
         }
@@ -227,12 +233,12 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
     }
 
     bool load_html(std::string_view html) override {
-        [webview_ loadHTMLString:::cocoa_detail::to_ns(html) baseURL:[NSURL URLWithString:@"app://localhost/"]];
+        [webview_ loadHTMLString:to_ns(html) baseURL:[NSURL URLWithString:@"app://localhost/"]];
         return true;
     }
 
     void eval(std::string_view script) override {
-        [webview_ evaluateJavaScript:::cocoa_detail::to_ns(script) completionHandler:nil];
+        [webview_ evaluateJavaScript:to_ns(script) completionHandler:nil];
     }
 
     void resize(int width, int height) override {
@@ -251,7 +257,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
     CrashCallback crash_callback() const { return crash_cb_; }
 
     void post_text(std::string_view text) override {
-        NSString* literal = ::cocoa_detail::js_string_literal(::cocoa_detail::to_ns(text));
+        NSString* literal = js_string_literal(to_ns(text));
         NSString* script =
             [NSString stringWithFormat:@"window.__fns&&window.__fns._receive(%@);", literal];
         [webview_ evaluateJavaScript:script completionHandler:nil];
@@ -268,7 +274,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
             return Status::InvalidArgument;
         }
         @autoreleasepool {
-            [webview_ setAccessibilityLabel:::cocoa_detail::to_ns(name)];
+            [webview_ setAccessibilityLabel:to_ns(name)];
         }
         return Status::Ok;
     }
@@ -327,7 +333,7 @@ class CocoaPlatform final : public Platform {
             if (window == nil) {
                 return std::unexpected(Status::Failed);
             }
-            window.title = ::cocoa_detail::to_ns(options.title);
+            window.title = to_ns(options.title);
             [window center];
             return std::make_unique<CocoaWindow>(window);
         }

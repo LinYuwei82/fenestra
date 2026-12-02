@@ -258,9 +258,8 @@ std::optional<PluginHostLoadResult> PluginHostProcess::Impl::reload_plugin(
         error = "plugin host is not running";
         return std::nullopt;
     }
-    const auto reply =
-        request(ipc::FrameType::Invoke, kPluginHostReloadMethod, encode_plugin_load(load),
-                reload_timeout_ms_);
+    const auto reply = request(ipc::FrameType::Invoke, kPluginHostReloadMethod,
+                               encode_plugin_load(load), reload_timeout_ms_);
     if (!reply) {
         error = "plugin host reload request failed";
         return std::nullopt;
@@ -287,9 +286,8 @@ std::optional<PluginHostLoadResult> PluginHostProcess::Impl::install_update(
         error = "plugin host is not running";
         return std::nullopt;
     }
-    const auto reply =
-        request(ipc::FrameType::Invoke, kPluginHostInstallMethod, encode_plugin_install(install),
-                reload_timeout_ms_);
+    const auto reply = request(ipc::FrameType::Invoke, kPluginHostInstallMethod,
+                               encode_plugin_install(install), reload_timeout_ms_);
     if (!reply) {
         error = "plugin host install request failed";
         return std::nullopt;

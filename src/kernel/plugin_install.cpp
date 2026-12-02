@@ -136,8 +136,8 @@ PluginInstallResult install_plugin(const PluginInstallOptions& options) {
             return make_error(PluginInstallStatus::ManifestRejected,
                               "manifest: " + manifest.error().to_string());
         }
-        const auto compat = check_plugin_compatibility(*manifest, kPluginAbiVersion,
-                                                       host_semantic_version());
+        const auto compat =
+            check_plugin_compatibility(*manifest, kPluginAbiVersion, host_semantic_version());
         if (!compat.compatible) {
             return make_error(PluginInstallStatus::ManifestRejected, "manifest: " + compat.message);
         }
@@ -188,8 +188,7 @@ PluginInstallResult install_plugin(const PluginInstallOptions& options) {
             if (!rename_with_retry(file.target, entry.backup)) {
                 rollback_plugin_install(result);
                 remove_staged(files);
-                return make_error(PluginInstallStatus::IoError,
-                                  "无法备份 " + file.target.string());
+                return make_error(PluginInstallStatus::IoError, "无法备份 " + file.target.string());
             }
             entry.had_previous = true;
         }
@@ -200,8 +199,7 @@ PluginInstallResult install_plugin(const PluginInstallOptions& options) {
         if (!rename_with_retry(file.staged, file.target)) {
             rollback_plugin_install(result);
             remove_staged(files);
-            return make_error(PluginInstallStatus::IoError,
-                              "无法替换 " + file.target.string());
+            return make_error(PluginInstallStatus::IoError, "无法替换 " + file.target.string());
         }
     }
     return result;

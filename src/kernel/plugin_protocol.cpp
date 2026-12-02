@@ -206,7 +206,8 @@ std::string encode_plugin_load_result(const PluginHostLoadResult& result) {
 }
 
 std::optional<PluginHostLoadResult> parse_plugin_load_result(std::string_view payload) {
-    constexpr std::string_view prefix = "v3";    if (!payload.starts_with(prefix) || payload.size() < prefix.size() + 1 ||
+    constexpr std::string_view prefix = "v3";
+    if (!payload.starts_with(prefix) || payload.size() < prefix.size() + 1 ||
         payload[prefix.size()] != '\0') {
         return std::nullopt;
     }

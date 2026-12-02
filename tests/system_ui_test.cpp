@@ -232,8 +232,8 @@ void check_runtime() {
 
     // 非法菜单被拒绝，合法菜单安装到已有窗口并与事件总线对接。
     Menu duplicate;
-    duplicate.push_back({MenuItemKind::Command, "x", "X", "", true, false, {}});
-    duplicate.push_back({MenuItemKind::Command, "x", "Y", "", true, false, {}});
+    duplicate.push_back({MenuItemKind::Command, "x", "X", "", true, false, {}, ""});
+    duplicate.push_back({MenuItemKind::Command, "x", "Y", "", true, false, {}, ""});
     CHECK(!runtime.set_menu_bar(duplicate));
     CHECK(runtime.menu_bar().empty());
 

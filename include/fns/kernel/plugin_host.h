@@ -111,8 +111,8 @@ class PluginHostProcess {
     static CommandDescriptor make_proxy_descriptor(std::shared_ptr<Handle> handle,
                                                    const PluginCommandInfo& command);
     // 用新的加载结果原子替换代理命令并更新元信息；失败不改动现有状态。
-    bool apply_load_result(PluginHostLoadResult& result,
-                           const std::filesystem::path& plugin_path, std::string& error);
+    bool apply_load_result(PluginHostLoadResult& result, const std::filesystem::path& plugin_path,
+                           std::string& error);
 
     std::shared_ptr<Handle> handle_;
     CommandRegistry* registry_ = nullptr;

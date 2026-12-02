@@ -401,7 +401,8 @@ struct PluginHostProcess::Handle {
 
     // 原地热重载；宿主失败时保留旧插件与旧配置。
     bool reload(const std::filesystem::path& plugin, const PluginSignatureOptions& signature,
-                std::string& error, PluginHostLoadResult& result) {        std::lock_guard lock(mutex);
+                std::string& error, PluginHostLoadResult& result) {
+        std::lock_guard lock(mutex);
         if (closed || degraded) {
             error = "plugin host is not available";
             return false;
