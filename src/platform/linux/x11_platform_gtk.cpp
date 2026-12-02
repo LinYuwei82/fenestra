@@ -2,6 +2,13 @@
 #include <gtk/gtk.h>
 #include <jsc/jsc.h>
 #include <webkit2/webkit2.h>
+// webkit2gtk 2.44 起公共头迁至 webkit/ 目录，webkit2/ 仅剩兼容薄壳
+// umbrella（不含 WebKitConsoleMessage）。旧布局的 umbrella 自带该类型。
+#if defined(__has_include)
+#if __has_include(<webkit/WebKitConsoleMessage.h>)
+#include <webkit/WebKitConsoleMessage.h>
+#endif
+#endif
 
 #include <cstring>
 #include <functional>
