@@ -456,6 +456,8 @@ add_test(NAME async_ipc_contract COMMAND async_ipc_contract_test)
 # 里程碑 5：事件总线与能力策略，以及 IPC 权限判定与事件回传。
 add_executable(events_security_test tests/events_security_test.cpp)
 target_link_libraries(events_security_test PRIVATE fns_kernel)
+# CSP 采集脚本是平台层共享头，测试直接编译验证归一化逻辑。
+target_include_directories(events_security_test PRIVATE src/platform)
 fns_apply_warnings(events_security_test)
 add_test(NAME events_security COMMAND events_security_test)
 

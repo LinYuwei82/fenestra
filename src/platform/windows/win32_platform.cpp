@@ -30,6 +30,7 @@
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
 #include "webview2_asset.h"
+#include "webview2_csp.h"
 #include "webview2_environment.h"
 #include "webview2_navigation.h"
 #include "webview2_new_window.h"
@@ -227,6 +228,9 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
         (void)win32_detail::install_external_navigation_guard(
             webview_.Get(), navigation_starting_token_, &document_404_uri_, diagnostic_cb_);
 
+        // CSP 违规采集：文档创建时注入 securitypolicyviolation 监听。
+        win32_detail::install_csp_collector(webview_.Get());
+
         (void)webview_->add_NavigationCompleted(
             Microsoft::WRL::Callback<ICoreWebView2NavigationCompletedEventHandler>(
                 [this](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* args) -> HRESULT {
@@ -245,31 +249,9 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
                 .Get(),
             &navigation_token_);
 
-        // IPC 走纯文本通道；非字符串消息回退到 JSON 文本，便于调试旧页面。
-        (void)webview_->add_WebMessageReceived(
-            Microsoft::WRL::Callback<ICoreWebView2WebMessageReceivedEventHandler>(
-                [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
-                    LPWSTR raw = nullptr;
-                    if (args == nullptr) {
-                        return S_OK;
-                    }
-                    const bool plain =
-                        SUCCEEDED(args->TryGetWebMessageAsString(&raw)) && raw != nullptr;
-                    if (!plain) {
-                        raw = nullptr;
-                        (void)args->get_WebMessageAsJson(&raw);
-                    }
-                    if (raw != nullptr) {
-                        const std::string text = utf16_to_utf8(raw);
-                        CoTaskMemFree(raw);
-                        if (message_cb_) {
-                            message_cb_(text);
-                        }
-                    }
-                    return S_OK;
-                })
-                .Get(),
-            &message_token_);
+        // IPC 走纯文本通道，fnsCsp: 前缀归一化为 CSP 诊断事件（webview2_csp.h）。
+        win32_detail::install_message_channel(webview_.Get(), message_token_, message_cb_,
+                                              diagnostic_cb_);
 
         // target="_blank" / window.open：外链交给系统浏览器，其余一律拦截。
         (void)win32_detail::install_new_window_interception(webview_.Get(), new_window_token_,

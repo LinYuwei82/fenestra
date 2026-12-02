@@ -14,6 +14,7 @@
 #include "fns/kernel/status.h"
 #include "fns/kernel/webview.h"
 #include "frame_test_util.h"
+#include "webview_csp.h"
 
 namespace {
 
@@ -329,6 +330,52 @@ void test_diagnostic_events() {
     CHECK(sink_reason == "not_found");
 }
 
+// CSP 违规采集注入：fnsCsp: 前缀消息归一化为 csp.violated 诊断事件，
+// 非本框架消息交回 IPC 流程，载荷损坏时吞掉且不伪造事件。
+void test_csp_violation_injection() {
+    using fns::kernel::DiagnosticSink;
+    using fns::kernel::detail::kCspViolationScript;
+    using fns::kernel::detail::try_report_csp_violation;
+
+    // 注入脚本监听标准事件并按宿主通道回传 fnsCsp: 前缀消息。
+    CHECK(kCspViolationScript.find("securitypolicyviolation") != std::string_view::npos);
+    CHECK(kCspViolationScript.find("fnsCsp:") != std::string_view::npos);
+    CHECK(kCspViolationScript.find("fnsDiag") != std::string_view::npos);
+
+    std::string event;
+    std::string url;
+    std::string reason;
+    std::string hint;
+    DiagnosticSink sink = [&event, &url, &reason, &hint](std::string_view e, std::string_view u,
+                                                         std::string_view r, std::string_view h) {
+        event = std::string(e);
+        url = std::string(u);
+        reason = std::string(r);
+        hint = std::string(h);
+    };
+
+    // 非本框架消息（含任意 JSON）：返回 false，调用方继续 IPC 流程。
+    CHECK(!try_report_csp_violation("not-a-fns-message", sink));
+    CHECK(!try_report_csp_violation("{\"fnsCsp\":{}}", sink));
+    CHECK(event.empty());
+
+    // 合规载荷：归一化为 csp.violated，directive 进入 hint。
+    CHECK(try_report_csp_violation(
+        "fnsCsp:{\"url\":\"app://localhost/\",\"directive\":\"connect-src\"}", sink));
+    CHECK(event == "csp.violated");
+    CHECK(url == "app://localhost/");
+    CHECK(reason == "blocked_by_policy");
+    CHECK(hint.find("connect-src") != std::string::npos);
+    CHECK(hint.find("allowed_connect_origins") != std::string::npos);
+
+    // 载荷损坏或字段缺失：吞掉消息（归属已确认），不进 IPC 也不伪造事件。
+    event.clear();
+    CHECK(try_report_csp_violation("fnsCsp:not-json", sink));
+    CHECK(event.empty());
+    CHECK(try_report_csp_violation("fnsCsp:{\"url\":\"app://x/\"}", sink));
+    CHECK(event.empty());
+}
+
 }  // namespace
 
 int main() {
@@ -337,6 +384,7 @@ int main() {
     test_ipc_security();
     test_emit_event();
     test_diagnostic_events();
+    test_csp_violation_injection();
 
     std::printf("events_security_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

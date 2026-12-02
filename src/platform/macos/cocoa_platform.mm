@@ -1,6 +1,6 @@
 // Cocoa / WKWebView 后端：NSWindow + WKWebView + app:// 协议 + messageHandlers.fns。
-#include <Cocoa/Cocoa.h>
 #include <ApplicationServices/ApplicationServices.h>
+#include <Cocoa/Cocoa.h>
 #include <CoreServices/CoreServices.h>
 #include <WebKit/WebKit.h>
 #include <dispatch/dispatch.h>
@@ -12,14 +12,15 @@
 #include <string_view>
 #include <utility>
 
+#include "../webview_accessibility.h"
+#include "../webview_csp.h"
+#include "cocoa_deeplink.h"
+#include "cocoa_delegates.h"
+#include "cocoa_dialog.h"
+#include "cocoa_system.h"
 #include "fns/kernel/asset.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
-#include "cocoa_delegates.h"
-#include "cocoa_deeplink.h"
-#include "cocoa_dialog.h"
-#include "cocoa_system.h"
-#include "../webview_accessibility.h"
 
 namespace fns::kernel {
 namespace {
@@ -50,9 +51,7 @@ class CocoaWindow final : public Window {
 
     bool is_open() const override { return open_; }
 
-    void set_title(std::string_view title) override {
-        window_.title = to_ns(title);
-    }
+    void set_title(std::string_view title) override { window_.title = to_ns(title); }
 
     // NSWindow 遵循 NSAccessibility：直接写入 accessible label，屏幕阅读器优先朗读。
     Status set_accessible_name(std::string_view name) override {
@@ -91,8 +90,7 @@ class CocoaWindow final : public Window {
             return {};
         }
         const NSRect bounds = content.bounds;
-        return Extent{static_cast<int>(bounds.size.width),
-                      static_cast<int>(bounds.size.height)};
+        return Extent{static_cast<int>(bounds.size.width), static_cast<int>(bounds.size.height)};
     }
 
     void focus() override {
@@ -129,9 +127,9 @@ class CocoaWindow final : public Window {
                     [window_ orderOut:nil];
                 }
                 [parent_ beginSheet:window_
-                  completionHandler:^(NSModalResponse response) {
-                    (void)response;
-                  }];
+                    completionHandler:^(NSModalResponse response) {
+                      (void)response;
+                    }];
             } else {
                 [parent_ endSheet:window_ returnCode:NSModalResponseCancel];
                 [window_ orderOut:nil];
@@ -159,8 +157,17 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
         [config setURLSchemeHandler:asset_handler_ forURLScheme:@"app"];
         [config.userContentController addScriptMessageHandler:message_handler_ name:@"fns"];
 
-        webview_ = [[WKWebView alloc] initWithFrame:window.contentView.bounds
-                                      configuration:config];
+        // CSP 违规采集：文档创建时注入 securitypolicyviolation 监听，违规经
+        // 专用 fnsDiag 通道回传（webview_csp.h）。
+        diag_handler_ = [[FnsMessageHandler alloc] init];
+        [config.userContentController addScriptMessageHandler:diag_handler_ name:@"fnsDiag"];
+        WKUserScript* csp_script =
+            [[WKUserScript alloc] initWithSource:to_ns(detail::kCspViolationScript)
+                                   injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                forMainFrameOnly:YES];
+        [config.userContentController addUserScript:csp_script];
+
+        webview_ = [[WKWebView alloc] initWithFrame:window.contentView.bounds configuration:config];
         webview_.navigationDelegate = navigation_delegate_;
         [window.contentView addSubview:webview_];
 
@@ -168,6 +175,9 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
           if (message_cb_) {
               message_cb_(to_utf8(text));
           }
+        };
+        diag_handler_.on_message = ^(NSString* text) {
+          detail::try_report_csp_violation(to_utf8(text), diagnostic_cb_);
         };
         navigation_delegate_.on_finish = ^(BOOL success) {
           reapply_accessibility();
@@ -184,8 +194,10 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
 
     ~CocoaWebView() override {
         message_handler_.on_message = nil;
+        diag_handler_.on_message = nil;
         navigation_delegate_.on_finish = nil;
         navigation_delegate_.on_crash = nil;
+        [webview_.configuration.userContentController removeScriptMessageHandlerForName:@"fnsDiag"];
         [webview_.configuration.userContentController removeScriptMessageHandlerForName:@"fns"];
         [webview_ removeFromSuperview];
         webview_ = nil;
@@ -265,6 +277,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
    private:
     FnsAssetHandler* asset_handler_;
     FnsMessageHandler* message_handler_;
+    FnsMessageHandler* diag_handler_;
     FnsNavigationDelegate* navigation_delegate_;
     WKWebView* webview_;
     NavigationCallback nav_cb_;
@@ -371,9 +384,7 @@ class CocoaPlatform final : public Platform {
                            std::function<void(std::string_view)> command) override {
         system_.tray_set_handlers(std::move(activate), std::move(command));
     }
-    bool notify(const Notification& notification) override {
-        return system_.notify(notification);
-    }
+    bool notify(const Notification& notification) override { return system_.notify(notification); }
     bool clipboard_set_text(std::string_view text) override {
         return system_.clipboard_set_text(text);
     }
@@ -438,8 +449,7 @@ class CocoaPlatform final : public Platform {
         if (cocoa_window == nullptr) {
             return false;
         }
-        return cocoa_detail::show_file_dialog(cocoa_window->handle(), options,
-                                              std::move(callback));
+        return cocoa_detail::show_file_dialog(cocoa_window->handle(), options, std::move(callback));
     }
 
    private:
