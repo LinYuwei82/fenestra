@@ -335,7 +335,23 @@ jobs:
           else
             args+=(--latest)
           fi
-          gh "${args[@]}" "${files[@]}"
+          # GitHub API 偶发 403（Resource not accessible by integration）：重试退避；
+          # tag 已存在时改用 --clobber 补传产物，保证重跑幂等。
+          published=false
+          for attempt in 1 2 3; do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              if gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber; then
+                published=true
+                break
+              fi
+            elif gh "${args[@]}" "${files[@]}"; then
+              published=true
+              break
+            fi
+            echo "::warning::发布 API 调用失败（第 ${attempt} 次），退避后重试"
+            sleep $((attempt * 15))
+          done
+          [ "$published" = true ] || { echo "::error::GitHub Release 发布失败（已重试 3 次）"; exit 1; }
           echo "- GitHub Release: \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish Gitee Release (optional)
