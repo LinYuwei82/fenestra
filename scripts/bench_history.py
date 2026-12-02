@@ -7,9 +7,10 @@
         --platform windows --commit "$GITHUB_SHA" [--tolerance 0.30] [--summary out.md]
 
 行为：
-- 从日志中解析最后一行 `fns_bench: key=value ...`；
+- 从日志中解析全部 `fns_bench: key=value ...` 结果行，逐指标取中值——
+  共享 runner 的单次采样毛刺（观测到 +30%~+90% 漂移）经中值过滤，避免假回归；
 - 读取 history JSONL，取同平台最近一条作为基线，逐项对比（超过 tolerance 视为回归）；
-- 追加本次结果（带 UTC 时间戳与提交号），打印 Markdown 表，可选写入摘要文件；
+- 追加本次中值结果（带 UTC 时间戳与提交号），打印 Markdown 表，可选写入摘要文件；
 - 存在回归时返回 1（仍先追加记录，便于事后分析）。
 """
 
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,7 +27,8 @@ METRICS = ["startup_us", "dispatch_ns", "wire_ns", "asset_ns", "config_us", "met
 
 
 def parse_log(text: str) -> dict[str, float]:
-    for line in reversed(text.splitlines()):
+    samples: list[dict[str, float]] = []
+    for line in text.splitlines():
         line = line.strip()
         if not line.startswith("fns_bench:"):
             continue
@@ -41,8 +44,15 @@ def parse_log(text: str) -> dict[str, float]:
             except ValueError:
                 continue
         if metrics:
-            return metrics
-    raise SystemExit("bench_history: 日志中没有可解析的 fns_bench 结果行")
+            samples.append(metrics)
+    if not samples:
+        raise SystemExit("bench_history: 日志中没有可解析的 fns_bench 结果行")
+    # 每个指标独立取中值：某轮缺个别指标不影响其余指标的稳定性。
+    return {
+        key: statistics.median(s[key] for s in samples if key in s)
+        for key in METRICS
+        if any(key in s for s in samples)
+    }
 
 
 def load_history(path: Path) -> list[dict]:
