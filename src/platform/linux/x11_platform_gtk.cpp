@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "../webview_accessibility.h"
 #include "fns/kernel/asset.h"
@@ -123,6 +124,8 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
         g_signal_connect(web_, "load-changed", G_CALLBACK(on_load_changed), this);
         g_signal_connect(web_, "load-failed", G_CALLBACK(on_load_failed), this);
         g_signal_connect(web_, "decide-policy", G_CALLBACK(on_decide_policy), this);
+        // 文件拖放：读取 text/uri-list 后仍放行 WebKit 的默认处理。
+        g_signal_connect(web_, "drag-data-received", G_CALLBACK(on_drag_data_received), this);
 #ifdef FNS_HAVE_WEBKIT_CONSOLE_MESSAGE
         // 渲染进程 console 的安全消息（CSP 违规等）转成结构化诊断日志。
         g_signal_connect(web_, "console-message", G_CALLBACK(on_console_message), this);
@@ -165,6 +168,88 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
                                             nullptr, nullptr, nullptr);
     }
 
+    bool eval_with_result(std::string_view script, EvalCallback callback) override {
+        if (web_ == nullptr || !callback) {
+            return false;
+        }
+        auto* holder = new EvalCallback(std::move(callback));
+#ifdef FNS_HAVE_WEBKIT_ASYNC_JS
+        // 函数体按 async 语义执行，会等待 Promise 兑现。
+        const std::string body = "return await (" + std::string(script) + ");";
+        webkit_web_view_call_async_javascript_function(WEBKIT_WEB_VIEW(web_), body.c_str(),
+                                                       static_cast<gssize>(body.size()), nullptr,
+                                                       nullptr, nullptr, on_eval_async, holder);
+        return true;
+#else
+        // 老版本只有同步求值：Promise 会作为对象返回，不会等待。
+        const std::string source(script);
+        webkit_web_view_evaluate_javascript(WEBKIT_WEB_VIEW(web_), source.c_str(),
+                                            static_cast<gssize>(source.size()), nullptr, nullptr,
+                                            nullptr, on_eval_sync, holder);
+        return true;
+#endif
+    }
+
+    bool export_pdf(std::string_view path, PdfExportCallback callback) override {
+        if (web_ == nullptr || path.empty()) {
+            return false;
+        }
+        WebKitPrintOperation* operation = webkit_print_operation_new(WEBKIT_WEB_VIEW(web_));
+        if (operation == nullptr) {
+            return false;
+        }
+        const std::string target(path);
+        webkit_print_operation_set_export_filename(operation, target.c_str());
+        auto* holder = new PdfExportCallback(std::move(callback));
+        g_signal_connect(operation, "finished", G_CALLBACK(on_pdf_finished), holder);
+        g_signal_connect(operation, "failed", G_CALLBACK(on_pdf_failed), holder);
+        webkit_print_operation_print(operation);
+        g_object_unref(operation);
+        return true;
+    }
+
+    Status set_file_drop_handler(FileDropCallback callback) override {
+        if (web_ == nullptr) {
+            return Status::Failed;
+        }
+        drop_cb_ = std::move(callback);
+        return Status::Ok;
+    }
+
+    Status perform_standard_edit(StandardEditCommand command) override {
+        if (web_ == nullptr) {
+            return Status::Failed;
+        }
+        const char* name = nullptr;
+        switch (command) {
+            case StandardEditCommand::Undo:
+                name = "Undo";
+                break;
+            case StandardEditCommand::Redo:
+                name = "Redo";
+                break;
+            case StandardEditCommand::Cut:
+                name = "Cut";
+                break;
+            case StandardEditCommand::Copy:
+                name = "Copy";
+                break;
+            case StandardEditCommand::Paste:
+                name = "Paste";
+                break;
+            case StandardEditCommand::Delete:
+                name = "Delete";
+                break;
+            case StandardEditCommand::SelectAll:
+                name = "SelectAll";
+                break;
+            case StandardEditCommand::None:
+                return Status::InvalidArgument;
+        }
+        webkit_web_view_execute_editing_command(WEBKIT_WEB_VIEW(web_), name);
+        return Status::Ok;
+    }
+
     void resize(int width, int height) override {
         gtk_widget_set_size_request(web_, width, height);
     }
@@ -200,6 +285,116 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
     }
 
    private:
+    static EvalResult make_eval_result(JSCValue* value, GError* error) {
+        EvalResult result;
+        if (error != nullptr) {
+            result.ok = false;
+            result.error = error->message != nullptr ? error->message : "eval_failed";
+            g_error_free(error);
+            return result;
+        }
+        result.ok = true;
+        if (value == nullptr) {
+            result.value = "null";
+            return result;
+        }
+        gchar* json = jsc_value_to_json(value, 0);
+        result.value = json != nullptr ? json : "null";
+        g_free(json);
+        g_object_unref(value);
+        return result;
+    }
+
+#ifdef FNS_HAVE_WEBKIT_ASYNC_JS
+    static void on_eval_async(GObject* object, GAsyncResult* result, gpointer user_data) {
+        auto* callback = static_cast<EvalCallback*>(user_data);
+        GError* error = nullptr;
+        JSCValue* value = webkit_web_view_call_async_javascript_function_finish(
+            WEBKIT_WEB_VIEW(object), result, &error);
+        EvalResult evaluated = make_eval_result(value, error);
+        if (callback != nullptr) {
+            if (*callback) {
+                (*callback)(evaluated);
+            }
+            delete callback;
+        }
+    }
+#endif
+
+    static void on_eval_sync(GObject* object, GAsyncResult* result, gpointer user_data) {
+        auto* callback = static_cast<EvalCallback*>(user_data);
+        GError* error = nullptr;
+        JSCValue* value =
+            webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(object), result, &error);
+        EvalResult evaluated = make_eval_result(value, error);
+        if (callback != nullptr) {
+            if (*callback) {
+                (*callback)(evaluated);
+            }
+            delete callback;
+        }
+    }
+
+    static void on_pdf_finished(WebKitPrintOperation* operation, gpointer user_data) {
+        (void)operation;
+        auto* callback = static_cast<PdfExportCallback*>(user_data);
+        if (callback != nullptr) {
+            PdfExportResult result;
+            result.ok = true;
+            if (*callback) {
+                (*callback)(result);
+            }
+            delete callback;
+        }
+    }
+
+    static void on_pdf_failed(WebKitPrintOperation* operation, GError* error, gpointer user_data) {
+        (void)operation;
+        auto* callback = static_cast<PdfExportCallback*>(user_data);
+        if (callback != nullptr) {
+            PdfExportResult result;
+            result.ok = false;
+            result.error =
+                error != nullptr && error->message != nullptr ? error->message : "print_failed";
+            if (*callback) {
+                (*callback)(result);
+            }
+            delete callback;
+        }
+    }
+
+    // 读取被拖文件的真实路径；不改动 WebKit 的默认拖放处理。
+    static void on_drag_data_received(GtkWidget* widget, GdkDragContext* context, gint x, gint y,
+                                      GtkSelectionData* data, guint info, guint time,
+                                      gpointer user_data) {
+        (void)widget;
+        (void)context;
+        (void)x;
+        (void)y;
+        (void)info;
+        (void)time;
+        auto* self = static_cast<GtkWebView*>(user_data);
+        if (self == nullptr || !self->drop_cb_ || data == nullptr) {
+            return;
+        }
+        gchar** uris = gtk_selection_data_get_uris(data);
+        if (uris == nullptr) {
+            return;
+        }
+        std::vector<std::string> paths;
+        for (gchar** cursor = uris; *cursor != nullptr; ++cursor) {
+            gchar* filename = g_filename_from_uri(*cursor, nullptr, nullptr);
+            if (filename != nullptr) {
+                paths.emplace_back(filename);
+                g_free(filename);
+            }
+        }
+        g_strfreev(uris);
+        if (!paths.empty()) {
+            self->drop_cb_(std::move(paths));
+        }
+    }
+
     static void on_script_message(WebKitUserContentManager* manager, WebKitJavascriptResult* result,
                                   gpointer user_data) {
         (void)manager;
@@ -345,6 +540,7 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
     MessageCallback message_cb_;
     CrashCallback crash_cb_;
     DiagnosticSink diagnostic_cb_;
+    FileDropCallback drop_cb_;
 };
 
 class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
@@ -445,6 +641,18 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
     }
     std::optional<std::string> clipboard_get_text() const override {
         return system_.clipboard_get_text();
+    }
+    bool clipboard_set_html(std::string_view html, std::string_view plain_text) override {
+        return system_.clipboard_set_html(html, plain_text);
+    }
+    std::optional<std::string> clipboard_get_html() const override {
+        return system_.clipboard_get_html();
+    }
+    bool clipboard_set_image_png(std::string_view png_bytes) override {
+        return system_.clipboard_set_image_png(png_bytes);
+    }
+    std::optional<std::string> clipboard_get_image_png() const override {
+        return system_.clipboard_get_image_png();
     }
     bool secret_write(const Secret& secret) override { return system_.secret_write(secret); }
     std::optional<std::string> secret_read(std::string_view service,

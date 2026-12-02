@@ -67,6 +67,29 @@ NSString* to_ns(std::string_view text) {
 namespace fns::kernel::cocoa_detail {
 namespace {
 
+// 标准编辑项直接挂到响应链，由当前第一响应者（WKWebView 内编辑器）处理。
+SEL standard_selector(StandardEditCommand command) {
+    switch (command) {
+        case StandardEditCommand::Undo:
+            return @selector(undo:);
+        case StandardEditCommand::Redo:
+            return @selector(redo:);
+        case StandardEditCommand::Cut:
+            return @selector(cut:);
+        case StandardEditCommand::Copy:
+            return @selector(copy:);
+        case StandardEditCommand::Paste:
+            return @selector(paste:);
+        case StandardEditCommand::Delete:
+            return @selector(delete:);
+        case StandardEditCommand::SelectAll:
+            return @selector(selectAll:);
+        case StandardEditCommand::None:
+            break;
+    }
+    return nil;
+}
+
 // 把平台无关菜单递归转换为 NSMenu；命令项统一挂到 target。
 NSMenu* build_menu(const Menu& items, FnsMenuTarget* target) {
     NSMenu* menu = [[NSMenu alloc] initWithTitle:@""];
@@ -88,14 +111,19 @@ NSMenu* build_menu(const Menu& items, FnsMenuTarget* target) {
                 break;
             }
             case MenuItemKind::Command: {
-                NSMenuItem* entry = [[NSMenuItem alloc] initWithTitle:to_ns(item.label)
-                                                               action:@selector(onMenu:)
-                                                        keyEquivalent:@""];
+                const SEL standard = standard_selector(item.standard);
+                NSMenuItem* entry = [[NSMenuItem alloc]
+                     initWithTitle:to_ns(item.label)
+                            action:standard != nil ? standard : @selector(onMenu:)
+                     keyEquivalent:@""];
                 if (!item.accessible_name.empty()) {
                     [entry setAccessibilityLabel:to_ns(item.accessible_name)];
                 }
-                entry.target = target;
-                entry.representedObject = to_ns(item.id);
+                // 标准编辑项 target 为 nil，沿响应链交给 WKWebView 内的编辑器。
+                entry.target = standard != nil ? nil : target;
+                if (standard == nil) {
+                    entry.representedObject = to_ns(item.id);
+                }
                 entry.enabled = item.enabled ? YES : NO;
                 entry.state = item.checked ? NSControlStateValueOn : NSControlStateValueOff;
                 [menu addItem:entry];
@@ -253,6 +281,78 @@ std::optional<std::string> SystemIntegration::clipboard_get_text() const {
             return std::nullopt;
         }
         return to_utf8(text);
+    }
+}
+
+bool SystemIntegration::clipboard_set_html(std::string_view html, std::string_view plain_text) {
+    if (html.empty()) {
+        return false;
+    }
+    @autoreleasepool {
+        NSPasteboard* pasteboard = [NSPasteboard generalPasteboard];
+        [pasteboard clearContents];
+        bool ok = [pasteboard setString:to_ns(html) forType:NSPasteboardTypeHTML] != NO;
+        if (!plain_text.empty()) {
+            ok = [pasteboard setString:to_ns(plain_text) forType:NSPasteboardTypeString] != NO &&
+                 ok;
+        }
+        return ok;
+    }
+}
+
+std::optional<std::string> SystemIntegration::clipboard_get_html() const {
+    @autoreleasepool {
+        NSString* html =
+            [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeHTML];
+        if (html == nil) {
+            return std::nullopt;
+        }
+        return to_utf8(html);
+    }
+}
+
+bool SystemIntegration::clipboard_set_image_png(std::string_view png_bytes) {
+    if (png_bytes.empty()) {
+        return false;
+    }
+    @autoreleasepool {
+        NSData* data = [NSData dataWithBytes:png_bytes.data() length:png_bytes.size()];
+        NSPasteboard* pasteboard = [NSPasteboard generalPasteboard];
+        [pasteboard clearContents];
+        const bool png_ok =
+            [pasteboard setData:data forType:NSPasteboardTypePNG] != NO;
+        // 同时写入 TIFF，兼容只读取 TIFF 的目标应用。
+        NSImage* image = [[NSImage alloc] initWithData:data];
+        if (image != nil && image.TIFFRepresentation != nil) {
+            [pasteboard setData:image.TIFFRepresentation forType:NSPasteboardTypeTIFF];
+        }
+        return png_ok;
+    }
+}
+
+std::optional<std::string> SystemIntegration::clipboard_get_image_png() const {
+    @autoreleasepool {
+        NSPasteboard* pasteboard = [NSPasteboard generalPasteboard];
+        NSData* png = [pasteboard dataForType:NSPasteboardTypePNG];
+        if (png != nil && png.length > 0) {
+            return std::string(static_cast<const char*>(png.bytes), png.length);
+        }
+        NSArray<NSImage*>* images =
+            [pasteboard readObjectsForClasses:@[ NSImage.class ] options:nil];
+        if (images.count == 0) {
+            return std::nullopt;
+        }
+        NSData* tiff = images.firstObject.TIFFRepresentation;
+        if (tiff == nil) {
+            return std::nullopt;
+        }
+        NSBitmapImageRep* rep = [NSBitmapImageRep imageRepWithData:tiff];
+        NSData* converted =
+            [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+        if (converted == nil || converted.length == 0) {
+            return std::nullopt;
+        }
+        return std::string(static_cast<const char*>(converted.bytes), converted.length);
     }
 }
 

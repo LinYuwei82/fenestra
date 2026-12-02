@@ -32,6 +32,10 @@ class SystemIntegration {
     bool notify(const Notification& notification);
     bool clipboard_set_text(std::string_view text);
     std::optional<std::string> clipboard_get_text() const;
+    bool clipboard_set_html(std::string_view html, std::string_view plain_text);
+    std::optional<std::string> clipboard_get_html() const;
+    bool clipboard_set_image_png(std::string_view png_bytes);
+    std::optional<std::string> clipboard_get_image_png() const;
     bool secret_write(const Secret& secret);
     std::optional<std::string> secret_read(std::string_view service,
                                            std::string_view account) const;

@@ -13,4 +13,7 @@
 // web-process-terminated 信号与 WebKitWebProcessTerminationReason。
 #cmakedefine FNS_HAVE_WEBKIT_WEB_PROCESS_TERMINATED
 
+// WebKitGTK 2.40+：webkit_web_view_call_async_javascript_function 可等待 Promise。
+#cmakedefine FNS_HAVE_WEBKIT_ASYNC_JS
+
 #endif

@@ -22,6 +22,35 @@
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
 
+// WKWebView 子类：接管拖放结束事件，读取被拖文件真实路径后再交回 WebKit，
+// 从而不破坏页面自身的 HTML5 拖放行为。
+@interface FnsDragWebView : WKWebView
+@property(nonatomic, copy) void (^on_files_dropped)(NSArray<NSString*>*);
+@end
+
+@implementation FnsDragWebView
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+    if (self.on_files_dropped != nil) {
+        NSPasteboard* pasteboard = sender.draggingPasteboard;
+        NSArray<NSURL*>* urls = [pasteboard
+            readObjectsForClasses:@[ NSURL.class ]
+                          options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
+        NSMutableArray<NSString*>* paths = [NSMutableArray array];
+        for (NSURL* url in urls) {
+            if (url.isFileURL && url.path.length > 0) {
+                [paths addObject:url.path];
+            }
+        }
+        if (paths.count > 0) {
+            self.on_files_dropped(paths);
+        }
+    }
+    return [super performDragOperation:sender];
+}
+
+@end
+
 namespace fns::kernel {
 namespace {
 
@@ -31,8 +60,7 @@ using ::cocoa_detail::js_string_literal;
 using ::cocoa_detail::to_ns;
 using ::cocoa_detail::to_utf8;
 
-class CocoaWindow final : public Window {
-   public:
+class CocoaWindow final : public Window {   public:
     explicit CocoaWindow(NSWindow* window) : window_(window) {}
 
     ~CocoaWindow() override { [window_ close]; }
@@ -146,6 +174,25 @@ class CocoaWindow final : public Window {
     bool open_ = false;
 };
 
+namespace {
+
+// JS 结果转 JSON 文本：NSNull / nil 统一为 null，不可序列化的值也退回 null。
+std::string json_text(id value) {
+    if (value == nil || [value isKindOfClass:[NSNull class]]) {
+        return "null";
+    }
+    NSError* error = nil;
+    NSData* data = [NSJSONSerialization dataWithJSONObject:value
+                                                   options:NSJSONWritingFragmentsAllowed
+                                                     error:&error];
+    if (data == nil) {
+        return "null";
+    }
+    return std::string(static_cast<const char*>(data.bytes), data.length);
+}
+
+}  // namespace
+
 class CocoaWebView final : public detail::WebViewAccessibilityBase {
    public:
     explicit CocoaWebView(NSWindow* window) {
@@ -167,7 +214,8 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
                                 forMainFrameOnly:YES];
         [config.userContentController addUserScript:csp_script];
 
-        webview_ = [[WKWebView alloc] initWithFrame:window.contentView.bounds configuration:config];
+        webview_ = [[FnsDragWebView alloc] initWithFrame:window.contentView.bounds
+                                           configuration:config];
         webview_.navigationDelegate = navigation_delegate_;
         [window.contentView addSubview:webview_];
 
@@ -197,6 +245,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
         diag_handler_.on_message = nil;
         navigation_delegate_.on_finish = nil;
         navigation_delegate_.on_crash = nil;
+        ((FnsDragWebView*)webview_).on_files_dropped = nil;
         [webview_.configuration.userContentController removeScriptMessageHandlerForName:@"fnsDiag"];
         [webview_.configuration.userContentController removeScriptMessageHandlerForName:@"fns"];
         [webview_ removeFromSuperview];
@@ -219,6 +268,138 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
 
     void eval(std::string_view script) override {
         [webview_ evaluateJavaScript:to_ns(script) completionHandler:nil];
+    }
+
+    bool eval_with_result(std::string_view script, EvalCallback callback) override {
+        if (webview_ == nil || !callback) {
+            return false;
+        }
+        @autoreleasepool {
+            NSString* source = to_ns(script);
+            EvalCallback retained = std::move(callback);
+            if (@available(macOS 11.0, *)) {
+                // callAsyncJavaScript 的函数体按 async 语义执行，会等待 Promise 兑现。
+                NSString* body = [NSString stringWithFormat:@"return await (%@);", source];
+                [webview_ callAsyncJavaScript:body
+                                    arguments:@{}
+                                      inFrame:nil
+                               inContentWorld:WKContentWorld.pageWorld
+                            completionHandler:^(id result, NSError* error) {
+                              EvalResult value;
+                              if (error != nil) {
+                                  value.ok = false;
+                                  value.error = to_utf8(error.localizedDescription);
+                              } else {
+                                  value.ok = true;
+                                  value.value = json_text(result);
+                              }
+                              retained(value);
+                            }];
+                return true;
+            }
+            [webview_ evaluateJavaScript:source
+                       completionHandler:^(id result, NSError* error) {
+                         EvalResult value;
+                         if (error != nil) {
+                             value.ok = false;
+                             value.error = to_utf8(error.localizedDescription);
+                         } else {
+                             value.ok = true;
+                             value.value = json_text(result);
+                         }
+                         retained(value);
+                       }];
+            return true;
+        }
+    }
+
+    bool export_pdf(std::string_view path, PdfExportCallback callback) override {
+        if (webview_ == nil || path.empty()) {
+            return false;
+        }
+        @autoreleasepool {
+            if (@available(macOS 11.0, *)) {
+                NSString* target = to_ns(path);
+                PdfExportCallback retained = std::move(callback);
+                [webview_ createPDFWithConfiguration:nil
+                                   completionHandler:^(NSData* data, NSError* error) {
+                                     PdfExportResult result;
+                                     if (error != nil || data == nil) {
+                                         result.ok = false;
+                                         result.error = error != nil
+                                                            ? to_utf8(error.localizedDescription)
+                                                            : std::string("pdf_empty");
+                                     } else if ([data writeToFile:target atomically:YES] == NO) {
+                                         result.ok = false;
+                                         result.error = "write_failed";
+                                     } else {
+                                         result.ok = true;
+                                     }
+                                     if (retained) {
+                                         retained(result);
+                                     }
+                                   }];
+                return true;
+            }
+            return false;
+        }
+    }
+
+    Status set_file_drop_handler(FileDropCallback callback) override {
+        if (webview_ == nil) {
+            return Status::Failed;
+        }
+        drop_cb_ = std::move(callback);
+        FnsDragWebView* view = (FnsDragWebView*)webview_;
+        if (!drop_cb_) {
+            view.on_files_dropped = nil;
+            return Status::Ok;
+        }
+        view.on_files_dropped = ^(NSArray<NSString*>* paths) {
+          if (!drop_cb_) {
+              return;
+          }
+          std::vector<std::string> result;
+          result.reserve(paths.count);
+          for (NSString* path in paths) {
+              result.push_back(to_utf8(path));
+          }
+          drop_cb_(std::move(result));
+        };
+        return Status::Ok;
+    }
+
+    Status perform_standard_edit(StandardEditCommand command) override {
+        SEL selector = nullptr;
+        switch (command) {
+            case StandardEditCommand::Undo:
+                selector = @selector(undo:);
+                break;
+            case StandardEditCommand::Redo:
+                selector = @selector(redo:);
+                break;
+            case StandardEditCommand::Cut:
+                selector = @selector(cut:);
+                break;
+            case StandardEditCommand::Copy:
+                selector = @selector(copy:);
+                break;
+            case StandardEditCommand::Paste:
+                selector = @selector(paste:);
+                break;
+            case StandardEditCommand::Delete:
+                selector = @selector(delete:);
+                break;
+            case StandardEditCommand::SelectAll:
+                selector = @selector(selectAll:);
+                break;
+            case StandardEditCommand::None:
+                return Status::InvalidArgument;
+        }
+        @autoreleasepool {
+            // 交给响应链：WKWebView 内的编辑器会接收标准编辑 selector。
+            return [NSApp sendAction:selector to:nil from:nil] ? Status::Ok : Status::Failed;
+        }
     }
 
     void resize(int width, int height) override {
@@ -284,6 +465,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
     MessageCallback message_cb_;
     CrashCallback crash_cb_;
     DiagnosticSink diagnostic_cb_;
+    FileDropCallback drop_cb_;
 };
 
 class CocoaPlatform final : public Platform {
@@ -393,6 +575,18 @@ class CocoaPlatform final : public Platform {
     }
     std::optional<std::string> clipboard_get_text() const override {
         return system_.clipboard_get_text();
+    }
+    bool clipboard_set_html(std::string_view html, std::string_view plain_text) override {
+        return system_.clipboard_set_html(html, plain_text);
+    }
+    std::optional<std::string> clipboard_get_html() const override {
+        return system_.clipboard_get_html();
+    }
+    bool clipboard_set_image_png(std::string_view png_bytes) override {
+        return system_.clipboard_set_image_png(png_bytes);
+    }
+    std::optional<std::string> clipboard_get_image_png() const override {
+        return system_.clipboard_get_image_png();
     }
     bool secret_write(const Secret& secret) override { return system_.secret_write(secret); }
     std::optional<std::string> secret_read(std::string_view service,

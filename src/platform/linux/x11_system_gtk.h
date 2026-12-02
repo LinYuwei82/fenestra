@@ -34,6 +34,10 @@ class SystemIntegration {
     bool notify(const Notification& notification);
     bool clipboard_set_text(std::string_view text);
     std::optional<std::string> clipboard_get_text() const;
+    bool clipboard_set_html(std::string_view html, std::string_view plain_text);
+    std::optional<std::string> clipboard_get_html() const;
+    bool clipboard_set_image_png(std::string_view png_bytes);
+    std::optional<std::string> clipboard_get_image_png() const;
     bool secret_write(const Secret& secret);
     std::optional<std::string> secret_read(std::string_view service,
                                            std::string_view account) const;
@@ -51,6 +55,9 @@ class SystemIntegration {
                               gpointer user_data);
     static void on_tray_command(GtkMenuItem* item, gpointer user_data);
     static void on_bar_command(GtkMenuItem* item, gpointer user_data);
+    static void on_clipboard_get(GtkClipboard* clipboard, GtkSelectionData* data, guint info,
+                                 gpointer user_data);
+    static void on_clipboard_clear(GtkClipboard* clipboard, gpointer user_data);
     // 递归把菜单模型附加到菜单容器；command_callback 绑定命令 id 的分发目标。
     static void append_items(GtkWidget* shell, const Menu& items, GCallback command_callback,
                              SystemIntegration* owner);
@@ -58,6 +65,10 @@ class SystemIntegration {
     GtkStatusIcon* status_icon_ = nullptr;
     GtkWidget* tray_menu_ = nullptr;
     GtkWidget* menu_bar_ = nullptr;
+    // 剪贴板所有权期间的数据必须由宿主持有，直到失去所有权。
+    std::string clipboard_html_;
+    std::string clipboard_text_;
+    std::string clipboard_image_png_;
     std::function<void()> activate_;
     std::function<void(std::string_view)> tray_command_;
     std::function<void(std::string_view)> bar_command_;

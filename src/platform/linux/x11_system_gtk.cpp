@@ -234,6 +234,113 @@ std::optional<std::string> SystemIntegration::clipboard_get_text() const {
     return result;
 }
 
+void SystemIntegration::on_clipboard_get(GtkClipboard* clipboard, GtkSelectionData* data,
+                                         guint info, gpointer user_data) {
+    (void)clipboard;
+    auto* self = static_cast<SystemIntegration*>(user_data);
+    if (self == nullptr) {
+        return;
+    }
+    const std::string* payload = nullptr;
+    if (info == 0) {
+        payload = &self->clipboard_html_;
+    } else if (info == 1) {
+        payload = &self->clipboard_text_;
+    } else {
+        payload = &self->clipboard_image_png_;
+    }
+    gtk_selection_data_set(data, gtk_selection_data_get_target(data), 8,
+                           reinterpret_cast<const guchar*>(payload->data()),
+                           static_cast<gint>(payload->size()));
+}
+
+void SystemIntegration::on_clipboard_clear(GtkClipboard* clipboard, gpointer user_data) {
+    (void)clipboard;
+    (void)user_data;
+}
+
+bool SystemIntegration::clipboard_set_html(std::string_view html, std::string_view plain_text) {
+    if (html.empty()) {
+        return false;
+    }
+    GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    if (clipboard == nullptr) {
+        return false;
+    }
+    clipboard_html_.assign(html);
+    clipboard_text_.assign(plain_text);
+    GtkTargetEntry targets[] = {
+        {const_cast<gchar*>("text/html"), 0, 0},
+        {const_cast<gchar*>("UTF8_STRING"), 0, 1},
+        {const_cast<gchar*>("text/plain"), 0, 1},
+    };
+    return gtk_clipboard_set_with_data(clipboard, targets, G_N_ELEMENTS(targets), on_clipboard_get,
+                                       on_clipboard_clear, this) != FALSE;
+}
+
+std::optional<std::string> SystemIntegration::clipboard_get_html() const {
+    GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    if (clipboard == nullptr) {
+        return std::nullopt;
+    }
+    GtkSelectionData* data =
+        gtk_clipboard_wait_for_contents(clipboard, gdk_atom_intern("text/html", FALSE));
+    if (data == nullptr) {
+        return std::nullopt;
+    }
+    gint length = 0;
+    const guchar* bytes = gtk_selection_data_get_data_with_length(data, &length);
+    std::optional<std::string> result;
+    if (bytes != nullptr && length > 0) {
+        result =
+            std::string(reinterpret_cast<const char*>(bytes), static_cast<std::size_t>(length));
+    }
+    gtk_selection_data_free(data);
+    return result;
+}
+
+bool SystemIntegration::clipboard_set_image_png(std::string_view png_bytes) {
+    if (png_bytes.empty()) {
+        return false;
+    }
+    GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    if (clipboard == nullptr) {
+        return false;
+    }
+    clipboard_image_png_.assign(png_bytes);
+    GtkTargetEntry targets[] = {
+        {const_cast<gchar*>("image/png"), 0, 2},
+    };
+    return gtk_clipboard_set_with_data(clipboard, targets, G_N_ELEMENTS(targets), on_clipboard_get,
+                                       on_clipboard_clear, this) != FALSE;
+}
+
+std::optional<std::string> SystemIntegration::clipboard_get_image_png() const {
+    GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    if (clipboard == nullptr) {
+        return std::nullopt;
+    }
+    GdkPixbuf* pixbuf = gtk_clipboard_wait_for_image(clipboard);
+    if (pixbuf == nullptr) {
+        return std::nullopt;
+    }
+    gchar* buffer = nullptr;
+    gsize size = 0;
+    GError* error = nullptr;
+    const gboolean saved = gdk_pixbuf_save_to_buffer(pixbuf, &buffer, &size, "png", &error,
+                                                     static_cast<const char*>(nullptr));
+    std::optional<std::string> result;
+    if (saved != FALSE && buffer != nullptr) {
+        result = std::string(buffer, size);
+    }
+    if (error != nullptr) {
+        g_error_free(error);
+    }
+    g_free(buffer);
+    g_object_unref(pixbuf);
+    return result;
+}
+
 bool SystemIntegration::secret_write(const Secret& secret) {
     if (validate_secret(secret) != Status::Ok) {
         return false;
