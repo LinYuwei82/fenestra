@@ -252,6 +252,7 @@ void append_uint(char* buffer, std::size_t& length, std::size_t capacity,
 }
 
 // 在信号处理器内拼出 crash 文件路径，避免任何堆分配。
+// 文件名与 crash_path() 一致带 PID：read_last_crash 按 crash-<app>-<pid> 前缀查找。
 bool build_crash_path(char* buffer, std::size_t capacity, std::size_t& length) noexcept {
     if (g_dump_dir[0] == '\0') {
         return false;
@@ -263,6 +264,8 @@ bool build_crash_path(char* buffer, std::size_t capacity, std::size_t& length) n
     for (std::size_t i = 0; g_app_id[i] != '\0' && length < capacity - 1; ++i) {
         buffer[length++] = g_app_id[i];
     }
+    append_text(buffer, length, capacity, "-");
+    append_uint(buffer, length, capacity, static_cast<unsigned long long>(::getpid()));
     append_text(buffer, length, capacity, ".json");
     buffer[length] = '\0';
     return true;
