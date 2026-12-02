@@ -520,6 +520,11 @@ int main() {
 
         add_library(fns_platform_x11 STATIC
             src/platform/linux/x11_platform_gtk.cpp
+            src/platform/linux/x11_webview.cpp
+            src/platform/linux/x11_webview_drop.cpp
+            src/platform/linux/x11_webview_pdf.cpp
+            src/platform/linux/x11_webview_eval.cpp
+            src/platform/linux/x11_webview_edit.cpp
             src/platform/linux/x11_system_gtk.cpp
             src/platform/linux/x11_dialog_gtk.cpp
             src/platform/linux/x11_accessibility_gtk.cpp)
