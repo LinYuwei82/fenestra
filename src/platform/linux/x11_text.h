@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace gtk_detail {
+namespace fns::kernel::gtk_detail {
 
 // 生成 JS 字符串字面量，供 evaluateJavaScript 注入下行消息。
 inline std::string js_string_literal(std::string_view text) {
@@ -45,4 +45,4 @@ inline std::string js_string_literal(std::string_view text) {
     return out;
 }
 
-}  // namespace gtk_detail
+}  // namespace fns::kernel::gtk_detail

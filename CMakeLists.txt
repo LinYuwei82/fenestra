@@ -695,6 +695,7 @@ add_test(NAME resource_leak COMMAND resource_leak_test)
 
 # ---------- 端到端测试：真实 WebView / IPC / app:// ----------
 # 三平台构建，CTest 以 e2e_* 名称纳入 CI；Linux 无显示时用 xvfb-run 包裹。
+# Windows 无交互桌面（SSH/服务会话）时 WebView2 必然创建控制器失败，由 e2e_guard 统一跳过。
 add_executable(webview_smoke examples/webview_smoke/main.cpp)
 target_link_libraries(webview_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(webview_smoke)
@@ -750,6 +751,15 @@ if(UNIX AND NOT APPLE AND FNS_XVFB_RUN)
     set(FNS_E2E_LAUNCHER ${FNS_XVFB_RUN} -a)
 endif()
 
+# Windows：检测不到交互桌面时返回 77 并输出原因，CTest 记为 Skipped，
+# 避免 SSH 验证被一批必然失败的 GUI 测试淹没。
+if(WIN32)
+    add_executable(e2e_guard tools/e2e_guard/main.cpp)
+    target_link_libraries(e2e_guard PRIVATE wtsapi32)
+    fns_apply_warnings(e2e_guard)
+    set(FNS_E2E_LAUNCHER $<TARGET_FILE:e2e_guard>)
+endif()
+
 function(fns_add_e2e_test name target)
     add_test(NAME e2e_${name} COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:${target}>)
     # 端到端测试固定严格 CSP，防止开发态宽松策略泄漏到生产路径。
@@ -760,7 +770,12 @@ function(fns_add_e2e_test name target)
             "WEBKIT_DISABLE_COMPOSITING_MODE=1"
             "WEBKIT_DISABLE_DMABUF_RENDERER=1")
     endif()
-    set_tests_properties(e2e_${name} PROPERTIES TIMEOUT 120 ENVIRONMENT "${e2e_environment}")
+    set_tests_properties(e2e_${name} PROPERTIES
+        TIMEOUT 120 ENVIRONMENT "${e2e_environment}" LABELS "e2e;gui")
+    if(WIN32)
+        # e2e_guard 以 77 表示无桌面跳过。
+        set_property(TEST e2e_${name} PROPERTY SKIP_RETURN_CODE 77)
+    endif()
 endfunction()
 
 fns_add_e2e_test(webview webview_smoke)
@@ -807,16 +822,19 @@ if(WIN32)
         "Run the Windows real-process acceptance harness in CTest" ON)
     if(FENESTRA_ENABLE_ACCEPTANCE_TESTS)
         add_test(NAME e2e_acceptance_windows
-            COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+            COMMAND ${FNS_E2E_LAUNCHER} powershell -NoProfile -ExecutionPolicy Bypass -File
                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/acceptance_windows.ps1
                 -Exe $<TARGET_FILE:fenestra_acceptance>
                 -OutDir ${CMAKE_CURRENT_BINARY_DIR}/acceptance-out)
-        set_tests_properties(e2e_acceptance_windows PROPERTIES TIMEOUT 240)
+        set_tests_properties(e2e_acceptance_windows PROPERTIES
+            TIMEOUT 240 LABELS "e2e;gui" SKIP_RETURN_CODE 77)
     endif()
 
     # 回归：反复重建 WebView 后句柄与私有字节不得持续增长（含浏览器进程复用）。
-    add_test(NAME e2e_webview_leak COMMAND $<TARGET_FILE:leak_probe> recreate 16)
-    set_tests_properties(e2e_webview_leak PROPERTIES TIMEOUT 240 ENVIRONMENT "FNS_STRICT_CSP=1")
+    add_test(NAME e2e_webview_leak
+        COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:leak_probe> recreate 16)
+    set_tests_properties(e2e_webview_leak PROPERTIES
+        TIMEOUT 240 ENVIRONMENT "FNS_STRICT_CSP=1" LABELS "e2e;gui" SKIP_RETURN_CODE 77)
 endif()
 
 # ---------- 安装与打包 ----------
