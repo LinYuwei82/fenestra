@@ -67,14 +67,13 @@ Status Runtime::enable_deep_link_events() {
     if (config_.deep_link_scheme.empty()) {
         return Status::InvalidArgument;
     }
-    return platform_->install_deep_link_handler(config_.deep_link_scheme,
-                                                [this](std::string_view url) {
-                                                    if (!windows_.empty()) {
-                                                        (void)focus_window(0);
-                                                    }
-                                                    deliver_topic("deep_link.opened",
-                                                                  std::string(url));
-                                                });
+    return platform_->install_deep_link_handler(
+        config_.deep_link_scheme, [this](std::string_view url) {
+            if (!windows_.empty()) {
+                (void)focus_window(0);
+            }
+            deliver_topic("deep_link.opened", std::string(url));
+        });
 }
 
 void Runtime::on_forwarded_command(const InstanceCommandLine& args) {

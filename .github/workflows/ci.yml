@@ -279,8 +279,8 @@ jobs:
           )
           PY
           # 在远端分支之上提交：从 main checkout -B 会丢分支历史，push 必非 fast-forward。
-          # 合并结果先暂存，切分支后恢复。
-          cp bench/history/history.jsonl "$RUNNER_TEMP/history.jsonl"
+          # 合并结果先移出工作区（untracked 文件会挡住 checkout 该分支的同名跟踪文件），切分支后恢复。
+          mv bench/history/history.jsonl "$RUNNER_TEMP/history.jsonl"
           if git fetch origin bench-history --depth 1 2>/dev/null && git rev-parse origin/bench-history >/dev/null 2>&1; then
             git checkout -B bench-history origin/bench-history
           else
