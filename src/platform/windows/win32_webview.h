@@ -10,8 +10,13 @@
 #define _UNICODE
 #endif
 #include <windows.h>
+// objbase.h 定义 WebView2.h 依赖的 interface 宏；LEAN_AND_MEAN 的 windows.h
+// 不带 ole2/objbase，缺它则 WebView2.h 全量 C2146（H255 狗粮实测）。
+#include <objbase.h>
 
+// clang-format off：WebView2.h 依赖 objbase.h 先行，不能按字母序提前。
 #include <WebView2.h>
+// clang-format on
 #include <wrl/client.h>
 
 #include <atomic>
