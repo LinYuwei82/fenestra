@@ -389,6 +389,11 @@ if(WIN32)
 
     add_library(fns_platform_win32 STATIC
         src/platform/windows/win32_platform.cpp
+        src/platform/windows/win32_webview.cpp
+        src/platform/windows/win32_webview_drop.cpp
+        src/platform/windows/win32_webview_pdf.cpp
+        src/platform/windows/win32_webview_eval.cpp
+        src/platform/windows/win32_webview_edit.cpp
         src/platform/windows/win32_system.cpp
         src/platform/windows/win32_dialog.cpp
         src/platform/windows/win32_accessibility.cpp
