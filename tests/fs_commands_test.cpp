@@ -7,6 +7,7 @@
 
 #include "fns/command_runtime.h"
 #include "fns/kernel/fs_commands.h"
+#include "fns/kernel/log.h"
 
 namespace {
 
@@ -84,9 +85,9 @@ void test_read_write_roundtrip() {
     CHECK(detail_contains(read_back, "\"content\":\"hello\""));
     CHECK(detail_contains(read_back, "\"size\":5"));
 
-    // 绝对路径（白名单内）同样可用。
+    // 绝对路径（白名单内）同样可用；路径进 JSON 须经转义（Windows 反斜杠）。
     const std::string abs = (root / "notes/a.txt").string();
-    auto abs_read = registry.invoke("fs.read", "{\"path\":\"" + abs + "\"}");
+    auto abs_read = registry.invoke("fs.read", "{\"path\":\"" + json_escape(abs) + "\"}");
     CHECK(detail_contains(abs_read, "\"content\":\"hello\""));
 
     // 覆盖写。
@@ -130,7 +131,7 @@ void test_path_escaping() {
     // 白名单外的绝对路径：拒绝。
     const std::string outside = (g_temp / "outside.txt").string();
     write_file(g_temp / "outside.txt", "secret");
-    auto abs_escape = registry.invoke("fs.read", "{\"path\":\"" + outside + "\"}");
+    auto abs_escape = registry.invoke("fs.read", "{\"path\":\"" + json_escape(outside) + "\"}");
     CHECK(!abs_escape.has_value());
     if (!abs_escape) {
         CHECK(abs_escape.error().code == Status::Forbidden);
