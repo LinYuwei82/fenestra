@@ -409,6 +409,14 @@ if(WIN32)
             COMMENT "Copying WebView2Loader.dll next to ${target}")
     endfunction()
 
+    # Windows GUI 应用三件套（与 fns_copy_webview2_loader 同为客户端必调）：
+    # 不设置则子系统是 console——每次启动带一个黑控制台窗口（mdpad H255
+    # 狗粮实测）。入口仍是标准 main，用 mainCRTStartup 桥接。
+    function(fns_make_gui_app target)
+        set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE ON)
+        target_link_options(${target} PRIVATE /ENTRY:mainCRTStartup)
+    endfunction()
+
     add_library(fns_platform ALIAS fns_platform_win32)
 elseif(APPLE)
     enable_language(OBJCXX)
