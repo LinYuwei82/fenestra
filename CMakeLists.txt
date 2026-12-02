@@ -143,6 +143,10 @@ if(FENESTRA_ENABLE_UPDATER)
     elseif(APPLE)
         enable_language(OBJCXX)
         set(FNS_UPDATER_HTTP_SOURCE updater/src/http_apple.mm)
+        # MRC 下 __block 对象捕获不 retain：completion 写、Worker 线程读会
+        # use-after-free。该文件统一 ARC，与 cocoa_platform.mm 对齐。
+        set_source_files_properties(updater/src/http_apple.mm
+            PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     else()
         find_package(PkgConfig QUIET)
         if(PkgConfig_FOUND)
@@ -199,6 +203,17 @@ if(FENESTRA_ENABLE_UPDATER)
     fns_apply_warnings(http_test)
     add_test(NAME http COMMAND http_test)
 
+    # 回归：完整响应体在 Worker 线程读取（本地回环服务，不依赖外网）。
+    add_executable(http_body_test updater/tests/http_body_test.cpp)
+    target_link_libraries(http_body_test PRIVATE fns_updater)
+    if(WIN32)
+        # 本地 HTTP 服务使用 Winsock。
+        target_link_libraries(http_body_test PRIVATE ws2_32)
+    endif()
+    fns_apply_warnings(http_body_test)
+    add_test(NAME http_body COMMAND http_body_test)
+    set_tests_properties(http_body PROPERTIES TIMEOUT 60)
+
     add_executable(sign_test updater/tests/sign_test.cpp)
     target_link_libraries(sign_test PRIVATE fns_updater)
     add_test(NAME sign COMMAND sign_test)
@@ -241,6 +256,7 @@ add_library(fns_kernel STATIC
     src/kernel/command_runtime.cpp
     src/kernel/config.cpp
     src/kernel/config_binding.cpp
+    src/kernel/clipboard.cpp
     src/kernel/crash.cpp
     src/kernel/csp.cpp
     src/kernel/url_policy.cpp
@@ -366,6 +382,10 @@ fns_apply_warnings(fns_platform_null)
 
 if(WIN32)
     set(FNS_WEBVIEW2_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2)
+    # 客户端（add_subdirectory 本仓库的应用）在调用 fns_copy_webview2_loader
+    # 时处于自己的作用域，普通 set 变量不可见——必须 CACHE INTERNAL 全局化
+    # （mdpad H255 狗粮实测：调用时展开成空路径导致 POST_BUILD 复制失败）。
+    set(FNS_WEBVIEW2_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2 CACHE INTERNAL "")
 
     add_library(fns_platform_win32 STATIC
         src/platform/windows/win32_platform.cpp
@@ -452,6 +472,14 @@ int main() {
     (void)reason;
     return 0;
 }" FNS_HAVE_WEBKIT_WEB_PROCESS_TERMINATED)
+            check_cxx_source_compiles("
+#include <${FNS_WEBKIT_UMBRELLA_HEADER}>
+int main() {
+    WebKitWebView* view = nullptr;
+    webkit_web_view_call_async_javascript_function(view, \"return 1;\", -1, nullptr,
+                                                   nullptr, nullptr, nullptr, nullptr);
+    return 0;
+}" FNS_HAVE_WEBKIT_ASYNC_JS)
         endif()
 
         unset(CMAKE_REQUIRED_INCLUDES)
@@ -762,6 +790,49 @@ add_executable(dialog_test tests/dialog_test.cpp)
 target_link_libraries(dialog_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(dialog_test)
 add_test(NAME dialog COMMAND dialog_test)
+
+# 五项框架能力：求值回传、HTML/图片剪贴板、拖放路径、PDF 落盘、标准编辑菜单。
+add_executable(clipboard_rich_test tests/clipboard_rich_test.cpp)
+target_link_libraries(clipboard_rich_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(clipboard_rich_test)
+add_test(NAME clipboard_rich COMMAND clipboard_rich_test)
+
+add_executable(webview_eval_test tests/webview_eval_test.cpp)
+target_link_libraries(webview_eval_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(webview_eval_test)
+add_test(NAME webview_eval COMMAND webview_eval_test)
+
+add_executable(file_drop_test tests/file_drop_test.cpp)
+target_link_libraries(file_drop_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(file_drop_test)
+add_test(NAME file_drop COMMAND file_drop_test)
+
+add_executable(pdf_export_test tests/pdf_export_test.cpp)
+target_link_libraries(pdf_export_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(pdf_export_test)
+add_test(NAME pdf_export COMMAND pdf_export_test)
+
+add_executable(standard_edit_menu_test tests/standard_edit_menu_test.cpp)
+target_link_libraries(standard_edit_menu_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(standard_edit_menu_test)
+add_test(NAME standard_edit_menu COMMAND standard_edit_menu_test)
+
+if(WIN32)
+    # 用合成 IDataObject（CF_HDROP）驱动真实 Drop 路径，避免依赖人工拖拽。
+    add_executable(win32_file_drop_test tests/win32_file_drop_test.cpp)
+    target_include_directories(win32_file_drop_test PRIVATE src)
+    target_link_libraries(win32_file_drop_test PRIVATE fns_kernel ole32 shell32)
+    fns_apply_warnings(win32_file_drop_test)
+    add_test(NAME win32_file_drop COMMAND win32_file_drop_test)
+
+    # 需要真实 WebView2 与可交互桌面；打 gui 标签，超时保护避免 CI 挂死。
+    add_executable(win32_file_drop_integration_test
+        tests/win32_file_drop_integration_test.cpp)
+    target_link_libraries(win32_file_drop_integration_test PRIVATE fns_kernel fns_platform)
+    fns_apply_warnings(win32_file_drop_integration_test)
+    add_test(NAME win32_file_drop_integration COMMAND win32_file_drop_integration_test)
+    set_tests_properties(win32_file_drop_integration PROPERTIES LABELS gui TIMEOUT 30)
+endif()
 
 add_executable(file_association_test tests/file_association_test.cpp)
 target_link_libraries(file_association_test PRIVATE fns_kernel)
