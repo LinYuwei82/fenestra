@@ -65,7 +65,7 @@ std::string path_to_utf8(const fs::path& path) {
     std::string utf8(static_cast<std::size_t>(size), '\0');
     WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), utf8.data(), size,
                         nullptr, nullptr);
-    utf8.resize(utf8.size() - 1);  // WideCharToMultiByte 计入结尾空字符
+    // 显式长度查询返回的字节数不含结尾 NUL，无需截尾（对照 system.cpp 的 -1 约定）。
     return utf8;
 #else
     return path.string();
