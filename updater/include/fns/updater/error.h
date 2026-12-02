@@ -24,6 +24,7 @@ enum class UpdateError : std::uint8_t {
     UnsupportedSchema,    // 清单 schema 版本不支持
     UnsupportedPlatform,  // 当前平台没有可用的网络实现
     ChannelNotAllowed,    // 清单发布渠道不在当前配置渠道的放行范围内
+    ApplyUnsupported,     // 当前运行形态不支持安装更新（非 AppImage、无 .app bundle、Windows）
 };
 
 constexpr std::string_view to_string(UpdateError code) noexcept {
@@ -62,6 +63,8 @@ constexpr std::string_view to_string(UpdateError code) noexcept {
             return "unsupported platform";
         case UpdateError::ChannelNotAllowed:
             return "channel not allowed";
+        case UpdateError::ApplyUnsupported:
+            return "apply unsupported";
     }
     return "unknown";
 }

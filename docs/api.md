@@ -437,14 +437,15 @@ forward_accessibility_preferences = true
 | ---- | ---- |
 | `version.h` | `Version{major, minor, patch}`、`parse_version`、`format` |
 | `channel.h` | `ReleaseChannel{Stable, Beta}`、`parse_channel`、`channel_name`、`channel_accepts`（stable 只收 stable；beta 收两者） |
-| `error.h` | `UpdateError` 与 `to_string`（含 `ChannelNotAllowed`） |
+| `error.h` | `UpdateError` 与 `to_string`（含 `ChannelNotAllowed`、`ApplyUnsupported`） |
 | `manifest.h` | `SignedEnvelope`、`Manifest`（含可选 `channel`）、`parse_envelope`、`parse_manifest` |
 | `signature.h` | `encode_hex`、`decode_hex`、`verify_ed25519`、`sign_ed25519` |
 | `state.h` | `UpdateState{last_seq, last_version}`、`load_state`、`save_state` |
-| `http.h` | `HttpClient` 抽象与 `make_system_http_client()`（Windows WinHTTP，其他平台返回 `UnsupportedPlatform`） |
+| `http.h` | `HttpClient` 抽象与 `make_system_http_client()`（Windows WinHTTP、macOS NSURLSession、Linux libcurl，构建期探测，缺失时降级为 `UnsupportedPlatform`） |
 | `updater.h` | `UpdateConfig`（含 `channel`）、`UpdateInfo`、`Updater::check_now / download_now` |
+| `apply.h` | `apply_update`（Linux AppImage 原地替换 / macOS .app bundle 交换 / Windows 返回 `ApplyUnsupported`；DEB/RPM 走系统包管理器）、`relaunch`（POSIX `execv`） |
 
-`check_now()` 顺序：拉取 → 验签 → 解析 → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 推进 `release_seq`。`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装器。
+`check_now()` 顺序：拉取 → 验签 → 解析 → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 推进 `release_seq`。`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；安装由 `apply_update()` 显式完成（平台边界见上表），失败码为 `IoError` / `ApplyUnsupported`。
 
 ## 12. 版本
 

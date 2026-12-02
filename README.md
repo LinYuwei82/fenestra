@@ -469,7 +469,7 @@ ctest --test-dir build-updater -C Release --output-on-failure
 
 ### v1 行为
 
-- **全量安装包**：清单指向完整安装器，下载后校验大小与 SHA-256，不执行安装。
+- **全量安装包**：清单指向完整安装包，下载后校验大小与 SHA-256；`download_now()` 不执行安装，安装由 `apply_update()` 显式完成（见下）。
 - **签名清单**：外层为 `{"payload":"<base64>","signature":"<base64>"}`；先对 payload 原始字节做 Ed25519 验签，再解析清单，避免篡改字段生效。
 - **防降级**：清单版本低于当前版本 → `DowngradeRejected`。
 - **版本渠道**：清单可选 `channel` 字段（`stable` / `beta`，缺省 `stable`）。配置订阅 `stable` 时拒绝 beta 发布（`ChannelNotAllowed`）；订阅 `beta` 时同时接收 beta 与 stable 发布，便于灰度与回退。
@@ -499,6 +499,27 @@ if (auto info = updater.check_now()) {
 ```
 
 清单 payload 字段：`schema`（当前为 1）、`version`、`release_seq`、`url`、`sha256`、`size`、`notes`、`channel`（可选，`stable` / `beta`，缺省 `stable`）。
+
+### 安装与平台边界（apply 层）
+
+`apply_update(package_path)` 安装 `download_now()` 下载并验签后的包：
+
+- **Linux AppImage**：原地替换——经 `APPIMAGE` 环境变量定位自身，包复制为同目录 `<name>.new` 后 rename 交换，旧文件保留为 `<name>.old`，可执行位继承。
+- **macOS .app**：包为含 `.app` bundle 的 zip（ditto 解包，保留元数据与代码签名资源），按当前可执行文件向上定位 bundle 后目录交换，旧目录保留为 `<name>.old`。
+- **Windows**：无统一安装布局（exe 安装器 / zip 便携包并存），暂不支持安装，返回 `ApplyUnsupported`；NSIS/MSI 类安装器可由应用自行调用。
+- **DEB / RPM**：明确走系统包管理器，框架不负责。
+
+`relaunch(executable)` 以新可执行文件重启应用（POSIX `execv` 替换当前进程）；macOS 传 bundle 内 `Contents/MacOS` 下的可执行文件。
+
+```cpp
+#include "fns/updater/apply.h"
+
+if (auto path = updater.download_now(*info, "downloads/update.zip")) {
+    if (auto installed = fns::updater::apply_update(*path)) {
+        fns::updater::relaunch(*installed);  // 成功不返回
+    }
+}
+```
 
 ## 许可证
 

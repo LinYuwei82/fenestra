@@ -166,6 +166,7 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/manifest.cpp
         updater/src/state.cpp
         updater/src/updater.cpp
+        updater/src/apply.cpp
         ${FNS_UPDATER_HTTP_SOURCE}
     )
     target_include_directories(fns_updater PUBLIC updater/include)
@@ -184,6 +185,13 @@ if(FENESTRA_ENABLE_UPDATER)
     target_include_directories(updater_test PRIVATE updater/src)
     target_link_libraries(updater_test PRIVATE fns_updater)
     add_test(NAME updater COMMAND updater_test)
+
+    # 安装层：AppImage 原地替换与 .app bundle 交换。
+    add_executable(apply_test updater/tests/apply_test.cpp)
+    target_include_directories(apply_test PRIVATE updater/src)
+    target_link_libraries(apply_test PRIVATE fns_updater)
+    fns_apply_warnings(apply_test)
+    add_test(NAME apply COMMAND apply_test)
 
     # 网络层工厂冒烟：不依赖外网，仅校验实现存在与错误映射。
     add_executable(http_test updater/tests/http_test.cpp)
