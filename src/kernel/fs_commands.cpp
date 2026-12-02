@@ -15,10 +15,62 @@
 #include "fns/command_runtime.h"
 #include "fns/kernel/log.h"
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace fns::kernel {
 namespace {
 
 namespace fs = std::filesystem;
+
+// Windows 的 fs::path(std::string) 按 ANSI 代码页（简中系统 GBK）解读窄字符串，
+// 而框架对命令行/Web 的路径约定是 UTF-8：中文路径经它构造直接抛
+// "No mapping for the Unicode character exists in the target multi-byte code
+// page"（执行器 catch 后回给前端裸 failed，狗粮 #25 后续实测）。
+// 命令边界统一显式按 UTF-8 转换；非法 UTF-8 退回 ACP 构造，让错误沿
+// resolve_path/not_found 路径报告而不是抛异常。
+fs::path path_from_utf8(std::string_view raw) {
+#if defined(_WIN32)
+    if (raw.empty()) {
+        return {};
+    }
+    const int size =
+        MultiByteToWideChar(CP_UTF8, 0, raw.data(), static_cast<int>(raw.size()), nullptr, 0);
+    if (size <= 0) {
+        return fs::path(std::string(raw));
+    }
+    std::wstring wide(static_cast<std::size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, raw.data(), static_cast<int>(raw.size()), wide.data(), size);
+    return fs::path(wide);
+#else
+    return fs::path(std::string(raw));
+#endif
+}
+
+// 对称边界：fs::path::string() 在 Windows 按 ACP 窄化，中文路径回给前端即乱码。
+std::string path_to_utf8(const fs::path& path) {
+#if defined(_WIN32)
+    const std::wstring& wide = path.native();
+    if (wide.empty()) {
+        return {};
+    }
+    const int size = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
+                                         nullptr, 0, nullptr, nullptr);
+    if (size <= 0) {
+        return {};
+    }
+    std::string utf8(static_cast<std::size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), utf8.data(), size,
+                        nullptr, nullptr);
+    utf8.resize(utf8.size() - 1);  // WideCharToMultiByte 计入结尾空字符
+    return utf8;
+#else
+    return path.string();
+#endif
+}
 
 // 解析进白名单：返回 canonical 路径；越界/无法解析时返回 nullopt 并给出 detail。
 std::optional<fs::path> resolve_path(const FsOptions& options, std::string_view raw,
@@ -29,7 +81,7 @@ std::optional<fs::path> resolve_path(const FsOptions& options, std::string_view 
         return std::nullopt;
     }
 
-    fs::path requested = std::string(raw);
+    fs::path requested = path_from_utf8(raw);
     if (requested.is_relative()) {
         requested = options.roots.front() / requested;
     }
@@ -47,11 +99,11 @@ std::optional<fs::path> resolve_path(const FsOptions& options, std::string_view 
         if (ec) {
             continue;
         }
-        const std::string root_text = canonical_root.string();
+        const std::string root_text = path_to_utf8(canonical_root);
         // preferred_separator 在 Windows 是 wchar_t，转 char 后拼接。
         const std::string root_prefix =
             root_text + std::string(1, static_cast<char>(fs::path::preferred_separator));
-        const std::string target_text = resolved.string();
+        const std::string target_text = path_to_utf8(resolved);
         if (target_text == root_text || target_text.rfind(root_prefix, 0) == 0) {
             return resolved;
         }
@@ -108,7 +160,7 @@ CommandResult fs_read(const FsOptions& options, std::string_view payload) {
     const fs::file_status status = fs::status(*path, ec);
     if (ec || !fs::is_regular_file(status)) {
         return std::unexpected(
-            CommandError{Status::NotFound, "文件不存在或不是普通文件：'" + path->string() +
+            CommandError{Status::NotFound, "文件不存在或不是普通文件：'" + path_to_utf8(*path) +
                                                "'。修复：确认文件位于 [build] frontend_dir 同级的 "
                                                "FsOptions::roots 白名单目录内。"});
     }
@@ -126,7 +178,7 @@ CommandResult fs_read(const FsOptions& options, std::string_view payload) {
     }
 
     const std::string content = read_all(*path);
-    std::string out = "{\"path\":\"" + json_escape(path->string()) +
+    std::string out = "{\"path\":\"" + json_escape(path_to_utf8(*path)) +
                       "\",\"size\":" + std::to_string(size) + ",\"content\":\"" +
                       json_escape(content) + "\"}";
     return out;
@@ -165,18 +217,18 @@ CommandResult fs_write(const FsOptions& options, std::string_view payload) {
     fs::create_directories(path->parent_path(), ec);  // 已存在时静默通过
     std::ofstream out(*path, std::ios::binary | std::ios::trunc);
     if (!out) {
-        return std::unexpected(CommandError{
-            Status::Failed,
-            "无法打开 '" + path->string() + "' 写入。修复：确认目录存在且进程对该路径有写权限。"});
+        return std::unexpected(
+            CommandError{Status::Failed, "无法打开 '" + path_to_utf8(*path) +
+                                             "' 写入。修复：确认目录存在且进程对该路径有写权限。"});
     }
     out.write(content.data(), static_cast<std::streamsize>(content.size()));
     out.close();
     if (!out) {
         return std::unexpected(
-            CommandError{Status::Failed, "写入 '" + path->string() + "' 失败。"});
+            CommandError{Status::Failed, "写入 '" + path_to_utf8(*path) + "' 失败。"});
     }
 
-    return "{\"path\":\"" + json_escape(path->string()) +
+    return "{\"path\":\"" + json_escape(path_to_utf8(*path)) +
            "\",\"size\":" + std::to_string(content.size()) + "}";
 }
 
@@ -190,7 +242,7 @@ CommandResult fs_list(const FsOptions& options, std::string_view payload) {
     if (!fs::is_directory(*path, ec)) {
         return std::unexpected(CommandError{
             Status::NotFound,
-            "目录不存在：'" + path->string() + "'。修复：确认路径位于 FsOptions::roots 内。"});
+            "目录不存在：'" + path_to_utf8(*path) + "'。修复：确认路径位于 FsOptions::roots 内。"});
     }
 
     std::string entries;
@@ -210,13 +262,13 @@ CommandResult fs_list(const FsOptions& options, std::string_view payload) {
         if (count > 0) {
             entries += ",";
         }
-        entries += "{\"name\":\"" + json_escape(entry.path().filename().string()) +
+        entries += "{\"name\":\"" + json_escape(path_to_utf8(entry.path().filename())) +
                    "\",\"type\":\"" + (is_dir ? "dir" : "file") +
                    "\",\"size\":" + std::to_string(entry_ec ? 0 : size) + "}";
         ++count;
     }
 
-    return "{\"path\":\"" + json_escape(path->string()) +
+    return "{\"path\":\"" + json_escape(path_to_utf8(*path)) +
            "\",\"truncated\":" + (truncated ? "true" : "false") + ",\"entries\":[" + entries + "]}";
 }
 

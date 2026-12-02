@@ -182,6 +182,34 @@ void test_limits_and_errors() {
     CHECK(!not_found.has_value() && not_found.error().code == Status::NotFound);
 }
 
+// 非 ASCII 路径往返：命令行路径约定是 UTF-8，Windows 的 fs::path(std::string)
+// 按 ACP 解读会直接抛异常（狗粮 #25 后续 H255 实测裸 failed），边界必须显式转换。
+void test_utf8_path_roundtrip() {
+    CommandRegistry registry;
+    const fs::path root = g_temp / "utf8";
+    fs::create_directories(root);
+    (void)register_fs_commands(registry, FsOptions{{root}});
+
+    const std::string name = "scada13周学习对话存档.md";
+    const std::string rel = "{\"path\":\"" + json_escape(name) + "\",\"content\":\"中文内容\"}";
+    auto written = registry.invoke("fs.write", rel);
+    CHECK(written.has_value());
+    CHECK(read_file(root / name) == "中文内容");
+
+    auto read_back = registry.invoke("fs.read", "{\"path\":\"" + json_escape(name) + "\"}");
+    CHECK(read_back.has_value());
+    if (read_back) {
+        CHECK(read_back->find("\"content\":\"中文内容\"") != std::string::npos);
+    }
+
+    // fs.list 回传的 UTF-8 文件名不应被 ACP 窄化成乱码。
+    auto listed = registry.invoke("fs.list", R"({"path":"."})");
+    CHECK(listed.has_value());
+    if (listed) {
+        CHECK(listed->find(json_escape(name)) != std::string::npos);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -196,6 +224,7 @@ int main() {
     test_list();
     test_path_escaping();
     test_limits_and_errors();
+    test_utf8_path_roundtrip();
 
     fs::remove_all(g_temp, ec);
 
