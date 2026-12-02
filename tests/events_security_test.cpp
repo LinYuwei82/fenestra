@@ -215,7 +215,7 @@ void test_ipc_security() {
     webview.fire_message(fns::test::invoke_text(4, "fs.write", ""));
     const auto unknown = fns::test::decode_text(webview.last_text());
     CHECK(unknown && unknown->type == fns::ipc::FrameType::Error);
-    CHECK(unknown && unknown->payload == "not_found");
+    CHECK(unknown && unknown->payload == "{\"code\":\"not_found\"}");
 }
 
 void test_emit_event() {

@@ -56,7 +56,7 @@ class KernelIpcBridge final : public IpcBridge {
     Result<InvokeResponse> invoke(const InvokeRequest& request) override {
         auto result = dispatch(request.method, request.payload);
         if (!result) {
-            return std::unexpected(result.error());
+            return std::unexpected(result.error().code);
         }
         return InvokeResponse{true, std::move(*result)};
     }
@@ -69,7 +69,7 @@ class KernelIpcBridge final : public IpcBridge {
 
    private:
     // 先查命令再判能力：未知命令一律 NotFound；空能力视为公开命令直接放行。
-    Result<std::string> dispatch(std::string_view method, std::string_view payload) const {
+    CommandResult dispatch(std::string_view method, std::string_view payload) const {
         const CommandDescriptor* descriptor = commands_.find(method);
         if (descriptor == nullptr) {
             return std::unexpected(Status::NotFound);
@@ -130,7 +130,7 @@ class KernelIpcBridge final : public IpcBridge {
 
         const auto result = dispatch(frame.method, payload);
         if (!result) {
-            fail(frame.id, result.error());
+            fail(frame.id, result.error().code, result.error().detail);
             return;
         }
         send_frame(ipc::FrameType::Response, frame.id, {}, *result);
@@ -147,7 +147,7 @@ class KernelIpcBridge final : public IpcBridge {
 
         executor_->submit(
             id, std::move(name),
-            [handler = std::move(handler), body = std::move(body)]() -> Result<std::string> {
+            [handler = std::move(handler), body = std::move(body)]() -> CommandResult {
                 if (!handler) {
                     return std::unexpected(Status::NotFound);
                 }
@@ -183,18 +183,18 @@ class KernelIpcBridge final : public IpcBridge {
                 send_frame(ipc::FrameType::Response, id, {}, payload);
                 break;
             case CommandState::Failed:
-                // payload 携带处理器返回的完整错误码（invalid_argument / not_supported 等）。
+                // payload 已由执行器统一构造为 {"code":...} 错误信封。
                 metrics().increment("ipc.error");
-                log_warn("ipc.error", "\"code\":\"" + std::string(payload) + "\"");
+                log_warn("ipc.error", payload);
                 send_frame(ipc::FrameType::Error, id, {}, payload);
                 break;
             case CommandState::Cancelled:
-                send_frame(ipc::FrameType::Error, id, {}, "cancelled");
+                send_frame(ipc::FrameType::Error, id, {}, make_error_envelope("cancelled"));
                 break;
             case CommandState::TimedOut:
                 metrics().increment("ipc.timeout");
                 log_warn("ipc.timeout");
-                send_frame(ipc::FrameType::Error, id, {}, "timed_out");
+                send_frame(ipc::FrameType::Error, id, {}, make_error_envelope("timed_out"));
                 break;
             case CommandState::Pending:
             case CommandState::Running:
@@ -202,27 +202,19 @@ class KernelIpcBridge final : public IpcBridge {
         }
     }
 
-    // 无 detail 的失败回裸 code 字符串（旧格式）；带 detail 时升级为
-    // {"code":"...","detail":"..."} JSON 信封，前端解析后 code 语义不变。
+    // 所有失败回包统一走错误信封；detail 由信封构造点转义。
     void fail(std::uint32_t id, Status status, std::string_view detail = {}) {
         metrics().increment("ipc.error");
-        const std::string code(status_name(status));
-        if (detail.empty()) {
-            log_warn("ipc.error", "\"code\":\"" + code + "\"");
-            send_frame(ipc::FrameType::Error, id, {}, code);
-            return;
-        }
-        log_warn("ipc.error",
-                 "\"code\":\"" + code + "\",\"detail\":\"" + std::string(detail) + "\"");
-        send_frame(ipc::FrameType::Error, id, {},
-                   "{\"code\":\"" + code + "\",\"detail\":\"" + std::string(detail) + "\"}");
+        const std::string envelope = make_error_envelope(status_name(status), detail);
+        log_warn("ipc.error", envelope);
+        send_frame(ipc::FrameType::Error, id, {}, envelope);
     }
 
-    // 非法 Base64 或非法帧：回 bad_request 并计入指标，不进入命令分发。
+    // 非法 Base64 或非法帧：回 bad_request 信封并计入指标，不进入命令分发。
     void reject() {
         metrics().increment("ipc.bad_request");
         log_warn("ipc.bad_request");
-        send_frame(ipc::FrameType::Error, 0, {}, kBadRequest);
+        send_frame(ipc::FrameType::Error, 0, {}, make_error_envelope(kBadRequest));
     }
 
     // 编码为二进制帧，再以 Base64 文本经 WebView 文本通道发出。

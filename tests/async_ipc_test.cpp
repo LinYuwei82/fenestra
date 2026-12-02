@@ -198,7 +198,7 @@ void test_bridge_async_worker() {
     const auto timed = fns::test::decode_text(webview.frames()[1]);
     CHECK(timed && timed->type == fns::ipc::FrameType::Error);
     CHECK(timed && timed->id == 12);
-    CHECK(timed && timed->payload == "timed_out");
+    CHECK(timed && timed->payload == "{\"code\":\"timed_out\"}");
 
     executor.stop();
 }
@@ -242,7 +242,7 @@ void test_bridge_cancel_frame() {
     const auto cancelled = fns::test::decode_text(webview.frames()[0]);
     CHECK(cancelled && cancelled->type == fns::ipc::FrameType::Error);
     CHECK(cancelled && cancelled->id == 21);
-    CHECK(cancelled && cancelled->payload == "cancelled");
+    CHECK(cancelled && cancelled->payload == "{\"code\":\"cancelled\"}");
 
     // 晚到的结果不会产生第二帧。
     std::this_thread::sleep_for(200ms);

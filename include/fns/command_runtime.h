@@ -43,6 +43,8 @@ class Value {
     static Value error(const Error& error);
 
     bool is_error() const;
+    // 错误值时返回 error 字段解码后的消息文本；非错误值返回空。
+    std::string error_message() const;
     // 返回可回传给前端的文本：字符串取解码后的内容，其余保持 JSON 文本。
     std::string to_json() const;
     View view() const;

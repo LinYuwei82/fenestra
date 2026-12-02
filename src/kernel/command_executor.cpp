@@ -230,7 +230,7 @@ struct CommandExecutor::Impl {
                 continue;
             }
 
-            Result<std::string> result = std::unexpected(Status::Failed);
+            CommandResult result = std::unexpected(Status::Failed);
             try {
                 result = task->job();
             } catch (...) {
@@ -246,9 +246,10 @@ struct CommandExecutor::Impl {
             if (result) {
                 deliver(finish(task, CommandState::Responded, std::move(*result)));
             } else {
-                // 保留处理器给出的状态码，供桥接层映射为完整的线格式错误码。
-                deliver(
-                    finish(task, CommandState::Failed, std::string(status_name(result.error()))));
+                // 错误信封在此统一构造：code 必有，处理器给出的 detail 若有则随帧下发。
+                deliver(finish(
+                    task, CommandState::Failed,
+                    make_error_envelope(status_name(result.error().code), result.error().detail)));
             }
         }
     }

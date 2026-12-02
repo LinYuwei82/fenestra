@@ -67,7 +67,7 @@ void test_worker_error_code_mapping() {
     auto outcome = log.take();
     CHECK(outcome.size() == 1);
     CHECK(!outcome.empty() && outcome[0].first == CommandState::Failed);
-    CHECK(!outcome.empty() && outcome[0].second == "invalid_argument");
+    CHECK(!outcome.empty() && outcome[0].second == "{\"code\":\"invalid_argument\"}");
 
     executor.submit(
         42, "err.unsupported",
@@ -77,7 +77,7 @@ void test_worker_error_code_mapping() {
         1000, false, sink);
     CHECK(log.wait_for(1, 2000ms));
     outcome = log.take();
-    CHECK(!outcome.empty() && outcome[0].second == "not_supported");
+    CHECK(!outcome.empty() && outcome[0].second == "{\"code\":\"not_supported\"}");
 
     executor.submit(
         43, "err.throw",
@@ -85,7 +85,7 @@ void test_worker_error_code_mapping() {
         false, sink);
     CHECK(log.wait_for(1, 2000ms));
     outcome = log.take();
-    CHECK(!outcome.empty() && outcome[0].second == "failed");
+    CHECK(!outcome.empty() && outcome[0].second == "{\"code\":\"failed\"}");
     executor.stop();
 }
 
@@ -142,10 +142,10 @@ void test_bridge_error_codes() {
     CHECK(webview.wait_frames(4, 2000ms));
 
     for (const auto& [id, code] :
-         std::vector<std::pair<std::uint32_t, std::string>>{{51, "invalid_argument"},
-                                                            {52, "not_supported"},
-                                                            {53, "failed"},
-                                                            {54, "invalid_argument"}}) {
+         std::vector<std::pair<std::uint32_t, std::string>>{{51, "{\"code\":\"invalid_argument\"}"},
+                                                            {52, "{\"code\":\"not_supported\"}"},
+                                                            {53, "{\"code\":\"failed\"}"},
+                                                            {54, "{\"code\":\"invalid_argument\"}"}}) {
         const auto frame = frame_with(webview, id);
         CHECK(frame && frame->type == fns::ipc::FrameType::Error);
         CHECK(frame && frame->payload == code);

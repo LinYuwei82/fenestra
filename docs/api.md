@@ -197,7 +197,7 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 - 状态机：`Pending -> Running -> Responded / Failed / Cancelled / TimedOut`；`Pending` 或 `Running` 阶段都可能进入 `Cancelled` / `TimedOut`，之后到达的结果一律丢弃。
 - 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。排队中的同名串行任务同样受超时约束，队首长期占用串行许可不会让后续任务免于超时；超时/取消会从等待队列摘除并释放串行许可。
 - 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`；排队中与运行中的任务都可取消，取消不会抢占已开始的工作线程，只是丢弃其结果。
-- 错误传播：工作线程返回的 `Status` 完整映射为线格式错误码（`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`），异常统一为 `failed`；非法 Base64 或非法帧回 `bad_request`。
+- 错误传播：所有 Error 帧 payload 统一为 `{"code":"..."}` 错误信封，处理器给出 detail 时升级为 `{"code":"...","detail":"..."}`（`Status` 完整映射为 `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`，异常统一为 `failed`）；非法 Base64 或非法帧回 `bad_request` 信封。命令处理器可通过 `fns::kernel::CommandError` 携带 detail。
 - 诊断：`CommandExecutor::pending_count()` 返回请求表中尚未回收的任务数，全部终态后应回到 0，可用于排查超时/取消后的记录泄漏。
 - `Main` 命令仍在 UI 线程同步执行（不能在其执行期间接收 Cancel），阻塞型工作请使用默认的 Worker 调度。
 

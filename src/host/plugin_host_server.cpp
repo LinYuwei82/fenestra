@@ -189,10 +189,10 @@ bool PluginHostServer::handle_invoke(const detail::OwnedFrame& frame) {
     const bool serial = descriptor->serial;
     executor_.submit(
         request_id, name,
-        [this, name, payload = std::move(payload)]() -> Result<std::string> {
+        [this, name, payload = std::move(payload)]() -> CommandResult {
             return registry_ != nullptr
                        ? registry_->invoke(name, payload)
-                       : Result<std::string>(std::unexpected(Status::Failed));
+                       : CommandResult(std::unexpected(Status::Failed));
         },
         timeout_ms, serial,
         [this](std::uint32_t id, CommandState state, std::string_view outcome) {

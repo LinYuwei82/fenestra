@@ -84,6 +84,22 @@ Value Value::error(const Error& error) {
 
 bool Value::is_error() const { return error_; }
 
+std::string Value::error_message() const {
+    if (!error_) {
+        return {};
+    }
+    std::string_view raw;
+    if (!find_member(text_, "error", raw)) {
+        return {};
+    }
+    std::string message;
+    std::size_t pos = 0;
+    if (!parse_string(raw, pos, message)) {
+        return {};
+    }
+    return message;
+}
+
 std::string Value::to_json() const {
     if (error_) {
         return text_;

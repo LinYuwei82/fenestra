@@ -139,8 +139,8 @@ inline constexpr std::string_view kIpcClientJs = R"JS((function () {
   // C++ 侧错误码到前端异常：错误对象统一带 code 属性。
   // cancelled -> AbortError，timed_out -> TimeoutError，其余（invalid_argument /
   // not_found / forbidden / not_supported / failed / bad_request）保持 Error。
-  // 内核可回传 {"code":"...","detail":"..."} JSON 信封（如能力拒绝带修复指引）；
-  // 解析失败或旧格式裸字符串按原语义处理，code 读取不受影响。
+  // Error 帧 payload 统一为 {"code":"...","detail":"..."} 错误信封；
+  // 兼容窗口期仍解析旧格式裸字符串，code 读取不受影响。
   function errorFor(payload) {
     var code = payload;
     var detail = null;

@@ -7,7 +7,18 @@
 #include <utility>
 #include <vector>
 
+#include "fns/kernel/log.h"
+
 namespace fns::kernel {
+
+std::string make_error_envelope(std::string_view code, std::string_view detail) {
+    std::string out = "{\"code\":\"" + std::string(code) + "\"";
+    if (!detail.empty()) {
+        out += ",\"detail\":\"" + json_escape(detail) + "\"";
+    }
+    out += "}";
+    return out;
+}
 
 bool CommandRegistry::add(CommandDescriptor descriptor) {
     if (descriptor.name.empty() || !descriptor.handler) {
@@ -41,7 +52,7 @@ bool CommandRegistry::remove(std::string_view name) {
     return true;
 }
 
-Result<std::string> CommandRegistry::invoke(std::string_view name, std::string_view payload) const {
+CommandResult CommandRegistry::invoke(std::string_view name, std::string_view payload) const {
     CommandHandler handler;
     {
         std::shared_lock lock(mutex_);

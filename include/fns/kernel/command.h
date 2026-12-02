@@ -8,6 +8,9 @@
 #include <string_view>
 #include <vector>
 
+#include <expected>
+#include <utility>
+
 #include "fns/kernel/status.h"
 
 namespace fns::kernel {
@@ -15,8 +18,25 @@ namespace fns::kernel {
 // 命令执行线程：主线程用于触碰 UI，工作线程用于阻塞型任务。
 enum class ExecOn { Main, Worker };
 
+// 命令层错误：状态码 + 可选 detail。裸 Status 可隐式构造，现有调用点无需改动。
+struct CommandError {
+    CommandError(Status code) : code(code) {}
+    CommandError(Status code, std::string detail) : code(code), detail(std::move(detail)) {}
+    Status code;
+    // 非空时进入 {"code","detail"} 信封随 Error 帧下发，前端可读；空则只回 code。
+    std::string detail;
+};
+
+// 命令路径专用结果：与内核 Result<T> 的唯一区别是错误可携带 detail。
+using CommandResult = std::expected<std::string, CommandError>;
+
 // 命令处理器：payload 为线格式文本，返回值同样以文本回传。
-using CommandHandler = std::function<Result<std::string>(std::string_view payload)>;
+using CommandHandler = std::function<CommandResult(std::string_view payload)>;
+
+// 错误信封唯一构造点：所有 Error 帧 payload 统一为 {"code":"..."}，
+// detail 非空时升级为 {"code":"...","detail":"..."}；detail 由本函数转义。
+// code 为稳定线格式文本（status_name 或 cancelled / timed_out / bad_request）。
+std::string make_error_envelope(std::string_view code, std::string_view detail = {});
 
 struct CommandDescriptor {
     std::string name;
@@ -47,7 +67,7 @@ class CommandRegistry {
     const CommandDescriptor* find(std::string_view name) const;
 
     // 执行命令并回传结果；未注册返回 NotFound，处理器抛异常转为 Failed。
-    Result<std::string> invoke(std::string_view name, std::string_view payload) const;
+    CommandResult invoke(std::string_view name, std::string_view payload) const;
 
     // 摘除命令；不存在返回 false。用于插件卸载前清理注册项。
     bool remove(std::string_view name);

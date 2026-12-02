@@ -34,14 +34,16 @@ void register_commands(::fns::kernel::CommandRegistry& registry) {
         descriptor.one_way = entry.one_way;
         descriptor.sync_ok = entry.sync_ok;
         descriptor.handler = [fn = entry.fn](std::string_view payload)
-            -> ::fns::kernel::Result<std::string> {
+            -> ::fns::kernel::CommandResult {
             auto value = ::fns::Value::parse(payload);
             if (!value) {
                 return std::unexpected(::fns::kernel::Status::InvalidArgument);
             }
             ::fns::Value result = fn(value->view());
             if (result.is_error()) {
-                return std::unexpected(::fns::kernel::Status::Failed);
+                // expected<T, Error> 的错误消息作为 detail 进入错误信封，不再丢弃。
+                return std::unexpected(::fns::kernel::CommandError{
+                    ::fns::kernel::Status::Failed, result.error_message()});
             }
             return result.to_json();
         };

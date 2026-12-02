@@ -251,8 +251,7 @@ void append_uint(char* buffer, std::size_t& length, std::size_t capacity,
     buffer[length] = '\0';
 }
 
-// 在信号处理器内拼出 crash 文件路径，避免任何堆分配。
-// 文件名与 crash_path() 一致带 PID：read_last_crash 按 crash-<app>-<pid> 前缀查找。
+// 在信号处理器内拼出 crash 文件路径，避免任何堆分配；文件名与 crash_path() 一致带 PID。
 bool build_crash_path(char* buffer, std::size_t capacity, std::size_t& length) noexcept {
     if (g_dump_dir[0] == '\0') {
         return false;

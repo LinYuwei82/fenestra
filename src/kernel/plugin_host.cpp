@@ -47,7 +47,7 @@ CommandDescriptor PluginHostProcess::make_proxy_descriptor(std::shared_ptr<Handl
     descriptor.serial = handle->options.attach.serial;
     std::string name = command.name;
     descriptor.handler = [handle = std::move(handle),
-                          name = std::move(name)](std::string_view payload) -> Result<std::string> {
+                          name = std::move(name)](std::string_view payload) -> CommandResult {
         auto impl = handle->acquire();
         if (!impl) {
             return std::unexpected(Status::Failed);

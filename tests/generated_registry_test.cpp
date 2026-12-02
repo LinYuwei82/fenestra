@@ -58,21 +58,21 @@ int main() {
     // 未知参数、类型不符：参数提取抛异常，注册表统一转为 Failed。
     const auto missing_key = registry.invoke("greet", R"({"other":"Fenestra"})");
     CHECK(!missing_key.has_value());
-    CHECK(!missing_key.has_value() && missing_key.error() == Status::Failed);
+    CHECK(!missing_key.has_value() && missing_key.error().code == Status::Failed);
 
     const auto wrong_type = registry.invoke("greet", R"({"name":1})");
     CHECK(!wrong_type.has_value());
-    CHECK(!wrong_type.has_value() && wrong_type.error() == Status::Failed);
+    CHECK(!wrong_type.has_value() && wrong_type.error().code == Status::Failed);
 
     // 坏 JSON：parse 失败，处理器直接返回 InvalidArgument。
     const auto bad_json = registry.invoke("greet", "not json");
     CHECK(!bad_json.has_value());
-    CHECK(!bad_json.has_value() && bad_json.error() == Status::InvalidArgument);
+    CHECK(!bad_json.has_value() && bad_json.error().code == Status::InvalidArgument);
 
     // 未注册命令仍走内核的 NotFound 语义。
     const auto unknown = registry.invoke("unknown", R"({})");
     CHECK(!unknown.has_value());
-    CHECK(!unknown.has_value() && unknown.error() == Status::NotFound);
+    CHECK(!unknown.has_value() && unknown.error().code == Status::NotFound);
 
     std::printf("generated_registry_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

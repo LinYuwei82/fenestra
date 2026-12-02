@@ -19,6 +19,7 @@
 
 #include "fns/kernel/plugin_host.h"
 #include "fns/kernel/status.h"
+#include "json_text.h"
 #include "plugin_host_io.h"
 #include "plugin_host_transport.h"
 
@@ -39,6 +40,32 @@ inline Status status_from_error_code(std::string_view code) {
         return Status::NotSupported;
     }
     return Status::Failed;
+}
+
+// 宿主侧执行器统一回错误信封（{"code":...[,"detail":...]}），旧格式裸 code 兼容解析。
+// 未识别的错误文本不折叠：保留原文进 detail，插件诊断信息不在边界处丢失。
+inline CommandError error_from_host_payload(std::string_view payload) {
+    using ::fns::detail::find_member;
+    using ::fns::detail::parse_string;
+    if (payload.starts_with('{')) {
+        std::string_view code_raw;
+        std::string code;
+        std::size_t pos = 0;
+        if (find_member(payload, "code", code_raw) && parse_string(code_raw, pos, code)) {
+            std::string_view detail_raw;
+            std::string detail;
+            if (find_member(payload, "detail", detail_raw)) {
+                std::size_t detail_pos = 0;
+                (void)parse_string(detail_raw, detail_pos, detail);
+            }
+            return CommandError{status_from_error_code(code), std::move(detail)};
+        }
+    }
+    const Status status = status_from_error_code(payload);
+    if (status == Status::Failed && !payload.empty() && payload != "failed") {
+        return CommandError{Status::Failed, std::string(payload)};
+    }
+    return CommandError{status};
 }
 
 // 单个宿主进程连接：拉起、握手、加载、帧路由与请求等待。
@@ -219,7 +246,7 @@ struct PluginHostProcess::Impl {
         return Reply{pending->type, std::move(pending->method), std::move(pending->payload)};
     }
 
-    Result<std::string> invoke(std::string_view name, std::string_view payload) {
+    CommandResult invoke(std::string_view name, std::string_view payload) {
         if (!alive_.load()) {
             return std::unexpected(Status::Failed);
         }
@@ -231,7 +258,7 @@ struct PluginHostProcess::Impl {
         if (reply->type == ipc::FrameType::Response) {
             return reply->payload;
         }
-        return std::unexpected(status_from_error_code(reply->payload));
+        return std::unexpected(error_from_host_payload(reply->payload));
     }
 
     // 请求宿主原地热重载；失败消息由宿主给出，调用方保留旧插件。

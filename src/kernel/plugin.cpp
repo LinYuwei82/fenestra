@@ -60,7 +60,7 @@ int host_register_command(void* user, const char* name, const char* capability,
     descriptor.exec_on = ExecOn::Worker;
     descriptor.timeout_ms = context->options.command_timeout_ms;
     descriptor.serial = context->options.serial;
-    descriptor.handler = [handler](std::string_view payload) -> Result<std::string> {
+    descriptor.handler = [handler](std::string_view payload) -> CommandResult {
         const char* result = handler(payload.data(), payload.size(), nullptr);
         if (result == nullptr) {
             return std::unexpected(Status::Failed);

@@ -45,7 +45,7 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 
 - `id` 单调递增，由主进程分配；宿主在 `Response`/`Error` 中原样回填。
 - 控制帧与业务帧共用同一编码器，协议版本独立于插件 ABI 版本，两者都在握手时校验。
-- 错误码使用 `status_name` 的稳定文本（`not_found`、`forbidden`、`timed_out`、`cancelled`、`failed`）。
+- 错误码使用 `status_name` 的稳定文本（`not_found`、`forbidden`、`timed_out`、`cancelled`、`failed`）；宿主回传的未识别错误文本不折叠，保留原文进 `detail` 随错误信封下发。
 - 宿主在主进程关闭写端后读到 EOF 即退出，不依赖额外 shutdown 报文；后续阶段可加 `host.shutdown` 做优雅退出。
 - 协议 v2 的加载报文携带签名策略与公钥（`policy`：`0` = allow-unsigned，`1` = require）。宿主在 `Plugin::open` 之前对插件完整字节做 Ed25519 验签，签名文件固定为 `<plugin>.sig`（可选 `ed25519:` 前缀 + 128 位十六进制签名）。验签失败回 `signature_failed: <原因>`，插件代码不会进入宿主进程。
 - 协议 v3 的加载/重载响应追加插件名称、版本与 ABI，主进程可经 `plugin_name()` / `plugin_version()` / `plugin_abi()` 查询。

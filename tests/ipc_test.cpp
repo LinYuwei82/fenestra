@@ -123,7 +123,7 @@ int main() {
     const auto missing = fns::test::decode_text(webview.last_text());
     CHECK(missing && missing->type == fns::ipc::FrameType::Error);
     CHECK(missing && missing->id == 8);
-    CHECK(missing && missing->payload == "not_found");
+    CHECK(missing && missing->payload == "{\"code\":\"not_found\"}");
 
     // 引号与中文是二进制正文的一部分，往返后逐字节一致。
     webview.fire_message(fns::test::invoke_text(9, "test.echo", "a\"b 中文"));
@@ -131,17 +131,17 @@ int main() {
     CHECK(echoed && echoed->type == fns::ipc::FrameType::Response);
     CHECK(echoed && echoed->payload == "a\"b 中文");
 
-    // 坏输入：非法 Base64 与非法帧都回 bad_request。
+    // 坏输入：非法 Base64 与非法帧都回 bad_request 信封。
     webview.fire_message("not-base64!!");
     const auto bad = fns::test::decode_text(webview.last_text());
     CHECK(bad && bad->type == fns::ipc::FrameType::Error);
-    CHECK(bad && bad->payload == "bad_request");
+    CHECK(bad && bad->payload == "{\"code\":\"bad_request\"}");
 
     webview.fire_message(fns::ipc::base64_encode(
         std::span<const std::byte>(reinterpret_cast<const std::byte*>("garbage"), 7)));
     const auto malformed = fns::test::decode_text(webview.last_text());
     CHECK(malformed && malformed->type == fns::ipc::FrameType::Error);
-    CHECK(malformed && malformed->payload == "bad_request");
+    CHECK(malformed && malformed->payload == "{\"code\":\"bad_request\"}");
 
     // 直接调用接口与消息通道共用同一套命令语义。
     const auto direct = bridge->invoke(InvokeRequest{"test.echo", "direct"});
