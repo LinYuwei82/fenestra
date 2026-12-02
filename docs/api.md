@@ -82,7 +82,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `window_count() / window_at(i) / webview_at(i)` | 多窗口访问，越界返回 `nullptr` |
 | `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级 |
 | `claim_instance() / instance_state()` | 单实例判定：`Primary` 继续启动，`Secondary` 已转发命令行应直接退出 0，`Disabled` 未配置 |
-| `enable_deep_link_events()` | 安装平台原生深链接入口（macOS AppleEvent）；Windows/Linux 返回 `NotSupported` |
+| `enable_deep_link_events()` | 安装平台原生深链接入口（macOS AppleEvent，运行期 URL 直达 `deep_link.opened`）；Windows/Linux 返回 `NotSupported` 属设计边界——协议启动会拉起第二个实例，深链接 URL 随命令行经单实例转发解析（`instance.forwarded` → `deep_link.opened`），无需原生监听；前提是已配置 `single_instance_id`，未配置时第二次启动会独立成新进程、URL 丢失 |
 | `tray()` | 首次调用按平台创建托盘图标 |
 | `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与剪贴板 |
 | `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false` |
