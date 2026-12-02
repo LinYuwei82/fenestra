@@ -133,7 +133,8 @@ build\Release\fns.exe init  my-app --template react-ts    # React + TypeScript
 build\Release\fns.exe init  my-app --template svelte      # Svelte 5 + Vite
 build\Release\fns.exe init  my-app --template solid       # Solid + Vite
 build\Release\fns.exe embed frontend generated\assets.gen.cpp
-build\Release\fns.exe gen bindings src\commands.h generated   # 生成注册表与前端绑定
+build\Release\fns.exe gen bindings src\commands.h generated --ts-out frontend\src\generated
+                                                              # 注册表进 generated/，前端绑定进 frontend/
 build\Release\fns.exe icon  assets\icon.png build\icons       # icon.ico + icon.icns + 多尺寸 PNG
 build\Release\fns.exe build --dir my-app    # 嵌入资源并构建（有 frontend/dist 时优先嵌入，需要 FENESTRA_ROOT）
 build\Release\fns.exe dev   --dir my-app    # 启动内置 Vite（127.0.0.1:5173，HMR）并运行应用
@@ -382,6 +383,8 @@ fns::kernel::Runtime runtime(config, fns::kernel::make_win32_platform());
 - 响应按扩展名推断 `Content-Type`，目录式或无扩展名路径按 `text/html` 处理；
 - 资源未命中时交由 `load_asset_or_404` 处理：存在站点根目录的 `404.html` 则回退到该页面（Windows/macOS 返回 404 状态码），否则返回 404 文本；
 - 页面内的外部链接（`http(s)` 非回环、`mailto:`、`tel:`）由平台层 `NavigationStarting` / `decide-policy` / `decidePolicyForNavigationAction` 拦截，转交系统浏览器；
+- 宿主主动发起的导航（例如原生代码调用 `WebView::load_url`）不转交系统浏览器，这是有意行为：只有页面内用户触发的导航才按外链策略处理；
+- 已知限制：`app://` 没有子页基路径语义，资源始终以资源根为基准解析，不支持把应用挂在某个 URL 前缀下再使用根相对路径；
 - 需要访问外部接口时显式配置，默认仍只允许同源：
 
 ```cpp
@@ -429,7 +432,7 @@ std::expected<std::string, fns::Error> read_file(const ReadFileArgs& args);
 生成结果：
 
 - `generated/command_registry.gen.cpp`：命令适配器与静态注册表。
-- `generated/bindings.gen.ts`：类型化前端调用封装。
+- `generated/bindings.gen.ts`：类型化前端调用封装；带 `--ts-out frontend/src/generated` 时改为写入该目录，前端可直接 `import { greet } from "./generated/bindings.gen"`。
 
 ## 帧协议摘要
 

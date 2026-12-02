@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "fns/kernel/accessibility.h"
@@ -169,6 +170,8 @@ class Runtime {
     bool set_clipboard_text(std::string_view text);
     std::optional<std::string> clipboard_text() const;
 
+    // 必须在 UI 线程调用（与创建窗口的线程一致）；从 Worker 线程调用会返回 false，
+    // 并记录 dialog.wrong_thread 日志。Worker 命令应标注 FNS_COMMAND_ARGS(thread = "main")。
     // 文件对话框：在指定窗口（默认第一个窗口）上弹出打开/多选/保存/选目录面板。
     // 选项非法、窗口不存在或平台不支持时返回 false 且不触发回调；受理后回调
     // 恰在平台 UI 线程触发一次，取消/失败 confirmed=false 且 paths 为空。
@@ -261,6 +264,8 @@ class Runtime {
 
     RuntimeConfig config_;
     std::unique_ptr<Platform> platform_;
+    // 创建/初始化 Runtime 的 UI 线程；平台窗口与对话框都要求同线程调用。
+    std::thread::id ui_thread_id_;
     // Worker 命令线程池：必须先于窗口槽位停止，避免回调落到已销毁的 IPC 桥。
     std::unique_ptr<CommandExecutor> executor_;
     // assets_ 必须先于窗口槽位声明：槽位析构时 WebView 仍可安全读取资源。

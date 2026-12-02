@@ -21,19 +21,17 @@ constexpr std::string_view kCommandsHeader = R"CPP(#pragma once
 #define FNS_COMMAND
 #endif
 
-                                                   // 暴露给前端的命令。`fns gen bindings
-                                                   // src/commands.h generated` 会生成
-                                                   // 注册表（C++）与前端绑定（TypeScript）；fns
-                                                   // init 已自动生成过一次。
-                                                   FNS_COMMAND
-                                                   std::string greet(const std::string& name);
+// 暴露给前端的命令。`fns gen bindings src/commands.h generated` 会生成
+// 注册表（C++）与前端绑定（TypeScript）；fns init 已自动生成过一次。
+FNS_COMMAND
+std::string greet(const std::string& name);
 )CPP";
 
 constexpr std::string_view kCommandsSource = R"CPP(#include "commands.h"
 
-                                                   std::string greet(const std::string& name) {
-                                                       return "Hello, " + name + "! (from C++)";
-                                                   }
+std::string greet(const std::string& name) {
+    return "Hello, " + name + "! (from C++)";
+}
 )CPP";
 
 constexpr std::string_view kProjectMainTemplate = R"CPP(#include <memory>
@@ -42,41 +40,37 @@ constexpr std::string_view kProjectMainTemplate = R"CPP(#include <memory>
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 
-                                                        namespace fns::gen {
-                                                        std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets();
-                                                        void register_commands(::fns::kernel::CommandRegistry& registry);
-                                                        }  // namespace fns::gen
+namespace fns::gen {
+std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets();
+void register_commands(::fns::kernel::CommandRegistry& registry);
+}  // namespace fns::gen
 
-                                                        int main() {
-                                                            fns::kernel::RuntimeConfig config;
-                                                            config.window.title = "@NAME@";
-                                                            config.asset_provider = fns::gen::make_embedded_assets();
-                                                            config.start_url =
-                                                                "app://localhost/"
-                                                                "index.html";
+int main() {
+    fns::kernel::RuntimeConfig config;
+    config.window.title = "@NAME@";
+    config.asset_provider = fns::gen::make_embedded_assets();
+    config.start_url = "app://localhost/index.html";
 
 #if defined(_WIN32)
-                                                            auto platform = fns::kernel::make_win32_platform();
+    auto platform = fns::kernel::make_win32_platform();
 #elif defined(__APPLE__)
-                                                            auto platform = fns::kernel::make_cocoa_platform();
+    auto platform = fns::kernel::make_cocoa_platform();
 #else
-                                                            auto platform = fns::kernel::make_x11_platform();
+    auto platform = fns::kernel::make_x11_platform();
 #endif
 
-                                                            fns::kernel::Runtime runtime(config, std::move(platform));
+    fns::kernel::Runtime runtime(config, std::move(platform));
 
-                                                            // 生成命令必须在 initialize
-                                                            // 之前注册：页面首帧的调用可能早于主循环。
-                                                            // greet 未声明 capability 时生成器默认
-                                                            // app.greet，默认拒绝策略下需显式放行。
-                                                            fns::gen::register_commands(runtime.commands());
-                                                            runtime.security().allow("app.greet");
+    // 生成命令必须在 initialize 之前注册：页面首帧的调用可能早于主循环。
+    // greet 未声明 capability 时生成器默认 app.greet，默认拒绝策略下需显式放行。
+    fns::gen::register_commands(runtime.commands());
+    runtime.security().allow("app.greet");
 
-                                                            if (!runtime.initialize()) {
-                                                                return 1;
-                                                            }
-                                                            return runtime.run();
-                                                        }
+    if (!runtime.initialize()) {
+        return 1;
+    }
+    return runtime.run();
+}
 )CPP";
 
 constexpr std::string_view kProjectCMakeTemplate = R"CMAKE(cmake_minimum_required(VERSION 3.28)
@@ -131,7 +125,10 @@ bool scaffold_commands(const fs::path& dir, std::string& error) {
         error = "cannot scaffold commands into " + dir.string();
         return false;
     }
-    if (fns::cmdgen::generate(dir / "src" / "commands.h", dir / "generated", false) != 0) {
+    // TypeScript 绑定直接生成到 frontend 内，前端可按相对路径 import；
+    // C++ 注册表仍留在 generated/ 供 CMake 引用。
+    if (fns::cmdgen::generate(dir / "src" / "commands.h", dir / "generated", false,
+                              dir / "frontend" / "src" / "generated") != 0) {
         error = "cannot generate bindings from src/commands.h";
         return false;
     }

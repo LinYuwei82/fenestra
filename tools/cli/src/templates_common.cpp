@@ -29,15 +29,25 @@ std::string replace_all(std::string_view text, std::string_view token, std::stri
 }
 
 std::string slugify(std::string_view name) {
+    // npm 包名只允许小写字母、数字与连字符，且不能以分隔符开头/结尾。
+    // 把连续非法字符折叠成一个 '-'，再裁掉首尾，避免目录名 "." 退化成 "-"。
     std::string slug;
     slug.reserve(name.size());
-    for (const char c : name) {
-        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+    bool separator = false;
+    for (const char raw : name) {
+        char c = raw;
+        if (c >= 'A' && c <= 'Z') {
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+        const bool word = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        if (word) {
+            if (separator && !slug.empty()) {
+                slug.push_back('-');
+            }
+            separator = false;
             slug.push_back(c);
-        } else if (c >= 'A' && c <= 'Z') {
-            slug.push_back(static_cast<char>(c - 'A' + 'a'));
         } else {
-            slug.push_back('-');
+            separator = true;
         }
     }
     if (slug.empty()) {

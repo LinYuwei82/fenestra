@@ -82,6 +82,7 @@ std::string env_string(const char* name) {
 Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
     : config_(std::move(config)),
       platform_(std::move(platform)),
+      ui_thread_id_(std::this_thread::get_id()),
       executor_(std::make_unique<CommandExecutor>(config_.ipc_workers)),
       assets_(std::make_shared<NullAssetProvider>()) {}
 
@@ -106,6 +107,8 @@ bool Runtime::initialize() {
         return false;
     }
 
+    // 初始化所在线程即 UI 线程：对话框等平台调用必须在同一线程执行。
+    ui_thread_id_ = std::this_thread::get_id();
     initialize_crash_handling();
 
     // 单实例：未显式调用 claim_instance 时自动判定；从实例已转发命令行，不再创建窗口。

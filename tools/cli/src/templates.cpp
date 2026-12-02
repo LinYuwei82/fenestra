@@ -290,7 +290,24 @@ const std::vector<TemplateFile> kReactFiles = {
     {"src/app.css", kReactStyle},
 };
 
+// 所有内置模板可能写入的文件并集（相对 frontend/）。切换模板时按此清理，
+// 避免旧模板独有的文件与新手架并存；不涉及 dist、node_modules 等构建产物。
+constexpr std::string_view kTemplateFrontendFiles[] = {
+    "index.html",       "fns-ipc.js",        "app.js",       "app.css",
+    "package.json",     "vite.config.js",    "tsconfig.json", "src/main.js",
+    "src/fns-ipc.js",   "src/App.vue",       "src/App.jsx",  "src/App.tsx",
+    "src/App.svelte",   "src/main.jsx",      "src/main.ts",  "src/main.tsx",
+    "src/app.css",      "src/style.css",     "src/fns.d.ts", "src/shims-vue.d.ts",
+};
+
 }  // namespace
+
+void remove_template_frontend_files(const fs::path& frontend) {
+    std::error_code ec;
+    for (const std::string_view file : kTemplateFrontendFiles) {
+        fs::remove(frontend / fs::path(file), ec);
+    }
+}
 
 std::string_view template_names() {
     return "plain, vue, react, vanilla-ts, vue-ts, react-ts, svelte, solid";

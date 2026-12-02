@@ -583,6 +583,12 @@ target_link_libraries(single_instance_test PRIVATE fns_kernel)
 fns_apply_warnings(single_instance_test)
 add_test(NAME single_instance COMMAND single_instance_test)
 
+# 回归（狗粮 #16）：instance.forwarded / deep_link.opened 必须回传前端事件帧。
+add_executable(event_forwarding_test tests/event_forwarding_test.cpp)
+target_link_libraries(event_forwarding_test PRIVATE fns_kernel)
+fns_apply_warnings(event_forwarding_test)
+add_test(NAME event_forwarding COMMAND event_forwarding_test)
+
 # 可观测性：结构化日志与进程级指标。
 add_executable(observability_test tests/observability_test.cpp)
 target_link_libraries(observability_test PRIVATE fns_kernel)
@@ -633,6 +639,13 @@ add_test(NAME cli_gen
         -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/examples/demo_commands.h
         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-gen
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_gen.cmake)
+
+# CLI 构建失败：编译器错误上下文必须透出，不能只报 build failed。
+add_test(NAME cli_build_errors
+    COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:fns_cli>
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-build-errors
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_build_errors.cmake)
 
 # 图标生成：一张源图产出多尺寸 ico/icns/png。
 add_executable(icon_test tests/icon_test.cpp)

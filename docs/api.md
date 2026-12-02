@@ -72,6 +72,8 @@ template <class T> using Result = std::expected<T, Status>;
 
 导航策略：`http(s)` 的非回环地址与 `mailto:`/`tel:` 交由系统浏览器打开（Windows `NavigationStarting`、Linux `decide-policy`、macOS `decidePolicyForNavigationAction`），`app:`、`about:`、`blob:`、`data:`、`file:` 与回环开发地址留在应用内。`target="_blank"`/`window.open` 在 Windows 走 `NewWindowRequested`：外链转交系统浏览器，其余拦截（`Handled=TRUE`）。资源未命中时由 `load_asset_or_404` 回退到站点根目录的 `404.html`；不存在该页面时返回 404 文本。Windows 主文档回退到 404 页时，`NavigationCompleted.IsSuccess=false`（HTTP 404）会被修正为成功，避免应用误判加载失败。
 
+两点边界说明：宿主主动发起的导航（例如原生代码调用 `WebView::load_url`）不转交系统浏览器，这是有意行为，只有页面内用户触发的导航才按外链策略处理；`app://` 没有子页基路径语义，资源始终以资源根为基准解析，属于已知限制，不支持把应用挂在某个 URL 前缀下再使用根相对路径。
+
 ### Runtime
 
 | 方法 | 说明 |
@@ -89,7 +91,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `take_pending_documents()` | 取走启动阶段缓冲的打开文档（绝对路径数组）。页面事件监听通常晚于系统投递，前端就绪后调用一次补齐；取走后队列清空，之后新打开的文档只走 `file.opened` |
 | `tray()` | 首次调用按平台创建托盘图标 |
 | `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与剪贴板 |
-| `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false` |
+| `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；**必须在 UI 线程调用**，Worker 线程调用会返回 `false` 并记录 `dialog.wrong_thread`，命令应标注 `FNS_COMMAND_ARGS(thread = "main")`；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false` |
 | `dialog_supported()` | 文件对话框能力是否可用 |
 | `print_page()` | 打印首个窗口页面 |
 | `set_secret() / secret() / delete_secret()` | 系统钥匙串读写，不支持的平台返回 `false` / `nullopt` |

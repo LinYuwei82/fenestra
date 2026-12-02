@@ -33,9 +33,10 @@ bool write_file(const std::filesystem::path& path, const std::string& content) {
     return static_cast<bool>(out);
 }
 
-int check_outputs(const std::filesystem::path& outdir, const EmitResult& result) {
+int check_outputs(const std::filesystem::path& outdir, const std::filesystem::path& bindings_outdir,
+                  const EmitResult& result) {
     const auto registry = outdir / "command_registry.gen.cpp";
-    const auto bindings = outdir / "bindings.gen.ts";
+    const auto bindings = bindings_outdir / "bindings.gen.ts";
 
     bool up_to_date = true;
     std::string existing;
@@ -57,7 +58,9 @@ int check_outputs(const std::filesystem::path& outdir, const EmitResult& result)
 
 }  // namespace
 
-int generate(const std::filesystem::path& input, const std::filesystem::path& outdir, bool check) {
+int generate(const std::filesystem::path& input, const std::filesystem::path& outdir, bool check,
+             const std::filesystem::path& bindings_outdir) {
+    const std::filesystem::path bindings_dir = bindings_outdir.empty() ? outdir : bindings_outdir;
     std::string source;
     if (!read_file(input, source)) {
         std::cerr << "fns-gen: cannot open " << input.string() << "\n";
@@ -75,7 +78,7 @@ int generate(const std::filesystem::path& input, const std::filesystem::path& ou
     const auto result = emitter.run();
 
     if (check) {
-        return check_outputs(outdir, result);
+        return check_outputs(outdir, bindings_dir, result);
     }
 
     std::error_code ec;
@@ -84,9 +87,17 @@ int generate(const std::filesystem::path& input, const std::filesystem::path& ou
         std::cerr << "fns-gen: cannot create " << outdir.string() << ": " << ec.message() << "\n";
         return 1;
     }
+    if (bindings_dir != outdir) {
+        std::filesystem::create_directories(bindings_dir, ec);
+        if (ec) {
+            std::cerr << "fns-gen: cannot create " << bindings_dir.string() << ": " << ec.message()
+                      << "\n";
+            return 1;
+        }
+    }
 
     const auto registry_path = outdir / "command_registry.gen.cpp";
-    const auto bindings_path = outdir / "bindings.gen.ts";
+    const auto bindings_path = bindings_dir / "bindings.gen.ts";
     if (!write_file(registry_path, result.registry_cpp) ||
         !write_file(bindings_path, result.bindings_ts)) {
         std::cerr << "fns-gen: cannot write output files\n";

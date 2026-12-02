@@ -93,7 +93,7 @@ npm run build
 cd ..\..
 ```
 
-`fns init` 不止生成空壳：它同时写入了示例命令（`src/commands.h/.cpp`）、生成物（`generated/`）与全部接线，此时 `fns build --dir hello-fns` 已经能跑出调用 C++ 命令的窗口。下面拆解这套命令是怎么工作的。
+`fns init` 不止生成空壳：它同时写入了示例命令（`src/commands.h/.cpp`）、生成物（C++ 注册表在 `generated/`，TypeScript 绑定在 `frontend/src/generated/`）与全部接线，此时 `fns build --dir hello-fns` 已经能跑出调用 C++ 命令的窗口。下面拆解这套命令是怎么工作的。
 
 ## 4. 写第一个命令
 
@@ -122,13 +122,15 @@ std::string greet(const std::string& name) { return "Hello, " + name + "!"; }
 注册表与 TypeScript 声明在 `fns init` 时已自动生成；以后修改 `commands.h` 再手动重新生成：
 
 ```powershell
-fns gen bindings src\commands.h generated
+fns gen bindings src\commands.h generated --ts-out frontend\src\generated
 ```
 
 输出：
 
 - `generated/command_registry.gen.cpp`：命令适配器与 `fns::gen::register_commands`；
-- `generated/bindings.gen.ts`：类型化前端函数，内部调用 `@fenestra-js/client` 的 `invoke`。
+- `frontend/src/generated/bindings.gen.ts`：类型化前端函数，内部调用 `@fenestra-js/client` 的 `invoke`。
+
+TypeScript 绑定落在 `frontend/src/generated` 内，前端代码可用相对路径直接引用；省略 `--ts-out` 时默认仍与注册表同目录（便于框架仓库自身校验生成物）。
 
 生成器按**参数名**映射 JSON 字段，所以前端要传 `{"name": "..."}`；默认能力名为 `app.greet`。
 
@@ -139,6 +141,7 @@ npm install ..\..\packages\fenestra-client   # 或发布后 npm install @fenestr
 ```
 
 ```ts
+// frontend/src/App.ts（与 generated/ 同级）
 import { greet } from "./generated/bindings.gen";
 
 const text = await greet("Fenestra"); // Promise<string>

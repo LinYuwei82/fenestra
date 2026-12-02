@@ -1,5 +1,6 @@
 // Fenestra CLI：工程脚手架、资源嵌入、构建与开发态启动。
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -11,6 +12,10 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
+
+#if !defined(_WIN32)
+#include <sys/wait.h>
+#endif
 
 #if defined(FENESTRA_HAS_ZSTD)
 #include <zstd.h>
@@ -221,6 +226,38 @@ int command_embed(const fs::path& frontend, const fs::path& output) {
     return 0;
 }
 
+// 从目标目录推导合法项目名：`fns init .` 等相对路径不能退化成 "."。
+// 非法字符统一替换为下划线，保证 CMake 工程/目标名与可执行文件名可用。
+std::string project_name_from_dir(const fs::path& dir) {
+    std::error_code ec;
+    // weakly_canonical 把 "." / ".." 解析成真实目录，避免 filename() 退化成 "."。
+    fs::path resolved = fs::weakly_canonical(dir, ec);
+    if (ec) {
+        resolved = fs::absolute(dir, ec);
+    }
+    std::string raw = (ec ? dir : resolved).filename().string();
+    if (raw.empty() || raw == "." || raw == "..") {
+        raw = "my_fenestra";
+    }
+    std::string name;
+    name.reserve(raw.size());
+    for (const char c : raw) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (std::isalnum(byte) != 0 || c == '_' || c == '-') {
+            name.push_back(c);
+        } else {
+            name.push_back('_');
+        }
+    }
+    if (name.empty()) {
+        name = "my_fenestra";
+    }
+    if (std::isdigit(static_cast<unsigned char>(name.front())) != 0) {
+        name.insert(0, "app_");
+    }
+    return name;
+}
+
 int command_init(const fs::path& dir, const std::string& template_name) {
     if (!fns::cli::is_known_template(template_name)) {
         fail("未知模板: " + template_name + "（可选: " + std::string(fns::cli::template_names()) +
@@ -229,9 +266,10 @@ int command_init(const fs::path& dir, const std::string& template_name) {
     }
 
     std::error_code ec;
-    const std::string name = dir.filename().empty() ? "my_fenestra" : dir.filename().string();
+    const std::string name = project_name_from_dir(dir);
     fs::create_directories(dir / "src", ec);
     fs::create_directories(dir / "frontend", ec);
+    fns::cli::remove_template_frontend_files(dir / "frontend");
 
     std::string error;
     if (!fns::cli::scaffold_project(name, dir, error) ||
@@ -257,6 +295,52 @@ int run_shell(const std::string& command) {
     return std::system(command.c_str());
 }
 
+// 构建命令：实时透传合并后的 stdout/stderr，失败时再补打末尾输出，
+// 避免上层只看到 "build failed" 而丢失编译器错误上下文。
+int run_build_command(const std::string& command) {
+    std::cout << "fns: " << command << "\n";
+    std::cout.flush();
+
+    const std::string redirected = command + " 2>&1";
+#if defined(_WIN32)
+    std::FILE* pipe = _popen(redirected.c_str(), "rb");
+#else
+    std::FILE* pipe = ::popen(redirected.c_str(), "r");
+#endif
+    if (pipe == nullptr) {
+        return std::system(command.c_str());
+    }
+
+    std::vector<std::string> tail;
+    char buffer[4096];
+    while (std::fgets(buffer, sizeof(buffer), pipe) != nullptr) {
+        std::fputs(buffer, stdout);
+        tail.emplace_back(buffer);
+        if (tail.size() > 40) {
+            tail.erase(tail.begin());
+        }
+    }
+
+#if defined(_WIN32)
+    const int status = _pclose(pipe);
+    const int code = status;
+#else
+    const int status = ::pclose(pipe);
+    const int code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+#endif
+
+    if (code != 0 && !tail.empty()) {
+        std::cout << "\nfns: command failed (exit " << code << "); last output:\n";
+        for (const std::string& line : tail) {
+            std::cout << line;
+            if (line.empty() || line.back() != '\n') {
+                std::cout << '\n';
+            }
+        }
+    }
+    return code;
+}
+
 fs::path executable_path(const fs::path& project, const std::string& name) {
 #if defined(_WIN32)
     return project / "build" / "Release" / (name + ".exe");
@@ -274,9 +358,7 @@ void set_env_var(const char* name, const std::string& value) {
 }
 
 fs::path project_binary(const fs::path& project) {
-    const std::string name =
-        project.filename().empty() ? "my_fenestra" : project.filename().string();
-    return executable_path(project, name);
+    return executable_path(project, project_name_from_dir(project));
 }
 
 // 选择要嵌入/加载的前端目录：优先 Vite 构建产物 dist。
@@ -307,13 +389,13 @@ int build_project(const fs::path& project) {
                                   (project / "build").string() + quote +
                                   " -DCMAKE_BUILD_TYPE=Release";
 #endif
-    if (run_shell(configure) != 0) {
+    if (run_build_command(configure) != 0) {
         fail("configure failed");
         return 1;
     }
     const std::string build = "cmake --build " + quote + (project / "build").string() + quote +
                               " --config Release --parallel";
-    if (run_shell(build) != 0) {
+    if (run_build_command(build) != 0) {
         fail("build failed");
         return 1;
     }
@@ -389,7 +471,7 @@ int command_dev(const fs::path& project, const DevOptions& options) {
 
 int command_gen(int argc, char** argv) {
     if (argc < 4 || std::string_view(argv[2]) != "bindings") {
-        fail("用法: fns gen bindings <input.h> [outdir] [--check]");
+        fail("用法: fns gen bindings <input.h> [outdir] [--ts-out <dir>] [--check]");
         return 1;
     }
 
@@ -397,6 +479,7 @@ int command_gen(int argc, char** argv) {
     bool outdir_set = false;
     const fs::path input = argv[3];
     fs::path outdir = "generated";
+    fs::path ts_outdir;
     for (int i = 4; i < argc; ++i) {
         const std::string_view arg = argv[i];
         if (arg == "--check") {
@@ -406,6 +489,14 @@ int command_gen(int argc, char** argv) {
         if (arg == "--no-compress") {
             continue;
         }
+        if (arg == "--ts-out") {
+            if (i + 1 >= argc) {
+                fail("--ts-out 缺少目录参数");
+                return 1;
+            }
+            ts_outdir = fs::path(argv[++i]);
+            continue;
+        }
         if (outdir_set) {
             fail("多余参数: " + std::string(arg));
             return 1;
@@ -413,7 +504,7 @@ int command_gen(int argc, char** argv) {
         outdir = fs::path(arg);
         outdir_set = true;
     }
-    return fns::cmdgen::generate(input, outdir, check);
+    return fns::cmdgen::generate(input, outdir, check, ts_outdir);
 }
 
 void print_usage() {
@@ -423,7 +514,8 @@ void print_usage() {
            "      模板: plain | vue | react | vanilla-ts | vue-ts | react-ts | svelte | solid\n"
            "  fns embed <frontend> <out.cpp>       嵌入为 C++ 资源表（zstd 压缩 + 清单）\n"
            "  --no-compress                        嵌入/构建时关闭 zstd 压缩\n"
-           "  fns gen bindings <input.h> [outdir] [--check]  生成命令注册表与前端绑定\n"
+           "  fns gen bindings <input.h> [outdir] [--ts-out <dir>] [--check]\n"
+           "                                       生成命令注册表与前端绑定（--ts-out 指定 TS 输出目录）\n"
            "  fns icon <source.png> [outdir]       生成 icon.ico / icon.icns 与 PNG 集\n"
            "  fns build --dir <project>            嵌入资源并构建\n"
            "  fns dev --dir <project>              启动内置 Vite（127.0.0.1）并运行应用\n"
@@ -446,10 +538,17 @@ int main(int argc, char** argv) {
     }
     if (command == "init" && argc >= 3) {
         std::string template_name = "plain";
+        bool template_selected = false;
         for (int i = 3; i + 1 < argc; ++i) {
             if (std::string_view(argv[i]) == "--template") {
                 template_name = argv[++i];
+                template_selected = true;
             }
+        }
+        if (!template_selected) {
+            // 未显式选择时仍保持 plain 默认，但必须提示，避免用户误以为用了目录里的模板。
+            std::cout << "fns: 未指定 --template，使用 plain 模板；可选模板: "
+                      << fns::cli::template_names() << "\n";
         }
         return command_init(argv[2], template_name);
     }

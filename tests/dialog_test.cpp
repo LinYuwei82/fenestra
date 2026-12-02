@@ -3,11 +3,15 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
+#include <vector>
 
 #include "fns/kernel/dialog.h"
+#include "fns/kernel/log.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 
@@ -203,12 +207,56 @@ void check_runtime_forwarding() {
     }
 }
 
+// Worker 线程调用必须显式拒绝并记录原因，而不是让平台后端静默返回 false。
+void check_worker_thread_rejected() {
+    auto platform = std::make_unique<FakePlatform>();
+    FakePlatform* raw = platform.get();
+    fns::kernel::RuntimeConfig config;
+    config.start_url = "about:blank";
+    fns::kernel::Runtime runtime(std::move(config), std::move(platform));
+    CHECK(runtime.initialize());
+
+    std::mutex mutex;
+    std::vector<std::string> messages;
+    fns::kernel::set_log_sink([&](const fns::kernel::LogRecord& record) {
+        std::lock_guard<std::mutex> lock(mutex);
+        messages.push_back(record.message);
+    });
+
+    bool called = false;
+    bool accepted = true;
+    std::thread worker([&] {
+        accepted = runtime.show_file_dialog(FileDialogOptions{}, [&called](const FileDialogResult&) {
+            called = true;
+        });
+    });
+    worker.join();
+    fns::kernel::set_log_sink({});
+
+    CHECK(!accepted);
+    CHECK(!called);
+    CHECK(raw->accepted == 0);
+
+    bool logged = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        for (const std::string& message : messages) {
+            if (message == "dialog.wrong_thread") {
+                logged = true;
+                break;
+            }
+        }
+    }
+    CHECK(logged);
+}
+
 }  // namespace
 
 int main() {
     check_validation();
     check_null_platform();
     check_runtime_forwarding();
+    check_worker_thread_rejected();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "dialog_test: %d failure(s)\n", g_failures);
