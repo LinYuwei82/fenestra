@@ -170,9 +170,27 @@ class Runtime {
     bool set_clipboard_text(std::string_view text);
     std::optional<std::string> clipboard_text() const;
 
+    // HTML / 图片剪贴板；图片统一以 PNG 字节读写。不支持的平台返回 false / nullopt。
+    bool set_clipboard_html(std::string_view html, std::string_view plain_text = {});
+    std::optional<std::string> clipboard_html() const;
+    bool set_clipboard_image_png(std::string_view png_bytes);
+    std::optional<std::string> clipboard_image_png() const;
+
+    // 在指定窗口执行脚本并异步回传结果；索引越界或后端不支持返回 false。
+    bool eval_script(std::string_view script, EvalCallback callback, std::size_t index = 0);
+
+    // 把指定窗口页面导出为 PDF；索引越界或后端不支持返回 false。
+    bool export_pdf(std::string_view path, PdfExportCallback callback = {}, std::size_t index = 0);
+
+    // 注册拖放文件回调；索引越界返回 InvalidArgument，后端不支持返回 NotSupported。
+    Status set_file_drop_handler(FileDropCallback callback, std::size_t index = 0);
+
+    // 执行标准编辑命令（通常由菜单标准项触发）；索引越界返回 InvalidArgument。
+    Status perform_standard_edit(StandardEditCommand command, std::size_t index = 0);
+
+    // 文件对话框：在指定窗口（默认第一个窗口）上弹出打开/多选/保存/选目录面板。
     // 必须在 UI 线程调用（与创建窗口的线程一致）；从 Worker 线程调用会返回 false，
     // 并记录 dialog.wrong_thread 日志。Worker 命令应标注 FNS_COMMAND_ARGS(thread = "main")。
-    // 文件对话框：在指定窗口（默认第一个窗口）上弹出打开/多选/保存/选目录面板。
     // 选项非法、窗口不存在或平台不支持时返回 false 且不触发回调；受理后回调
     // 恰在平台 UI 线程触发一次，取消/失败 confirmed=false 且 paths 为空。
     bool show_file_dialog(const FileDialogOptions& options, FileDialogCallback callback,

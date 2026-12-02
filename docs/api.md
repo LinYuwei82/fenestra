@@ -90,7 +90,13 @@ template <class T> using Result = std::expected<T, Status>;
 | `enable_file_open_events()` | 安装平台原生文件打开入口（macOS `kAEOpenDocuments`，Finder 双击 / `open -a` 直达 `file.opened`）；Windows/Linux 返回 `NotSupported` 属设计边界——双击文档拉起第二个实例，路径随 `startup_args` 经单实例转发（`instance.forwarded`）；建议在 `initialize()` 之前调用 |
 | `take_pending_documents()` | 取走启动阶段缓冲的打开文档（绝对路径数组）。页面事件监听通常晚于系统投递，前端就绪后调用一次补齐；取走后队列清空，之后新打开的文档只走 `file.opened` |
 | `tray()` | 首次调用按平台创建托盘图标 |
-| `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与剪贴板 |
+| `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与纯文本剪贴板 |
+| `set_clipboard_html(html, plain_text = {}) / clipboard_html()` | HTML 剪贴板；`plain_text` 非空时同时写入纯文本 |
+| `set_clipboard_image_png(png) / clipboard_image_png()` | PNG 图片剪贴板；空图片直接拒绝 |
+| `eval_script(script, callback, index = 0)` | 执行脚本并异步回传 `EvalResult{ok,value,error}`，`value` 为 JSON 文本 |
+| `export_pdf(path, callback = {}, index = 0)` | 页面直接导出 PDF 到指定路径，不弹打印对话框 |
+| `set_file_drop_handler(callback, index = 0)` | 注册拖放文件回调；Windows 启用后接管 OLE 拖放并同时向页面发送 `file_drop` JSON 消息 |
+| `perform_standard_edit(command, index = 0)` | 执行标准编辑命令（撤销/剪切/复制/粘贴/全选等） |
 | `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；**必须在 UI 线程调用**，Worker 线程调用会返回 `false` 并记录 `dialog.wrong_thread`，命令应标注 `FNS_COMMAND_ARGS(thread = "main")`；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false` |
 | `dialog_supported()` | 文件对话框能力是否可用 |
 | `print_page()` | 打印首个窗口页面 |
@@ -145,11 +151,15 @@ class Window {
 | 方法 | 说明 |
 | ---- | ---- |
 | `load_url` / `load_html` | 导航；WebView2/WKWebView 在就绪前会缓存最后一次请求 |
-| `eval` | 执行脚本 |
+| `eval` | 执行脚本，不回传结果 |
+| `eval_with_result(script, cb)` | 按表达式求值并异步回传 `EvalResult`；`value` 为 JSON 文本，支持时等待 Promise |
+| `export_pdf(path, cb = {})` | 直接导出 PDF 到指定路径，不弹打印对话框 |
 | `print` | 默认执行 `window.print()` |
 | `resize` | 与宿主窗口客户区同步 |
 | `on_navigation_completed(cb(bool))` / `on_message(cb(string_view))` | 后注册覆盖先注册 |
 | `on_crashed(cb())` | 渲染进程异常退出；不支持的后端静默忽略 |
+| `set_file_drop_handler(cb(paths))` | 拖入文件时回传真实绝对路径；Windows 同时向页面 post `file_drop` JSON；不支持返回 `NotSupported` |
+| `perform_standard_edit(command)` | 走原生编辑通道执行撤销/剪切/复制/粘贴/全选等 |
 | `post_text` | 向下行发送纯文本（IPC 帧的 Base64） |
 | `set_asset_provider` | 绑定 `app://` 拦截，provider 生命周期需长于 WebView |
 | `set_file_drop_enabled` | 是否允许拖入文件，不支持时返回 `false` |
@@ -157,7 +167,7 @@ class Window {
 | `focus_webview` | 把键盘焦点移入 Web 内容（Tab 进入页面） |
 | `set_tab_cycle` | Tab 焦点在页面内首尾循环，关闭时使用原生绕出 |
 
-回调类型：`NavigationCallback`、`MessageCallback`、`CrashCallback`。
+回调类型：`NavigationCallback`、`MessageCallback`、`CrashCallback`、`EvalCallback`、`PdfExportCallback`、`FileDropCallback`。
 
 ### Platform（`fns/kernel/platform.h`）
 
@@ -172,12 +182,42 @@ class Platform {
     virtual void quit() = 0;
     virtual void post(std::function<void()> task) = 0;   // 投递到平台主线程
     virtual bool simulate_webview_crash(WebView&);      // 诊断/测试用
+    virtual bool simulate_file_drop(WebView&, std::vector<std::string> paths);  // Windows：合成 CF_HDROP
     // 系统集成可选能力：托盘、通知、剪贴板、钥匙串、菜单栏（默认不支持）
+    // 剪贴板新增：clipboard_set_html / clipboard_get_html /
+    //            clipboard_set_image_png / clipboard_get_image_png（图片统一 PNG 字节）
     // 无障碍可选能力：accessibility_support / accessibility_preferences（默认不支持）
 };
 ```
 
 工厂：`make_win32_platform()`、`make_cocoa_platform()`、`make_x11_platform()`、`make_null_platform()`。`make_null_platform()` 无副作用，供测试与无头环境使用，`post` 就地执行。
+
+### 桌面集成能力矩阵
+
+| 能力 | Windows（Win32 + WebView2） | macOS（Cocoa + WKWebView） | Linux（GTK + WebKitGTK） | null 后端 |
+| ---- | ---- | ---- | ---- | ---- |
+| `eval_with_result` | 支持；同步值与 Promise 均经消息通道回传 | 支持；`callAsyncJavaScript` 等待 Promise（macOS 11+，旧系统退化为同步求值） | 支持；WebKitGTK 2.40+ 等待 Promise，更早版本退化为同步求值 | `false` |
+| HTML 剪贴板 | 支持；`CF_UNICODETEXT` + `HTML Format`（CF_HTML） | 支持；`NSPasteboardTypeHTML` + `NSPasteboardTypeString` | 支持；`text/html` + `UTF8_STRING` | `false` / `nullopt` |
+| 图片剪贴板 | 支持；注册 `PNG` 格式（只读取 PNG，不转换 CF_DIB） | 支持；`NSPasteboardTypePNG`，读取时可由 TIFF 转 PNG | 支持；`image/png`，读取时可从其他图像格式转 PNG | `false` / `nullopt` |
+| 拖放路径回调 | 支持（按需接管）：调用 `set_file_drop_handler` 后关闭 WebView2 外部拖放并注册自己的 `IDropTarget`，只接受 `CF_HDROP` | 支持；WKWebView 子类读取拖放 pasteboard 的文件 URL | 支持；读取 `text/uri-list`，页面拖放行为不变 | `NotSupported` |
+| PDF 落盘 | 支持；`ICoreWebView2_7::PrintToPdf` | 支持；`createPDFWithConfiguration`（macOS 11+） | 支持；`WebKitPrintOperation` 设置导出文件名 | `false` |
+| 标准编辑菜单 | 支持；映射为 WebView 内的 `document.execCommand` | 支持；菜单项直接走 `cut:` / `copy:` / `paste:` / `selectAll:` 等响应链 | 支持；`webkit_web_view_execute_editing_command` | 不适用 |
+
+`NotSupported` 是明确的平台边界，不是“尚未实现”的占位；调用方应据此选择降级路径。
+
+#### Windows 拖放接管细节
+
+- 只有调用 `WebView::set_file_drop_handler`（或 `Runtime::set_file_drop_handler`）才会启用；未调用时保持 WebView2 原生拖放行为不变。
+- 需要在 WebView2 控制器就绪后调用（例如导航完成回调里）；过早调用会返回 `Failed`。
+- 启用时先把 `ICoreWebView2Controller4::AllowExternalDrop` 设为 `FALSE`，再在控制器父窗口上 `RegisterDragDrop` 一个只接受 `CF_HDROP` 的 `IDropTarget`。
+- 落点由 `DragQueryFile` 取出真实路径；页面会收到 `PostWebMessageAsJson` 消息：
+  ```json
+  {"type":"file_drop","paths":["C:\\data\\a.txt","C:\\data\\b.txt"]}
+  ```
+  C++ 侧 `FileDropCallback` 仍会以同一路径列表触发。
+- 代价：启用后页面内原生拖放不可用，包括文本/图片拖入和 HTML5 `dragover` 高亮；这是接管 OLE 拖放的必然结果。启用后不要再调用 `set_file_drop_enabled(true)`，否则 WebView2 会重新抢走拖放。
+- 传入空回调会撤销 `IDropTarget` 并恢复 `AllowExternalDrop`。
+
 
 ## 5. 命令与 IPC
 
@@ -425,7 +465,8 @@ forward_accessibility_preferences = true
 | ---- | ---- |
 | `system.h` | `platform_name()`、`system_snapshot()`、`list_monitors()`、`parse_deep_link(url, scheme)`、`SystemWatcher` |
 | `tray.h` | `TrayIcon`：`supported / show / hide / visible / set_tooltip / set_menu / on_activate / on_command` |
-| `menu.h` | `MenuItem`、`MenuBuilder`、`validate_menu`、`find_menu_item`、`count_menu_commands`；命令 id 在整棵树内唯一 |
+| `menu.h` | `MenuItem`、`MenuBuilder`、`validate_menu`、`find_menu_item`、`count_menu_commands`；命令 id 在整棵树内唯一；`StandardEditCommand` 与 `MenuBuilder::standard(...)` 生成走原生编辑通道的标准项（id 为 `standard.*`，不发布 `menu.command`） |
+| `clipboard.h` | `make_cf_html(html, source_url = {})`、`parse_cf_html(data)`：Windows `HTML Format`（CF_HTML）载荷的构造与片段解析，偏移按 UTF-8 字节计算 |
 | `notification.h` | `Notification{title, body, silent}`、`valid_notification` |
 | `diagnostic.h` | `Diagnostic::forbidden(capability)` / `navigation_intercepted(url, reason)` / `csp_violation(url, directive)` / `asset_miss(path)`：统一 detail 文案（三要素：现象 + 值 + 修复字段）；`log_event(event, url, reason, hint)` 输出 `{url, reason, hint}` 结构化日志，事件名 `navigation.intercepted` / `csp.violated` / `asset.miss`；`report(sink, ...)` 在落日志的同时把同一事件经 sink 转发给前端（`WebView::on_diagnostic` 注册，载荷 `{url, reason, hint?}`，是否展示由应用层决定）；`csp.violated` 在 WebView2 / WKWebView 经文档创建时注入的 `securitypolicyviolation` 监听上报（`reason=blocked_by_policy`）；WebKitGTK < 2.44 经渲染进程 console 消息可观测（`reason=renderer_console`，2.44 起该 API 被移除，留空不伪造） |
 | `dialog.h` | `FileDialogOptions{title, default_path, filters, multi_select, directory, save}`、`FileDialogResult{confirmed, paths}`、`valid_file_dialog_options`；弹出经 `Runtime::show_file_dialog` |
@@ -441,7 +482,7 @@ forward_accessibility_preferences = true
 | `plugin_signature.h` | `PluginSignaturePolicy`（`AllowUnsigned`/`Require`）、`PluginSignatureOptions`、`verify_plugin_signature`；对插件字节做 Ed25519 验签，签名文件为 `<plugin>.sig` |
 | `database.h` | 可选 SQLite：`Database::available/open`、`execute`、`query`、`last_insert_row_id` |
 
-剪贴板与钥匙串不支持的平台返回 `false` / `nullopt`；`Platform::post` 是把工作线程结果切回 UI 线程的唯一推荐方式。
+剪贴板（纯文本 / HTML / PNG 图片）与钥匙串不支持的平台返回 `false` / `nullopt`；`Platform::post` 是把工作线程结果切回 UI 线程的唯一推荐方式。
 
 插件约束（`plugin.h`）：
 

@@ -1,10 +1,13 @@
 #pragma once
 
 #include <functional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "fns/kernel/accessibility.h"
 #include "fns/kernel/diagnostic.h"
+#include "fns/kernel/menu.h"
 #include "fns/kernel/status.h"
 
 namespace fns::kernel {
@@ -20,6 +23,26 @@ using MessageCallback = std::function<void(std::string_view)>;
 // 渲染进程崩溃回调：后端检测到 WebView 进程异常退出时触发。
 using CrashCallback = std::function<void()>;
 
+// 脚本求值结果：value 为 JS 结果的 JSON 文本；undefined/不可序列化时为 "null"。
+struct EvalResult {
+    bool ok = false;
+    std::string value = "null";
+    std::string error;
+};
+
+using EvalCallback = std::function<void(const EvalResult&)>;
+
+// PDF 导出结果。
+struct PdfExportResult {
+    bool ok = false;
+    std::string error;
+};
+
+using PdfExportCallback = std::function<void(const PdfExportResult&)>;
+
+// 文件拖放回调：paths 为被拖文件的绝对路径。
+using FileDropCallback = std::function<void(std::vector<std::string>)>;
+
 // WebView 抽象：骨架阶段只描述导航、脚本求值与尺寸同步，不绑定具体引擎。
 class WebView {
    public:
@@ -31,6 +54,35 @@ class WebView {
 
     // 在页面上下文执行脚本；求值结果骨架阶段不回传。
     virtual void eval(std::string_view script) = 0;
+
+    // 执行脚本并异步回传结果。脚本按表达式求值；后端支持时会等待返回的 Promise。
+    // 后端不支持或 WebView 尚未就绪时返回 false，且不会调用回调。
+    virtual bool eval_with_result(std::string_view script, EvalCallback callback) {
+        (void)script;
+        (void)callback;
+        return false;
+    }
+
+    // 把当前页面导出为 PDF 到 path，不弹出打印对话框。
+    // 返回 false 表示请求无法受理；受理后 callback 恰触发一次（可为空）。
+    virtual bool export_pdf(std::string_view path, PdfExportCallback callback = {}) {
+        (void)path;
+        (void)callback;
+        return false;
+    }
+
+    // 注册拖放文件回调：用户把文件拖入 WebView 时在 UI 线程触发。
+    // 返回 NotSupported 表示后端无法拿到真实文件路径。
+    virtual Status set_file_drop_handler(FileDropCallback callback) {
+        (void)callback;
+        return Status::NotSupported;
+    }
+
+    // 执行标准编辑命令，走原生编辑菜单 / WebView 编辑通道。
+    virtual Status perform_standard_edit(StandardEditCommand command) {
+        (void)command;
+        return Status::NotSupported;
+    }
 
     // 打印当前页面：默认触发 window.print()，后端可覆盖为原生打印面板。
     virtual bool print() {

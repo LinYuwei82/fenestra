@@ -18,6 +18,9 @@ bool empty_or_valid(std::string_view text) noexcept {
 
 std::string validate_items(const Menu& menu, std::unordered_set<std::string>& seen) {
     for (const MenuItem& item : menu) {
+        if (item.standard != StandardEditCommand::None && item.kind != MenuItemKind::Command) {
+            return "standard edit action requires a command item";
+        }
         switch (item.kind) {
             case MenuItemKind::Separator:
                 if (!item.id.empty() || !item.children.empty()) {
@@ -79,6 +82,28 @@ std::size_t count_commands(const Menu& menu) noexcept {
 
 }  // namespace
 
+std::string_view standard_edit_command_id(StandardEditCommand command) noexcept {
+    switch (command) {
+        case StandardEditCommand::Undo:
+            return "standard.undo";
+        case StandardEditCommand::Redo:
+            return "standard.redo";
+        case StandardEditCommand::Cut:
+            return "standard.cut";
+        case StandardEditCommand::Copy:
+            return "standard.copy";
+        case StandardEditCommand::Paste:
+            return "standard.paste";
+        case StandardEditCommand::Delete:
+            return "standard.delete";
+        case StandardEditCommand::SelectAll:
+            return "standard.selectAll";
+        case StandardEditCommand::None:
+            break;
+    }
+    return {};
+}
+
 MenuBuilder& MenuBuilder::command(std::string id, std::string label, bool enabled, bool checked) {
     MenuItem item;
     item.kind = MenuItemKind::Command;
@@ -86,6 +111,19 @@ MenuBuilder& MenuBuilder::command(std::string id, std::string label, bool enable
     item.label = std::move(label);
     item.enabled = enabled;
     item.checked = checked;
+    items_.push_back(std::move(item));
+    return *this;
+}
+
+MenuBuilder& MenuBuilder::standard(StandardEditCommand command, std::string label,
+                                   std::string accelerator, bool enabled) {
+    MenuItem item;
+    item.kind = MenuItemKind::Command;
+    item.id = std::string(standard_edit_command_id(command));
+    item.label = std::move(label);
+    item.accelerator = std::move(accelerator);
+    item.enabled = enabled;
+    item.standard = command;
     items_.push_back(std::move(item));
     return *this;
 }

@@ -51,6 +51,14 @@ class Platform {
         return false;
     }
 
+    // 诊断/测试入口：向指定 WebView 投递一次文件拖放。Windows 走已注册的
+    // IDropTarget（合成 CF_HDROP），其余后端无法模拟时返回 false。
+    virtual bool simulate_file_drop(WebView& view, std::vector<std::string> paths) {
+        (void)view;
+        (void)paths;
+        return false;
+    }
+
     // ---------- 无障碍（可选能力）----------
     // 默认实现统一表示“当前后端不支持”，真实后端按平台覆盖。
     virtual AccessibilitySupport accessibility_support() const { return {}; }
@@ -71,6 +79,12 @@ class Platform {
     // 剪贴板纯文本读写；不支持的平台返回 false / nullopt。
     virtual bool clipboard_set_text(std::string_view) { return false; }
     virtual std::optional<std::string> clipboard_get_text() const { return std::nullopt; }
+    // HTML / 图片剪贴板：图片统一以与字节序无关的 PNG 字节读写。
+    // plain_text 为空时只写 HTML；不支持的平台返回 false / nullopt。
+    virtual bool clipboard_set_html(std::string_view, std::string_view = {}) { return false; }
+    virtual std::optional<std::string> clipboard_get_html() const { return std::nullopt; }
+    virtual bool clipboard_set_image_png(std::string_view) { return false; }
+    virtual std::optional<std::string> clipboard_get_image_png() const { return std::nullopt; }
     // 系统钥匙串：service/account 定位凭据；不支持时返回 false / nullopt。
     virtual bool secret_write(const Secret&) { return false; }
     virtual std::optional<std::string> secret_read(std::string_view, std::string_view) const {
