@@ -413,12 +413,66 @@ else()
         # 可选：libsecret 提供系统钥匙串；缺失时该能力降级为不支持。
         pkg_check_modules(LIBSECRET QUIET IMPORTED_TARGET libsecret-1)
     endif()
+
+    # WebKitGTK 2.44 起单个公共头迁到 webkit/，但 pkg-config 模块名与 umbrella 路径
+    # 不一定同步变化（2.54 仍提供 webkit2/webkit2.h）。这里在配置阶段探测真实头路径
+    # 与可选 API，写入配置头；源码据此使用 #ifdef，不再散落版本判断或 __has_include。
+    set(FNS_WEBKIT_UMBRELLA_HEADER "")
     if(WEBKITGTK_FOUND)
+        include(CheckIncludeFileCXX)
+        include(CheckCXXSourceCompiles)
+
+        # 头文件搜索路径完全来自 pkg-config --cflags（WEBKITGTK_INCLUDE_DIRS）。
+        set(CMAKE_REQUIRED_INCLUDES ${WEBKITGTK_INCLUDE_DIRS})
+        set(CMAKE_REQUIRED_QUIET TRUE)
+        check_include_file_cxx("webkit/webkit.h" FNS_HAVE_WEBKIT_HEADER_WEBKIT)
+        check_include_file_cxx("webkit2/webkit2.h" FNS_HAVE_WEBKIT_HEADER_WEBKIT2)
+
+        if(FNS_HAVE_WEBKIT_HEADER_WEBKIT)
+            set(FNS_WEBKIT_UMBRELLA_HEADER "webkit/webkit.h")
+        elseif(FNS_HAVE_WEBKIT_HEADER_WEBKIT2)
+            set(FNS_WEBKIT_UMBRELLA_HEADER "webkit2/webkit2.h")
+        else()
+            message(STATUS "X11 backend: WebKitGTK headers not found; using stub")
+        endif()
+
+        # 可选 API 以 umbrella 是否仍暴露对应类型为准；失败只关闭该能力，不中断配置。
+        if(FNS_WEBKIT_UMBRELLA_HEADER)
+            check_cxx_source_compiles("
+#include <${FNS_WEBKIT_UMBRELLA_HEADER}>
+int main() {
+    WebKitConsoleMessage* message = nullptr;
+    (void)message;
+    return 0;
+}" FNS_HAVE_WEBKIT_CONSOLE_MESSAGE)
+            check_cxx_source_compiles("
+#include <${FNS_WEBKIT_UMBRELLA_HEADER}>
+int main() {
+    WebKitWebProcessTerminationReason* reason = nullptr;
+    (void)reason;
+    return 0;
+}" FNS_HAVE_WEBKIT_WEB_PROCESS_TERMINATED)
+        endif()
+
+        unset(CMAKE_REQUIRED_INCLUDES)
+        unset(CMAKE_REQUIRED_QUIET)
+    endif()
+
+    if(WEBKITGTK_FOUND AND FNS_WEBKIT_UMBRELLA_HEADER)
+        file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/generated)
+        configure_file(
+            src/platform/linux/fns_webkit_config.h.in
+            ${CMAKE_BINARY_DIR}/generated/fns_webkit_config.h
+            @ONLY)
+
         add_library(fns_platform_x11 STATIC
             src/platform/linux/x11_platform_gtk.cpp
             src/platform/linux/x11_system_gtk.cpp
             src/platform/linux/x11_dialog_gtk.cpp
             src/platform/linux/x11_accessibility_gtk.cpp)
+        target_include_directories(fns_platform_x11 PRIVATE
+            ${CMAKE_BINARY_DIR}/generated
+            ${WEBKITGTK_INCLUDE_DIRS})
         target_link_libraries(fns_platform_x11 PUBLIC fns_kernel PkgConfig::WEBKITGTK)
         target_compile_definitions(fns_platform_x11 PUBLIC FNS_X11_REAL=1)
         if(LIBSECRET_FOUND)
@@ -430,7 +484,7 @@ else()
         endif()
         # WebKitGTK 仍有部分已弃用但可用的消息接口，局部关闭弃用告警以保持 -Werror。
         target_compile_options(fns_platform_x11 PRIVATE -Wno-deprecated-declarations)
-        message(STATUS "X11 backend: WebKitGTK enabled")
+        message(STATUS "X11 backend: WebKitGTK enabled (${FNS_WEBKIT_UMBRELLA_HEADER})")
     else()
         add_library(fns_platform_x11 STATIC src/platform/linux/x11_platform.cpp)
         target_link_libraries(fns_platform_x11 PUBLIC fns_kernel)

@@ -1,0 +1,16 @@
+// 由 CMake 配置阶段生成，请勿手改。
+#ifndef FNS_GENERATED_WEBKIT_CONFIG_H
+#define FNS_GENERATED_WEBKIT_CONFIG_H
+
+// WebKitGTK 公共头路径随版本/发行版不同：优先使用 webkit/webkit.h，
+// 否则回退到仍作为 umbrella 的 webkit2/webkit2.h（2.54 的 Debian 即如此）。
+// 搜索路径来自 pkg-config --cflags webkit2gtk-4.1。
+#cmakedefine FNS_WEBKIT_UMBRELLA_HEADER "@FNS_WEBKIT_UMBRELLA_HEADER@"
+
+// console-message 信号与 WebKitConsoleMessage 在 2.44 被移除。
+#cmakedefine FNS_HAVE_WEBKIT_CONSOLE_MESSAGE
+
+// web-process-terminated 信号与 WebKitWebProcessTerminationReason。
+#cmakedefine FNS_HAVE_WEBKIT_WEB_PROCESS_TERMINATED
+
+#endif

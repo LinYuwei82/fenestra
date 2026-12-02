@@ -1,7 +1,5 @@
 // X11 后端（GTK3 + WebKitGTK）：窗口、WebView、app:// 协议与 messageHandlers.fns。
-#include <gtk/gtk.h>
-#include <jsc/jsc.h>
-#include <webkit2/webkit2.h>
+#include "webkit_compat.h"
 
 #include <cstring>
 #include <functional>
@@ -125,11 +123,11 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
         g_signal_connect(web_, "load-changed", G_CALLBACK(on_load_changed), this);
         g_signal_connect(web_, "load-failed", G_CALLBACK(on_load_failed), this);
         g_signal_connect(web_, "decide-policy", G_CALLBACK(on_decide_policy), this);
-#if !WEBKIT_CHECK_VERSION(2, 44, 0)
+#ifdef FNS_HAVE_WEBKIT_CONSOLE_MESSAGE
         // 渲染进程 console 的安全消息（CSP 违规等）转成结构化诊断日志。
         g_signal_connect(web_, "console-message", G_CALLBACK(on_console_message), this);
 #endif
-#if WEBKIT_CHECK_VERSION(2, 34, 0)
+#ifdef FNS_HAVE_WEBKIT_WEB_PROCESS_TERMINATED
         g_signal_connect(web_, "web-process-terminated", G_CALLBACK(on_web_process_terminated),
                          this);
 #endif
@@ -273,9 +271,9 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
     }
 
     // WebKitGTK 2.40 弃用、2.44 移除了 console-message 信号与
-    // WebKitConsoleMessage（umbrella 不再包含该类型），故仅 <2.44 可挂钩；
+    // WebKitConsoleMessage（umbrella 不再包含该类型），故仅在探测到该类型时挂钩；
     // 更新版本拿不到渲染进程安全消息，按约定留空不伪造。
-#if !WEBKIT_CHECK_VERSION(2, 44, 0)
+#ifdef FNS_HAVE_WEBKIT_CONSOLE_MESSAGE
     // WebKitGTK 把 CSP 违规上报为安全类 console 消息；按消息文本过滤避免误报。
     static void on_console_message(WebKitWebView* webview, WebKitConsoleMessage* message,
                                    gpointer user_data) {
@@ -296,7 +294,7 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
     }
 #endif
 
-#if WEBKIT_CHECK_VERSION(2, 34, 0)
+#ifdef FNS_HAVE_WEBKIT_WEB_PROCESS_TERMINATED
     static void on_web_process_terminated(WebKitWebView* webview,
                                           WebKitWebProcessTerminationReason reason,
                                           gpointer user_data) {
