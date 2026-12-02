@@ -20,14 +20,14 @@ bool GtkWebView::export_pdf(std::string_view path, PdfExportCallback callback) {
     gtk_print_settings_set(settings, GTK_PRINT_SETTINGS_OUTPUT_FILE_FORMAT, "pdf");
     gchar* uri = g_filename_to_uri(target.c_str(), nullptr, nullptr);
     if (uri == nullptr) {
-        gtk_print_settings_unref(settings);
+        g_object_unref(settings);
         g_object_unref(operation);
         return false;
     }
     gtk_print_settings_set(settings, GTK_PRINT_SETTINGS_OUTPUT_URI, uri);
     g_free(uri);
     webkit_print_operation_set_print_settings(operation, settings);
-    gtk_print_settings_unref(settings);
+    g_object_unref(settings);
     auto* holder = new PdfExportCallback(std::move(callback));
     g_signal_connect(operation, "finished", G_CALLBACK(on_pdf_finished), holder);
     g_signal_connect(operation, "failed", G_CALLBACK(on_pdf_failed), holder);
