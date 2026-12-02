@@ -20,10 +20,14 @@
 #include <WebView2EnvironmentOptions.h>
 
 #include <atomic>
+#include <charconv>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <unordered_map>
 #include <utility>
 
 #include "fns/kernel/log.h"
@@ -32,6 +36,7 @@
 #include "webview2_asset.h"
 #include "webview2_csp.h"
 #include "webview2_environment.h"
+#include "webview2_file_drop.h"
 #include "webview2_navigation.h"
 #include "webview2_new_window.h"
 #include "win32_accessibility.h"
@@ -121,6 +126,77 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
         (void)webview_->ExecuteScript(wide.c_str(), nullptr);
     }
 
+    bool eval_with_result(std::string_view script, EvalCallback callback) override {
+        if (webview_ == nullptr || !callback) {
+            return false;
+        }
+        const std::uint64_t id = next_eval_id_++;
+        eval_waiters_[id] = std::move(callback);
+        const std::wstring wide = utf8_to_utf16(build_eval_script(script, id));
+        if (FAILED(webview_->ExecuteScript(wide.c_str(), nullptr))) {
+            eval_waiters_.erase(id);
+            return false;
+        }
+        return true;
+    }
+
+    bool export_pdf(std::string_view path, PdfExportCallback callback) override {
+        if (webview_ == nullptr || path.empty()) {
+            return false;
+        }
+        Microsoft::WRL::ComPtr<ICoreWebView2_7> webview7;
+        if (FAILED(webview_.As(&webview7)) || webview7 == nullptr) {
+            return false;
+        }
+        auto handler = Microsoft::WRL::Callback<ICoreWebView2PrintToPdfCompletedHandler>(
+            [callback = std::move(callback)](HRESULT error_code, BOOL success) -> HRESULT {
+                PdfExportResult result;
+                result.ok = success != FALSE;
+                if (!result.ok) {
+                    result.error = FAILED(error_code) ? "print_failed" : "write_failed";
+                }
+                if (callback) {
+                    callback(result);
+                }
+                return S_OK;
+            });
+        const std::wstring target = utf8_to_utf16(path);
+        return SUCCEEDED(webview7->PrintToPdf(target.c_str(), nullptr, handler.Get()));
+    }
+
+    Status perform_standard_edit(StandardEditCommand command) override {
+        if (webview_ == nullptr) {
+            return Status::Failed;
+        }
+        const wchar_t* script = nullptr;
+        switch (command) {
+            case StandardEditCommand::Undo:
+                script = L"document.execCommand('undo')";
+                break;
+            case StandardEditCommand::Redo:
+                script = L"document.execCommand('redo')";
+                break;
+            case StandardEditCommand::Cut:
+                script = L"document.execCommand('cut')";
+                break;
+            case StandardEditCommand::Copy:
+                script = L"document.execCommand('copy')";
+                break;
+            case StandardEditCommand::Paste:
+                script = L"document.execCommand('paste')";
+                break;
+            case StandardEditCommand::Delete:
+                script = L"document.execCommand('delete')";
+                break;
+            case StandardEditCommand::SelectAll:
+                script = L"document.execCommand('selectAll')";
+                break;
+            case StandardEditCommand::None:
+                return Status::InvalidArgument;
+        }
+        return SUCCEEDED(webview_->ExecuteScript(script, nullptr)) ? Status::Ok : Status::Failed;
+    }
+
     void resize(int width, int height) override {
         if (controller_ == nullptr) {
             return;
@@ -161,6 +237,74 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
         return SUCCEEDED(controller4->put_AllowExternalDrop(enabled ? TRUE : FALSE));
     }
 
+    Status set_file_drop_handler(FileDropCallback callback) override {
+        if (!callback) {
+            disable_file_drop();
+            return Status::Ok;
+        }
+        if (controller_ == nullptr) {
+            return Status::Failed;
+        }
+        Microsoft::WRL::ComPtr<ICoreWebView2Controller4> controller4;
+        if (FAILED(controller_.As(&controller4)) || controller4 == nullptr) {
+            // 运行时过旧，无法关闭 WebView2 自带的外部拖放。
+            return Status::NotSupported;
+        }
+
+        if (!drop_registered_) {
+            HWND parent = nullptr;
+            if (FAILED(controller_->get_ParentWindow(&parent)) || parent == nullptr) {
+                return Status::Failed;
+            }
+            if (FAILED(controller4->put_AllowExternalDrop(FALSE))) {
+                return Status::NotSupported;
+            }
+            external_drop_disabled_ = true;
+
+            const HRESULT ole_result = OleInitialize(nullptr);
+            if (FAILED(ole_result) && ole_result != RPC_E_CHANGED_MODE) {
+                (void)controller4->put_AllowExternalDrop(TRUE);
+                external_drop_disabled_ = false;
+                return Status::Failed;
+            }
+            ole_initialized_ = SUCCEEDED(ole_result);
+
+            drop_target_.Attach(new win32_detail::FileDropTarget(
+                [this](std::vector<std::string> paths) { on_files_dropped(std::move(paths)); }));
+            if (drop_target_ == nullptr || FAILED(RegisterDragDrop(parent, drop_target_.Get()))) {
+                drop_target_.Reset();
+                if (ole_initialized_) {
+                    OleUninitialize();
+                    ole_initialized_ = false;
+                }
+                (void)controller4->put_AllowExternalDrop(TRUE);
+                external_drop_disabled_ = false;
+                return Status::Failed;
+            }
+            drop_registered_ = true;
+        }
+
+        drop_cb_ = std::move(callback);
+        return Status::Ok;
+    }
+
+    // 测试钩子：用合成 CF_HDROP 驱动已注册的 IDropTarget，走生产 Drop 路径。
+    bool simulate_file_drop(const std::vector<std::string>& paths) {
+        if (!drop_registered_ || drop_target_ == nullptr || paths.empty()) {
+            return false;
+        }
+        std::vector<std::wstring> wide;
+        wide.reserve(paths.size());
+        for (const std::string& path : paths) {
+            wide.push_back(utf8_to_utf16(path));
+        }
+        Microsoft::WRL::ComPtr<IDataObject> data;
+        data.Attach(new win32_detail::FileDropDataObject(std::move(wide)));
+        DWORD effect = DROPEFFECT_NONE;
+        const HRESULT result = drop_target_->Drop(data.Get(), 0, POINTL{}, &effect);
+        return SUCCEEDED(result) && effect == DROPEFFECT_COPY;
+    }
+
    protected:
     Status focus_webview_impl() override {
         return controller_ != nullptr && SUCCEEDED(controller_->MoveFocus(
@@ -170,10 +314,115 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
     }
 
    private:
+    // 退出“接管拖放”模式：撤销 OLE target 并恢复 WebView2 原生拖放。
+    void disable_file_drop() {
+        drop_cb_ = nullptr;
+        if (drop_registered_) {
+            HWND parent = nullptr;
+            if (controller_ != nullptr && SUCCEEDED(controller_->get_ParentWindow(&parent)) &&
+                parent != nullptr) {
+                (void)RevokeDragDrop(parent);
+            }
+            drop_registered_ = false;
+        }
+        drop_target_.Reset();
+        if (external_drop_disabled_ && controller_ != nullptr) {
+            Microsoft::WRL::ComPtr<ICoreWebView2Controller4> controller4;
+            if (SUCCEEDED(controller_.As(&controller4)) && controller4 != nullptr) {
+                (void)controller4->put_AllowExternalDrop(TRUE);
+            }
+            external_drop_disabled_ = false;
+        }
+        if (ole_initialized_) {
+            OleUninitialize();
+            ole_initialized_ = false;
+        }
+    }
+
+    // 先发给页面（JSON 消息），再交给 C++ 回调；两者使用同一份真实路径。
+    void on_files_dropped(std::vector<std::string> paths) {
+        if (paths.empty()) {
+            return;
+        }
+        if (webview_ != nullptr) {
+            const std::wstring json =
+                utf8_to_utf16(win32_detail::build_file_drop_message_json(paths));
+            (void)webview_->PostWebMessageAsJson(json.c_str());
+        }
+        if (drop_cb_) {
+            drop_cb_(std::move(paths));
+        }
+    }
+
+    // 生成带唯一 id 的求值脚本：同步值直接回传，Promise 兑现后回传。
+    static std::string build_eval_script(std::string_view script, std::uint64_t id) {
+        const std::string request = std::to_string(id);
+        std::string out;
+        out.reserve(script.size() + 512);
+        out += "(function(){function J(v){try{var s=JSON.stringify(v===undefined?null:v);";
+        out += "return s===undefined?'null':s}catch(e){return 'null'}}try{var v=(";
+        out.append(script);
+        out += ");if(v&&typeof v.then==='function'){v.then(function(r){";
+        out += "window.chrome.webview.postMessage('fnsEval:" + request + ":ok:'+J(r))},";
+        out += "function(e){window.chrome.webview.postMessage('fnsEval:" + request +
+               ":err:'+String(e))})}else{";
+        out += "window.chrome.webview.postMessage('fnsEval:" + request + ":ok:'+J(v))}}";
+        out += "catch(e){window.chrome.webview.postMessage('fnsEval:" + request +
+               ":err:'+String(e))}})();";
+        return out;
+    }
+
+    // fnsEval:<id>:ok:<json> / fnsEval:<id>:err:<message>
+    bool handle_eval_message(std::string_view text) {
+        static constexpr std::string_view kPrefix = "fnsEval:";
+        if (!text.starts_with(kPrefix)) {
+            return false;
+        }
+        std::string_view rest = text.substr(kPrefix.size());
+        const std::size_t id_end = rest.find(':');
+        if (id_end == std::string_view::npos) {
+            return true;
+        }
+        const std::string_view id_text = rest.substr(0, id_end);
+        rest.remove_prefix(id_end + 1);
+        const std::size_t status_end = rest.find(':');
+        if (status_end == std::string_view::npos) {
+            return true;
+        }
+        const std::string_view status = rest.substr(0, status_end);
+        const std::string_view payload = rest.substr(status_end + 1);
+
+        std::uint64_t id = 0;
+        const auto parsed = std::from_chars(id_text.data(), id_text.data() + id_text.size(), id);
+        if (parsed.ec != std::errc{} || parsed.ptr != id_text.data() + id_text.size()) {
+            return true;
+        }
+        auto waiter = eval_waiters_.find(id);
+        if (waiter == eval_waiters_.end()) {
+            return true;
+        }
+        EvalResult result;
+        if (status == "ok") {
+            result.ok = true;
+            result.value = std::string(payload);
+        } else {
+            result.ok = false;
+            result.error = std::string(payload);
+        }
+        EvalCallback callback = std::move(waiter->second);
+        eval_waiters_.erase(waiter);
+        if (callback) {
+            callback(result);
+        }
+        return true;
+    }
+
     // 销毁顺序必须是先摘事件、再关控制器、最后释放接口：
     // 事件处理器与 WebResource 过滤器若不摘除，会延长 WebView2 对象存活并泄漏句柄。
     void teardown() {
         life_->alive.store(false);
+        eval_waiters_.clear();
+        disable_file_drop();
         if (webview_ != nullptr) {
             if (navigation_token_.value != 0) {
                 (void)webview_->remove_NavigationCompleted(navigation_token_);
@@ -250,7 +499,16 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
             &navigation_token_);
 
         // IPC 走纯文本通道，fnsCsp: 前缀归一化为 CSP 诊断事件（webview2_csp.h）。
-        win32_detail::install_message_channel(webview_.Get(), message_token_, message_cb_,
+        // fnsEval: 前缀是 eval_with_result 的回传，不进入 IPC。
+        inbound_cb_ = [this](std::string_view text) {
+            if (handle_eval_message(text)) {
+                return;
+            }
+            if (message_cb_) {
+                message_cb_(text);
+            }
+        };
+        win32_detail::install_message_channel(webview_.Get(), message_token_, inbound_cb_,
                                               diagnostic_cb_);
 
         // target="_blank" / window.open：外链交给系统浏览器，其余一律拦截。
@@ -342,8 +600,17 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
     std::string pending_url_;
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
+    // attach 时绑定到消息通道的稳定入口：先分流 eval 回传，再交给 IPC。
+    MessageCallback inbound_cb_;
     CrashCallback crash_cb_;
     DiagnosticSink diagnostic_cb_;
+    FileDropCallback drop_cb_;
+    Microsoft::WRL::ComPtr<win32_detail::FileDropTarget> drop_target_;
+    bool drop_registered_ = false;
+    bool ole_initialized_ = false;
+    bool external_drop_disabled_ = false;
+    std::unordered_map<std::uint64_t, EvalCallback> eval_waiters_;
+    std::uint64_t next_eval_id_ = 1;
     const AssetProvider* assets_ = nullptr;
     // 主文档回退到 404 页时记录 URI，供 NavigationCompleted 修正成功状态。
     std::string document_404_uri_;
@@ -418,6 +685,10 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
         callback();
         return true;
     }
+    bool simulate_file_drop(WebView& view, std::vector<std::string> paths) override {
+        auto* win32_view = dynamic_cast<Win32WebView*>(&view);
+        return win32_view != nullptr && win32_view->simulate_file_drop(paths);
+    }
 
     bool tray_supported() const override { return system_.tray_supported(); }
     bool tray_show(const TrayOptions& options) override { return system_.tray_show(options); }
@@ -436,6 +707,18 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     }
     std::optional<std::string> clipboard_get_text() const override {
         return system_.clipboard_get_text();
+    }
+    bool clipboard_set_html(std::string_view html, std::string_view plain_text) override {
+        return system_.clipboard_set_html(html, plain_text);
+    }
+    std::optional<std::string> clipboard_get_html() const override {
+        return system_.clipboard_get_html();
+    }
+    bool clipboard_set_image_png(std::string_view png_bytes) override {
+        return system_.clipboard_set_image_png(png_bytes);
+    }
+    std::optional<std::string> clipboard_get_image_png() const override {
+        return system_.clipboard_get_image_png();
     }
     bool secret_write(const Secret& secret) override { return system_.secret_write(secret); }
     std::optional<std::string> secret_read(std::string_view service,
