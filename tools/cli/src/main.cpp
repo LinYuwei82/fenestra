@@ -199,8 +199,16 @@ std::string generate_embedded_source(const std::vector<FileEntry>& entries) {
             << "Original, ::fns::kernel::AssetCompression::" << (asset.compressed ? "Zstd" : "None")
             << "},\n";
     }
-    out << "};\n\n"
-           "}  // namespace\n\n"
+    out << "};\n\n";
+    // 跨机器构建 fail-fast：清单含 zstd 条目而目标构建未启用 zstd 时，运行时
+    // 所有资产会静默 404（mdpad H255 狗粮实测）。编译期直接报错并给出两条出路。
+    if (compressed_count > 0) {
+        out << "#if !defined(FENESTRA_HAS_ZSTD)\n"
+               "#error \"嵌入资产含 zstd 压缩条目，但本构建未启用 zstd（运行时会全部 404）。"
+               "重新生成请用 fns build --no-compress，或为目标构建环境安装 zstd。\"\n"
+               "#endif\n\n";
+    }
+    out << "}  // namespace\n\n"
            "std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets() {\n"
            "    return ::fns::kernel::make_asset_bundle(\n"
            "        std::vector<::fns::kernel::AssetEntry>(std::begin(kManifest), "
@@ -515,7 +523,8 @@ void print_usage() {
            "  fns embed <frontend> <out.cpp>       嵌入为 C++ 资源表（zstd 压缩 + 清单）\n"
            "  --no-compress                        嵌入/构建时关闭 zstd 压缩\n"
            "  fns gen bindings <input.h> [outdir] [--ts-out <dir>] [--check]\n"
-           "                                       生成命令注册表与前端绑定（--ts-out 指定 TS 输出目录）\n"
+           "                                       生成命令注册表与前端绑定（--ts-out 指定 TS "
+           "输出目录）\n"
            "  fns icon <source.png> [outdir]       生成 icon.ico / icon.icns 与 PNG 集\n"
            "  fns build --dir <project>            嵌入资源并构建\n"
            "  fns dev --dir <project>              启动内置 Vite（127.0.0.1）并运行应用\n"
