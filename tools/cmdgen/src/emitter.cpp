@@ -71,7 +71,7 @@ EmitResult Emitter::run() {
         "        descriptor.one_way = entry.one_way;\n"
         "        descriptor.sync_ok = entry.sync_ok;\n"
         "        descriptor.handler = [fn = entry.fn](std::string_view payload)\n"
-        "            -> ::fns::kernel::Result<std::string> {\n"
+        "            -> ::fns::kernel::CommandResult {\n"
         "            auto value = ::fns::Value::parse(payload);\n"
         "            if (!value) {\n"
         "                return std::unexpected(::fns::kernel::Status::InvalidArgument);\n"
