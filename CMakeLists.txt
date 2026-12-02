@@ -82,6 +82,7 @@ fns_apply_warnings(fns-gen)
 # 工程 CLI：init / embed / build / dev。
 add_executable(fns_cli
     tools/cli/src/main.cpp
+    tools/cli/src/embed.cpp
     tools/cli/src/templates.cpp
     tools/cli/src/templates_common.cpp
     tools/cli/src/templates_extra.cpp

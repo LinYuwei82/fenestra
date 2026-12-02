@@ -10,8 +10,10 @@
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <shellapi.h>
 #include <windows.h>
+// clang-format off：shellapi.h 依赖 windows.h 先行，不能按字母序提前。
+#include <shellapi.h>
+// clang-format on
 #if defined(_MSC_VER)
 #pragma comment(lib, "shell32.lib")
 #endif
