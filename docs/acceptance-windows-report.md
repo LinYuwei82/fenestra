@@ -34,6 +34,18 @@
 | 测试框架 | CTest + 自定义 PowerShell 驱动脚本 |
 | 网络/账号 | 验收不依赖外网；崩溃测试不写入系统级配置 |
 
+### 无交互桌面时跳过 GUI e2e
+
+SSH、服务或无桌面的计划任务会话里 WebView2 无法创建控制器（`0x8007139F`），GUI e2e 必然失败。Windows 上所有 `e2e_*` 测试都经 `e2e_guard` 包裹：检测不到交互桌面（WTS 状态非 Active 或窗口站非 `WinSta0`）时返回 77，CTest 记为 `***Skipped` 并在 `ctest -V` 输出中写明原因，例如：
+
+```text
+e2e_guard: SKIP GUI e2e: no interactive desktop (session=0, wts_state=Disconnected, window_station=Service-0x0-...$)
+```
+
+- 测试带 `e2e`、`gui` 标签，可用 `ctest -L gui` 只选 GUI e2e，或 `ctest -LE gui` 排除。
+- `FNS_E2E_ALLOW_HEADLESS=1`（或 `true`/`yes`）可绕过检测强制执行，仅用于排查。
+- 需要真实运行 GUI e2e 时，用登录用户的交互会话执行，例如 `schtasks /Create ... /IT` 后 `schtasks /Run`，并将输出重定向到文件后读回；会话是 RDP 时先 `tscon <id> /dest:console` 送回控制台。
+
 ## 3. 测试方法与架构
 
 验收程序 `fenestra_acceptance` 直接链接框架的 `fns_kernel` 与 `fns_platform`，使用真实 Win32 窗口和 WebView2。每个模式将结构化结果写入 JSON Lines 文件，由驱动脚本断言；UI Automation 由独立线程通过 `IUIAutomation` 读取真实 UIA 树。
@@ -222,4 +234,3 @@ cmake -S . -B build-acceptance -DFENESTRA_ENABLE_ACCEPTANCE_TESTS=OFF
 - 共享支撑：[examples/acceptance/support.cpp](../examples/acceptance/support.cpp)
 - UIA 探针：[examples/acceptance/uia_probe_win32.cpp](../examples/acceptance/uia_probe_win32.cpp)
 - 驱动脚本：[scripts/acceptance_windows.ps1](../scripts/acceptance_windows.ps1)
-- 简要记录：[docs/acceptance-windows.md](acceptance-windows.md)

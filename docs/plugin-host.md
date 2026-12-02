@@ -91,7 +91,7 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 
 ## 8. 阶段拆解
 
-### 阶段一：可运行闭环（本次）
+### 阶段一：可运行闭环（已实现）
 
 - 宿主进程拉起、`hello/ready` 握手、插件加载与命令清单回传。
 - 命令转发、结果/错误回传、代理命令注册与摘除。
@@ -105,7 +105,7 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 - 连续崩溃超过 `PluginHostOptions::max_restarts`（默认 1）后进入降级：`degraded()` 为真，后续调用固定返回 `Status::Failed`，不再尝试重建；任何一次成功调用会把连续崩溃计数清零。
 - 事件回传（插件主动发事件）与多插件宿主仍留待后续。
 
-### 阶段三：工程化（进行中）
+### 阶段三：工程化（已完成）
 
 - 已完成：宿主加入安装规则，随 `bin` 目录一起打包；`default_plugin_host_path()` 支持按应用可执行文件同目录查找宿主。
 - 已完成：`Fenestra.toml` 的 `[plugins]` / `[host]` 声明（宿主路径、重建次数、超时、签名策略与公钥、资源上限、日志路径、探活间隔），全部带行号校验。

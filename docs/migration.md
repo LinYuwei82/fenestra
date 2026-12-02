@@ -8,7 +8,7 @@
 
    ```bash
    git -C /path/to/fenestra fetch --tags
-   git -C /path/to/fenestra checkout v0.2.0
+   git -C /path/to/fenestra checkout <目标 tag>   # 例如 v0.1.0
    ```
 
 2. 重新构建 CLI：

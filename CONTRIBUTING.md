@@ -31,8 +31,8 @@ CI 的 `quality` / `perf` / `bench-history` 任务会在 PR 上执行同样的�
 2. **静态检查**：`.clang-tidy`；CI 的 quality 任务跑在 Ubuntu 26.04 镜像上（24.04 的 clang-tidy 18 解析不了 C++23 `<expected>`）。
 3. **警告即错误**：MSVC `/W4 /WX`，其他编译器 `-Wall -Wextra -Werror`。
 4. **单文件 ≤ 500 行**：`python scripts/check_line_limit.py`（`third_party/` vendored 代码豁免）。这是本仓库的工程约束——超限时优先拆模块，而不是申请豁免。
-5. **生成物无漂移**：改了 `tools/cmdgen` 或命令注解后，重新生成并提交 `generated/`，`fns-gen --check` 必须通过（CI 检测漂移直接失败）。
-6. **性能预算**：`FENESTRA_ENABLE_BENCH=ON` 构建后运行 `fns_bench`；单指标相对最近一条历史回归超过 30% 会被 `bench-history` 任务拒绝。复现本地对比：
+5. **生成物无漂移**：改了 `tools/cmdgen` 或命令注解后，重新生成并提交 `generated/`，`fns gen bindings ... --check` 必须通过（CI 检测漂移直接失败）。
+6. **性能预算**：`FENESTRA_ENABLE_BENCH=ON` 构建后运行 `fns_bench`；单指标相对最近一条历史回归超过 30% 会被 `bench-history` 任务标记并写入摘要（仅告警，不拦截流水线）。复现本地对比：
 
    ```bash
    cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON

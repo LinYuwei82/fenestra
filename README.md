@@ -3,14 +3,16 @@
 [![CI](https://github.com/LinYuwei82/fenestra/actions/workflows/ci.yml/badge.svg)](https://github.com/LinYuwei82/fenestra/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框架设计。核心与后端逻辑用 C++ 编写，前端可使用任意能编译为 HTML / JavaScript / CSS 的技术栈；运行时复用系统 WebView，追求极致的轻量与性能。
+Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框架。核心与后端逻辑用 C++ 编写，前端可使用任意能编译为 HTML / JavaScript / CSS 的技术栈；运行时复用系统 WebView，追求极致的轻量与性能。
 
-本仓库是其中的**可编译参考实现**，当前覆盖两块核心：
+本仓库是**可编译的完整实现**，包含：
 
-- **IPC 帧编解码**：带版本号的二进制帧协议，负责前端与 C++ 内核之间的命令调用与事件传递。
-- **命令绑定生成器**：解析带注解的 C++ 声明，生成后端命令注册表与前端 TypeScript 类型绑定。
+- **内核与平台后端**：窗口、WebView、IPC、资源协议、CSP、单实例、崩溃恢复与系统集成，覆盖 Windows（WebView2）、macOS（WKWebView）与 Linux（WebKitGTK）。
+- **命令网关与绑定生成器**：解析带注解的 C++ 声明，生成后端命令注册表与前端 TypeScript 类型绑定；生成器自带词法 / AST 解析，不依赖 libclang。
+- **工程 CLI（`fns`）**：`init / embed / gen bindings / icon / build / dev`，生成物已入库，开箱即可构建应用。
+- **可选扩展**：独立进程插件宿主、自动更新模块，以及打包、签名与发布脚本。
 
-> 生成器内置自包含的词法 / AST 解析，不依赖 libclang；生成物已入库，使用者无需安装生成器即可直接使用。
+> 默认构建只编译内核与平台层；插件宿主、更新模块等按 CMake 选项启用。
 
 ## 特性
 
@@ -34,7 +36,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件对话框与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `show_file_dialog` / `WebView::set_file_drop_enabled` / `register_protocol`；文件对话框覆盖打开/多选/保存/选目录，回调在平台 UI 线程恰触发一次；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。深链接启动参数由 `deep_link_from_arguments` 解析；macOS 运行期经 AppleEvent 推送（`Runtime::enable_deep_link_events`），Windows/Linux 依赖转发到已运行实例的命令行并如实返回 `NotSupported`。
 - **无障碍**：`AccessibilityOptions` 设置窗口/WebView 可访问名称、角色与 WebView Tab 焦点循环；`forward_accessibility_preferences` 默认开启，约 1 秒轮询屏幕阅读器/高对比度/减少动画偏好，注入 `window.__fnsAccessibility` 与 `data-fns-*`，变化时发布 `accessibility.changed`。能力按平台如实降级：Win32 以窗口标题作为可访问名称，对话框/警告框角色与菜单独立名称不可设置（`menu_accessible_names = false`）；macOS 用 `NSAccessibilitySubrole` 表达对话框/警告框；Linux 通过 ATK 设置角色，`Application` 角色不支持。可用 `accessibility_support()` 查询后再决定降级路径。
 - **系统钥匙串**：`Runtime::set_secret` / `secret` / `delete_secret` 按 service/account 存取凭据；Windows 凭据管理器、macOS Keychain 与 Linux libsecret 原生实现（libsecret 缺失时自动降级为不支持）。
-- **多显示器**：`list_monitors()` 返回显示器几何与主屏标记（Windows 原生枚举，其他平台暂返回空）。
+- **多显示器**：`list_monitors()` 返回显示器几何与主屏标记，Windows / macOS / Linux 均提供原生枚举。
 - **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
 
 ## 文档
@@ -86,7 +88,7 @@ fenestra/
 ├─ include/fns/kernel/     # 内核对外接口（纯头文件：app/window/webview/ipc/command/event/security/asset）
 ├─ include/fns/ipc/        # 帧类型、错误码、编解码与 Base64 承载
 ├─ include/fns/frontend/   # 前端 IPC 客户端 JS（帧编解码 + invoke/onEvent 封装）
-├─ src/kernel/             # 内核实现：Runtime/App 生命周期（后续里程碑继续填充）
+├─ src/kernel/             # 内核实现：Runtime/App 生命周期、命令执行、配置与系统集成
 ├─ src/ipc/                # 编解码实现
 ├─ src/platform/           # 平台后端：win32/webview2、cocoa/wkwebview、x11/webkitgtk（缺失依赖时回退占位）
 ├─ third_party/webview2/   # WebView2 SDK x64 最小集（头文件 + loader，BSD-3-Clause）
@@ -95,7 +97,7 @@ fenestra/
 ├─ bench/                  # 性能基准（启动、分发、帧往返、常驻内存）与历史曲线
 ├─ updater/                # 可选自动更新模块（默认不编译）
 ├─ docs/                   # 技术方案文档及其资源（_shared / assets）
-├─ scripts/                # 质量闸门脚本（单文件 500 行检查）
+├─ scripts/                # 质量闸门、性能基准、签名公证、打包与验收脚本
 ├─ tests/                  # 帧编解码、生成器、内核头文件、平台与生命周期测试
 ├─ examples/commands.h     # 生成器示例输入
 ├─ examples/webview_smoke/ # Windows WebView2 加载验收样例
@@ -118,7 +120,7 @@ fenestra/
 
 ## 工程 CLI（fns）
 
-> 下文以 Windows 路径为例；macOS / Linux 的单配置构建中二进制位于 `build/fns` 与 `build/fns-gen`。
+> 下文以 Windows 路径为例；macOS / Linux 的单配置构建中二进制位于 `build/fns`（独立生成器入口为 `build/fns-gen`）。
 
 ```powershell
 build\Release\fns.exe init  my-app                        # 原生 HTML/JS 模板
@@ -179,7 +181,7 @@ python scripts\bench_history.py --log bench.log --history bench\history\history.
   --platform windows --commit local --tolerance 0.30
 ```
 
-CI 从 `bench-history` 分支恢复历史、运行基准并对比，超过 30% 判为回归；随后 `bench-history` 任务汇总 artifact 并推回专用分支，README 与 `bench/history/README.md` 记录格式与阈值。
+CI 从 `bench-history` 分支恢复历史、运行基准并对比，超过 30% 标记为回归（仅告警，不拦截流水线）；随后 `bench-history` 任务汇总 artifact 并推回专用分支，README 与 `bench/history/README.md` 记录格式与阈值。
 
 ## 内核能力速览
 
@@ -326,7 +328,7 @@ bash scripts/notarize_macos.sh --artifact build/Fenestra-macos.zip
 
 | 触发 | 渠道 | 标签 | GitHub Release |
 | ---- | ---- | ---- | ---- |
-| 推送 `v*` tag | `stable` | 原 tag（如 `v0.2.0`） | 正式版并标记 latest |
+| 推送 `v*` tag | `stable` | 原 tag（如 `v0.1.0`） | 正式版并标记 latest |
 | 推送 `main` | `beta` | `vX.Y.<patch+1>-beta.<run_number>` | 预发布（prerelease） |
 
 三平台产物统一命名为 `Fenestra-<version>-<platform>`（`windows-x64.zip`、`macos.zip`、`linux-x64.tar.gz`），签名凭据缺失时追加 `-unsigned`。每个平台生成两份清单：
@@ -402,10 +404,10 @@ build\Release\cmdgen_test.exe
 
 ```powershell
 # 生成到 generated/（入库目录）
-build\Release\fns-gen.exe examples\commands.h generated
+build\Release\fns.exe gen bindings examples\commands.h generated
 
 # 校验生成物是否与源码一致（CI 使用，漂移时返回非 0）
-build\Release\fns-gen.exe --check examples\commands.h generated
+build\Release\fns.exe gen bindings examples\commands.h generated --check
 ```
 
 示例输入：
