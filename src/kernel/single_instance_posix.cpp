@@ -32,6 +32,10 @@ int send_flags() {
 #endif
 }
 
+// exec 后旧实例生命周期终结（updater relaunch 用 execl 替换映像）：锁与监听
+// fd 必须不跨 exec，否则新映像继承 flock 会误判 Secondary 而静默退出。
+void set_cloexec(const int fd) { (void)::fcntl(fd, F_SETFD, FD_CLOEXEC); }
+
 bool write_all(int fd, std::string_view data) {
     std::size_t offset = 0;
     while (offset < data.size()) {
@@ -117,6 +121,9 @@ class PosixInstanceChannel final : public InstanceChannel {
         if (fd < 0) {
             return InstanceState::Failed;
         }
+        // exec 后旧实例生命周期终结（updater relaunch 用 execl 替换映像）：
+        // 继承锁会让新映像误判 Secondary 而静默退出，必须不跨 exec。
+        set_cloexec(fd);
         if (::flock(fd, LOCK_EX | LOCK_NB) != 0) {
             ::close(fd);
             return InstanceState::Secondary;
@@ -136,6 +143,8 @@ class PosixInstanceChannel final : public InstanceChannel {
         if (fd < 0) {
             return false;
         }
+        // 监听线程在 exec 时已死，继承 fd 只会留下无人 accept 的僵尸 socket。
+        set_cloexec(fd);
         sockaddr_un address{};
         address.sun_family = AF_UNIX;
         std::memcpy(address.sun_path, path.c_str(), path.size() + 1);
@@ -213,6 +222,7 @@ class PosixInstanceChannel final : public InstanceChannel {
                 }
                 return;
             }
+            set_cloexec(client);
             // 防止恶意客户端连上后不发送数据，阻塞监听线程退出。
             timeval timeout{2, 0};
             ::setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
