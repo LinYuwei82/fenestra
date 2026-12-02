@@ -52,13 +52,12 @@ int main() {
     CHECK(!parse_deep_link("fenestra://open", "").has_value());
 
     // 命令行提取：跳过普通参数，命中 URL；整体引号包裹同样识别。
-    const auto from_args =
-        fns::kernel::deep_link_from_arguments({"app.exe", "fenestra://open/file?x=1", "--flag"},
-                                              "fenestra");
+    const auto from_args = fns::kernel::deep_link_from_arguments(
+        {"app.exe", "fenestra://open/file?x=1", "--flag"}, "fenestra");
     CHECK(from_args.has_value());
     CHECK(from_args.has_value() && *from_args == "fenestra://open/file?x=1");
-    const auto quoted = fns::kernel::deep_link_from_arguments(
-        {"app.exe", "\"fenestra://open?q=1\""}, "fenestra");
+    const auto quoted =
+        fns::kernel::deep_link_from_arguments({"app.exe", "\"fenestra://open?q=1\""}, "fenestra");
     CHECK(quoted.has_value());
     CHECK(quoted.has_value() && *quoted == "fenestra://open?q=1");
     CHECK(!fns::kernel::deep_link_from_arguments({"app.exe", "--flag"}, "fenestra").has_value());
@@ -78,7 +77,8 @@ int main() {
             seen_dark = current.dark_theme;
             cv.notify_all();
         },
-        30, [&calls] {
+        30,
+        [&calls] {
             ++calls;
             SystemSnapshot snapshot;
             snapshot.dark_theme = calls > 2;
@@ -93,9 +93,10 @@ int main() {
     CHECK(seen_dark);
     watcher.stop();
 
-    // 显示器枚举：Windows 至少返回一个主屏；其他平台当前返回空列表。
+    // 显示器枚举：Windows/macOS 至少一个主屏；Linux 有 X 连接时返回有效
+    // 几何，无头或纯 Wayland（无 Xwayland）允许为空。
     const auto monitors = fns::kernel::list_monitors();
-#if defined(_WIN32)
+#if defined(_WIN32) || defined(__APPLE__)
     CHECK(!monitors.empty());
     if (!monitors.empty()) {
         CHECK(monitors.front().primary);
@@ -103,6 +104,11 @@ int main() {
             CHECK(monitor.width > 0);
             CHECK(monitor.height > 0);
         }
+    }
+#elif defined(__linux__)
+    for (const auto& monitor : monitors) {
+        CHECK(monitor.width > 0);
+        CHECK(monitor.height > 0);
     }
 #else
     CHECK(monitors.empty());

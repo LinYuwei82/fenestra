@@ -276,6 +276,20 @@ target_link_libraries(fns_kernel PUBLIC fns_ipc PRIVATE fns_crypto ${CMAKE_DL_LI
 if(WIN32)
     # 主题读取通过注册表 API（advapi32）；崩溃时生成 minidump（dbghelp）。
     target_link_libraries(fns_kernel PUBLIC advapi32 dbghelp)
+elseif(APPLE)
+    # 显示器枚举走 CoreGraphics（纯 C API，无需 ObjC++）。
+    target_link_libraries(fns_kernel PUBLIC "-framework CoreGraphics")
+elseif(UNIX)
+    # 显示器枚举走 XRandR；缺 x11/xrandr 开发库时回退空列表（FNS_NO_X11）。
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(FNS_X11MON QUIET IMPORTED_TARGET x11 xrandr)
+    endif()
+    if(FNS_X11MON_FOUND)
+        target_link_libraries(fns_kernel PRIVATE PkgConfig::FNS_X11MON)
+    else()
+        target_compile_definitions(fns_kernel PRIVATE FNS_NO_X11=1)
+    endif()
 endif()
 
 # ---------- 插件独立进程宿主 ----------

@@ -12,6 +12,14 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#elif defined(__APPLE__)
+// CoreGraphics 纯 C API：显示器枚举不需要 AppKit/ObjC++。
+#include <CoreGraphics/CoreGraphics.h>
+#elif defined(__linux__) && !defined(FNS_NO_X11)
+// XRandR 枚举走 X 连接（Xwayland 下同样可用）；构建期缺 x11/xrandr
+// 开发库时定义 FNS_NO_X11，回退为空列表。
+#include <X11/Xlib.h>
+#include <X11/extensions/Xrandr.h>
 #else
 #include <clocale>
 #endif
@@ -166,8 +174,69 @@ std::vector<MonitorInfo> list_monitors() {
         }
     }
     return monitors;
+#elif defined(__APPLE__)
+    constexpr std::uint32_t kMaxDisplays = 16;
+    CGDirectDisplayID ids[kMaxDisplays] = {};
+    std::uint32_t count = 0;
+    if (CGGetActiveDisplayList(kMaxDisplays, ids, &count) != kCGErrorSuccess || count == 0) {
+        return {};
+    }
+    const CGRect main_bounds = CGDisplayBounds(CGMainDisplayID());
+    std::vector<MonitorInfo> monitors;
+    monitors.reserve(count);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const CGRect bounds = CGDisplayBounds(ids[i]);
+        monitors.push_back(
+            MonitorInfo{static_cast<int>(bounds.origin.x), static_cast<int>(bounds.origin.y),
+                        static_cast<int>(bounds.size.width), static_cast<int>(bounds.size.height),
+                        CGRectEqualToRect(bounds, main_bounds)});
+    }
+    std::stable_partition(monitors.begin(), monitors.end(),
+                          [](const MonitorInfo& monitor) { return monitor.primary; });
+    return monitors;
+#elif defined(__linux__) && !defined(FNS_NO_X11)
+    // 每个 CRTC 对应一台物理显示器（多输出克隆共享 CRTC，天然去重）；
+    // 主屏判定：CRTC 携带的输出包含根窗口的 primary output。
+    Display* display = XOpenDisplay(nullptr);
+    if (display == nullptr) {
+        return {};
+    }
+    Window root = DefaultRootWindow(display);
+    int event_base = 0;
+    int error_base = 0;
+    if (!XRRQueryExtension(display, &event_base, &error_base)) {
+        XCloseDisplay(display);
+        return {};
+    }
+    XRRScreenResources* resources = XRRGetScreenResourcesCurrent(display, root);
+    if (resources == nullptr) {
+        XCloseDisplay(display);
+        return {};
+    }
+    const RROutput primary_output = XRRGetOutputPrimary(display, root);
+    std::vector<MonitorInfo> monitors;
+    for (int i = 0; i < resources->ncrtc; ++i) {
+        XRRCrtcInfo* crtc = XRRGetCrtcInfo(display, resources, resources->crtcs[i]);
+        if (crtc == nullptr) {
+            continue;
+        }
+        if (crtc->mode != None && crtc->width > 0 && crtc->height > 0) {
+            bool primary = false;
+            for (int o = 0; o < crtc->noutput && !primary; ++o) {
+                primary = crtc->outputs[o] == primary_output;
+            }
+            monitors.push_back(MonitorInfo{crtc->x, crtc->y, static_cast<int>(crtc->width),
+                                           static_cast<int>(crtc->height), primary});
+        }
+        XRRFreeCrtcInfo(crtc);
+    }
+    XRRFreeScreenResources(resources);
+    XCloseDisplay(display);
+    std::stable_partition(monitors.begin(), monitors.end(),
+                          [](const MonitorInfo& monitor) { return monitor.primary; });
+    return monitors;
 #else
-    // 其他平台暂未接入原生枚举，返回空列表由调用方回退。
+    // 平台暂未接入原生枚举，返回空列表由调用方回退。
     return {};
 #endif
 }
