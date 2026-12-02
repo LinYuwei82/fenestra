@@ -19,7 +19,7 @@ inline void install_csp_collector(ICoreWebView2* webview) {
         return;
     }
     (void)webview->AddScriptToExecuteOnDocumentCreated(
-        utf8_to_utf16(std::string(kCspViolationScript)).c_str(),
+        utf8_to_utf16(std::string(detail::kCspViolationScript)).c_str(),
         Microsoft::WRL::Callback<ICoreWebView2AddScriptToExecuteOnDocumentCreatedCompletedHandler>(
             [](HRESULT, LPCWSTR) { return S_OK; })
             .Get());
@@ -48,7 +48,7 @@ inline void install_message_channel(ICoreWebView2* webview, EventRegistrationTok
                 if (raw != nullptr) {
                     const std::string text = utf16_to_utf8(raw);
                     CoTaskMemFree(raw);
-                    if (try_report_csp_violation(text, diagnostic_cb)) {
+                    if (detail::try_report_csp_violation(text, diagnostic_cb)) {
                         return S_OK;
                     }
                     if (message_cb) {
