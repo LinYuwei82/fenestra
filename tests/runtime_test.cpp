@@ -228,15 +228,15 @@ int main() {
         std::string forwarded_args;
         bool got_link = false;
         bool got_forward = false;
-        const auto link_sub = primary.events().subscribe(
-            "deep_link.opened", [&](std::string_view payload) {
+        const auto link_sub =
+            primary.events().subscribe("deep_link.opened", [&](std::string_view payload) {
                 std::lock_guard<std::mutex> lock(mutex);
                 opened = std::string(payload);
                 got_link = true;
                 cv.notify_all();
             });
-        const auto forward_sub = primary.events().subscribe(
-            "instance.forwarded", [&](std::string_view payload) {
+        const auto forward_sub =
+            primary.events().subscribe("instance.forwarded", [&](std::string_view payload) {
                 std::lock_guard<std::mutex> lock(mutex);
                 forwarded_args = std::string(payload);
                 got_forward = true;

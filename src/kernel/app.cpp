@@ -20,9 +20,7 @@ Status App::enable_deep_link_events() { return runtime_.enable_deep_link_events(
 
 Status App::enable_file_open_events() { return runtime_.enable_file_open_events(); }
 
-std::vector<std::string> App::take_pending_documents() {
-    return runtime_.take_pending_documents();
-}
+std::vector<std::string> App::take_pending_documents() { return runtime_.take_pending_documents(); }
 
 CommandRegistry& App::commands() noexcept { return runtime_.commands(); }
 
