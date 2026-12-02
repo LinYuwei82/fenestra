@@ -15,8 +15,8 @@
 namespace fns::kernel {
 namespace {
 
-// 转发命令行以 JSON 数组发布，便于前端与订阅者直接消费。
-std::string arguments_json(const InstanceCommandLine& args) {
+// 字符串列表（转发命令行 / 打开文档路径）以 JSON 数组发布，便于前端直接消费。
+std::string string_list_json(const std::vector<std::string>& args) {
     std::string out = "[";
     for (std::size_t i = 0; i < args.size(); ++i) {
         if (i != 0) {
@@ -76,11 +76,39 @@ Status Runtime::enable_deep_link_events() {
         });
 }
 
+Status Runtime::enable_file_open_events() {
+    if (!platform_) {
+        return Status::Failed;
+    }
+    return platform_->install_file_open_handler(
+        [this](std::vector<std::string> paths) { on_files_opened(std::move(paths)); });
+}
+
+std::vector<std::string> Runtime::take_pending_documents() {
+    documents_drained_ = true;
+    return std::exchange(pending_documents_, {});
+}
+
+void Runtime::on_files_opened(std::vector<std::string> paths) {
+    if (paths.empty()) {
+        return;
+    }
+    // 页面事件监听通常晚于进程启动：先缓冲，等前端就绪后经命令补齐；
+    // 取走之后新打开的文档只走 file.opened，避免重复打开。
+    if (!documents_drained_) {
+        pending_documents_.insert(pending_documents_.end(), paths.begin(), paths.end());
+    }
+    if (!windows_.empty()) {
+        (void)focus_window(0);
+    }
+    deliver_topic("file.opened", string_list_json(paths));
+}
+
 void Runtime::on_forwarded_command(const InstanceCommandLine& args) {
     if (config_.activate_on_forward && !windows_.empty()) {
         (void)focus_window(0);
     }
-    deliver_topic("instance.forwarded", arguments_json(args));
+    deliver_topic("instance.forwarded", string_list_json(args));
     publish_deep_links(args);
     log_info("instance.command", "\"args\":" + std::to_string(static_cast<long long>(args.size())));
 }

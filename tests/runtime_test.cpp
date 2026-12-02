@@ -2,6 +2,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -33,6 +34,45 @@ fns::kernel::RuntimeConfig make_config() {
     config.dev_metrics_panel = true;
     return config;
 }
+
+// 承载平台原生文件打开回调的假平台：其余能力委托给 null 平台。
+class FileOpenPlatform final : public fns::kernel::Platform {
+   public:
+    explicit FileOpenPlatform(std::unique_ptr<fns::kernel::Platform> inner)
+        : inner_(std::move(inner)) {}
+
+    fns::kernel::PlatformInfo info() const override { return inner_->info(); }
+    fns::kernel::Result<std::unique_ptr<fns::kernel::Window>> create_window(
+        const fns::kernel::WindowOptions& options) override {
+        return inner_->create_window(options);
+    }
+    fns::kernel::Result<std::unique_ptr<fns::kernel::WebView>> create_webview(
+        fns::kernel::Window& window) override {
+        return inner_->create_webview(window);
+    }
+    int run() override { return inner_->run(); }
+    void quit() override { inner_->quit(); }
+    void post(std::function<void()> task) override { inner_->post(std::move(task)); }
+    bool simulate_webview_crash(fns::kernel::WebView& view) override {
+        return inner_->simulate_webview_crash(view);
+    }
+    fns::kernel::Status install_file_open_handler(
+        std::function<void(std::vector<std::string>)> handler) override {
+        handler_ = std::move(handler);
+        return fns::kernel::Status::Ok;
+    }
+
+    void open(std::vector<std::string> paths) {
+        if (handler_) {
+            handler_(std::move(paths));
+        }
+    }
+    bool has_handler() const { return static_cast<bool>(handler_); }
+
+   private:
+    std::unique_ptr<fns::kernel::Platform> inner_;
+    std::function<void(std::vector<std::string>)> handler_;
+};
 
 }  // namespace
 
@@ -229,6 +269,48 @@ int main() {
 
         primary.events().unsubscribe(link_sub);
         primary.events().unsubscribe(forward_sub);
+    }
+
+    // 文件打开事件：启动早期缓冲，前端就绪后 take 补齐；取走后只走 file.opened。
+    {
+        auto platform = std::make_unique<FileOpenPlatform>(make_null_platform());
+        auto* raw = platform.get();
+        Runtime app(make_config(), std::move(platform));
+
+        std::mutex mutex;
+        std::vector<std::string> events;
+        const auto sub = app.events().subscribe("file.opened", [&](std::string_view payload) {
+            std::lock_guard<std::mutex> lock(mutex);
+            events.emplace_back(payload);
+        });
+
+        CHECK(app.enable_file_open_events() == fns::kernel::Status::Ok);
+        CHECK(raw->has_handler());
+        // 页面尚未就绪时打开：进入待处理队列，同时发布事件。
+        raw->open({"/tmp/mdpad-a.md"});
+        CHECK(app.initialize());
+
+        const auto pending = app.take_pending_documents();
+        CHECK(pending.size() == 1);
+        CHECK(!pending.empty() && pending.front() == "/tmp/mdpad-a.md");
+
+        raw->open({"/tmp/mdpad-b.md", "/tmp/mdpad-c.md"});
+        CHECK(app.take_pending_documents().empty());
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            CHECK(events.size() == 2);
+            CHECK(events[0].find("/tmp/mdpad-a.md") != std::string::npos);
+            CHECK(events[1].find("/tmp/mdpad-b.md") != std::string::npos);
+            CHECK(events[1].find("/tmp/mdpad-c.md") != std::string::npos);
+        }
+        app.events().unsubscribe(sub);
+    }
+
+    // 无头平台没有平台原生文件打开推送；待处理队列为空。
+    {
+        Runtime plain(make_config(), make_null_platform());
+        CHECK(plain.enable_file_open_events() == fns::kernel::Status::NotSupported);
+        CHECK(plain.take_pending_documents().empty());
     }
 
     // 未配置单实例时为 Disabled，不影响正常初始化。

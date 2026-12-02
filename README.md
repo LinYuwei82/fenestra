@@ -12,7 +12,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **工程 CLI（`fns`）**：`init / embed / gen bindings / icon / build / dev`，生成物已入库，开箱即可构建应用。
 - **可选扩展**：独立进程插件宿主、自动更新模块，以及打包、签名与发布脚本。
 
-> 默认构建只编译内核与平台层；插件宿主、更新模块等按 CMake 选项启用。
+> 默认构建编译内核与平台层，并产出独立的插件宿主可执行文件；更新模块等按 CMake 选项启用。
 
 ## 特性
 
@@ -27,7 +27,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **内置文件系统命令集**：`fs.read` / `fs.write` / `fs.list` 白名单命令（`FsOptions::roots` 路径边界 + 读写上限），capability 与命令同名接入 `CapabilityPolicy`，默认拒绝。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；目录式 URL（`/xiaotu/`）自动回退到 `index.html`，MIME 按扩展名或目录推断；资源未命中时回退到站点自带的 `404.html`；拒绝绝对路径与 `..` 越界。
 - **导航拦截**：`http(s)` 外链与 `mailto:`/`tel:` 默认交给系统浏览器打开，不顶掉应用界面；`target="_blank"`/`window.open` 走 `NewWindowRequested`，外链交给系统浏览器、其余拦截；`app://`、`about:`、`blob:`、`data:`、`file:` 与回环开发地址（`127.0.0.1`/`localhost`/`[::1]`）留在应用内。资源回退到站点 `404.html` 时，Windows 会把 HTTP 404 的 `NavigationCompleted.IsSuccess=false` 修正为成功，页面已渲染不会被误判为加载失败。
-- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`RuntimeConfig::single_instance_id` 非空时启用单实例，Windows 用命名互斥体 + 命名管道，POSIX（Linux/macOS）用临时目录文件锁 + UNIX 域套接字。从实例把 `startup_args` 转发后应直接退出 0（`initialize` 返回 false 且不建窗口），主实例按 `activate_on_forward` 激活主窗口并发布 `instance.forwarded`（参数 JSON 数组）与 `deep_link.opened`（原始 URL）；`deep_link_scheme` 非空时启动参数与转发参数都会解析。运行期深链接仅 macOS 通过 `enable_deep_link_events()`（AppleEvent）推送，Windows/Linux 返回 `NotSupported`，依赖二次启动命令行转发；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
+- **多窗口与单实例**：`Runtime::create_window` 追加独立 WebView/IPC 桥；`RuntimeConfig::single_instance_id` 非空时启用单实例，Windows 用命名互斥体 + 命名管道，POSIX（Linux/macOS）用临时目录文件锁 + UNIX 域套接字。从实例把 `startup_args` 转发后应直接退出 0（`initialize` 返回 false 且不建窗口），主实例按 `activate_on_forward` 激活主窗口并发布 `instance.forwarded`（参数 JSON 数组）与 `deep_link.opened`（原始 URL）；`deep_link_scheme` 非空时启动参数与转发参数都会解析。运行期深链接仅 macOS 通过 `enable_deep_link_events()`（AppleEvent）推送，Windows/Linux 返回 `NotSupported`，依赖二次启动命令行转发；文件打开同理：macOS 通过 `enable_file_open_events()` 接收 `kAEOpenDocuments` 并发布 `file.opened`（路径 JSON 数组），启动早期路径可用 `take_pending_documents()` 补齐，Windows/Linux 依赖单实例转发 `startup_args`；`focus_window` 与父子/模态层级（Windows/GTK 原生，macOS 用 sheet）。
 - **开发态热更新**：`fns dev` 默认启动内置 Vite（绑定 127.0.0.1，HMR）；`--no-vite` 回退到 `DevReloader` 资源目录指纹轮询。开发态 CSP 仅对回环地址放宽，`--strict-csp` / `FNS_STRICT_CSP=1` 强制生产策略。
 - **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源；外部接口通过 `RuntimeConfig::allowed_connect_origins` 显式放行，默认保持严格；CI 端到端测试固定严格模式。
 - **可观测性与崩溃恢复**：结构化日志（JSON Lines，`install_file_log_sink` 支持按大小滚动、保留历史文件）、进程级指标、开发态指标浮层（`RuntimeConfig::dev_metrics_panel`）与跨平台崩溃报告。诊断事件统一走 `Diagnostic`（三要素：现象 + 值 + 修复字段），事件名与字段约定为 `navigation.intercepted` / `csp.violated` / `asset.miss`，字段 `{url, reason, hint}`，`reason` 用枚举字符串（`external_scheme` / `blocked_by_policy` / `fallback_404` / `not_found` / `renderer_console`）。平台覆盖：`asset.miss` 与 `navigation.intercepted` 三平台可用；`csp.violated` 在 WebView2 与 WKWebView 经文档创建时注入的 `securitypolicyviolation` 监听采集（`reason=blocked_by_policy`，违规指令进入 hint），WebKitGTK < 2.44 走渲染进程安全类 console 消息（按文本过滤，`reason=renderer_console`；2.40 弃用、2.44 已移除该 API），WebKitGTK >= 2.44 无可用钩子，留空不伪造。能力拒绝的 Error 帧带 `{"code","detail"}` 修复指引。`crash_handler_enabled` 默认开启，`crash_dump_dir` 指定报告目录（为空时只写 stderr），`crash_app_id`（默认 `fenestra`，置空禁用）与 `crash_app_version` 写入报告；报告名为 `crash-<app_id>-<pid>.json`，Windows 额外生成 `.dmp` minidump。重启后 `Runtime::last_crash()` 返回最近一条记录并发布 `crash.recovered`。渲染进程崩溃由 `webview.crashed`（窗口索引）上报，`webview_auto_restart` / `webview_max_restarts` 控制自动重建与上限；WebView2 环境改为进程级共享，重建时先摘除事件处理器与 `app://` 资源过滤器再关闭控制器，避免句柄与 `msedgewebview2` 子进程泄漏。
@@ -438,7 +438,7 @@ std::expected<std::string, fns::Error> read_file(const ReadFileArgs& args);
 | 0 | 4 | magic | `"FNS1"`（小端 `0x31534E46`） |
 | 4 | 1 | version | 协议主版本，当前 `1` |
 | 5 | 1 | type | Invoke / Response / Event / Error / Cancel / Hello |
-| 6 | 2 | flags | 压缩 / 二进制 / 单向 / 分片 |
+| 6 | 2 | flags | 压缩 / 二进制 / 单向 / 分片（当前均为保留位） |
 | 8 | 4 | id | 请求关联 id，事件为 0 |
 | 12 | 4 | method_len | 方法名或主题的 UTF-8 字节数 |
 | 16 | 4 | payload_len | 载荷字节数 |

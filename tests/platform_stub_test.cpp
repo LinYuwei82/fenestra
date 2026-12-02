@@ -1,6 +1,7 @@
 #include <iostream>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #include "fns/kernel/platform.h"
 
@@ -78,12 +79,16 @@ int main() {
 #endif
     const auto deep_status = deep_link_platform->install_deep_link_handler(
         "fenestra-test", [](std::string_view) {});
+    const auto files_status = deep_link_platform->install_file_open_handler(
+        [](std::vector<std::string>) {});
 #if defined(__APPLE__)
-    if (deep_status != fns::kernel::Status::Ok) {
+    if (deep_status != fns::kernel::Status::Ok ||
+        files_status != fns::kernel::Status::Ok) {
         ok = false;
     }
 #else
-    if (deep_status != fns::kernel::Status::NotSupported) {
+    if (deep_status != fns::kernel::Status::NotSupported ||
+        files_status != fns::kernel::Status::NotSupported) {
         ok = false;
     }
 #endif

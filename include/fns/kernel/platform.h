@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "fns/kernel/accessibility.h"
 #include "fns/kernel/dialog.h"
@@ -84,6 +85,13 @@ class Platform {
     // Windows/Linux 的协议启动通过新进程命令行传递，运行期无系统推送，返回 NotSupported。
     virtual Status install_deep_link_handler(std::string_view,
                                              std::function<void(std::string_view)>) {
+        return Status::NotSupported;
+    }
+
+    // 平台原生文件打开投递（macOS AppleEvent kAEOpenDocuments）。
+    // Windows/Linux 的双击文档走新进程命令行 + 单实例转发，运行期无系统推送，
+    // 返回 NotSupported。回调在平台 UI 线程触发，一次批量给出绝对路径。
+    virtual Status install_file_open_handler(std::function<void(std::vector<std::string>)>) {
         return Status::NotSupported;
     }
 

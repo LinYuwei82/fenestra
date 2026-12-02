@@ -295,7 +295,10 @@ class CocoaPlatform final : public Platform {
         }
     }
 
-    ~CocoaPlatform() override { cocoa_detail::uninstall_deep_link_target(); }
+    ~CocoaPlatform() override {
+        cocoa_detail::uninstall_deep_link_target();
+        cocoa_detail::uninstall_file_open_target();
+    }
 
     PlatformInfo info() const override { return {"cocoa", "wkwebview", true}; }
 
@@ -440,6 +443,12 @@ class CocoaPlatform final : public Platform {
     Status install_deep_link_handler(std::string_view scheme,
                                      std::function<void(std::string_view)> handler) override {
         return cocoa_detail::install_deep_link_target(scheme, std::move(handler));
+    }
+
+    // Finder 双击 / open -a 的文档由 LaunchServices 以 kAEOpenDocuments 投递。
+    Status install_file_open_handler(
+        std::function<void(std::vector<std::string>)> handler) override {
+        return cocoa_detail::install_file_open_target(std::move(handler));
     }
 
     bool dialog_supported() const override { return true; }

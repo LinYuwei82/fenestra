@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include "fns/kernel/runtime.h"
 
@@ -24,6 +25,10 @@ class App {
 
     // 安装平台原生深链接入口（macOS AppleEvent）；其他平台返回 NotSupported。
     Status enable_deep_link_events();
+    // 安装平台原生文件打开入口（macOS AppleEvent）；其他平台返回 NotSupported。
+    Status enable_file_open_events();
+    // 取走启动阶段缓冲的打开文档，供前端就绪后补齐。
+    std::vector<std::string> take_pending_documents();
 
     CommandRegistry& commands() noexcept;
     EventBus& events() noexcept;

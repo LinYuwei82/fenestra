@@ -18,6 +18,12 @@ InstanceState App::instance_state() const noexcept { return runtime_.instance_st
 
 Status App::enable_deep_link_events() { return runtime_.enable_deep_link_events(); }
 
+Status App::enable_file_open_events() { return runtime_.enable_file_open_events(); }
+
+std::vector<std::string> App::take_pending_documents() {
+    return runtime_.take_pending_documents();
+}
+
 CommandRegistry& App::commands() noexcept { return runtime_.commands(); }
 
 EventBus& App::events() noexcept { return runtime_.events(); }

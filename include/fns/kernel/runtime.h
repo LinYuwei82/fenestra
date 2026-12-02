@@ -149,6 +149,16 @@ class Runtime {
     // 返回 NotSupported。收到的 URL 在平台主线程发布 deep_link.opened 并激活主窗口。
     Status enable_deep_link_events();
 
+    // 安装平台原生文件打开入口（macOS AppleEvent kAEOpenDocuments）；Windows/Linux
+    // 的双击文档经单实例转发命令行，运行期无系统推送，返回 NotSupported。
+    // 收到的路径在平台主线程发布 file.opened（payload 为路径 JSON 数组）并激活主窗口。
+    // 启动早期收到的路径同时进入待处理队列，见 take_pending_documents()。
+    Status enable_file_open_events();
+
+    // 取走启动阶段收到的待处理文档（绝对路径）。前端就绪后调用一次即可补齐
+    // 页面尚未注册事件监听时丢失的打开请求；取走后队列清空，之后只走 file.opened。
+    std::vector<std::string> take_pending_documents();
+
     // 托盘图标：首次调用时按平台创建；无头后端 supported() 为 false。
     TrayIcon& tray() noexcept;
 
@@ -246,6 +256,8 @@ class Runtime {
     void deliver_topic(const std::string& topic, const std::string& payload);
     // 从参数中提取并发布深链接事件（scheme 为空时跳过）。
     void publish_deep_links(const std::vector<std::string>& args);
+    // 平台文件打开回调：缓冲启动期路径、激活主窗口并发布 file.opened。
+    void on_files_opened(std::vector<std::string> paths);
 
     RuntimeConfig config_;
     std::unique_ptr<Platform> platform_;
@@ -266,6 +278,9 @@ class Runtime {
     std::unique_ptr<SingleInstance> single_instance_;
     InstanceState instance_state_ = InstanceState::Disabled;
     bool instance_attempted_ = false;
+    // 启动阶段收到的打开文档，供前端就绪后补齐；取走后不再缓冲。
+    std::vector<std::string> pending_documents_;
+    bool documents_drained_ = false;
     // 上次启动的崩溃记录；仅用于向应用暴露，不参与生命周期管理。
     std::optional<CrashRecord> last_crash_;
     // 系统偏好快照与变化监听；最后声明，析构早于窗口与平台。

@@ -429,7 +429,7 @@ sup a:hover{text-decoration:underline;}
     目标是在保证跨平台与开发体验的前提下，把二进制体积、内存占用与启动延迟压到极致。
   </p>
   <div class="meta-row">
-    <span class="chip">文档版本 v1.0</span>
+    <span class="chip">文档版本 v1.1（实现对齐）</span>
     <span class="chip">2026-12</span>
     <span class="chip">核心 C++23</span>
     <span class="chip">单文件 ≤ 500 行</span>
@@ -554,11 +554,11 @@ sup a:hover{text-decoration:underline;}
         <table>
           <thead><tr><th>Tauri 组件</th><th>职责</th><th>Fenestra 对应</th></tr></thead>
           <tbody>
-            <tr><td><code>tauri-runtime</code></td><td>运行时抽象</td><td><code>fns-runtime</code>（C++ 接口层）</td></tr>
+            <tr><td><code>tauri-runtime</code></td><td>运行时抽象</td><td><code>fns::kernel::Runtime</code> + <code>Platform</code> 抽象</td></tr>
             <tr><td><code>tauri-runtime-wry</code> + <code>wry</code> / <code>tao</code></td><td>WebView 与窗口绑定</td><td><code>platform/</code> 平台后端（WebView2 / WKWebView / WebKitGTK）</td></tr>
-            <tr><td><code>tauri-core</code></td><td>命令、事件、配置</td><td><code>fns-core</code></td></tr>
+            <tr><td><code>tauri-core</code></td><td>命令、事件、配置</td><td><code>fns::kernel</code></td></tr>
             <tr><td><code>tauri-cli</code></td><td>初始化 / dev / build</td><td><code>fns</code> CLI（C++ 实现）</td></tr>
-            <tr><td><code>tauri-bundler</code></td><td>安装包打包</td><td><code>fns-bundler</code>（MSI / DMG / AppImage）</td></tr>
+            <tr><td><code>tauri-bundler</code></td><td>安装包打包</td><td>CPack / <code>cmake --install</code>（ZIP、WIX/MSI、TGZ、DragNDrop/DMG、DEB、AppImage）</td></tr>
             <tr><td>IPC（<code>invoke</code> + 自定义协议）</td><td>JS ↔ 核心通信</td><td>二进制帧协议 + <code>app://</code></td></tr>
           </tbody>
         </table>
@@ -575,8 +575,11 @@ sup a:hover{text-decoration:underline;}
     <section id="s3">
       <div class="sec-head"><span class="sec-num">03</span><h2>总体架构</h2></div>
       <p>
-        整体分为四层：<strong>应用层</strong>（C++ 业务 + Web 前端）、<strong>框架内核</strong>、<strong>平台抽象层</strong>、<strong>操作系统</strong>。
-        上层只依赖下层的抽象接口，平台差异被收敛在平台抽象层内部。
+        当前实现由四类运行实体组成：<strong>应用代码</strong>（C++ 业务 + Web 前端）、<strong>fns::kernel 内核</strong>（组合根与各子系统）、
+        <strong>平台后端</strong>（实现 <code>Platform / Window / WebView</code> 抽象），以及可选的
+        <strong>fns_plugin_host 插件宿主进程</strong>。默认路径是单进程；只有启用独立进程插件时才会多一个子进程，
+        插件崩溃不会带走主进程。窗口 / WebView / 系统集成的平台差异收敛在 <code>src/platform/&lt;os&gt;/</code>；
+        插件宿主传输与单实例等内核级系统调用则用 <code>src/kernel/*_{win32,posix}.cpp</code> 隔离，避免内核公共代码出现 <code>#ifdef</code> 分支。
       </p>
 
       <figure class="diagram">
@@ -584,54 +587,73 @@ sup a:hover{text-decoration:underline;}
 flowchart TB
   subgraph FE["应用层 · 前端（任意编译到 HTML/JS/CSS）"]
     UI["UI 组件 / 框架"]
-    SDK["@fenestra/api：invoke / listen"]
+    SDK["window.__fns / @fenestra-js/client"]
   end
-  subgraph BE["应用层 · 后端（C++）"]
+  subgraph BE["应用层 · C++（命令实现）"]
     BIZ["业务逻辑与系统调用"]
-    REG["命令注册 FNS_COMMAND"]
+    REG["FNS_COMMAND 声明 → register_commands"]
   end
-  subgraph CORE["框架内核 fns-core"]
-    CMD["命令分发器"]
-    IPC["IPC 桥"]
-    EVT["事件总线"]
-    SEC["能力 / 权限校验"]
+  subgraph CORE["fns::kernel（组合根 Runtime）"]
+    RT["Runtime · 装配与生命周期"]
+    CMD["CommandRegistry / CommandExecutor"]
+    IPC["KernelIpcBridge"]
+    EVT["EventBus"]
+    SEC["CapabilityPolicy"]
+    AST["AssetProvider"]
+    DIAG["Diagnostic / Metrics / Crash"]
   end
-  subgraph PLAT["平台抽象层"]
-    WIN["窗口：Win32 / Cocoa / X11"]
+  subgraph HOST["可选 fns_plugin_host 子进程"]
+    PH["Plugin::open / attach"]
+  end
+  subgraph PLAT["平台后端 src/platform"]
+    WIN["窗口与主循环：Win32 / Cocoa / GTK3"]
     WV["系统 WebView：WebView2 / WKWebView / WebKitGTK"]
-    AST["资源协议 app://"]
+    SYS["系统集成：托盘 / 菜单 / 对话框 / 钥匙串 / 无障碍"]
   end
   subgraph OS["操作系统"]
-    RT["系统 WebView 运行时"]
+    RT2["系统 WebView 与原生运行时"]
   end
   UI --> SDK
-  SDK -->|postMessage / 二进制帧| IPC
+  SDK -->|Base64 承载的二进制帧| IPC
   IPC --> SEC
   IPC --> CMD
   CMD --> REG
   REG --> BIZ
   IPC --> EVT
-  EVT -->|PostWebMessage / ExecuteScript| SDK
+  EVT -->|post_text| SDK
   AST --> WV
-  WV --> RT
+  CMD <-->|host.* 控制帧 + 插件命令帧| PH
+  RT --> CMD
+  RT --> EVT
+  RT --> SEC
+  RT --> AST
+  RT --> DIAG
+  RT --> WIN
   WIN --> WV
+  WV --> RT2
+  SYS --> WIN
         </pre>
-        <figcaption>图 1 · Fenestra 分层架构</figcaption>
+        <figcaption>图 1 · Fenestra 当前实现的分层与进程边界</figcaption>
       </figure>
 
       <h3>模块职责</h3>
+      <p>
+        <code>Runtime</code> 是唯一的组合根，持有平台、窗口槽位、命令、事件、安全策略与资源；<code>App</code> 只是它的薄门面。
+        源码按“内核 / 编解码 / 平台 / 插件宿主”分区，而不是为每个子系统单独建顶层目录。
+      </p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>模块</th><th>职责</th><th>关键约束</th></tr></thead>
+          <thead><tr><th>模块</th><th>实现位置</th><th>职责</th><th>关键约束</th></tr></thead>
           <tbody>
-            <tr><td>runtime</td><td>应用生命周期、原生事件循环、任务队列</td><td>主线程单线程模型，跨线程投递经任务队列</td></tr>
-            <tr><td>window</td><td>窗口创建、尺寸、标题、拖拽区域、DPI</td><td>仅暴露抽象接口，不泄露平台句柄给上层业务</td></tr>
-            <tr><td>webview</td><td>WebView 实例、消息、脚本注入、资源拦截</td><td>所有操作必须回到 UI 线程</td></tr>
-            <tr><td>ipc</td><td>命令请求/响应、帧编解码、超时与错误映射</td><td>热路径零额外拷贝</td></tr>
-            <tr><td>asset</td><td>构建期嵌入、运行时解压、MIME 与缓存</td><td>惰性解压 + LRU，避免启动全量解压</td></tr>
-            <tr><td>command</td><td>命令注册、参数校验、返回序列化</td><td>注册表在编译期或启动期一次性构建</td></tr>
-            <tr><td>event</td><td>后端 → 前端事件广播、窗口事件</td><td>按主题订阅，避免无谓序列化</td></tr>
-            <tr><td>security</td><td>能力声明、权限作用域、CSP 注入</td><td>默认拒绝</td></tr>
+            <tr><td><code>Runtime</code> / <code>App</code></td><td><code>include/fns/kernel/runtime.h</code>、<code>app.h</code>、<code>src/kernel/runtime.cpp</code></td><td>窗口槽位、WebView/IPC 桥装配、生命周期与多窗口</td><td>组合根不做业务；UI 对象只在主线程操作</td></tr>
+            <tr><td><code>fns::ipc</code></td><td><code>include/fns/ipc/</code>、<code>src/ipc/</code></td><td>20 字节帧头编解码、Base64 文本承载</td><td>不持有输入视图；单帧上限 64 MiB</td></tr>
+            <tr><td><code>KernelIpcBridge</code></td><td><code>src/kernel/ipc_bridge.cpp</code></td><td>解帧 → 能力校验 → 命令分发 → 回包；事件与诊断下行</td><td>回包统一切回 UI 线程；销毁后迟到回调自行退出</td></tr>
+            <tr><td><code>CommandRegistry</code> / <code>CommandExecutor</code></td><td><code>include/fns/kernel/command.h</code>、<code>command_executor.h</code>、<code>src/kernel/</code></td><td>命令表、Worker 线程池、超时/取消/同名串行</td><td>默认 Worker；UI 亲和命令显式标 <code>ExecOn::Main</code></td></tr>
+            <tr><td><code>CapabilityPolicy</code></td><td><code>security.h</code>、<code>src/kernel/security.cpp</code></td><td>能力白名单；空 capability 视为公开命令</td><td>默认拒绝，<code>deny</code> 优先于 <code>allow</code></td></tr>
+            <tr><td><code>AssetProvider</code></td><td><code>asset.h</code>、<code>asset_bundle.h</code>、<code>src/kernel/asset*.cpp</code></td><td><code>app://</code> 目录/内存提供者、404 回退、按需 zstd 解压</td><td>拒绝绝对路径与 <code>..</code> 越界；provider 生命周期长于 WebView</td></tr>
+            <tr><td>事件 / 诊断 / 指标 / 崩溃</td><td><code>event.h</code>、<code>diagnostic.h</code>、<code>metrics.h</code>、<code>crash.h</code></td><td>主题广播、三要素诊断、计数器、宿主崩溃报告</td><td>诊断事件同时落 JSONL 与前端；拿不到的平台字段留空</td></tr>
+            <tr><td><code>Platform</code> / <code>Window</code> / <code>WebView</code></td><td><code>platform.h</code>、<code>window.h</code>、<code>webview.h</code> + <code>src/platform/</code></td><td>三平台窗口、WebView、主循环与可选系统集成</td><td>仅暴露抽象接口，不把 HWND/NSView 等句柄泄露给业务</td></tr>
+            <tr><td>插件宿主</td><td><code>plugin*.h</code>、<code>src/host/</code></td><td>独立进程加载插件、代理命令、重建与降级</td><td>宿主是独立可执行文件，不链接进应用；插件命令统一 <code>ExecOn::Worker</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -660,9 +682,9 @@ flowchart TB
         <table>
           <thead><tr><th>领域</th><th>选择</th><th>理由</th><th>备选</th></tr></thead>
           <tbody>
-            <tr><td>窗口</td><td>直接调用 Win32 / Cocoa / X11</td><td>无第三方依赖，事件路径最短</td><td>GLFW、SDL3</td></tr>
-            <tr><td>JSON</td><td>yyjson</td><td>单文件 C、极快、零依赖<sup><a href="#cite-7">[7]</a></sup></td><td>rapidjson、simdjson</td></tr>
-            <tr><td>压缩</td><td>zstd</td><td>高压缩比 + 高解压速度<sup><a href="#cite-8">[8]</a></sup></td><td>brotli</td></tr>
+            <tr><td>窗口</td><td>Win32 / Cocoa / GTK3</td><td>无第三方 UI 依赖；Linux 后端以 GTK3 承载 X11 窗口与 WebKitGTK</td><td>GLFW、SDL3</td></tr>
+            <tr><td>JSON</td><td>内置最小 JSON 扫描器</td><td>只做语法校验与字段提取，不构造 DOM，零额外依赖</td><td>yyjson、rapidjson、simdjson</td></tr>
+            <tr><td>压缩</td><td>zstd（可选）</td><td><code>FENESTRA_ENABLE_ZSTD=ON</code> 且构建期找到 zstd 时启用；缺失时回退不压缩</td><td>brotli</td></tr>
             <tr><td>构建</td><td>CMake + Ninja</td><td>跨平台、生态成熟</td><td>Meson、xmake</td></tr>
             <tr><td>前端</td><td>任意（默认 Vite）</td><td>框架不介入，仅消费 <code>dist/</code></td><td>webpack、esbuild、Rsbuild</td></tr>
             <tr><td>字符编码</td><td>UTF-8 全链路</td><td>跨平台一致，避免转换成本</td><td>—</td></tr>
@@ -672,8 +694,8 @@ flowchart TB
 
       <div class="callout">
         <span class="ct">关于性能语言</span>
-        框架核心用 C++23 编写，但在热路径上刻意回避异常、RTTI 与频繁堆分配；
-        <code>std::pmr</code> 内存池用于 IPC 与序列化缓冲，进一步降低分配抖动。
+        框架核心用 C++23 编写；IPC 热路径按帧一次性分配缓冲，命令参数通过 <code>Value::View</code> 做零拷贝字段提取，
+        避免为每次调用构造完整 JSON 树。需要长时间驻留或频繁分配的数据由业务侧自行选择容器与内存策略。
       </div>
     </section>
 
@@ -683,12 +705,14 @@ flowchart TB
 
       <h3>5.1 运行时与进程模型</h3>
       <p>
-        Fenestra 采用<strong>单进程 + 双世界</strong>模型：C++ 核心与 WebView 共享同一进程与主线程（WebView2 要求 STA），
-        WebView 渲染进程由系统运行时自行管理。这样既省去 IPC 进程边界，又能复用系统对渲染进程的沙箱。
+        默认采用<strong>单进程 + 双世界</strong>模型：C++ 核心与 WebView 处于同一进程，WebView 渲染进程由系统运行时自行管理。
+        启用独立进程插件后，额外存在一个受控的 <code>fns_plugin_host</code> 子进程：插件代码、数据结构与线程都留在宿主内，
+        主进程只保留代理命令，插件崩溃等价于宿主进程退出。
       </p>
       <ul>
         <li>主线程：原生事件循环（Win32 <code>GetMessage</code> / Cocoa RunLoop / GTK main loop）+ UI 线程任务队列。</li>
-        <li>工作线程：由开发者自建线程池处理重活，结果通过任务队列回投主线程。</li>
+        <li>命令线程池：<code>CommandExecutor</code> 按 <code>ipc_workers</code>（0 表示按硬件并发度取 2..8）创建 Worker 线程，结果经 <code>Platform::post</code> 切回 UI 线程回包。</li>
+        <li>插件宿主：Windows 由父进程创建 Job Object 约束资源；POSIX 由宿主启动时对自身设置 <code>RLIMIT_AS</code> / <code>RLIMIT_CPU</code>。</li>
         <li>WebView 调用（创建、脚本执行、消息投递）统一封装为“主线程投递”，杜绝跨线程直接调用 COM/UI 对象。</li>
       </ul>
 <pre><code><span class="c">// runtime.h — 主线程任务投递，保证 WebView 与窗口操作线程安全</span>
@@ -759,41 +783,45 @@ webview-&gt;<span class="f">add_WebResourceRequested</span>(
       <h3>5.4 IPC 通信协议</h3>
       <p>
         通信分为<strong>命令调用</strong>（request/response，带 id、超时与取消）与<strong>事件推送</strong>（单向广播）两类。
-        协议是<strong>带版本号的二进制帧</strong>：定长头 + 方法名 + 载荷；载荷默认 JSON，可按帧切换为压缩或裸二进制。
+        协议是<strong>带版本号的二进制帧</strong>：20 字节定长头 + 方法名 + 载荷；载荷为 JSON 文本。
+        帧本身是二进制，但当前所有 WebView 都经<strong>文本消息通道</strong>传输，因此外层用标准 Base64 承载。
       </p>
 
       <figure class="diagram">
         <pre class="mermaid">
 sequenceDiagram
-  participant JS as 前端 JS
+  participant JS as 前端 JS（window.__fns）
   participant WV as 系统 WebView
-  participant IPC as IPC 桥 C++
+  participant IPC as KernelIpcBridge
   participant H as 命令处理器
   JS->>WV: invoke("read_file", {path})
-  WV->>IPC: postMessage(二进制帧)
-  IPC->>IPC: 解帧 + 能力校验 + 分配 reqId
+  WV->>IPC: postMessage(Base64 文本帧)
+  IPC->>IPC: Base64 解码 + 解帧 + 能力校验
   IPC->>H: 分发到注册的 C++ 处理器
-  H-->>IPC: 返回值 / 错误
-  IPC-->>WV: PostWebMessage({id, result})
-  WV-->>JS: Promise resolve
+  H-->>IPC: 结果文本 / 错误信封
+  IPC-->>WV: post_text(Base64 文本帧)
+  WV-->>JS: Promise resolve / reject
         </pre>
         <figcaption>图 2 · 一次 invoke 的完整往返</figcaption>
       </figure>
 
       <h4>5.4.1 传输载波</h4>
-      <p>按载荷大小与方向选择载波，原则是<strong>小消息走最快通道，大对象避免编码膨胀</strong>。</p>
+      <p>当前实现只有一条载波：WebView 的文本消息通道；二进制帧统一以 Base64 文本承载，上下行对称。</p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>方向</th><th>场景</th><th>机制</th><th>说明</th></tr></thead>
+          <thead><tr><th>方向</th><th>平台入口</th><th>机制</th><th>说明</th></tr></thead>
           <tbody>
-            <tr><td>JS → C++</td><td>控制帧（小）</td><td><code>chrome.webview.postMessage</code></td><td>直接投递，无 HTTP 栈开销</td></tr>
-            <tr><td>JS → C++</td><td>大载荷 / 二进制</td><td>自定义协议 <code>fns://ipc</code> 的 POST 体</td><td>请求体经 <code>IStream</code> 读取，免除 base64 膨胀</td></tr>
-            <tr><td>C++ → JS</td><td>控制帧（小）</td><td><code>PostWebMessageAsJson</code></td><td>按 id 关联回 Promise</td></tr>
-            <tr><td>C++ → JS</td><td>大载荷 / 二进制</td><td><code>PostSharedBufferToScript</code></td><td>共享内存，零拷贝传递 SharedArrayBuffer</td></tr>
+            <tr><td>JS → C++</td><td>WebView2</td><td><code>chrome.webview.postMessage(text)</code></td><td>文本内容为 Base64 帧；<code>WebMessageReceived</code> 交给 IPC 桥</td></tr>
+            <tr><td>JS → C++</td><td>WKWebView / WebKitGTK</td><td><code>webkit.messageHandlers.fns.postMessage(text)</code></td><td>同一套 Base64 帧；平台侧解码后转交 IPC 桥</td></tr>
+            <tr><td>C++ → JS</td><td>全部平台</td><td><code>WebView::post_text(text)</code></td><td>WebView2 用 <code>PostWebMessageAsString</code>；WKWebView / WebKitGTK 执行脚本调用 <code>window.__fns._receive</code></td></tr>
           </tbody>
         </table>
       </div>
-      <p>所有二进制路径都带<strong>长度前缀与硬上限</strong>，绝不按对方声明的长度直接分配，防止内存炸弹。</p>
+      <p>
+        当前没有 <code>fns://ipc</code> POST 体、共享内存或 <code>PostSharedBufferToScript</code> 路径；
+        <code>kCompressed / kBinary / kOneWay / kChunked</code> 只是帧头保留位，编解码器会原样读写，但主链路上尚未使用。
+        所有路径都带长度前缀与 64 MiB 硬上限，绝不按对方声明的长度直接分配。
+      </p>
 
       <h4>5.4.2 帧格式</h4>
 <pre><code><span class="c">// 20 字节定长头 + 方法名 + 载荷；全部小端</span>
@@ -805,10 +833,10 @@ sequenceDiagram
     Invoke = 1, Response = 2, Event = 3, Error = 4, Cancel = 5, Hello = 6,
 };
 <span class="k">enum</span> FrameFlags : uint16_t {
-    kCompressed = 1 &lt;&lt; 0,  <span class="c">// 载荷经 zstd 压缩</span>
-    kBinary     = 1 &lt;&lt; 1,  <span class="c">// 载荷非 JSON（裸二进制）</span>
-    kOneWay     = 1 &lt;&lt; 2,  <span class="c">// 无需响应（事件 / 单向命令）</span>
-    kChunked    = 1 &lt;&lt; 3,  <span class="c">// 分片传输，需按 id+seq 重组</span>
+    kCompressed = 1 &lt;&lt; 0,  <span class="c">// 保留：载荷 zstd 压缩（主链路未启用）</span>
+    kBinary     = 1 &lt;&lt; 1,  <span class="c">// 保留：载荷非 JSON（主链路未启用）</span>
+    kOneWay     = 1 &lt;&lt; 2,  <span class="c">// 保留：无需响应（主链路未启用）</span>
+    kChunked    = 1 &lt;&lt; 3,  <span class="c">// 保留：分片传输（主链路未启用）</span>
 };
 
 <span class="k">#pragma pack(push, 1)</span>
@@ -830,18 +858,18 @@ sequenceDiagram
         <table>
           <thead><tr><th>类型</th><th>方向</th><th>载荷</th><th>语义</th></tr></thead>
           <tbody>
-            <tr><td><code>Invoke</code></td><td>JS → C++</td><td><code>{ args }</code></td><td>调用命令，等待同 id 的 Response / Error</td></tr>
-            <tr><td><code>Response</code></td><td>C++ → JS</td><td><code>{ ok:true, result }</code></td><td>成功响应，resolve 对应 Promise</td></tr>
-            <tr><td><code>Error</code></td><td>C++ → JS</td><td><code>{ ok:false, error }</code></td><td>失败响应，reject 为结构化错误</td></tr>
-            <tr><td><code>Event</code></td><td>C++ → JS</td><td><code>{ topic, payload }</code></td><td>单向广播，id 恒为 0</td></tr>
-            <tr><td><code>Cancel</code></td><td>JS → C++</td><td><code>{ id }</code></td><td>请求取消，尽力中断并回 Error(Cancelled)</td></tr>
-            <tr><td><code>Hello</code></td><td>双向</td><td><code>{ protocol, features, maxFrame }</code></td><td>初始化握手与版本 / 能力协商</td></tr>
+            <tr><td><code>Invoke</code></td><td>JS → C++</td><td>命令参数 JSON</td><td>调用命令，等待同 id 的 Response / Error；method 为命令名</td></tr>
+            <tr><td><code>Response</code></td><td>C++ → JS</td><td>结果文本</td><td>成功响应，payload 原样 resolve 给前端（不再包 <code>{ok,result}</code>）</td></tr>
+            <tr><td><code>Error</code></td><td>C++ → JS</td><td><code>{"code":"..."}</code>，可带 <code>detail</code></td><td>失败响应，reject 为带 <code>code</code> 的 Error</td></tr>
+            <tr><td><code>Event</code></td><td>C++ → JS</td><td>事件载荷</td><td>单向广播，method 为事件主题，id 恒为 0；诊断事件也走该类型</td></tr>
+            <tr><td><code>Cancel</code></td><td>JS → C++</td><td>空</td><td>按 id 取消 Worker 命令；不会抢占已开始的工作线程</td></tr>
+            <tr><td><code>Hello</code></td><td>双向</td><td>协议 / ABI / pid</td><td>当前仅用于主进程与插件宿主握手；内核 IPC 桥会拒绝非 Invoke / Cancel 帧</td></tr>
           </tbody>
         </table>
       </div>
-<pre><code><span class="c">// 成功与失败的统一信封（Response / Error 的载荷）</span>
-{ <span class="s">"ok"</span>: <span class="k">true</span>,  <span class="s">"result"</span>: <span class="k">...</span> }
-{ <span class="s">"ok"</span>: <span class="k">false</span>, <span class="s">"error"</span>: { <span class="s">"code"</span>: <span class="s">"PermissionDenied"</span>, <span class="s">"message"</span>: <span class="s">"..."</span>, <span class="s">"data"</span>: { <span class="k">...</span> } } }</code></pre>
+<pre><code><span class="c">// Error 帧 payload 的唯一信封形态；detail 为空时省略</span>
+{ <span class="s">"code"</span>: <span class="s">"forbidden"</span> }
+{ <span class="s">"code"</span>: <span class="s">"invalid_argument"</span>, <span class="s">"detail"</span>: <span class="s">"..."</span> }</code></pre>
 
       <h4>5.4.4 请求生命周期</h4>
       <figure class="diagram">
@@ -858,14 +886,15 @@ stateDiagram-v2
   Cancelled --> [*]
   TimedOut --> [*]
         </pre>
-        <figcaption>图 3 · 单个请求的状态迁移</figcaption>
+        <figcaption>图 3 · Worker 命令在 CommandExecutor 中的状态迁移</figcaption>
       </figure>
       <ul>
-        <li><strong>id 分配</strong>：前端单调递增 32 位 id，回绕时跳过仍在途的 id；pending 表以 id 为键存放 resolve/reject 与计时器。</li>
-        <li><strong>超时</strong>：每次 invoke 默认 30 s（可按命令覆盖）；超时后本地 reject，并向 C++ 发送 <code>Cancel</code>。</li>
-        <li><strong>在途上限</strong>：单窗口默认最多 1024 个在途请求，超出立即以 <code>Busy</code> 拒绝，避免内存与队列失控。</li>
-        <li><strong>乱序响应</strong>：响应可以乱序返回，前端只按 id 匹配，不依赖到达顺序。</li>
-        <li><strong>连接重置</strong>：窗口刷新或导航时，前端清空 pending 并全部以 <code>Disconnected</code> 拒绝。</li>
+        <li><strong>id 分配</strong>：前端从 1 开始单调递增 32 位 id；pending 表以 id 为键存放 resolve/reject，响应只按 id 匹配。</li>
+        <li><strong>超时</strong>：超时由 C++ 侧 <code>CommandExecutor</code> 执行，<code>timeout_ms</code> 默认 30000（生成器属性可覆盖，<code>&lt;= 0</code> 表示不设超时）；到点回 <code>Error("timed_out")</code>。前端本身不设计时器。</li>
+        <li><strong>取消</strong>：前端可通过 <code>AbortSignal</code> 中止并发送 <code>Cancel</code> 帧，Promise 立即以 <code>AbortError</code> 拒绝；内核侧标记 <code>Cancelled</code> 并丢弃晚到结果。</li>
+        <li><strong>在途请求</strong>：当前没有单窗口在途上限；需要背压的应用应自行限制并发或使用命令级串行。</li>
+        <li><strong>乱序响应</strong>：响应可以乱序返回，前端不依赖到达顺序。</li>
+        <li><strong>页面刷新 / 导航</strong>：JS 上下文被销毁，pending Promise 随之消失；内核不保留跨页面的请求表，Worker 结果只会落到已失效的桥（由存活标记丢弃）。</li>
       </ul>
 
       <h4>5.4.5 错误模型</h4>
@@ -887,54 +916,44 @@ stateDiagram-v2
       <p>
         线格式错误码由内核的稳定状态名（<code>status_name</code>）生成，前端统一在错误对象上暴露 <code>code</code>：
         <code>cancelled</code> 映射为 <code>AbortError</code>，<code>timed_out</code> 映射为 <code>TimeoutError</code>，
-        其余为带 <code>code</code> 的普通 <code>Error</code>。C++ 侧统一以
-        <code>std::expected&lt;T, Error&gt;</code> 表达可预期失败；仅在系统边界（COM、文件、第三方库）捕获异常并转换为
-        <code>Error</code>，热路径不依赖异常控制流。
+        其余为带 <code>code</code> 的普通 <code>Error</code>。C++ 侧以 <code>Result&lt;T&gt;</code> / <code>CommandResult</code>
+        （<code>std::expected&lt;T, Status&gt;</code> 或带 detail 的 <code>CommandError</code>）表达可预期失败；
+        仅在线程池边界统一把处理器异常转换为 <code>failed</code>，错误信封由 <code>make_error_envelope</code> 单点构造并转义。
       </p>
 
-      <h4>5.4.6 并发与背压</h4>
+      <h4>5.4.6 并发、超时与取消</h4>
       <ul>
-        <li><strong>默认异步</strong>：命令默认在固定大小线程池执行（<code>ipc_workers</code>，0 表示按硬件并发度取 2..8），结果由平台消息循环切回 UI 线程回包，不阻塞界面。</li>
-        <li><strong><code>sync_ok</code> 快路径</strong>：仅对 Worker 命令生效；为真时桥接层跳过线程池，在 IPC/UI 线程直接执行，适合 <code>get_window_size</code> 这类内存级读取，处理器不得阻塞。需要 UI 亲和性的命令显式标 <code>ExecOn::Main</code>。</li>
+        <li><strong>默认异步</strong>：<code>CommandDescriptor::exec_on</code> 默认 <code>ExecOn::Worker</code>，命令在固定大小线程池执行（<code>ipc_workers</code>，0 表示按硬件并发度取 2..8），结果由平台消息循环切回 UI 线程回包，不阻塞界面。</li>
+        <li><strong><code>sync_ok</code> 快路径</strong>：仅对 Worker 命令生效；为真时桥接层跳过线程池，在 IPC/UI 线程直接执行，适合 <code>get_window_size</code> 这类内存级读取，处理器不得阻塞。需要 UI 亲和性的命令显式标 <code>ExecOn::Main</code>，该路径同步执行且执行期间无法接收 Cancel。</li>
         <li><strong>同名串行</strong>：<code>serial = true</code> 时同一命令名通过独立 lane 串行；排队中的任务同样受 <code>timeout_ms</code> 约束，队首长期占用许可不会让后续任务免于超时，超时/取消会从等待队列摘除并释放许可。</li>
         <li><strong>超时与取消</strong>：独立计时线程把任务标记为 <code>TimedOut</code> 或由 <code>Cancel</code> 帧标记为 <code>Cancelled</code>，之后到达的结果一律丢弃；取消不会抢占已开始的工作线程。</li>
         <li><strong>诊断</strong>：<code>CommandExecutor::pending_count()</code> 返回尚未回收的任务数，全部终态后应回到 0。</li>
-        <li><strong>分片与共享内存（后续）</strong>：载荷超过阈值（如 256 KiB）优先走共享内存；必须走帧时按 <code>kChunked</code> 分片，携带 <code>id + seq + total</code> 重组。</li>
+        <li><strong>大载荷（未实现）</strong>：共享内存与 <code>kChunked</code> 分片尚未接入，当前所有载荷仍走 Base64 文本帧；超过 64 MiB 的帧会被直接拒绝。</li>
       </ul>
 
-      <h4>5.4.7 版本协商与安全</h4>
+      <h4>5.4.7 版本与校验</h4>
       <ul>
-        <li><strong>握手</strong>：WebView 就绪后前端发送 <code>Hello</code>，双方交换协议版本、特性位与最大帧长；主版本不一致直接拒绝通信。</li>
-        <li><strong>校验顺序</strong>：magic → version → 长度上限 → 命令存在性 → 能力校验 → 参数校验，任一步失败即早退，不进入业务。</li>
-        <li><strong>解析约束</strong>：JSON 设最大深度与最大节点数，拒绝恶意嵌套；字符串统一 UTF-8 校验。</li>
+        <li><strong>协议版本</strong>：主 IPC 当前固定为 <code>kVersion = 1</code>，没有 Hello 握手；解码时版本不一致直接拒绝。需要握手的 <code>Hello</code> 只用于插件宿主协议。</li>
+        <li><strong>校验顺序</strong>：magic → version → type → 长度上限 → 命令存在性 → 能力校验 → 参数解析，任一步失败即早退，不进入业务。</li>
+        <li><strong>解析约束</strong>：命令运行时使用内置最小 JSON 扫描器，只做语法校验与字段提取；非法 JSON 返回 <code>invalid_argument</code>，不会构造完整 DOM。</li>
         <li><strong>最小暴露</strong>：未注册方法、未声明能力一律不可达；禁止通过 IPC 反射调用任意符号。</li>
       </ul>
 
       <h3>5.5 资源嵌入与 app:// 协议</h3>
       <p>
-        构建阶段把前端 <code>dist/</code> 全部文件用 zstd 压缩后生成 C++ 字节数组并编译进程序；运行时通过拦截 <code>app://</code> 请求按需解压返回。
-        这样既做到单文件分发，又通过<strong>惰性解压 + LRU 缓存</strong>避免启动期解压全部资源。
+        构建阶段把前端产物按文件生成 C++ 资源表编译进程序：构建期找到 zstd 时默认压缩，压缩反而变大时回退为原样存储。
+        运行时通过拦截 <code>app://</code> 请求<strong>按需解压</strong>单个文件并返回，不做启动期全量解压；
+        进程内没有 LRU 缓存，重复请求的缓存行为由系统 WebView 决定。
       </p>
-<pre><code><span class="c">// 构建期自动生成 assets.cpp（示意）</span>
-<span class="k">namespace</span> fns::assets {
-<span class="k">struct</span> Embedded {
-    <span class="k">const</span> uint8_t* data;
-    uint32_t size;
-    <span class="k">const char</span>* mime;
-    <span class="k">bool</span> zstd;
-};
-<span class="k">extern const</span> Embedded kIndexHtml;   <span class="c">// index.html</span>
-<span class="k">extern const</span> Embedded kAppJs;       <span class="c">// assets/app.js</span>
+<pre><code><span class="c">// 构建期生成 assets.gen.cpp：逻辑路径 + 原始/存储大小 + 压缩方式</span>
+<span class="k">namespace</span> fns::gen {
+std::unique_ptr&lt;AssetProvider&gt; <span class="f">make_embedded_assets</span>();
 }
 
-<span class="c">// 运行时：拦截 app:// 请求并返回内存资源</span>
-<span class="k">void</span> <span class="f">serve</span>(ICoreWebView2WebResourceRequestedEventArgs* args) {
-    <span class="k">auto</span> path = <span class="f">url_to_path</span>(<span class="f">request_uri</span>(args)); <span class="c">// app://localhost/app.js</span>
-    <span class="k">auto</span>* a = assets::<span class="f">find</span>(path);
-    <span class="k">if</span> (!a) { <span class="f">respond_404</span>(args); <span class="k">return</span>; }
-    <span class="k">auto</span> bytes = <span class="f">cache</span>().<span class="f">get_or_decompress</span>(a); <span class="c">// 惰性解压 + LRU</span>
-    <span class="f">respond</span>(args, 200, a-&gt;mime, bytes);
-}</code></pre>
+<span class="c">// 运行时：app:// 请求经平台资源过滤器交给 AssetProvider</span>
+<span class="k">auto</span> content = <span class="f">load_asset_or_404</span>(*provider, path, used_404, diagnostic_sink);
+<span class="k">if</span> (!content) <span class="f">respond_404</span>(args);
+<span class="k">else</span> <span class="f">respond</span>(args, used_404 ? 404 : 200, <span class="f">mime_type_for</span>(path), *content);</code></pre>
 
       <h3>5.6 命令系统与代码生成</h3>
       <p>
@@ -953,20 +972,27 @@ stateDiagram-v2
       </div>
 
       <h4>5.6.1 声明语法</h4>
-      <p>用标准属性标注命令；未知命名空间的属性会被编译器忽略，但完整保留在 AST 中，供生成器读取。</p>
-<pre><code><span class="c">// fns/command.h</span>
-<span class="k">#define</span> FNS_COMMAND            [[fns::command]]
-<span class="k">#define</span> FNS_COMMAND_ARGS(...)  [[fns::command(__VA_ARGS__)]]
+      <p>
+        标注不是 C++ 属性，而是生成器识别的普通宏 token。应用在自己的命令头文件中把两个宏定义为空，
+        生成器按 token 文本解析；这样既不需要编译器插件，也不会把类型信息塞进宏展开。
+      </p>
+<pre><code><span class="c">// commands.h —— 应用侧提供空宏，生成器读取 token</span>
+<span class="k">#ifndef</span> FNS_COMMAND
+<span class="k">#define</span> FNS_COMMAND
+<span class="k">#endif</span>
+<span class="k">#ifndef</span> FNS_COMMAND_ARGS
+<span class="k">#define</span> FNS_COMMAND_ARGS(...)
+<span class="k">#endif</span>
 
-<span class="c">// greet.h —— 头文件中声明：生成器可解析，生成的适配器可调用</span>
 <span class="f">FNS_COMMAND</span>
 std::string <span class="f">greet</span>(<span class="k">const</span> std::string&amp; name);
 
 <span class="f">FNS_COMMAND_ARGS</span>(thread = <span class="s">"worker"</span>, capability = <span class="s">"fs.read"</span>, timeout_ms = 5000)
-std::expected&lt;std::string, fns::Error&gt; <span class="f">read_file</span>(<span class="k">const</span> ReadFileArgs&amp; args);</code></pre>
+std::expected&lt;std::string, fns::kernel::Status&gt; <span class="f">read_file</span>(<span class="k">const</span> ReadFileArgs&amp; args);</code></pre>
       <p>
-        属性参数为可选的 <code>key = value</code> 列表：<code>capability</code> 缺省为 <code>app.&lt;name&gt;</code>；
-        <code>thread</code> 缺省 <code>main</code>，阻塞型必须显式标 <code>worker</code>；<code>timeout_ms</code> 缺省 30000。
+        <code>FNS_COMMAND_ARGS</code> 的参数为可选的 <code>key = value</code> 列表：<code>capability</code> 缺省为 <code>app.&lt;name&gt;</code>；
+        <code>thread</code> 缺省 <code>worker</code>；<code>timeout_ms</code> 缺省 30000（<code>&lt;= 0</code> 表示不设超时）。
+        需要 UI 线程亲和性的命令必须显式写 <code>thread = "main"</code>。
       </p>
 
       <h4>5.6.2 生成器流水线</h4>
@@ -984,10 +1010,10 @@ flowchart LR
       </figure>
       <p>实现步骤：</p>
       <ol>
-        <li>扫描源文件，用内置自包含的词法 / AST 解析器收集带 <code>fns::command</code> 属性的函数及其完整签名（不依赖 libclang，使用者无需额外安装）。</li>
-        <li>构建中间模型并校验：命令名唯一、参数与返回类型可编码、返回类型为 <code>T</code> 或 <code>std::expected&lt;T, Error&gt;</code>。</li>
-        <li>按命令名排序输出，保证<strong>确定性</strong>；内容未变化则不重写，避免无谓重编译。</li>
-        <li>通过 depfile 向 Ninja 声明依赖，实现精确增量。</li>
+        <li>扫描源文件，用内置自包含的词法 / AST 解析器收集带 <code>FNS_COMMAND</code> / <code>FNS_COMMAND_ARGS</code> token 的函数及其完整签名（不依赖 libclang，使用者无需额外安装）。</li>
+        <li>构建中间模型并校验：命令名唯一、参数与返回类型可编码、返回类型为 <code>T</code> 或 <code>std::expected&lt;T, Status&gt;</code>。</li>
+        <li>按源文件声明顺序输出，不含时间戳；同一输入重复生成结果一致。</li>
+        <li>生成物由构建系统按普通源文件编译；<code>fns gen bindings ... --check</code> 用于 CI 漂移检测。</li>
       </ol>
 
       <h4>5.6.3 生成的适配器与静态注册表</h4>
@@ -1001,15 +1027,15 @@ flowchart LR
 }
 
 <span class="k">static</span> Value <span class="f">fn_read_file</span>(Value::View args) {
-    <span class="k">auto</span> a = Codec&lt;ReadFileArgs&gt;::<span class="f">from</span>(args);    <span class="c">// 见 5.6.5</span>
+    <span class="k">auto</span> a = Codec&lt;ReadFileArgs&gt;::<span class="f">from</span>(args.<span class="f">at</span>(<span class="s">"args"</span>));    <span class="c">// 见 5.6.5</span>
     <span class="k">auto</span> r = ::read_file(a);
     <span class="k">return</span> r ? Value::<span class="f">from</span>(*r) : Value::<span class="f">error</span>(r.error());
 }
 
 <span class="c">// 静态数组：启动期零注册开销</span>
 <span class="k">const</span> CommandEntry kCommands[] = {
-    {<span class="s">"greet"</span>,     fn_greet,     <span class="s">"app.greet"</span>, ExecOn::Main,   30000, <span class="k">false</span>},
-    {<span class="s">"read_file"</span>, fn_read_file, <span class="s">"fs.read"</span>,   ExecOn::Worker,  5000, <span class="k">false</span>},
+    {<span class="s">"greet"</span>,     fn_greet,     <span class="s">"app.greet"</span>, ExecOn::Worker, 30000, <span class="k">false</span>, <span class="k">false</span>},
+    {<span class="s">"read_file"</span>, fn_read_file, <span class="s">"fs.read"</span>,   ExecOn::Worker,  5000, <span class="k">false</span>, <span class="k">false</span>},
 };
 <span class="k">constexpr size_t</span> kCommandCount = std::<span class="f">size</span>(kCommands);
 } <span class="c">// namespace fns::gen</span></code></pre>
@@ -1028,34 +1054,30 @@ flowchart LR
             <tr><td><code>std::optional&lt;T&gt;</code></td><td>T 或 null</td><td><code>T | undefined</code></td><td>缺省字段</td></tr>
             <tr><td><code>std::vector&lt;T&gt;</code></td><td>array</td><td><code>T[]</code></td><td>—</td></tr>
             <tr><td><code>std::map&lt;std::string,T&gt;</code></td><td>object</td><td><code>Record&lt;string,T&gt;</code></td><td>键必须为字符串</td></tr>
-            <tr><td><code>struct</code> + <code>FNS_DERIVE</code></td><td>object</td><td><code>interface</code></td><td>见 5.6.5</td></tr>
-            <tr><td><code>std::span&lt;const std::byte&gt;</code></td><td>binary 帧</td><td><code>Uint8Array</code></td><td>走二进制载波</td></tr>
+            <tr><td><code>struct</code></td><td>object</td><td><code>interface</code></td><td>生成器读取字段产出 TS；C++ 侧见 5.6.5</td></tr>
+            <tr><td><code>std::span&lt;const std::byte&gt;</code></td><td>JSON 文本（当前）</td><td><code>Uint8Array</code></td><td>类型已映射；二进制载波尚未接入</td></tr>
             <tr><td><code>std::expected&lt;T,E&gt;</code></td><td>ok / error 信封</td><td><code>Promise&lt;T&gt;</code></td><td>失败即 reject</td></tr>
             <tr><td><code>void</code></td><td>null</td><td><code>void</code></td><td>—</td></tr>
           </tbody>
         </table>
       </div>
 
-      <h4>5.6.5 结构体编解码：受控 X-macro</h4>
-      <p>结构体不依赖编译器反射，而是用一个<strong>只生成字段列表</strong>的小宏；体量固定、易调试，生成器还能读取同一份字段表产出 TS 接口。</p>
-<pre><code><span class="k">struct</span> ReadFileArgs {
+      <h4>5.6.5 结构体参数</h4>
+      <p>
+        生成器会读取 <code>struct</code> 的字段并产出 TypeScript <code>interface</code>；C++ 侧适配器当前生成
+        <code>fns::Codec&lt;T&gt;::from(args.at("&lt;参数名&gt;"))</code>。<code>Codec</code> 只有模板声明，
+        需要应用提供特化（或把命令改成标量参数）才能编译；<code>FNS_DERIVE</code> 这类自动生成 C++ 编解码器的宏尚未实现。
+      </p>
+<pre><code><span class="c">// 当前可用形态：标量参数由生成器直接读取；结构体需要应用侧 Codec 特化</span>
+<span class="k">struct</span> ReadFileArgs {
     std::string path;
     <span class="k">bool</span>        binary = <span class="k">false</span>;
 };
-<span class="f">FNS_DERIVE</span>(ReadFileArgs, path, binary);
 
-<span class="c">// 展开为（约十几行，随字段数线性增长）</span>
 <span class="k">namespace</span> fns {
 <span class="k">template</span>&lt;&gt; <span class="k">struct</span> Codec&lt;ReadFileArgs&gt; {
-    <span class="k">static</span> ReadFileArgs <span class="f">from</span>(<span class="k">const</span> Value&amp; v) {
-        <span class="k">return</span> ReadFileArgs{
-            .path   = v.<span class="f">at</span>(<span class="s">"path"</span>).<span class="f">as</span>&lt;std::string&gt;(),
-            .binary = v.<span class="f">get_or</span>(<span class="s">"binary"</span>, <span class="k">false</span>),
-        };
-    }
-    <span class="k">static</span> Value <span class="f">to</span>(<span class="k">const</span> ReadFileArgs&amp; a) {
-        <span class="k">return</span> Value{{<span class="s">"path"</span>, a.path}, {<span class="s">"binary"</span>, a.binary}};
-    }
+    <span class="k">static</span> ReadFileArgs <span class="f">from</span>(Value::View view);  <span class="c">// view.require / view.at 读取字段</span>
+    <span class="k">static</span> Value <span class="f">to</span>(<span class="k">const</span> ReadFileArgs&amp; value);
 };
 }</code></pre>
 
@@ -1072,12 +1094,12 @@ flowchart LR
 
       <h4>5.6.7 工程化约束</h4>
       <ul>
-        <li><strong>文件规模</strong>：生成物按模块拆分，单个生成文件 ≤ 500 行；命令过多时自动分片，由一个小索引表聚合，符合前述硬约束。</li>
-        <li><strong>确定性</strong>：输出按命令名排序、不含时间戳；配合内容哈希，未变化不落盘。</li>
+        <li><strong>文件规模</strong>：当前每个输入头文件产出一份 <code>command_registry.gen.cpp</code> 与一份 <code>bindings.gen.ts</code>；生成物同样计入 500 行检查，命令规模增长时需要拆分为多个输入或后续加分片。</li>
+        <li><strong>确定性</strong>：输出不含时间戳，顺序由源文件声明顺序决定；同一输入重复生成结果一致。</li>
         <li><strong>漂移检测</strong>：CI 执行 <code>fns gen --check</code>，生成物与源码不一致即失败。</li>
         <li><strong>可审查</strong>：生成文件带“自动生成，请勿手改”头注释与来源标记，便于 code review。</li>
         <li><strong>默认安全</strong>：能力名默认 <code>app.&lt;name&gt;</code>，未列入清单的能力在分发阶段被拒绝。</li>
-        <li><strong>默认不阻塞</strong>：<code>thread</code> 默认 <code>main</code>，标注 <code>worker</code> 才允许阻塞，防止误伤 UI。</li>
+        <li><strong>默认异步</strong>：<code>thread</code> 默认 <code>worker</code>，阻塞型命令直接进线程池；需要 UI 线程的命令显式标 <code>main</code>。</li>
       </ul>
 
       <div class="callout tip">
@@ -1106,9 +1128,37 @@ flowchart LR
           </tbody>
         </table>
       </div>
-    </section>
 
-    <!-- 06 -->
+      <h3>5.9 平台后端与能力差异</h3>
+      <p>
+        三平台共用 <code>Platform / Window / WebView</code> 抽象，但系统能力按实际机制实现；拿不到的能力返回
+        <code>NotSupported</code> / <code>false</code>，不伪造结果。应用应先用 <code>PlatformInfo</code>、
+        <code>accessibility_support()</code>、<code>dialog_supported()</code> 等查询再决定降级路径。
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>能力</th><th>Windows</th><th>macOS</th><th>Linux</th></tr></thead>
+          <tbody>
+            <tr><td>窗口 / 主循环</td><td>Win32 + <code>GetMessage</code></td><td>Cocoa / NSApplication RunLoop</td><td>GTK3 main loop（X11 后端）</td></tr>
+            <tr><td>WebView</td><td>WebView2（Evergreen Runtime）</td><td>WKWebView</td><td>WebKitGTK 4.1；缺依赖时回退占位后端</td></tr>
+            <tr><td>JS → C++ 通道</td><td><code>chrome.webview.postMessage</code></td><td><code>webkit.messageHandlers.fns</code></td><td><code>webkit.messageHandlers.fns</code></td></tr>
+            <tr><td>导航 / 弹窗拦截</td><td><code>NavigationStarting</code> + <code>NewWindowRequested</code></td><td><code>decidePolicyForNavigationAction</code>（仅 LinkActivated 外链）</td><td><code>decide-policy</code></td></tr>
+            <tr><td>CSP 违规采集</td><td>注入 <code>securitypolicyviolation</code>（<code>blocked_by_policy</code>）</td><td>同 Windows</td><td>WebKitGTK &lt; 2.44 走渲染进程 console（<code>renderer_console</code>）；≥ 2.44 无可用钩子，留空</td></tr>
+            <tr><td>运行期深链接</td><td>无；依赖二次启动命令行 + 单实例转发</td><td>AppleEvent（<code>enable_deep_link_events</code>）</td><td>同 Windows</td></tr>
+            <tr><td>文件对话框</td><td>Win32 文件对话框</td><td>NSOpenPanel / NSSavePanel</td><td>GtkFileChooser</td></tr>
+            <tr><td>托盘 / 通知 / 菜单</td><td>Shell_NotifyIcon + 气泡通知 + Win32 菜单</td><td>NSStatusItem + NSUserNotification + NSMenu</td><td>GtkStatusIcon + <code>notify-send</code> + GtkMenu</td></tr>
+            <tr><td>系统钥匙串</td><td>Windows Credential Manager</td><td>macOS Keychain</td><td>libsecret（构建期未找到时降级为不支持）</td></tr>
+            <tr><td>无障碍</td><td>MSAA/UIA；名称由窗口标题派生，角色仅 Window</td><td><code>NSAccessibilityLabel</code> / <code>NSAccessibilitySubrole</code></td><td>ATK；<code>Application</code> 角色不支持</td></tr>
+            <tr><td>渲染进程崩溃</td><td><code>ProcessFailed</code></td><td>WKWebView 进程终止委托</td><td><code>web-process-terminated</code></td></tr>
+            <tr><td>单实例</td><td>命名互斥体 + 命名管道</td><td>临时目录文件锁 + UNIX 域套接字</td><td>同 macOS</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        无头场景可使用 <code>make_null_platform()</code>：不创建真实窗口，<code>post</code> 就地执行，
+        系统集成能力全部返回不支持，适合单元测试与 CI。
+      </p>
+    </section>
     <section id="s6">
       <div class="sec-head"><span class="sec-num">06</span><h2>性能设计</h2></div>
       <p>
@@ -1124,7 +1174,7 @@ flowchart LR
       <h3>6.1 启动优化</h3>
       <ul>
         <li><strong>延迟初始化</strong>：窗口先呈现，WebView 异步创建；首帧不等待业务逻辑。</li>
-        <li><strong>资源惰性解压</strong>：仅解压首屏所需文件，其余按需加载并 LRU 缓存。</li>
+        <li><strong>资源按需解压</strong>：只解压当前请求的文件，不做启动期全量解压，也没有进程内 LRU 常驻。</li>
         <li><strong>零启动期反射</strong>：命令注册表在编译期生成静态表，启动不做扫描与动态注册。</li>
         <li><strong>静态链接 + LTO</strong>：减少动态加载符号解析与重定位成本。</li>
       </ul>
@@ -1138,17 +1188,17 @@ flowchart LR
             <tr><td>zstd 资源压缩 + 嵌入</td><td>前端产物压缩进二进制</td><td>静态资源体积 −60%~70%</td></tr>
             <tr><td>LTO / <code>-Os</code> / strip</td><td>链接期优化与符号裁剪</td><td>可执行文件 −20%~40%</td></tr>
             <tr><td>关闭 RTTI / 异常（可选）</td><td>减少运行时表与展开代码</td><td>体积进一步下降</td></tr>
-            <tr><td>pmr 内存池</td><td>复用 IPC 缓冲，减少分配</td><td>降低内存碎片与抖动</td></tr>
+            <tr><td>按需 zstd 解压</td><td>仅解压被请求的资源</td><td>避免启动期解压与常驻缓存</td></tr>
           </tbody>
         </table>
       </div>
 
       <h3>6.3 IPC 热路径优化</h3>
       <ul>
-        <li><strong>单帧单次解析</strong>：头部定长解析，载荷交给 yyjson 原地解析，避免中间字符串。</li>
+        <li><strong>单帧单次解析</strong>：头部定长解析，JSON 载荷交给内置扫描器做语法校验与字段提取；Worker 命令会复制一次 payload 以保证跨线程生命周期。</li>
         <li><strong>二进制帧</strong>：相比纯文本协议减少转义与体积开销，便于后续切换到二进制编码。</li>
-        <li><strong>批量事件</strong>：同一帧内合并多个小事件，减少跨边界次数。</li>
-        <li><strong>按需序列化</strong>：无订阅者的事件直接丢弃。</li>
+        <li><strong>无批量合并</strong>：事件按主题逐帧下行；前端 <code>onEvent</code> 自行按主题过滤，框架不合并小事件。</li>
+        <li><strong>无订阅感知</strong>：内核不知道页面是否订阅了某主题，<code>emit_event</code> 仍会发送 Event 帧；高频主题应由应用侧节流。</li>
       </ul>
 
       <div class="callout tip">
@@ -1180,48 +1230,56 @@ flowchart LR
       </figure>
 
       <h3>CLI 命令</h3>
-<pre><code><span class="c"># 脚手架：可选任意前端模板</span>
+<pre><code><span class="c"># 脚手架：可选 plain / vue / react / vanilla-ts / vue-ts / react-ts / svelte / solid</span>
 fns init my-app --template vue
 
-<span class="c"># 开发：启动 Vite dev server + 原生窗口，前端热更新（HMR）</span>
-fns dev
+<span class="c"># 开发：启动内置 Vite（127.0.0.1）+ 原生窗口，前端热更新</span>
+fns dev --dir my-app
 
 <span class="c"># 生产构建：前端构建 → 资源嵌入 → C++ 编译 → 打包</span>
-fns build --release
+fns build --dir my-app
 
-<span class="c"># 仅生成前端类型绑定</span>
-fns gen bindings</code></pre>
+<span class="c"># 仅重新生成命令注册表与前端绑定；--check 用于 CI 漂移检测</span>
+fns gen bindings src/commands.h --check</code></pre>
 
       <h3>应用清单</h3>
-      <p>单个 <code>Fenestra.toml</code> 描述应用元信息、窗口、构建与安全策略，作为构建与运行时的统一输入。</p>
+      <p>单个 <code>Fenestra.toml</code> 描述应用元信息、窗口、构建、安全与运行时策略，作为构建与运行时的统一输入。</p>
 <pre><code><span class="c"># Fenestra.toml</span>
 [app]
+name       = <span class="s">"Fenestra Demo"</span>
+version    = <span class="s">"0.1.0"</span>
 identifier = <span class="s">"com.example.demo"</span>
-title      = <span class="s">"Fenestra Demo"</span>
 
 [window]
-width       = 1024
-height      = 700
-decorations = <span class="k">true</span>
+title  = <span class="s">"Fenestra Demo"</span>
+width  = 1024
+height = 700
 
 [build]
-frontend_dist = <span class="s">"web/dist"</span>
-compression   = <span class="s">"zstd"</span>   <span class="c"># zstd | brotli | none</span>
-lto           = <span class="k">true</span>
-strip         = <span class="k">true</span>
+frontend_dir = <span class="s">"frontend"</span>
+entry        = <span class="s">"index.html"</span>
+dev_reload   = <span class="k">true</span>
 
 [security]
 csp = <span class="s">"default-src app://*; script-src app://*"</span>
-capabilities = [<span class="s">"fs.read"</span>, <span class="s">"dialog.open"</span>]</code></pre>
+allowed_connect_origins = <span class="s">"https://api.example.com"</span>
+
+[permissions]
+default_allow = <span class="k">false</span>
+allow = <span class="s">"fs.read, dialog.open"</span>
+
+[instance]
+single_instance_id = <span class="s">"com.example.demo"</span>
+deep_link_scheme   = <span class="s">"demo"</span></code></pre>
 
       <div class="two-col">
         <div class="panel">
           <h4>dev 热更新</h4>
-          <p>开发态窗口直接加载 Vite dev server 的 URL，前端改动毫秒级生效；仅在改动 C++ 时触发增量编译与重启。</p>
+          <p>开发态窗口直接加载内置 Vite dev server 的 URL，前端改动由 HMR 即时生效；C++ 改动触发增量编译与应用重启。</p>
         </div>
         <div class="panel">
           <h4>增量构建</h4>
-          <p>资源嵌入器对未变化的文件复用压缩缓存；C++ 侧借助 Ninja 与预编译头，把增量构建压到秒级。</p>
+          <p>资源嵌入在 <code>fns build</code> 阶段一次性完成；C++ 侧依赖 Ninja 的增量编译，不保留跨次构建的压缩缓存或预编译头。</p>
         </div>
       </div>
     </section>
@@ -1231,97 +1289,112 @@ capabilities = [<span class="s">"fs.read"</span>, <span class="s">"dialog.open"<
       <div class="sec-head"><span class="sec-num">08</span><h2>工程结构与代码骨架</h2></div>
 
       <h3>目录布局</h3>
+      <p>框架仓库本身按“公开头文件 / 内核实现 / 帧编解码 / 平台后端 / 插件宿主 / 工具链”分区：</p>
+<pre><code>fenestra/
+├─ include/fns/kernel/      <span class="c"># 公开接口：Runtime/App/Window/WebView/Command/资产/系统集成</span>
+├─ include/fns/ipc/         <span class="c"># 帧类型、错误码、编解码、Base64</span>
+├─ include/fns/frontend/    <span class="c"># 注入页面的 window.__fns 客户端脚本</span>
+├─ src/kernel/              <span class="c"># 内核实现；平台相关系统调用收在 *_win32 / *_posix 文件</span>
+├─ src/ipc/                 <span class="c"># frame_codec / base64 实现</span>
+├─ src/platform/windows/    <span class="c"># Win32 + WebView2（win32_* / webview2_*）</span>
+├─ src/platform/macos/      <span class="c"># Cocoa + WKWebView（cocoa_*）</span>
+├─ src/platform/linux/      <span class="c"># GTK3 + WebKitGTK（x11_*），缺依赖时回退占位</span>
+├─ src/platform/null/       <span class="c"># 无头后端，供测试</span>
+├─ src/host/                <span class="c"># fns_plugin_host 进程入口与宿主服务</span>
+├─ tools/cmdgen/            <span class="c"># 词法/AST 解析与命令绑定生成器</span>
+├─ tools/cli/               <span class="c"># fns CLI：init / embed / gen / build / dev / icon</span>
+├─ updater/                 <span class="c"># 可选更新模块（默认不编译）</span>
+├─ generated/               <span class="c"># 入库的生成物</span>
+├─ examples/  tests/  bench/  scripts/
+└─ third_party/webview2/    <span class="c"># WebView2 SDK 最小集</span></code></pre>
+
+      <p>一个由 <code>fns init</code> 生成的应用目录如下：</p>
 <pre><code>my-app/
-├─ Fenestra.toml            <span class="c"># 应用清单</span>
+├─ Fenestra.toml             <span class="c"># 应用清单</span>
 ├─ CMakeLists.txt
-├─ src/                     <span class="c"># C++ 后端</span>
+├─ src/                      <span class="c"># C++ 后端</span>
 │  ├─ main.cpp
-│  └─ commands/
-│     └─ greet.cpp
-├─ web/                     <span class="c"># 前端（任意技术栈）</span>
+│  ├─ commands.h             <span class="c"># FNS_COMMAND 声明，生成器输入</span>
+│  └─ commands.cpp
+├─ frontend/                 <span class="c"># Vite 模板（plain 模板为原生 HTML/JS）</span>
 │  ├─ src/
-│  └─ dist/                 <span class="c"># 构建产物，被嵌入二进制</span>
+│  └─ dist/                  <span class="c"># 构建产物，被 fns build 嵌入</span>
+├─ generated/
+│  ├─ assets.gen.cpp
+│  ├─ command_registry.gen.cpp
+│  └─ bindings.gen.ts
 └─ build/</code></pre>
 
       <h3>模块拆分与文件规模约束</h3>
       <p>
-        为落地“<strong>无上帝对象 / 单文件 ≤ 500 行</strong>”两项硬约束，核心被切分为职责单一、依赖单向的细粒度模块。
-        <code>App</code> 只作为<strong>组合根与门面</strong>，负责装配下列模块并转发调用，不承载任何具体实现。
+        为落地“<strong>无上帝对象 / 单文件 ≤ 500 行</strong>”两项约束，核心按职责拆成细粒度文件；
+        <code>Runtime</code> 是组合根，<code>App</code> 只是它的薄门面，二者都不承载业务实现。
+        质量脚本 <code>scripts/check_line_limit.py</code> 统计所有第一方 C/C++ 源文件，<code>third_party/</code> 与 <code>updater/third_party/</code> 豁免。
       </p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>模块（建议文件）</th><th>单一职责</th><th>规模约束</th></tr></thead>
+          <thead><tr><th>模块（实际文件）</th><th>单一职责</th></tr></thead>
           <tbody>
-            <tr><td><code>app.*</code></td><td>门面与依赖装配，只组合不实现</td><td>&lt; 200 行</td></tr>
-            <tr><td><code>runtime/event_loop.*</code></td><td>原生消息循环与主线程任务队列</td><td>&lt; 300 行</td></tr>
-            <tr><td><code>window/iwindow.h</code></td><td>窗口抽象接口</td><td>&lt; 120 行</td></tr>
-            <tr><td><code>window/win32_window.cpp</code></td><td>Win32 窗口实现（每平台一份）</td><td>&lt; 450 行</td></tr>
-            <tr><td><code>webview/iwebview.h</code></td><td>WebView 抽象接口</td><td>&lt; 120 行</td></tr>
-            <tr><td><code>webview/webview2_view.cpp</code></td><td>WebView2 封装（每平台一份）</td><td>&lt; 500 行</td></tr>
-            <tr><td><code>ipc/frame_codec.*</code></td><td>二进制帧编解码</td><td>&lt; 300 行</td></tr>
-            <tr><td><code>ipc/dispatcher.*</code></td><td>命令请求分发与超时</td><td>&lt; 300 行</td></tr>
-            <tr><td><code>ipc/serializer.*</code></td><td>JSON / 二进制序列化</td><td>&lt; 400 行</td></tr>
-            <tr><td><code>asset/asset_index.*</code></td><td>嵌入资源查询</td><td>&lt; 300 行</td></tr>
-            <tr><td><code>asset/asset_server.*</code></td><td><code>app://</code> 应答与 LRU 缓存</td><td>&lt; 350 行</td></tr>
-            <tr><td><code>command/registry.*</code></td><td>命令注册表</td><td>&lt; 250 行</td></tr>
-            <tr><td><code>event/event_bus.*</code></td><td>事件订阅与广播</td><td>&lt; 250 行</td></tr>
-            <tr><td><code>security/capability.*</code></td><td>能力与作用域校验</td><td>&lt; 250 行</td></tr>
+            <tr><td><code>runtime.h</code> / <code>runtime.cpp</code></td><td>组合根：窗口槽位、WebView/IPC 桥装配、生命周期与多窗口</td></tr>
+            <tr><td><code>app.h</code> / <code>app.cpp</code></td><td>薄门面，只转发 initialize/run/commands/events/security/assets</td></tr>
+            <tr><td><code>window.h</code> / <code>webview.h</code> / <code>platform.h</code></td><td>平台无关抽象；具体实现在 <code>src/platform/&lt;os&gt;/</code></td></tr>
+            <tr><td><code>ipc_bridge.cpp</code> + <code>src/ipc/</code></td><td>解帧、能力校验、命令分发、事件/诊断下行</td></tr>
+            <tr><td><code>command.h</code> / <code>command_executor.*</code></td><td>命令表、Worker 线程池、超时/取消/同名串行</td></tr>
+            <tr><td><code>asset.h</code> / <code>asset_bundle.*</code></td><td><code>app://</code> 资源查询、404 回退、按需解压</td></tr>
+            <tr><td><code>event.h</code> / <code>security.h</code> / <code>diagnostic.h</code></td><td>事件广播、能力策略、三要素诊断</td></tr>
+            <tr><td><code>config.*</code> / <code>config_binding.*</code></td><td><code>Fenestra.toml</code> 解析与 RuntimeConfig 绑定</td></tr>
+            <tr><td><code>plugin*.h</code> / <code>src/host/</code></td><td>插件 ABI、宿主协议、独立进程加载与代理命令</td></tr>
           </tbody>
         </table>
       </div>
-      <p>平台相关实现按 <code>win32_</code> / <code>cocoa_</code> / <code>gtk_</code> 前缀拆成独立文件，公共头文件只暴露抽象接口；CI 对每个源文件执行行数检查，超限即阻断合并。</p>
-<pre><code><span class="c">// app.h — 组合根：只装配与转发，不写具体逻辑</span>
-<span class="k">namespace</span> fns {
+      <p>平台实现按 <code>win32_</code> / <code>webview2_</code> / <code>cocoa_</code> / <code>x11_</code> 前缀拆成独立文件；公共头文件只暴露抽象接口。</p>
+<pre><code><span class="c">// app.h — 组合根门面：只装配与转发，不写具体逻辑</span>
+<span class="k">namespace</span> fns::kernel {
 
 <span class="k">class</span> <span class="f">App</span> {
 <span class="k">public</span>:
-    <span class="k">explicit</span> <span class="f">App</span>(AppConfig config);
-    <span class="k">void</span> <span class="f">command</span>(std::string name, CommandHandler handler);
-    <span class="k">void</span> <span class="f">run</span>();
+    <span class="f">App</span>(RuntimeConfig config, std::unique_ptr&lt;Platform&gt; platform);
+    <span class="k">bool</span> <span class="f">initialize</span>();
+    <span class="k">int</span>  <span class="f">run</span>();
+    CommandRegistry&amp; <span class="f">commands</span>() <span class="k">noexcept</span>;
+    EventBus&amp;        <span class="f">events</span>() <span class="k">noexcept</span>;
+    CapabilityPolicy&amp; <span class="f">security</span>() <span class="k">noexcept</span>;
 
 <span class="k">private</span>:
-    <span class="c">// 每个成员只负责一件事，App 本身不持有业务状态机</span>
-    AppConfig                    config_;
-    std::unique_ptr&lt;EventLoop&gt;   loop_;     <span class="c">// runtime</span>
-    std::unique_ptr&lt;IWindow&gt;     window_;   <span class="c">// window</span>
-    std::unique_ptr&lt;IWebView&gt;    webview_;  <span class="c">// webview</span>
-    CommandRegistry              registry_; <span class="c">// command</span>
-    EventBus                     events_;   <span class="c">// event</span>
-    CapabilityGuard              guard_;    <span class="c">// security</span>
+    Runtime runtime_;  <span class="c">// 具体装配全部在 Runtime</span>
 };
 
-} <span class="c">// namespace fns</span></code></pre>
+} <span class="c">// namespace fns::kernel</span></code></pre>
 
       <h3>最小可运行应用</h3>
 <pre><code><span class="c">// main.cpp — 一个命令 + 一个窗口，即可跑起来</span>
-<span class="c">#include</span> <span class="s">"fenestra/app.h"</span>
+<span class="c">#include</span> <span class="s">"fns/kernel/runtime.h"</span>
 
-<span class="k">int</span> <span class="f">main</span>(<span class="k">int</span> argc, <span class="k">char</span>** argv) {
-    fns::App app({
-        .title  = <span class="s">"Fenestra Demo"</span>,
-        .width  = 1024,
-        .height = 700,
-        .entry  = <span class="s">"app://localhost/index.html"</span>,
-    });
+<span class="k">namespace</span> fns::gen {
+<span class="k">void</span> <span class="f">register_commands</span>(::fns::kernel::CommandRegistry&amp;);
+std::unique_ptr&lt;::fns::kernel::AssetProvider&gt; <span class="f">make_embedded_assets</span>();
+}
 
-    app.<span class="f">command</span>(<span class="s">"greet"</span>, [](<span class="k">const</span> fns::Value&amp; args) {
-        <span class="k">return</span> fns::Value{{
-            { <span class="s">"message"</span>, std::string(<span class="s">"Hello, "</span>) + args[<span class="s">"name"</span>].<span class="f">as_string</span>() }
-        }};
-    });
+<span class="k">int</span> <span class="f">main</span>() {
+    fns::kernel::RuntimeConfig config;
+    config.window.title = <span class="s">"Fenestra Demo"</span>;
+    config.asset_provider = fns::gen::<span class="f">make_embedded_assets</span>();
+    config.start_url = <span class="s">"app://localhost/index.html"</span>;
 
-    app.<span class="f">run</span>();   <span class="c">// 阻塞：进入原生事件循环</span>
-    <span class="k">return</span> 0;
+    fns::kernel::Runtime runtime(config, fns::kernel::<span class="f">make_win32_platform</span>());
+    fns::gen::<span class="f">register_commands</span>(runtime.<span class="f">commands</span>());
+    runtime.<span class="f">security</span>().<span class="f">allow</span>(<span class="s">"app.greet"</span>);
+    <span class="k">if</span> (!runtime.<span class="f">initialize</span>()) <span class="k">return</span> 1;
+    <span class="k">return</span> runtime.<span class="f">run</span>();   <span class="c">// 阻塞：进入原生事件循环</span>
 }</code></pre>
 
       <h3>前端调用</h3>
-<pre><code><span class="c">// web/src/main.ts</span>
-<span class="k">import</span> { invoke } <span class="k">from</span> <span class="s">'@fenestra/api'</span>;
+<pre><code><span class="c">// frontend/src/main.ts —— 注入 fns-ipc.js 后可直接用 window.__fns</span>
+<span class="k">const</span> reply = <span class="k">await</span> window.__fns.<span class="f">invoke</span>(<span class="s">'greet'</span>, { name: <span class="s">'Fenestra'</span> });
+document.body.textContent = reply;
 
-<span class="k">const</span> { message } = <span class="k">await</span> <span class="f">invoke</span>&lt;{ message: string }&gt;(
-  <span class="s">'greet'</span>, { name: <span class="s">'Fenestra'</span> }
-);
-document.body.textContent = message;</code></pre>
+<span class="c">// 或使用生成绑定：import { greet } from "./generated/bindings.gen";</span>
+<span class="c">// const reply = await greet("Fenestra");</span></code></pre>
     </section>
 
     <!-- 09 -->
@@ -1375,7 +1448,7 @@ document.body.textContent = message;</code></pre>
       <ul>
         <li><strong>默认编码</strong>：建议“二进制帧 + JSON 载荷”，兼顾可读性与低开销；对高频/大载荷再提供 MessagePack 或裸 <code>ArrayBuffer</code> 通道。</li>
         <li><strong>大对象传输</strong>：不建议用 base64 塞进消息（体积膨胀约 33%）。大文件/图像建议走<strong>共享内存 + 句柄传递</strong>，或直接经 <code>app://</code> 流式返回。</li>
-        <li><strong>资源协议</strong>：zstd + 惰性解压 + LRU 是正确方向；建议再加<strong>构建期内容哈希</strong>，配合强缓存与预加载提示，进一步压低二次启动成本。</li>
+        <li><strong>资源协议</strong>：按需 zstd 解压已避免启动期全量解压，是正确方向；建议再加<strong>构建期内容哈希 + 进程内轻量 LRU</strong>，配合强缓存与预加载提示，进一步压低二次启动成本。</li>
       </ul>
 
       <h3>10.4 工程约束的执行方式</h3>
@@ -1426,7 +1499,7 @@ document.body.textContent = message;</code></pre>
         <li><strong>宿主崩溃</strong>：<code>RuntimeConfig</code> 的 <code>crash_handler_enabled</code>（默认开启）、<code>crash_dump_dir</code>、<code>crash_app_id</code>、<code>crash_app_version</code> 控制全局处理器；捕获未处理异常与致命信号，写 <code>crash-&lt;app_id&gt;-&lt;pid&gt;.json</code>（Windows 额外生成 <code>.dmp</code>），目录为空时只写 stderr。重启后 <code>last_crash()</code> 读取最近报告并发布 <code>crash.recovered</code>。</li>
         <li><strong>渲染崩溃</strong>：平台回调 <code>on_crashed</code> 后发布 <code>webview.crashed</code>（窗口索引）；<code>webview_auto_restart</code> 与 <code>webview_max_restarts</code> 控制自动重建与上限，达到上限只记录 <code>webview.restart_exhausted</code> 日志。Windows WebView2 环境进程级共享，重建不累积句柄与子进程。</li>
         <li><strong>指标</strong>：首帧耗时、IPC 次数与耗时、资源解压耗时，dev 模式下以面板可视化；<code>CommandExecutor::pending_count()</code> 可用于排查任务表泄漏。</li>
-        <li><strong>诊断事件推前端</strong>：<code>navigation.intercepted</code> / <code>csp.violated</code> / <code>asset.miss</code> 统一经 <code>Diagnostic</code> 三要素（发生了什么 + 具体哪个值 + 改哪个配置字段）产出，事件字段 <code>{url, reason, hint}</code>，除写日志外还经 <code>onEvent</code> 推送给前端订阅（<code>reason</code> 为枚举字符串）。平台覆盖如实降级：前两者与 <code>asset.miss</code> 三平台可用，<code>csp.violated</code> 仅 WebKitGTK &lt; 2.44 拿得到；WebView2 与 WKWebView 无 console 钩子，拿不到的字段留空不伪造。</li>
+        <li><strong>诊断事件推前端</strong>：<code>navigation.intercepted</code> / <code>csp.violated</code> / <code>asset.miss</code> 统一经 <code>Diagnostic</code> 三要素（发生了什么 + 具体哪个值 + 改哪个配置字段）产出，事件字段 <code>{url, reason, hint?}</code>。日志侧无论是否接前端都写 JSONL；前端侧由 <code>Runtime</code> 把 <code>WebView::on_diagnostic</code> 接到 <code>IpcBridge::emit_diagnostic</code>，以 <code>Event</code> 帧推给 <code>window.__fns.onEvent</code>（<code>reason</code> 为枚举字符串，是否展示由应用层决定）。平台覆盖如实降级：<code>navigation.intercepted</code> 与 <code>asset.miss</code> 三平台可用；<code>csp.violated</code> 在 WebView2 与 WKWebView 通过文档创建时注入的 <code>securitypolicyviolation</code> 监听采集（<code>reason=blocked_by_policy</code>），WebKitGTK &lt; 2.44 走渲染进程 console（<code>reason=renderer_console</code>），WebKitGTK ≥ 2.44 没有可用钩子，拿不到的字段留空不伪造。</li>
       </ul>
 
       <h3>11.4 多窗口与系统集成</h3>
@@ -1453,14 +1526,19 @@ document.body.textContent = message;</code></pre>
 
       <h3>11.7 扩展机制与生态</h3>
       <ul>
-        <li><strong>插件</strong>：以动态库或独立进程加载原生扩展，通过稳定 ABI 或消息边界隔离，避免 ABI 碎片化。</li>
+        <li><strong>插件</strong>：同进程动态库走稳定 C ABI（<code>Plugin::open/attach</code>）；不可信插件走独立
+          <code>fns_plugin_host</code> 子进程。宿主协议复用 <code>fns/ipc</code> 的 20 字节帧头，支持
+          <code>host.hello/ready/load/reload/install</code>、命令代理、超时取消、崩溃重建与降级；
+          加载前可按 Ed25519 策略验签，磁盘安装含 <code>.sig</code>/<code>.manifest</code> 侧车。
+          细节见 <code>docs/plugin-host.md</code>。</li>
         <li><strong>模板与示例</strong>：最小模板、主流前端框架模板、各系统能力示例。</li>
         <li><strong>文档</strong>：架构说明、API 参考、升级与迁移指南。</li>
       </ul>
 
       <div class="callout tip">
-        <span class="ct">优先级建议</span>
-        测试矩阵、签名与单实例属于<strong>交付底线</strong>，应在 P1 就位；自动更新已作为可选模块落地（见第 12 章），插件系统与可观测性可在 P2/P3 逐步补齐，避免早期过度设计。
+        <span class="ct">实施状态</span>
+        测试矩阵、签名、单实例、独立进程插件与自动更新均已在仓库落地；插件宿主作为独立可执行文件随构建产出，更新模块按 CMake 选项启用。
+        狗粮期（12/02–12/16）主要暴露的是能力粒度与可发现性问题，而不是从零补模块。
       </div>
     </section>
 
@@ -1475,9 +1553,11 @@ document.body.textContent = message;</code></pre>
         <li><strong>触发方式</strong>：仅手动调用 <code>check_now()</code>，不内置后台轮询；检查与下载均返回 <code>std::expected</code>。</li>
         <li><strong>签名清单</strong>：服务端返回 <code>{"payload":"&lt;base64&gt;","signature":"&lt;base64&gt;"}</code>；客户端先对 payload <strong>原始字节</strong>做 Ed25519 验签，再解析 JSON，避免“先解析后被篡改”的漏洞。</li>
         <li><strong>全量安装包</strong>：v1 只做全量更新；下载后校验 <code>size</code> 与 SHA-256，原子写入目标文件，不自动执行安装器。</li>
+        <li><strong>渠道</strong>：清单可选 <code>channel</code>（<code>stable</code> / <code>beta</code>，缺省 <code>stable</code>）；订阅 stable 时拒绝 beta 清单（<code>ChannelNotAllowed</code>），订阅 beta 时同时接收两者。</li>
+        <li><strong>安装（apply 层）</strong>：<code>apply_update()</code> 在 Linux 就地替换 AppImage、在 macOS 交换 <code>.app</code> bundle；Windows 无统一安装布局，返回 <code>ApplyUnsupported</code>；DEB/RPM 明确交给系统包管理器。成功后可用 <code>relaunch()</code>（POSIX <code>execv</code>）重启。</li>
         <li><strong>防降级</strong>：清单版本低于当前运行版本，返回 <code>DowngradeRejected</code>。</li>
         <li><strong>防重放</strong>：<code>release_seq</code> 小于本地已记录序号返回 <code>ReplayDetected</code>；同序号但版本不一致同样拒绝；等值重复检查幂等通过；仅在序号推进时原子持久化状态。</li>
-        <li><strong>网络层</strong>：Windows 使用系统 WinHTTP（<code>WinHttpOpen/Connect/OpenRequest/ReadData</code>），由 <code>_WIN32</code> 条件编译隔离；其他平台返回 <code>UnsupportedPlatform</code>。框架不携带 TLS 栈，证书校验交由系统。</li>
+        <li><strong>网络层</strong>：Windows 用系统 WinHTTP，macOS 用 NSURLSession，Linux 用 libcurl（构建期探测）；缺失时降级为 <code>UnsupportedPlatform</code>。默认跟随重定向（上限 20 跳），连接超时 15 s、整体超时 30 s，框架不携带 TLS 栈。</li>
         <li><strong>密码学</strong>：Ed25519 验签使用仓库内置的公有领域 <strong>TweetNaCl</strong>（约 16.6 KB，vendored，作为第三方文件豁免 500 行约定），不引入外部密码学依赖，也不自写曲线运算；SHA-256 自实现并覆盖已知向量测试。</li>
       </ul>
       <div class="table-wrap">
@@ -1491,12 +1571,13 @@ document.body.textContent = message;</code></pre>
             <tr><td><code>sha256</code></td><td>字符串</td><td>安装包摘要，下载后校验</td></tr>
             <tr><td><code>size</code></td><td>整数</td><td>安装包字节数，下载后校验</td></tr>
             <tr><td><code>notes</code></td><td>字符串</td><td>更新说明，供界面展示</td></tr>
+            <tr><td><code>channel</code></td><td>字符串（可选）</td><td><code>stable</code> / <code>beta</code>，缺省 <code>stable</code>；用于渠道过滤</td></tr>
           </tbody>
         </table>
       </div>
       <div class="callout tip">
         <span class="ct">实现状态</span>
-        参考实现已落地于仓库 <code>updater/</code>：版本比较、清单解析、Ed25519 验签、防降级/防重放、原子状态文件、WinHTTP 下载与 SHA-256 校验均有单元测试覆盖；默认构建保持 2 个测试，开启模块后为 3 个测试。
+        参考实现已落地于仓库 <code>updater/</code>：版本比较、清单解析、Ed25519 验签、渠道过滤、防降级/防重放、原子状态文件、系统 HTTP 下载、SHA-256 校验与 apply 层均有单元测试覆盖；三平台网络实现按构建期探测降级。
       </div>
     </section>
 
@@ -1507,13 +1588,13 @@ document.body.textContent = message;</code></pre>
       <h3>分阶段路线</h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>阶段</th><th>范围</th><th>交付物</th></tr></thead>
+          <thead><tr><th>阶段</th><th>范围</th><th>交付物</th><th>当前状态</th></tr></thead>
           <tbody>
-            <tr><td>P0 内核原型</td><td>Windows + WebView2，窗口/WebView/IPC/资源协议</td><td>可运行 Demo，单文件可执行</td></tr>
-            <tr><td>P1 命令与工具链</td><td>命令宏、代码生成、CLI（init/dev/build）</td><td>完整开发闭环</td></tr>
-            <tr><td>P2 跨平台</td><td>macOS（WKWebView）+ Linux（WebKitGTK）</td><td>三平台可构建</td></tr>
-            <tr><td>P3 安全与打包</td><td>能力白名单、CSP、MSI/DMG/AppImage</td><td>可发布安装包</td></tr>
-            <tr><td>P4 性能固化</td><td>基准测试、体积/启动/内存看板、回归拦截</td><td>性能预算 CI</td></tr>
+            <tr><td>P0 内核原型</td><td>Windows + WebView2，窗口/WebView/IPC/资源协议</td><td>可运行 Demo，单文件可执行</td><td>已落地</td></tr>
+            <tr><td>P1 命令与工具链</td><td>命令声明、代码生成、CLI（init/dev/build/embed）</td><td>完整开发闭环</td><td>已落地</td></tr>
+            <tr><td>P2 跨平台</td><td>macOS（WKWebView）+ Linux（WebKitGTK）</td><td>三平台可构建</td><td>已落地（Linux 依赖 GTK3/WebKitGTK 4.1）</td></tr>
+            <tr><td>P3 安全与打包</td><td>能力白名单、CSP、CPack/签名、可选更新</td><td>可发布安装包</td><td>已落地（签名/公证按凭据可选）</td></tr>
+            <tr><td>P4 性能固化</td><td>基准测试、体积/启动/内存看板、回归拦截</td><td>性能预算 CI</td><td>进行中：基准与历史曲线已接入，回归目前只告警</td></tr>
           </tbody>
         </table>
       </div>
@@ -1526,7 +1607,7 @@ document.body.textContent = message;</code></pre>
             <tr><td>Linux WebKitGTK 版本差异</td><td>渲染/API 不一致</td><td>限定最低运行时版本；抽象层做能力探测与降级</td></tr>
             <tr><td>WebView2 运行时缺失</td><td>Win10 无法启动</td><td>安装包内置引导或提供 Evergreen Bootstrapper</td></tr>
             <tr><td>平台窗口事件差异</td><td>DPI、输入法、拖放行为不一致</td><td>事件抽象层统一建模 + 平台回归用例</td></tr>
-            <tr><td>IPC 大载荷性能</td><td>卡顿</td><td>支持裸二进制 / 分块传输；提供性能预算与基准</td></tr>
+            <tr><td>IPC 大载荷性能</td><td>卡顿</td><td>当前 Base64 文本帧有 64 MiB 上限；建议后续补裸二进制 / 分块传输，并提供性能预算与基准</td></tr>
             <tr><td>宏与代码生成复杂度</td><td>调试成本上升</td><td>生成物保留可读源码，提供 <code>fns gen</code> 单独审查</td></tr>
           </tbody>
         </table>
@@ -1540,9 +1621,11 @@ document.body.textContent = message;</code></pre>
         由此确定的路线图下一批条目：
       </p>
       <ul>
-        <li><strong>fs 抽象的 capability 粒度</strong>：现有 <code>fs.read</code>/<code>fs.write</code> 二值白名单过粗，编辑器类应用需要目录作用域与更细粒度授权（狗粮 #1–#6 系列的共同根因）。</li>
+        <li><strong>fs 抽象的能力粒度</strong>：内置 <code>fs.read</code> / <code>fs.write</code> / <code>fs.list</code> 已带
+          <code>FsOptions::roots</code> 目录白名单、读写上限与 <code>serial</code> 调度（狗粮 #1–#6 的根因已处理）；
+          仍需观察的是多根授权、只读根与前端可发现性。</li>
         <li><strong>运行期外部事件统一入口</strong>：合并 odoc（macOS 文件打开事件，狗粮 #14）、从实例 argv 转发（狗粮 #15）与深链接为同一套运行期事件模型——当前「二次启动转发 + AppleEvent 推送」分散在两套机制里，编辑器类应用的核心流程（双击文档 → 已运行实例打开）仍走不通。</li>
-        <li><strong>文档可发现性</strong>：单实例机制已在 api.md 文档化且 POSIX 实现，但上手教程未提及，狗粮中仍被误判为框架缺失——关键特性需在教程主线串一次。</li>
+        <li><strong>文档可发现性</strong>：单实例、文件打开与深链接已补入上手指南第 9 节，并区分“平台原生推送”和“二次启动转发”两种路径；后续只需按狗粮反馈继续补充示例。</li>
       </ul>
     </section>
 
@@ -1560,8 +1643,8 @@ document.body.textContent = message;</code></pre>
       </p>
       <div class="callout tip">
         <span class="ct">下一步建议</span>
-        以狗粮期（12/02–12/16）的真实卡点驱动迭代：优先补齐文件系统 capability 粒度与运行期外部事件统一入口，
-        同时把单实例与深链接补进上手教程主线，避免关键能力只能从 API 参考中发现。
+        以狗粮期（12/02–12/16）的真实卡点驱动迭代：优先统一运行期外部事件入口（文件打开 / 深链接 / 二次启动转发），
+        再补多根与只读目录授权等文件系统能力细化，并持续用教程主线验证关键能力的可发现性。
       </div>
     </section>
 
@@ -1609,10 +1692,10 @@ document.body.textContent = message;</code></pre>
       </ol>
     </div>
     <div class="foot-note">
-      <p><strong>Fenestra</strong> · 技术方案 v1.0</p>
+      <p><strong>Fenestra</strong> · 技术方案 v1.1（与当前实现对齐）</p>
       <p class="mono">系统 WebView + 原生 C++ 内核 + 构建期资源嵌入</p>
       <p style="margin-top:18px;">
-        本文档为架构设计草案，第 6 章图表中的数值为公开量级与设计目标的示意性相对指数，
+        本文档以仓库当前实现为准；第 6 章图表中的数值为公开量级与设计目标的示意性相对指数，
         实际指标需在目标硬件上以基准测试校准。
       </p>
     </div>

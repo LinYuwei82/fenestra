@@ -16,8 +16,10 @@ if (!app.initialize()) {
     return 1;
 }
 app.security().allow("greet");          // 默认拒绝，需显式放行
-app.commands().add({"greet", "greet", fns::kernel::ExecOn::Main, 30000, false,
-                    [](std::string_view) { return std::string("hello"); }});
+app.commands().add({"greet", "greet", fns::kernel::ExecOn::Worker, 30000, false, false, false,
+                    [](std::string_view) -> fns::kernel::CommandResult {
+                        return std::string("hello");
+                    }});
 return app.run();
 ```
 
@@ -83,6 +85,8 @@ template <class T> using Result = std::expected<T, Status>;
 | `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级 |
 | `claim_instance() / instance_state()` | 单实例判定：`Primary` 继续启动，`Secondary` 已转发命令行应直接退出 0，`Disabled` 未配置 |
 | `enable_deep_link_events()` | 安装平台原生深链接入口（macOS AppleEvent，运行期 URL 直达 `deep_link.opened`）；Windows/Linux 返回 `NotSupported` 属设计边界——协议启动会拉起第二个实例，深链接 URL 随命令行经单实例转发解析（`instance.forwarded` → `deep_link.opened`），无需原生监听；前提是已配置 `single_instance_id`，未配置时第二次启动会独立成新进程、URL 丢失 |
+| `enable_file_open_events()` | 安装平台原生文件打开入口（macOS `kAEOpenDocuments`，Finder 双击 / `open -a` 直达 `file.opened`）；Windows/Linux 返回 `NotSupported` 属设计边界——双击文档拉起第二个实例，路径随 `startup_args` 经单实例转发（`instance.forwarded`）；建议在 `initialize()` 之前调用 |
+| `take_pending_documents()` | 取走启动阶段缓冲的打开文档（绝对路径数组）。页面事件监听通常晚于系统投递，前端就绪后调用一次补齐；取走后队列清空，之后新打开的文档只走 `file.opened` |
 | `tray()` | 首次调用按平台创建托盘图标 |
 | `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与剪贴板 |
 | `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false` |
@@ -105,9 +109,11 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 单实例：`single_instance_id` 非空时启用。Windows 用命名互斥体判重并监听命名管道，POSIX（Linux/macOS）用临时目录文件锁并监听 UNIX 域套接字；后续实例把 `startup_args` 转发后应直接退出 0（`initialize` 对 `Secondary` / `Failed` 返回 false 且不创建窗口；未显式调用时 `initialize` 会自动调用一次 `claim_instance`）。主实例在 UI 线程按 `activate_on_forward` 激活主窗口，并发布 `instance.forwarded`（payload 为参数 JSON 数组）与 `deep_link.opened`（payload 为原始 URL）；转发参数会逐个匹配 `deep_link_scheme`。首次启动自带的深链接在 `initialize` 时发布，订阅者应在 `initialize` 之前注册。运行期深链接仅 macOS 通过 `enable_deep_link_events()` 安装 AppleEvent 处理器；Windows/Linux 无运行期推送，返回 `NotSupported`，深链接依赖二次启动命令行转发（协议注册见 `protocol_registration.h`，默认 dry-run）。
 
+文件打开：`enable_file_open_events()` 在 macOS 注册 `kAEOpenDocuments` 处理器，Finder 双击、拖到 Dock 图标或 `open -a <App> file.md` 都以 `file.opened` 发布（payload 为路径 JSON 数组），同时激活主窗口。系统投递可能早于页面脚本注册监听，事件会先进入待处理队列；前端就绪后调用命令层封装的 `take_pending_documents()` 补齐，之后只消费 `file.opened`。Windows/Linux 无运行期推送（返回 `NotSupported`）：文档路径随第二次启动的 `startup_args` 经单实例转发，应用从 `instance.forwarded` 或 `startup_args` 自行提取。macOS 应用需在 `Info.plist` 的 `CFBundleDocumentTypes` 声明接受的扩展名，否则 Launch Services 不会投递。
+
 无障碍：`apply_accessibility` 返回第一个非 `Ok` 的子项状态；`AccessibleRole::Application` 在窗口后端不支持。`forward_accessibility_preferences = true` 时初始化读取系统偏好并以约 1 秒间隔轮询，变化时发布 `accessibility.changed`（payload 为 camelCase JSON），同时把偏好、名称与角色注入 `window.__fnsAccessibility` 与 `documentElement` 的 `data-fns-*` 属性，导航完成后自动重新注入。平台能力按实际机制如实降级：Win32 的 `set_accessible_name` 改写窗口标题（MSAA/UIA 从标题派生名称），`set_accessible_role` 仅接受 `Window`，对话框/警告框角色返回 `NotSupported`，菜单句柄不支持独立名称（`menu_accessible_names = false`，屏幕阅读器读取菜单文本）；macOS 用 `NSAccessibilityLabel` 与 `NSAccessibilitySubrole`（Dialog/SystemDialog）表达；Linux 通过 ATK 设置角色，`Application` 角色不支持。应用应先查询 `accessibility_support()` 再决定降级路径，不要假定所有子项都成功。
 
-`App` 仅转发 `initialize / run / commands / events / security / assets / claim_instance / instance_state / enable_deep_link_events`。
+`App` 仅转发 `initialize / run / commands / events / security / assets / claim_instance / instance_state / enable_deep_link_events / enable_file_open_events / take_pending_documents`。
 
 ## 4. 窗口、WebView 与平台
 
@@ -177,12 +183,22 @@ class Platform {
 
 ```cpp
 enum class ExecOn { Main, Worker };
-using CommandHandler = std::function<Result<std::string>(std::string_view)>;
-struct CommandDescriptor { std::string name, capability; ExecOn exec_on; int timeout_ms; bool one_way; bool serial; bool sync_ok; CommandHandler handler; };
+using CommandResult  = std::expected<std::string, CommandError>;
+using CommandHandler = std::function<CommandResult(std::string_view)>;
+struct CommandDescriptor {
+    std::string name, capability;
+    ExecOn exec_on = ExecOn::Worker;   // 默认 Worker
+    int timeout_ms = 30000;
+    bool one_way = false;
+    bool serial = false;
+    bool sync_ok = false;
+    CommandHandler handler;
+};
 
 bool add(CommandDescriptor);                                  // 重名/空处理器拒绝
+bool remove(std::string_view);                                // 插件卸载前清理
 const CommandDescriptor* find(std::string_view) const;
-Result<std::string> invoke(std::string_view name, std::string_view payload) const;
+CommandResult invoke(std::string_view name, std::string_view payload) const;
 std::size_t size() const;
 std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 ```
@@ -208,11 +224,13 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 struct InvokeRequest { std::string method, payload; };
 struct InvokeResponse { bool ok; std::string payload; };
 
-std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(CommandRegistry&, CapabilityPolicy&,
-                                                  EventBus&, WebView&);
+std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
+    CommandRegistry&, CapabilityPolicy&, EventBus&, WebView&,
+    CommandExecutor* executor = nullptr,
+    std::function<void(std::function<void()>)> post_to_ui = {});
 ```
 
-桥接层把前端消息解码后分发到命令注册表，能力校验由 `CapabilityPolicy` 完成，事件同时投递到 `EventBus` 与页面。
+桥接层把前端消息解码后分发到命令注册表，能力校验由 `CapabilityPolicy` 完成，事件同时投递到 `EventBus` 与页面。`executor` 为空时所有命令在调用线程同步执行，`post_to_ui` 为空时结果直接在调用线程回调——两者都只建议在测试或单线程平台省略。
 
 ### 内置文件系统命令集（`fns/kernel/fs_commands.h`）
 
@@ -302,7 +320,7 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 - 日志（`log.h`）：`LogLevel`、`LogRecord`、`set_log_sink`、`set_log_level`、`log_info/log_warn/log_error`；`format_log_record` 生成单行 JSON。`install_file_log_sink(path, max_bytes, max_files)` 安装滚动文件出口（JSON Lines，按大小轮转）。
 - 崩溃（`crash.h`）：`CrashReport`、`format_crash_report`、`install_crash_handler(app_id, dump_dir)`、`uninstall_crash_handler()`；`set_crash_context` / `set_crash_window` / `record_recent_command` 由 Runtime 填充版本、平台、当前窗口与最近命令。报告写到 `crash-<app_id>-<pid>.json`（同一进程多次进入处理器时追加，不覆盖），Windows 额外生成同名 `.dmp` minidump。报告包含应用标识、版本、平台、当前窗口、时间、异常/信号码、最近 16 条 IPC 命令与可用的堆栈帧地址（Windows minidump 可还原符号栈）。处理器捕获宿主进程的未处理异常与致命信号，不做渲染进程隔离；渲染侧崩溃走 `webview.crashed`。
 - 重启读取：`read_last_crash(dump_dir, app_id)` 返回最新的 `crash-<app_id>-*.json`；Runtime 在 `initialize` 时读取并通过 `last_crash()` 暴露，同时发布 `crash.recovered` 事件（payload 为原始 JSON）。该事件在 `initialize` 期间发布，需要在启动时处理的订阅者应在调用 `initialize` 之前订阅 `events()`。`crash_dump_dir` 为空时只写 stderr，不会读取或发布恢复事件；`crash_app_id` 为空会禁用处理器，`crash_app_version` 为空回退 `kVersionString`。
-- 内核事件主题：`webview.crashed`（窗口索引）、`crash.recovered`（原始 JSON）、`instance.forwarded`（参数 JSON 数组）、`deep_link.opened`（原始 URL）、`accessibility.changed`（偏好 JSON）、`menu.command`（命令 id）。
+- 内核事件主题：`webview.crashed`（窗口索引）、`crash.recovered`（原始 JSON）、`instance.forwarded`（参数 JSON 数组）、`deep_link.opened`（原始 URL）、`file.opened`（路径 JSON 数组）、`accessibility.changed`（偏好 JSON）、`menu.command`（命令 id）。
 
 ## 8. 配置、状态与国际化
 

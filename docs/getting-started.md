@@ -324,7 +324,36 @@ fns embed frontend generated\assets.gen.cpp      # 只生成资源表
 fns embed frontend generated\assets.gen.cpp --no-compress
 ```
 
-## 9. 常见问题
+## 9. 单实例、文件打开与深链接
+
+编辑器、查看器类应用通常希望「双击文档不新开窗口，由已运行实例接手」。这三个能力可以一起接线：
+
+```cpp
+fns::kernel::RuntimeConfig config;
+// 非空即启用单实例：第二实例把 startup_args 转发给首实例后退出。
+config.single_instance_id = "com.example.mdpad";
+if (argc > 1) {
+    config.startup_args.assign(argv + 1, argv + argc);
+}
+
+fns::kernel::Runtime runtime(config, std::move(platform));
+// macOS：接收 Finder 双击 / open -a 的 kAEOpenDocuments；其他平台返回 NotSupported。
+runtime.enable_file_open_events();
+
+if (!runtime.initialize()) {
+    // Secondary 表示参数已转发给首实例，属正常退出路径。
+    return runtime.instance_state() == fns::kernel::InstanceState::Secondary ? 0 : 1;
+}
+```
+
+- 首实例：`initialize()` 自动取得主导权并在 UI 线程监听；转发参数以 `instance.forwarded` 发布（payload 为参数 JSON 数组）。
+- 第二实例：`initialize()` 返回 false 且 `instance_state() == Secondary`，直接 `return 0`。
+- macOS 冷启动双击：系统用 AppleEvent 投递文档，可能早于页面脚本注册监听。前端就绪后调用一个命令封装 `take_pending_documents()` 取回缓冲路径，之后订阅 `file.opened` 即可。
+- Windows/Linux：没有运行期文件推送（`enable_file_open_events()` 返回 `NotSupported`），双击文档会拉起第二实例，路径随 `startup_args` 经单实例转发；应用从 `instance.forwarded` 或启动参数提取。
+- macOS 还需要在 `Info.plist` 的 `CFBundleDocumentTypes` 里声明接受的扩展名，否则 Launch Services 不会投递。
+- 深链接同理：`deep_link_scheme` 非空时解析启动/转发参数；运行期深链接仅 macOS 需额外调用 `enable_deep_link_events()`。
+
+## 10. 常见问题
 
 | 现象 | 原因与处理 |
 | ---- | ---- |
