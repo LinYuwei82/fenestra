@@ -19,7 +19,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **二进制 IPC 通路**：内核桥直接收发二进制帧，经 Base64 文本承载于 WebView 消息通道；前端用内置 `window.__fns.invoke/onEvent` 封装。
 - **异步 IPC**：命令默认进入固定大小线程池（`ipc_workers`，0 表示按硬件并发度取 2..8），前端 Promise 支持 `AbortSignal`；`sync_ok = true` 的内存级快命令可留在 IPC/UI 线程同步执行；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行，排队中的串行任务同样受 `timeout_ms` 约束，超时/取消会摘出等待队列并释放串行许可；错误码经 Error 帧完整回传，`cancelled`/`timed_out` 分别映射为 `AbortError`/`TimeoutError`，其余为带 `code` 的 `Error`；能力拒绝等带修复指引的失败以 `{"code","detail"}` JSON 信封回传，`detail` 遵循"发生了什么 + 具体哪个值 + 改哪个配置字段"三要素（`Diagnostic` 统一产出）。
 - **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
-- **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；生成的函数直接依赖 npm 包 `packages/fenestra-client`（纯 JS + 类型声明，无原生绑定）。
+- **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；生成的函数直接依赖 npm 包 [`@fenestra-js/client`](https://www.npmjs.com/package/@fenestra-js/client)（纯 JS + 类型声明，无原生绑定）。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **资源协议**：`app://` 自定义协议经 WebView2 拦截，由目录或内存资源提供者应答；目录式 URL（`/xiaotu/`）自动回退到 `index.html`，MIME 按扩展名或目录推断；资源未命中时回退到站点自带的 `404.html`；拒绝绝对路径与 `..` 越界。
@@ -39,6 +39,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 
 ## 文档
 
+- [文档站](https://linyuwei82.github.io/fenestra/) —— 下列文档的在线版本（推送到 main 自动构建发布）。
 - [上手教程](docs/getting-started.md) —— 从环境准备、`fns init`、第一个命令到热更新与打包的完整流程。
 - [贡献指南](CONTRIBUTING.md) —— 开发环境、提交前自查清单与提交约定。
 - [API 参考（Markdown）](docs/api.md) —— 按头文件整理的公开接口、生命周期与线程约束。
