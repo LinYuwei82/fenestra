@@ -48,9 +48,11 @@ std::optional<fs::path> resolve_path(const FsOptions& options, std::string_view 
             continue;
         }
         const std::string root_text = canonical_root.string();
+        // preferred_separator 在 Windows 是 wchar_t，转 char 后拼接。
+        const std::string root_prefix =
+            root_text + std::string(1, static_cast<char>(fs::path::preferred_separator));
         const std::string target_text = resolved.string();
-        if (target_text == root_text ||
-            target_text.rfind(root_text + fs::path::preferred_separator, 0) == 0) {
+        if (target_text == root_text || target_text.rfind(root_prefix, 0) == 0) {
             return resolved;
         }
     }

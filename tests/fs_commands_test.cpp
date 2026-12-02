@@ -56,10 +56,17 @@ void test_registration_and_capabilities() {
         }
     }
 
-    // 重名注册被拒绝，返回数量减少。
+    // 重名注册被拒绝，返回数量减少；字段写全避免 GCC missing-initializers 警告。
     CommandRegistry again;
-    (void)again.add(CommandDescriptor{
-        .name = "fs.read", .handler = [](std::string_view) { return std::string("dup"); }});
+    (void)again.add(
+        CommandDescriptor{.name = "fs.read",
+                          .capability = "",
+                          .exec_on = ExecOn::Worker,
+                          .timeout_ms = 30000,
+                          .one_way = false,
+                          .serial = false,
+                          .sync_ok = false,
+                          .handler = [](std::string_view) { return std::string("dup"); }});
     CHECK(register_fs_commands(again, FsOptions{{g_temp}}) == 2);
 }
 
