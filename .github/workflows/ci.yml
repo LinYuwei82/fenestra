@@ -301,6 +301,7 @@ jobs:
   quality:
     # Ubuntu 24.04 的 clang-tidy 18 无法解析 libstdc++ 的 C++23 <expected>；
     # 质量任务固定在带新工具链的 Ubuntu 26.04 镜像上，并打印实际版本。
+    # clang-format 通过 pip 固定版本，避免 apt 浮动升级导致格式判定漂移。
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
@@ -308,14 +309,15 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-format clang-tidy libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libcurl4-openssl-dev libzstd-dev
-          clang-format --version
+          sudo apt-get install -y clang-tidy libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libcurl4-openssl-dev libzstd-dev python3-venv
+          python3 -m venv "$RUNNER_TEMP/cf-venv"
+          "$RUNNER_TEMP/cf-venv/bin/pip" install --quiet clang-format==21.1.8
+          echo "$RUNNER_TEMP/cf-venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/cf-venv/bin/clang-format" --version
           clang-tidy --version | head -1
 
       - name: Check formatting (kernel & platform)
-        run: |
-          files=$(git ls-files | grep -E '^(include/fns/kernel/|include/fns/command_runtime\.h$|src/kernel/|src/platform/)' | grep -E '\.(h|hpp|c|cc|cpp)$' || true)
-          if [ -n "$files" ]; then clang-format --dry-run --Werror $files; fi
+        run: bash scripts/format.sh --check
 
       - name: Check 500-line limit
         run: python3 scripts/check_line_limit.py

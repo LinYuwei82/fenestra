@@ -252,7 +252,15 @@ CI 使用固定镜像与固定工具版本，避免浮动升级造成构建漂�
 | Windows | `windows-2022` | MSVC 19.4x（VS 17 2022，x64） |
 | Linux | `ubuntu-24.04` | GCC 13 + WebKitGTK 4.1 |
 | macOS | `macos-latest` | AppleClang + WKWebView（GitHub 托管镜像；该仓库不支持显式 `macos-14` 标签） |
-| 质量任务 | `ubuntu-26.04` | `clang-format` / `clang-tidy`（Ubuntu 24.04 的 clang-tidy 18 无法解析 C++23 `<expected>`） |
+| 质量任务 | `ubuntu-26.04` | `clang-format 21.1.8`（pip 固定）/ `clang-tidy`（Ubuntu 24.04 的 clang-tidy 18 无法解析 C++23 `<expected>`） |
+
+本地格式化环境与 CI 保持同一版本，脚本会自动优先使用 `.venv-fmt`：
+
+```bash
+python3 -m venv .venv-fmt
+.venv-fmt/bin/pip install clang-format==21.1.8
+bash scripts/format.sh --check   # 自动修复用 --fix
+```
 
 升级上表任一版本都视为可复现性变更，需同步修改 `.github/workflows/ci.yml` 与本表。
 

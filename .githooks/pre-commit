@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# 提交前按 CI 范围校验 C/C++ 格式。
+# 启用方式（每个 clone 执行一次）：git config core.hooksPath .githooks
+set -euo pipefail
+
+repo_root=$(git rev-parse --show-toplevel)
+exec "$repo_root/scripts/format.sh" --check

@@ -27,7 +27,11 @@ ctest --test-dir build -C Release --output-on-failure
 
 CI 的 `quality` / `perf` / `bench-history` 任务会在 PR 上执行同样的检查，本地先过一遍能省一轮往返：
 
-1. **格式**：`clang-format --dry-run --Werror` 覆盖 `include/fns/kernel/`、`src/kernel/`、`src/platform/` 下所有 C/C++ 源文件（CI 同款范围）。
+1. **格式**：`bash scripts/format.sh --check`（范围与 CI 一致：`include/fns/kernel/`、`include/fns/command_runtime.h`、`src/kernel/`、`src/platform/` 下的 C/C++ 源文件；自动修复用 `--fix`）。启用提交前钩子，每个 clone 执行一次：
+
+   ```bash
+   git config core.hooksPath .githooks
+   ```
 2. **静态检查**：`.clang-tidy`；CI 的 quality 任务跑在 Ubuntu 26.04 镜像上（24.04 的 clang-tidy 18 解析不了 C++23 `<expected>`）。
 3. **警告即错误**：MSVC `/W4 /WX`，其他编译器 `-Wall -Wextra -Werror`。
 4. **单文件 ≤ 500 行**：`python scripts/check_line_limit.py`（`third_party/` vendored 代码豁免）。这是本仓库的工程约束——超限时优先拆模块，而不是申请豁免。

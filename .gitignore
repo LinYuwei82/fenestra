@@ -52,6 +52,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+# 本地格式化工具环境（与 CI 的 clang-format 版本对齐）
+.venv-fmt/
+
 # 第三方预编译运行库（WebView2 SDK，需入库）
 !third_party/webview2/bin/
 !third_party/webview2/bin/x64/
