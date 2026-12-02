@@ -59,8 +59,7 @@ PluginHostOptions make_options(const char* host, const char* plugin) {
     return options;
 }
 
-std::filesystem::path make_temp_root(std::string_view name) {
-    const std::filesystem::path root = std::filesystem::temp_directory_path() / name;
+std::filesystem::path make_temp_root(std::string_view name) {    const std::filesystem::path root = std::filesystem::temp_directory_path() / name;
     std::error_code ec;
     std::filesystem::remove_all(root, ec);
     std::filesystem::create_directories(root, ec);
@@ -80,6 +79,11 @@ std::filesystem::path copy_plugin(const std::filesystem::path& root,
 void write_manifest(const std::filesystem::path& plugin, std::string_view text) {
     std::ofstream out(fns::kernel::plugin_manifest_path(plugin), std::ios::binary);
     out << text;
+}
+
+std::string read_file(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
 // 元信息回传、成功热重载时命令全量替换，以及重载前等待运行中的旧命令结束。
@@ -226,6 +230,83 @@ void test_reload_signature(const char* host_exe, const char* sample) {
     std::filesystem::remove_all(root, ec);
 }
 
+// 磁盘安装更新：原子替换目标文件与侧车，加载失败时回滚磁盘并恢复旧插件。
+void test_install_update(const char* host_exe, const char* sample, const char* reload_plugin,
+                         const char* bad_plugin) {
+    const std::filesystem::path root = make_temp_root("fenestra-plugin-install-host");
+    const std::filesystem::path target = root / "installed-plugin.dll";
+    std::error_code ec;
+    std::filesystem::copy_file(sample, target, std::filesystem::copy_options::overwrite_existing,
+                               ec);
+    CHECK(!ec);
+
+    const std::filesystem::path source = root / "update-source.dll";
+    std::filesystem::copy_file(reload_plugin, source,
+                               std::filesystem::copy_options::overwrite_existing, ec);
+    CHECK(!ec);
+    {
+        std::ofstream out(source.string() + ".sig", std::ios::binary | std::ios::trunc);
+        out << sign_file_hex(source);
+    }
+    write_manifest(source,
+                   "name=demo.updated\nversion=3.0.0\nabi=1\nmin_host=0.0.1\nmax_host=9.9.9\n");
+
+    CommandRegistry commands;
+    std::string error;
+    auto host = PluginHostProcess::launch(make_options(host_exe, target.string().c_str()), error);
+    CHECK(host != nullptr);
+    if (!host) {
+        std::fprintf(stderr, "install launch failed: %s\n", error.c_str());
+        std::filesystem::remove_all(root, ec);
+        return;
+    }
+    CHECK(host->attach(commands, error));
+    CHECK(commands.invoke("plugin.echo", "").value_or("") == "plugin-ok");
+
+    PluginSignatureOptions signature;
+    signature.policy = PluginSignaturePolicy::Require;
+    signature.public_key_hex = std::string(kPublicHex);
+
+    error.clear();
+    CHECK(host->install_update(source, signature, error));
+    if (!error.empty()) {
+        std::fprintf(stderr, "install update failed: %s\n", error.c_str());
+    }
+    CHECK(host->plugin_name() == "demo.updated");
+    CHECK(host->plugin_version() == "3.0.0");
+    CHECK(host->commands().size() == 2);
+    CHECK(commands.find("plugin.sleep") == nullptr);
+    CHECK(commands.find("plugin.extra") != nullptr);
+    CHECK(commands.invoke("plugin.echo", "").value_or("") == "reload-ok");
+    CHECK(read_file(target) == read_file(source));
+    CHECK(std::filesystem::exists(fns::kernel::plugin_manifest_path(target)));
+
+    // 未签名源被拒绝：目标文件与旧插件都保持不变。
+    const std::filesystem::path unsigned_source = copy_plugin(root, sample, "unsigned-update-");
+    error.clear();
+    CHECK(!host->install_update(unsigned_source, signature, error));
+    CHECK(error.find("signature") != std::string::npos);
+    CHECK(commands.invoke("plugin.extra", "").value_or("") == "extra-ok");
+    CHECK(read_file(target) == read_file(source));
+
+    // 签名合法但插件注册失败：磁盘回滚到上一版并恢复旧插件。
+    const std::filesystem::path bad_source = copy_plugin(root, bad_plugin, "bad-update-");
+    {
+        std::ofstream out(bad_source.string() + ".sig", std::ios::binary | std::ios::trunc);
+        out << sign_file_hex(bad_source);
+    }
+    write_manifest(bad_source, "name=broken\nversion=9.9.9\nabi=1\n");
+    error.clear();
+    CHECK(!host->install_update(bad_source, signature, error));
+    CHECK(error.find("capability") != std::string::npos);
+    CHECK(host->plugin_name() == "demo.updated");
+    CHECK(commands.invoke("plugin.extra", "").value_or("") == "extra-ok");
+    CHECK(read_file(target) == read_file(source));
+
+    host.reset();
+    std::filesystem::remove_all(root, ec);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -237,6 +318,7 @@ int main(int argc, char** argv) {
     test_reload_switches_commands(argv[1], argv[2], argv[3], argv[4]);
     test_manifest_metadata(argv[1], argv[2], argv[4]);
     test_reload_signature(argv[1], argv[2]);
+    test_install_update(argv[1], argv[2], argv[3], argv[4]);
 
     std::printf("plugin_host_reload_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

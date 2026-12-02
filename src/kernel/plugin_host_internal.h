@@ -236,32 +236,11 @@ struct PluginHostProcess::Impl {
 
     // 请求宿主原地热重载；失败消息由宿主给出，调用方保留旧插件。
     std::optional<PluginHostLoadResult> reload_plugin(const PluginHostLoadRequest& load,
-                                                      std::string& error) {
-        if (!alive_.load()) {
-            error = "plugin host is not running";
-            return std::nullopt;
-        }
-        const auto reply = request(ipc::FrameType::Invoke, kPluginHostReloadMethod,
-                                   encode_plugin_load(load), reload_timeout_ms_);
-        if (!reply) {
-            error = "plugin host reload request failed";
-            return std::nullopt;
-        }
-        if (reply->type != ipc::FrameType::Response) {
-            error = reply->payload;
-            return std::nullopt;
-        }
-        auto loaded = parse_plugin_load_result(reply->payload);
-        if (!loaded) {
-            error = "invalid reload response from plugin host";
-            return std::nullopt;
-        }
-        commands_ = loaded->commands;
-        plugin_name_ = loaded->name;
-        plugin_version_ = loaded->version;
-        plugin_abi_ = loaded->abi;
-        return loaded;
-    }
+                                                      std::string& error);
+
+    // 请求宿主安装磁盘更新；宿主负责卸载、替换、回滚与重新加载。
+    std::optional<PluginHostLoadResult> install_update(const PluginHostInstallRequest& install,
+                                                       std::string& error);
 
     void kill() { transport_->terminate(); }
 
@@ -422,8 +401,7 @@ struct PluginHostProcess::Handle {
 
     // 原地热重载；宿主失败时保留旧插件与旧配置。
     bool reload(const std::filesystem::path& plugin, const PluginSignatureOptions& signature,
-                std::string& error, PluginHostLoadResult& result) {
-        std::lock_guard lock(mutex);
+                std::string& error, PluginHostLoadResult& result) {        std::lock_guard lock(mutex);
         if (closed || degraded) {
             error = "plugin host is not available";
             return false;
@@ -443,6 +421,35 @@ struct PluginHostProcess::Handle {
             return false;
         }
         options.plugin = plugin;
+        options.signature = signature;
+        result = std::move(*loaded);
+        return true;
+    }
+
+    // 磁盘安装更新：目标保持当前插件路径，成功后签名策略随请求更新。
+    bool install_update(const std::filesystem::path& source,
+                        const PluginSignatureOptions& signature, std::string& error,
+                        PluginHostLoadResult& result) {
+        std::lock_guard lock(mutex);
+        if (closed || degraded) {
+            error = "plugin host is not available";
+            return false;
+        }
+        if (!current || !current->alive()) {
+            error = "plugin host is not running";
+            return false;
+        }
+        PluginHostInstallRequest request;
+        request.load.command_timeout_ms = options.attach.command_timeout_ms;
+        request.load.serial = options.attach.serial;
+        request.load.signature_policy = signature.policy;
+        request.load.public_key = signature.public_key_hex;
+        request.load.plugin = options.plugin;
+        request.source = source;
+        auto loaded = current->install_update(request, error);
+        if (!loaded) {
+            return false;
+        }
         options.signature = signature;
         result = std::move(*loaded);
         return true;

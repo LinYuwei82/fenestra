@@ -217,6 +217,7 @@ add_library(fns_kernel STATIC
     src/kernel/log_file.cpp
     src/kernel/metrics.cpp
     src/kernel/plugin.cpp
+    src/kernel/plugin_install.cpp
     src/kernel/plugin_manifest.cpp
     src/kernel/plugin_protocol.cpp
     src/kernel/plugin_signature.cpp
@@ -248,7 +249,8 @@ endif()
 
 # ---------- 插件独立进程宿主 ----------
 # 独立可执行程序：进程内 dlopen 插件，通过标准输入输出与主进程交换协议帧。
-add_executable(fns_plugin_host src/host/plugin_host_main.cpp src/host/plugin_host_slot.cpp)
+add_executable(fns_plugin_host src/host/plugin_host_main.cpp src/host/plugin_host_server.cpp
+    src/host/plugin_host_slot.cpp)
 target_include_directories(fns_plugin_host PRIVATE src)
 target_link_libraries(fns_plugin_host PRIVATE fns_kernel)
 if(WIN32)
@@ -559,6 +561,12 @@ add_executable(plugin_manifest_test tests/plugin_manifest_test.cpp)
 target_link_libraries(plugin_manifest_test PRIVATE fns_kernel)
 fns_apply_warnings(plugin_manifest_test)
 add_test(NAME plugin_manifest COMMAND plugin_manifest_test)
+
+# 磁盘级安装：验签、清单校验、原子替换与回滚。
+add_executable(plugin_install_test tests/plugin_install_test.cpp)
+target_link_libraries(plugin_install_test PRIVATE fns_kernel fns_crypto)
+fns_apply_warnings(plugin_install_test)
+add_test(NAME plugin_install COMMAND plugin_install_test)
 
 # 插件签名：Ed25519 验签与策略分支（可独立运行）。
 add_executable(plugin_signature_test tests/plugin_signature_test.cpp)

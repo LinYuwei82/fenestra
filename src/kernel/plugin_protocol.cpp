@@ -206,8 +206,7 @@ std::string encode_plugin_load_result(const PluginHostLoadResult& result) {
 }
 
 std::optional<PluginHostLoadResult> parse_plugin_load_result(std::string_view payload) {
-    constexpr std::string_view prefix = "v3";
-    if (!payload.starts_with(prefix) || payload.size() < prefix.size() + 1 ||
+    constexpr std::string_view prefix = "v3";    if (!payload.starts_with(prefix) || payload.size() < prefix.size() + 1 ||
         payload[prefix.size()] != '\0') {
         return std::nullopt;
     }
@@ -242,6 +241,68 @@ std::optional<PluginHostLoadResult> parse_plugin_load_result(std::string_view pa
     result.abi = *abi;
     result.commands = std::move(*commands);
     return result;
+}
+
+std::string encode_plugin_install(const PluginHostInstallRequest& request) {
+    std::string out = "v3i";
+    auto append = [&](std::string_view field) {
+        out.push_back('\0');
+        out.append(field);
+    };
+    append(std::to_string(request.load.command_timeout_ms));
+    append(request.load.serial ? "1" : "0");
+    append(request.load.signature_policy == PluginSignaturePolicy::Require ? "1" : "0");
+    append(request.load.public_key);
+    const std::u8string target = request.load.plugin.u8string();
+    append(std::string_view(reinterpret_cast<const char*>(target.data()), target.size()));
+    const std::u8string source = request.source.u8string();
+    append(std::string_view(reinterpret_cast<const char*>(source.data()), source.size()));
+    return out;
+}
+
+std::optional<PluginHostInstallRequest> parse_plugin_install(std::string_view payload) {
+    constexpr std::string_view prefix = "v3i";
+    if (!payload.starts_with(prefix) || payload.size() < prefix.size() + 1 ||
+        payload[prefix.size()] != '\0') {
+        return std::nullopt;
+    }
+    std::size_t cursor = prefix.size() + 1;
+    auto take_field = [&](std::string_view& out) {
+        const std::size_t end = payload.find('\0', cursor);
+        if (end == std::string_view::npos) {
+            return false;
+        }
+        out = payload.substr(cursor, end - cursor);
+        cursor = end + 1;
+        return true;
+    };
+
+    std::string_view timeout_text;
+    std::string_view serial_text;
+    std::string_view policy_text;
+    std::string_view public_key;
+    std::string_view target;
+    if (!take_field(timeout_text) || !take_field(serial_text) || !take_field(policy_text) ||
+        !take_field(public_key) || !take_field(target)) {
+        return std::nullopt;
+    }
+    const std::string_view source = payload.substr(cursor);
+    const auto timeout = parse_int(timeout_text);
+    if (!timeout || (serial_text != "0" && serial_text != "1") ||
+        (policy_text != "0" && policy_text != "1") || target.empty() || source.empty()) {
+        return std::nullopt;
+    }
+    PluginHostInstallRequest request;
+    request.load.command_timeout_ms = *timeout;
+    request.load.serial = serial_text == "1";
+    request.load.signature_policy =
+        policy_text == "1" ? PluginSignaturePolicy::Require : PluginSignaturePolicy::AllowUnsigned;
+    request.load.public_key = std::string(public_key);
+    const std::u8string target_utf8(reinterpret_cast<const char8_t*>(target.data()), target.size());
+    request.load.plugin = std::filesystem::path(target_utf8);
+    const std::u8string source_utf8(reinterpret_cast<const char8_t*>(source.data()), source.size());
+    request.source = std::filesystem::path(source_utf8);
+    return request;
 }
 
 }  // namespace fns::kernel

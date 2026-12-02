@@ -35,7 +35,8 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 | 主进程 → 宿主 | `Invoke` | `host.load` | `v3\0timeout_ms\0serial\0policy\0public_key\0<utf8 path>` |
 | 宿主 → 主进程 | `Response` | 空 | `v3\0name\0version\0abi\0` 后接命令清单：每行 `name\tcapability\n` |
 | 主进程 → 宿主 | `Invoke` | `host.reload` | 与 `host.load` 相同的请求编码 |
-| 宿主 → 主进程 | `Response` / `Error` | 空 | 重载结果（同加载响应）或带原因的拒绝 |
+| 主进程 → 宿主 | `Invoke` | `host.install` | `v3i\0timeout\0serial\0policy\0public_key\0target\0source` |
+| 宿主 → 主进程 | `Response` / `Error` | 空 | 重载/安装结果（同加载响应）或带原因的拒绝 |
 | 主进程 → 宿主 | `Invoke` | 插件命令名 | 原始命令 payload |
 | 宿主 → 主进程 | `Response` / `Error` | 空 | 结果文本 / 稳定错误码 |
 | 主进程 → 宿主 | `Cancel` | 空 | 空（id 即被取消请求） |
@@ -119,6 +120,14 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 - `host.reload`：宿主演签 → 加载新插件 → 注册到独立注册表；随后等待运行中的旧命令结束（上限 5 秒，超时回 `busy`），全部成功才整体替换旧插件与注册表；任一步失败保留旧插件并回 `Error`。
 - 主进程 `PluginHostProcess::reload()`：成功后按新命令清单全量替换代理命令并更新元信息；注册表冲突时恢复旧代理并回滚宿主，失败不影响旧插件。
 - 清单缺失时保持旧行为：`name` 取插件文件名、`version` 为空、`abi` 取宿主 ABI。
+
+### 阶段四续：磁盘级安装更新（已实现）
+
+- 磁盘布局：插件本体与其侧车 `<plugin>.sig`、`<plugin>.manifest` 一并安装；源侧缺少侧车时移除目标对应文件，避免旧签名/旧清单残留。
+- `install_plugin()`：先验签、再校验清单，随后把文件复制为同目录 `.new-<nonce>` 暂存，目标先改名为 `.bak-<nonce>`，侧车优先、插件本体最后原子 `rename` 替换；任一步失败自动回滚并清理暂存。
+- `host.install`：宿主先排空命令并完全卸载旧插件（释放 Windows 文件映射），再执行磁盘安装与加载；加载失败时把 `.bak` 文件恢复原位并重新加载旧插件。
+- 主进程 `PluginHostProcess::install_update()`：成功后用返回的命令清单替换代理命令并更新名称/版本/ABI；失败时旧插件与目标文件均保持原状。
+- Windows 下卸载与替换存在短暂映射残留，替换/回滚对共享冲突做有限重试；安装请求的签名策略同时用于新插件与旧插件恢复，轮换公钥时需保证旧版本仍可验签。
 
 ## 9. 平台验证与发布产物
 

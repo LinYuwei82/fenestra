@@ -75,6 +75,12 @@ class PluginHostProcess {
     bool reload(const std::filesystem::path& plugin, const PluginSignatureOptions& signature,
                 std::string& error);
 
+    // 磁盘级安装更新：验签后原子替换当前插件文件（含 .sig/.manifest）并重新加载。
+    // 加载失败时宿主回滚磁盘文件并恢复旧插件。
+    bool install_update(const std::filesystem::path& source, std::string& error);
+    bool install_update(const std::filesystem::path& source,
+                        const PluginSignatureOptions& signature, std::string& error);
+
     // 宿主进程是否仍可用；崩溃或关闭后为 false，下一次调用会尝试重建。
     bool alive() const noexcept;
 
@@ -104,6 +110,9 @@ class PluginHostProcess {
 
     static CommandDescriptor make_proxy_descriptor(std::shared_ptr<Handle> handle,
                                                    const PluginCommandInfo& command);
+    // 用新的加载结果原子替换代理命令并更新元信息；失败不改动现有状态。
+    bool apply_load_result(PluginHostLoadResult& result,
+                           const std::filesystem::path& plugin_path, std::string& error);
 
     std::shared_ptr<Handle> handle_;
     CommandRegistry* registry_ = nullptr;

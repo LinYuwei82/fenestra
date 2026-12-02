@@ -21,6 +21,8 @@ inline constexpr std::string_view kPluginHostReadyMethod = "host.ready";
 inline constexpr std::string_view kPluginHostLoadMethod = "host.load";
 // 原地热重载：验签、加载并注册到独立注册表，全部成功后才替换旧插件。
 inline constexpr std::string_view kPluginHostReloadMethod = "host.reload";
+// 磁盘级安装：宿主先卸载旧插件，再原子替换目标文件并加载新版本。
+inline constexpr std::string_view kPluginHostInstallMethod = "host.install";
 // 宿主定期发送 Event 心跳；主进程据此判断宿主是否仍然健康。
 inline constexpr std::string_view kPluginHostPingMethod = "host.ping";
 
@@ -67,5 +69,15 @@ struct PluginHostLoadResult {
 
 std::string encode_plugin_load_result(const PluginHostLoadResult& result);
 std::optional<PluginHostLoadResult> parse_plugin_load_result(std::string_view payload);
+
+// 磁盘安装请求：load 中的 plugin 为目标路径，source 为已下载的新插件。
+// 编码为 v3i\0timeout\0serial\0policy\0public_key\0target\0source。
+struct PluginHostInstallRequest {
+    PluginHostLoadRequest load;
+    std::filesystem::path source;
+};
+
+std::string encode_plugin_install(const PluginHostInstallRequest& request);
+std::optional<PluginHostInstallRequest> parse_plugin_install(std::string_view payload);
 
 }  // namespace fns::kernel

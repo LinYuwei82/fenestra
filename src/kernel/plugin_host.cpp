@@ -128,8 +128,47 @@ bool PluginHostProcess::reload(const std::filesystem::path& plugin,
     if (!handle_->reload(plugin, signature, error, result)) {
         return false;
     }
+    if (!apply_load_result(result, plugin, error)) {
+        // 代理命令冲突时尽力把宿主恢复到旧插件，保持两侧一致。
+        std::string rollback_error;
+        PluginHostLoadResult ignored;
+        (void)handle_->reload(old_path, old_signature, rollback_error, ignored);
+        return false;
+    }
+    return true;
+}
 
-    // 代理命令全量替换：新命令全部注册成功才提交，否则恢复旧代理并回滚宿主。
+bool PluginHostProcess::install_update(const std::filesystem::path& source, std::string& error) {
+    if (!handle_) {
+        error = "plugin host is not running";
+        return false;
+    }
+    PluginSignatureOptions signature;
+    {
+        std::lock_guard lock(handle_->mutex);
+        signature = handle_->options.signature;
+    }
+    return install_update(source, signature, error);
+}
+
+bool PluginHostProcess::install_update(const std::filesystem::path& source,
+                                       const PluginSignatureOptions& signature,
+                                       std::string& error) {
+    if (!handle_) {
+        error = "plugin host is not running";
+        return false;
+    }
+    PluginHostLoadResult result;
+    if (!handle_->install_update(source, signature, error, result)) {
+        return false;
+    }
+    return apply_load_result(result, path_, error);
+}
+
+// 用新的加载结果替换代理命令；失败时恢复旧代理且不修改元信息。
+bool PluginHostProcess::apply_load_result(PluginHostLoadResult& result,
+                                          const std::filesystem::path& plugin_path,
+                                          std::string& error) {
     if (registry_ != nullptr) {
         std::vector<CommandDescriptor> old_descriptors;
         old_descriptors.reserve(registered_names_.size());
@@ -157,9 +196,6 @@ bool PluginHostProcess::reload(const std::filesystem::path& plugin,
             for (CommandDescriptor& descriptor : old_descriptors) {
                 (void)registry_->add(std::move(descriptor));
             }
-            std::string rollback_error;
-            PluginHostLoadResult ignored;
-            (void)handle_->reload(old_path, old_signature, rollback_error, ignored);
             error = add_error;
             return false;
         }
@@ -170,7 +206,7 @@ bool PluginHostProcess::reload(const std::filesystem::path& plugin,
     plugin_name_ = std::move(result.name);
     plugin_version_ = std::move(result.version);
     plugin_abi_ = result.abi;
-    path_ = plugin;
+    path_ = plugin_path;
     return true;
 }
 
@@ -214,6 +250,64 @@ void PluginHostProcess::kill() {
     if (handle_->current) {
         handle_->current->kill();
     }
+}
+
+std::optional<PluginHostLoadResult> PluginHostProcess::Impl::reload_plugin(
+    const PluginHostLoadRequest& load, std::string& error) {
+    if (!alive_.load()) {
+        error = "plugin host is not running";
+        return std::nullopt;
+    }
+    const auto reply =
+        request(ipc::FrameType::Invoke, kPluginHostReloadMethod, encode_plugin_load(load),
+                reload_timeout_ms_);
+    if (!reply) {
+        error = "plugin host reload request failed";
+        return std::nullopt;
+    }
+    if (reply->type != ipc::FrameType::Response) {
+        error = reply->payload;
+        return std::nullopt;
+    }
+    auto loaded = parse_plugin_load_result(reply->payload);
+    if (!loaded) {
+        error = "invalid reload response from plugin host";
+        return std::nullopt;
+    }
+    commands_ = loaded->commands;
+    plugin_name_ = loaded->name;
+    plugin_version_ = loaded->version;
+    plugin_abi_ = loaded->abi;
+    return loaded;
+}
+
+std::optional<PluginHostLoadResult> PluginHostProcess::Impl::install_update(
+    const PluginHostInstallRequest& install, std::string& error) {
+    if (!alive_.load()) {
+        error = "plugin host is not running";
+        return std::nullopt;
+    }
+    const auto reply =
+        request(ipc::FrameType::Invoke, kPluginHostInstallMethod, encode_plugin_install(install),
+                reload_timeout_ms_);
+    if (!reply) {
+        error = "plugin host install request failed";
+        return std::nullopt;
+    }
+    if (reply->type != ipc::FrameType::Response) {
+        error = reply->payload;
+        return std::nullopt;
+    }
+    auto loaded = parse_plugin_load_result(reply->payload);
+    if (!loaded) {
+        error = "invalid install response from plugin host";
+        return std::nullopt;
+    }
+    commands_ = loaded->commands;
+    plugin_name_ = loaded->name;
+    plugin_version_ = loaded->version;
+    plugin_abi_ = loaded->abi;
+    return loaded;
 }
 
 const std::vector<PluginCommandInfo>& PluginHostProcess::commands() const noexcept {
