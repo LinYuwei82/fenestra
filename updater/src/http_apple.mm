@@ -7,6 +7,7 @@
 
 #include <dispatch/dispatch.h>
 
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -22,7 +23,7 @@ NSString* to_ns_string(std::string_view text) {
 // NSURLSession 同步 GET：dataTask 完成回调 + 信号量等待。
 // get 是同步接口，会阻塞调用线程——禁止在主线程调用，以免冻结 UI。
 class AppleHttpClient final : public HttpClient {
-public:
+   public:
     std::expected<HttpResponse, UpdateError> get(std::string_view url) override {
         @autoreleasepool {
             NSURL* target = [NSURL URLWithString:to_ns_string(url)];
@@ -37,42 +38,44 @@ public:
             NSURLSession* session = [NSURLSession sessionWithConfiguration:config];
 
             NSMutableURLRequest* request =
-                [NSMutableURLRequest requestWithURL:target cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                      timeoutInterval:15];
+                [NSMutableURLRequest requestWithURL:target
+                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                    timeoutInterval:15];
             request.HTTPMethod = @"GET";
 
             dispatch_semaphore_t done = dispatch_semaphore_create(0);
-            __block NSData* body_data = nil;
-            __block NSURLResponse* url_response = nil;
-            __block NSError* transport_error = nil;
+            // 结果写进堆对象，两侧各持一份 shared_ptr：invalidateAndCancel 会
+            // 销毁 block 及其 __block byref（completion signal 与 dispose 存在
+            // 竞态，Worker 线程唤醒慢时读到野指针——狗粮 mdpad 实测崩溃，
+            // EXC_BAD_ACCESS at objc_msgSend$length）。堆对象不依赖 block
+            // 生命周期，completion 线程就地取值，get 线程只读 C++ 结果。
+            auto result = std::make_shared<std::expected<HttpResponse, UpdateError>>(
+                std::unexpected(UpdateError::Network));
 
-            NSURLSessionDataTask* task =
-                [session dataTaskWithRequest:request
-                           completionHandler:^(NSData* data, NSURLResponse* response,
-                                               NSError* error) {
-                             body_data = data;
-                             url_response = response;
-                             transport_error = error;
-                             dispatch_semaphore_signal(done);
-                           }];
+            NSURLSessionDataTask* task = [session
+                dataTaskWithRequest:request
+                  completionHandler:^(NSData* data, NSURLResponse* response, NSError* error) {
+                    HttpResponse value;
+                    if (error != nil && data == nil) {
+                        *result = std::unexpected(UpdateError::Network);
+                    } else {
+                        if (response != nil && [response isKindOfClass:[NSHTTPURLResponse class]]) {
+                            value.status = static_cast<int>(
+                                reinterpret_cast<NSHTTPURLResponse*>(response).statusCode);
+                        }
+                        if (data != nil && data.length > 0) {
+                            value.body.assign(reinterpret_cast<const char*>(data.bytes),
+                                              data.length);
+                        }
+                        *result = std::move(value);
+                    }
+                    dispatch_semaphore_signal(done);
+                  }];
             [task resume];
             dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
             [session invalidateAndCancel];
 
-            if (transport_error != nil && body_data == nil) {
-                return std::unexpected(UpdateError::Network);
-            }
-            HttpResponse response;
-            if (url_response != nil &&
-                [url_response isKindOfClass:[NSHTTPURLResponse class]]) {
-                response.status = static_cast<int>(
-                    reinterpret_cast<NSHTTPURLResponse*>(url_response).statusCode);
-            }
-            if (body_data != nil && body_data.length > 0) {
-                response.body.assign(reinterpret_cast<const char*>(body_data.bytes),
-                                     body_data.length);
-            }
-            return response;
+            return *result;
         }
     }
 };
