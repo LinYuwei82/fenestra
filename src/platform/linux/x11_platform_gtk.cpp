@@ -21,8 +21,6 @@
 #include "x11_text.h"
 
 namespace fns::kernel {
-
-namespace fns::kernel {
 namespace {
 
 class X11Window final : public Window {
