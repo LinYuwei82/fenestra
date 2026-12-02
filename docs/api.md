@@ -368,7 +368,7 @@ heartbeat_ms = 5000                # 0 表示关闭探活
 | `tray.h` | `TrayIcon`：`supported / show / hide / visible / set_tooltip / set_menu / on_activate / on_command` |
 | `menu.h` | `MenuItem`、`MenuBuilder`、`validate_menu`、`find_menu_item`、`count_menu_commands`；命令 id 在整棵树内唯一 |
 | `notification.h` | `Notification{title, body, silent}`、`valid_notification` |
-| `diagnostic.h` | `Diagnostic::forbidden(capability)`：能力拒绝的统一 detail 文案（三要素：现象 + 值 + 修复字段）；后续 CSP/导航/资源诊断复用此范式 |
+| `diagnostic.h` | `Diagnostic::forbidden(capability)` / `navigation_intercepted(url, reason)` / `csp_violation(url, directive)` / `asset_miss(path)`：统一 detail 文案（三要素：现象 + 值 + 修复字段）；`log_event(event, url, reason, hint)` 输出 `{url, reason, hint}` 结构化日志，事件名 `navigation.intercepted` / `csp.violated` / `asset.miss`；`csp.violated` 仅 WebKitGTK 可观测 |
 | `dialog.h` | `FileDialogOptions{title, default_path, filters, multi_select, directory, save}`、`FileDialogResult{confirmed, paths}`、`valid_file_dialog_options`；弹出经 `Runtime::show_file_dialog` |
 | `secret_store.h` | `Secret{service, account, secret}`、`validate_secret`；读写经 `Runtime` / `Platform` |
 | `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed / Disabled`，`is_primary()`、`listen(handler)`、`forward(args)` |

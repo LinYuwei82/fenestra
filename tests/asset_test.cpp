@@ -8,6 +8,7 @@
 #include <system_error>
 
 #include "fns/kernel/asset.h"
+#include "fns/kernel/log.h"
 
 namespace {
 
@@ -119,6 +120,40 @@ void test_memory_provider() {
     CHECK(!provider->load("../evil.js").has_value());
 }
 
+// 资源未命中必须落一条结构化 asset.miss 日志（{url, reason, hint} 约定）。
+void test_asset_miss_log() {
+    const auto provider = fns::kernel::make_memory_asset_provider(
+        std::map<std::string, std::string>{{"404.html", "<h1>404</h1>"}});
+
+    int misses = 0;
+    std::string fields;
+    fns::kernel::set_log_sink([&](const fns::kernel::LogRecord& record) {
+        if (record.message == "asset.miss") {
+            ++misses;
+            fields = record.fields;
+        }
+    });
+
+    bool used_404 = false;
+    const auto content = fns::kernel::load_asset_or_404(*provider, "missing.js", used_404);
+    CHECK(used_404 && content.has_value());
+    CHECK(misses == 1);
+    CHECK(fields.find("\"url\":\"missing.js\"") != std::string::npos);
+    CHECK(fields.find("\"reason\":\"fallback_404\"") != std::string::npos);
+    CHECK(fields.find("\"hint\":\"资源未命中") != std::string::npos);
+
+    // 无 404.html 时 reason 为 not_found，仍返回空。
+    const auto bare = fns::kernel::make_memory_asset_provider(
+        std::map<std::string, std::string>{{"index.html", "<p>mem</p>"}});
+    bool used = false;
+    CHECK(!fns::kernel::load_asset_or_404(*bare, "gone.png", used).has_value());
+    CHECK(!used);
+    CHECK(misses == 2);
+    CHECK(fields.find("\"reason\":\"not_found\"") != std::string::npos);
+
+    fns::kernel::set_log_sink(nullptr);
+}
+
 }  // namespace
 
 int main() {
@@ -126,6 +161,7 @@ int main() {
     test_mime_types();
     test_directory_provider();
     test_memory_provider();
+    test_asset_miss_log();
 
     std::printf("asset_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

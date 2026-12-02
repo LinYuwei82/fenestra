@@ -179,6 +179,24 @@ void test_ipc_security() {
     const auto detail = fns::kernel::Diagnostic::forbidden("we\"ird");
     CHECK(detail.find("'we\\\"ird'") != std::string::npos);
 
+    // 诊断文案三要素：现象 + 值 + 修复字段；URL 等值由 log_event 统一转义。
+    const auto nav_hint = fns::kernel::Diagnostic::navigation_intercepted(
+        "https://example.com", "external_scheme");
+    CHECK(nav_hint.find("系统浏览器") != std::string::npos);
+    const auto block_hint = fns::kernel::Diagnostic::navigation_intercepted(
+        "app://localhost/next", "blocked_by_policy");
+    CHECK(block_hint.find("拦截") != std::string::npos);
+    const auto csp_hint =
+        fns::kernel::Diagnostic::csp_violation("app://localhost/index.html", "connect-src");
+    CHECK(csp_hint.find("connect-src") != std::string::npos);
+    CHECK(csp_hint.find("allowed_connect_origins") != std::string::npos);
+    const auto csp_hint_empty =
+        fns::kernel::Diagnostic::csp_violation("app://localhost/index.html", "");
+    CHECK(csp_hint_empty.find("违反指令") == std::string::npos);
+    const auto asset_hint = fns::kernel::Diagnostic::asset_miss("missing.js");
+    CHECK(asset_hint.find("404.html") != std::string::npos);
+    CHECK(asset_hint.find("fns embed") != std::string::npos);
+
     // 空能力命令始终放行。
     webview.fire_message(fns::test::invoke_text(2, "public.ping", ""));
     const auto ping = fns::test::decode_text(webview.last_text());

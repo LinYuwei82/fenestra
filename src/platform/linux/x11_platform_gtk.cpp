@@ -13,6 +13,7 @@
 
 #include "../webview_accessibility.h"
 #include "fns/kernel/asset.h"
+#include "fns/kernel/diagnostic.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/url_policy.h"
 #include "x11_accessibility_gtk.h"
@@ -126,6 +127,8 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
         g_signal_connect(web_, "load-changed", G_CALLBACK(on_load_changed), this);
         g_signal_connect(web_, "load-failed", G_CALLBACK(on_load_failed), this);
         g_signal_connect(web_, "decide-policy", G_CALLBACK(on_decide_policy), this);
+        // 渲染进程 console 的安全消息（CSP 违规等）转成结构化诊断日志。
+        g_signal_connect(web_, "console-message", G_CALLBACK(on_console_message), this);
 #if WEBKIT_CHECK_VERSION(2, 34, 0)
         g_signal_connect(web_, "web-process-terminated", G_CALLBACK(on_web_process_terminated),
                          this);
@@ -259,9 +262,30 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
         if (uri == nullptr || !fns::kernel::should_open_in_system_browser(uri)) {
             return FALSE;
         }
+        fns::kernel::Diagnostic::log_event("navigation.intercepted", uri, "external_scheme",
+                                           fns::kernel::Diagnostic::navigation_intercepted(
+                                               uri, "external_scheme"));
         webkit_policy_decision_ignore(decision);
         g_app_info_launch_default_for_uri(uri, nullptr, nullptr);
         return TRUE;
+    }
+
+    // WebKitGTK 把 CSP 违规上报为安全类 console 消息；按消息文本过滤避免误报。
+    static void on_console_message(WebKitWebView* webview, WebKitConsoleMessage* message,
+                                   gpointer user_data) {
+        (void)webview;
+        auto* self = static_cast<GtkWebView*>(user_data);
+        if (self == nullptr || message == nullptr) {
+            return;
+        }
+        const gchar* text = webkit_console_message_get_text(message);
+        if (text == nullptr || std::strstr(text, "Content Security Policy") == nullptr) {
+            return;
+        }
+        const gchar* page_uri = webkit_web_view_get_uri(WEBKIT_WEB_VIEW(self->web_));
+        const std::string uri = page_uri != nullptr ? std::string(page_uri) : std::string();
+        fns::kernel::Diagnostic::log_event("csp.violated", uri, "renderer_console",
+                                           fns::kernel::Diagnostic::csp_violation(uri, ""));
     }
 
 #if WEBKIT_CHECK_VERSION(2, 34, 0)

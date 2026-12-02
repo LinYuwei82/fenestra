@@ -9,6 +9,7 @@
 
 #include "cocoa_text.h"
 #include "fns/kernel/asset.h"
+#include "fns/kernel/diagnostic.h"
 #include "fns/kernel/url_policy.h"
 
 // app:// 协议处理器：把请求路径交给 AssetProvider，未命中回退站点 404.html。
@@ -100,11 +101,17 @@
     (void)webView;
     if (navigationAction.navigationType == WKNavigationTypeLinkActivated) {
         NSURL* url = navigationAction.request.URL;
-        if (url != nil &&
-            fns::kernel::should_open_in_system_browser(cocoa_detail::to_utf8(url.absoluteString))) {
-            [[NSWorkspace sharedWorkspace] openURL:url];
-            decisionHandler(WKNavigationActionPolicyCancel);
-            return;
+        if (url != nil) {
+            const std::string uri = cocoa_detail::to_utf8(url.absoluteString);
+            if (fns::kernel::should_open_in_system_browser(uri)) {
+                fns::kernel::Diagnostic::log_event("navigation.intercepted", uri,
+                                                   "external_scheme",
+                                                   fns::kernel::Diagnostic::navigation_intercepted(
+                                                       uri, "external_scheme"));
+                [[NSWorkspace sharedWorkspace] openURL:url];
+                decisionHandler(WKNavigationActionPolicyCancel);
+                return;
+            }
         }
     }
     decisionHandler(WKNavigationActionPolicyAllow);

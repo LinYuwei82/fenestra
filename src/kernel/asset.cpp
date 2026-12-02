@@ -6,6 +6,8 @@
 #include <system_error>
 #include <utility>
 
+#include "fns/kernel/diagnostic.h"
+
 namespace fns::kernel {
 namespace {
 
@@ -277,8 +279,10 @@ std::optional<std::string> load_asset_or_404(const AssetProvider& provider, std:
     }
     auto page = provider.load("404.html");
     if (!page) {
+        Diagnostic::log_event("asset.miss", path, "not_found", Diagnostic::asset_miss(path));
         return std::nullopt;
     }
+    Diagnostic::log_event("asset.miss", path, "fallback_404", Diagnostic::asset_miss(path));
     used_404_page = true;
     return page;
 }
