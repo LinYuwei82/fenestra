@@ -126,4 +126,10 @@ std::unique_ptr<Platform> make_win32_platform();
 std::unique_ptr<Platform> make_cocoa_platform();
 std::unique_ptr<Platform> make_x11_platform();
 
+// 跨平台命令行参数（UTF-8）：Windows 标准 main 的 argv 是 ANSI 代码页
+// （mdpad 狗粮 #25：双击中文文件名路径损坏），此函数经 GetCommandLineW +
+// CommandLineToArgvW 取宽字符命令行后转回 UTF-8；POSIX 直接拷贝 argv。
+// 返回值含 argv[0]，下标语义与 main 的 argv 一致。
+std::vector<std::string> platform_command_line_args(int argc, char** argv);
+
 }  // namespace fns::kernel

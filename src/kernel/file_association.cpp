@@ -1,5 +1,7 @@
 #include "fns/kernel/file_association.h"
 
+#include "fns/kernel/platform.h"
+
 #include <string>
 #include <string_view>
 #include <utility>
@@ -8,7 +10,11 @@
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <shellapi.h>
 #include <windows.h>
+#if defined(_MSC_VER)
+#pragma comment(lib, "shell32.lib")
+#endif
 #endif
 
 namespace fns::kernel {
@@ -58,6 +64,22 @@ std::wstring to_wide(std::string_view text) {
     std::wstring wide(static_cast<std::size_t>(size), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), size);
     return wide;
+}
+
+// UTF-16 → UTF-8：宽字符命令行参数转回框架统一编码。
+std::string from_wide(std::wstring_view text) {
+    if (text.empty()) {
+        return {};
+    }
+    const int size = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                                         nullptr, 0, nullptr, nullptr);
+    if (size <= 0) {
+        return {};
+    }
+    std::string utf8(static_cast<std::size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), utf8.data(), size,
+                        nullptr, nullptr);
+    return utf8;
 }
 
 // Windows 文件关联统一写入当前用户配置单元（HKCU），无需管理员权限。
@@ -193,6 +215,35 @@ Result<AssociationResult> unregister_file_association(const FileAssociation& ass
 #else
     return std::unexpected(Status::NotSupported);
 #endif
+}
+
+std::vector<std::string> platform_command_line_args(int argc, char** argv) {
+    std::vector<std::string> args;
+#if defined(_WIN32)
+    // Windows 标准 main 的 argv 是 ANSI 代码页（简中系统即 GBK），关联启动时
+    // 中文文件名路径经它传递即损坏（狗粮 #25）。改从进程宽字符命令行取参，
+    // CommandLineToArgvW 按 Windows 引用规则分词后逐个转回 UTF-8；
+    // 解析失败时回退 ANSI argv（ASCII 路径仍可用）。
+    int wide_argc = 0;
+    LPWSTR* const wide_argv = CommandLineToArgvW(GetCommandLineW(), &wide_argc);
+    if (wide_argv == nullptr) {
+        for (int i = 0; i < argc && argv[i] != nullptr; ++i) {
+            args.emplace_back(argv[i]);
+        }
+        return args;
+    }
+    for (int i = 0; i < wide_argc; ++i) {
+        args.push_back(from_wide(wide_argv[i]));
+    }
+    LocalFree(wide_argv);
+    (void)argc;
+    (void)argv;
+#else
+    for (int i = 0; i < argc && argv[i] != nullptr; ++i) {
+        args.emplace_back(argv[i]);
+    }
+#endif
+    return args;
 }
 
 }  // namespace fns::kernel
