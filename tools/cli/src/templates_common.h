@@ -26,4 +26,10 @@ bool write_text(const std::filesystem::path& path, std::string_view content);
 bool write_files(const std::vector<TemplateFile>& files, const std::filesystem::path& frontend,
                  const std::string& app_name);
 
+// 生成 Vite 配置（所有前端模板共用）：@IMPORT@ / @PLUGINS@ 占位符。
+std::string make_vite_config(std::string_view import_line, std::string_view plugins);
+
+// window.__fns 的最小 TypeScript 声明（供 TS 模板在 strict 模式下直调 IPC）。
+extern const std::string_view kFnsDts;
+
 }  // namespace fns::cli::detail

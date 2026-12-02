@@ -85,8 +85,11 @@ add_executable(fns_cli
     tools/cli/src/templates.cpp
     tools/cli/src/templates_common.cpp
     tools/cli/src/templates_extra.cpp
+    tools/cli/src/templates_project.cpp
     tools/cli/src/dev_server.cpp)
 target_link_libraries(fns_cli PRIVATE fns_cmdgen fns_icon)
+# init 模板直接引用 include/fns/frontend/ipc_client.h 的 kIpcClientJs。
+target_include_directories(fns_cli PRIVATE include)
 if(WIN32)
     # 开发服务器就绪探测使用 Winsock。
     target_link_libraries(fns_cli PRIVATE ws2_32)

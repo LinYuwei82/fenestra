@@ -20,6 +20,7 @@
 #include "dev_server.h"
 #include "icon.h"
 #include "templates.h"
+#include "templates_project.h"
 
 namespace {
 
@@ -231,15 +232,11 @@ int command_init(const fs::path& dir, const std::string& template_name) {
     const std::string name = dir.filename().empty() ? "my_fenestra" : dir.filename().string();
     fs::create_directories(dir / "src", ec);
     fs::create_directories(dir / "frontend", ec);
-    fs::create_directories(dir / "generated", ec);
 
     std::string error;
-    if (!fns::cli::scaffold_project(name, dir, error)) {
-        fail(error);
-        return 1;
-    }
-
-    if (!fns::cli::write_frontend_template(template_name, dir / "frontend", name, error)) {
+    if (!fns::cli::scaffold_project(name, dir, error) ||
+        !fns::cli::write_frontend_template(template_name, dir / "frontend", name, error) ||
+        !fns::cli::scaffold_commands(dir, error)) {
         fail(error);
         return 1;
     }

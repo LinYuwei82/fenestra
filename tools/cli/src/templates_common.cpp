@@ -70,4 +70,59 @@ bool write_files(const std::vector<TemplateFile>& files, const std::filesystem::
     return true;
 }
 
+// 所有 Vite 模板共用的开发态配置：只放宽回环地址的 CSP，并写死 server.host。
+constexpr std::string_view kViteConfigTemplate = R"JS(import { defineConfig } from "vite";
+@IMPORT@
+// 开发态 CSP：只放宽到回环地址（与内核 kDevLoopbackCsp 保持一致）。
+const devCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' http://127.0.0.1:* http://localhost:*",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const fenestraDevCsp = {
+  name: "fenestra-dev-csp",
+  apply: "serve",
+  transformIndexHtml(html) {
+    return html.replace(
+      "</head>",
+      `<meta http-equiv="Content-Security-Policy" content="${devCsp}"></head>`
+    );
+  },
+};
+
+export default defineConfig({
+  base: "./",
+  // 硬性绑定回环地址：禁止 0.0.0.0 把开发服务器暴露到局域网。
+  server: { host: "127.0.0.1", strictPort: true },
+  plugins: [@PLUGINS@],
+  build: { outDir: "dist" },
+});
+)JS";
+
+std::string make_vite_config(std::string_view import_line, std::string_view plugins) {
+    std::string config(kViteConfigTemplate);
+    config = replace_all(config, "@IMPORT@", import_line);
+    return replace_all(config, "@PLUGINS@", plugins);
+}
+
+const std::string_view kFnsDts =
+    R"TS(// window.__fns 由内核注入页面（IPC 桥），前端经它调用 C++ 命令与订阅事件。
+declare global {
+  interface Window {
+    __fns: {
+      invoke<T = unknown>(method: string, payload?: unknown): Promise<T>;
+      onEvent(handler: (topic: string, payload: string) => void): void;
+    };
+  }
+}
+
+export {};
+)TS";
+
 }  // namespace fns::cli::detail

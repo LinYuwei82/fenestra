@@ -4,51 +4,11 @@
 #include <string_view>
 #include <vector>
 
+#include "fns/frontend/ipc_client.h"
 #include "templates_common.h"
 
 namespace fns::cli::detail {
 namespace {
-
-// 所有 Vite 模板共用的开发态配置：只放宽回环地址的 CSP，并写死 server.host。
-constexpr std::string_view kViteConfigTemplate = R"JS(import { defineConfig } from "vite";
-@IMPORT@
-// 开发态 CSP：只放宽到回环地址（与内核 kDevLoopbackCsp 保持一致）。
-const devCsp = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' http://127.0.0.1:* http://localhost:*",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "frame-ancestors 'none'",
-].join("; ");
-
-const fenestraDevCsp = {
-  name: "fenestra-dev-csp",
-  apply: "serve",
-  transformIndexHtml(html) {
-    return html.replace(
-      "</head>",
-      `<meta http-equiv="Content-Security-Policy" content="${devCsp}"></head>`
-    );
-  },
-};
-
-export default defineConfig({
-  base: "./",
-  // 硬性绑定回环地址：禁止 0.0.0.0 把开发服务器暴露到局域网。
-  server: { host: "127.0.0.1", strictPort: true },
-  plugins: [@PLUGINS@],
-  build: { outDir: "dist" },
-});
-)JS";
-
-std::string make_vite_config(std::string_view import_line, std::string_view plugins) {
-    std::string config(kViteConfigTemplate);
-    config = replace_all(config, "@IMPORT@", import_line);
-    return replace_all(config, "@PLUGINS@", plugins);
-}
 
 // vanilla-ts
 constexpr std::string_view kVanillaIndex = R"HTML(<!doctype html>
@@ -60,7 +20,7 @@ constexpr std::string_view kVanillaIndex = R"HTML(<!doctype html>
 <body>
   <main>
     <h1>@NAME@</h1>
-    <p id="status">运行中</p>
+    <p id="status">calling C++ ...</p>
   </main>
   <script type="module" src="/src/main.ts"></script>
 </body>
@@ -99,10 +59,28 @@ constexpr std::string_view kVanillaTsConfig = R"JSON({
 }
 )JSON";
 
-constexpr std::string_view kVanillaMain = R"TS(const status = document.getElementById("status");
-if (status !== null) {
-  status.textContent = "Fenestra 已加载 " + document.title;
-}
+constexpr std::string_view kVanillaMain = R"TS(import "./fns-ipc.js";
+
+const status = document.getElementById("status");
+
+// 调用一个 C++ 命令（见 src/commands.cpp 的 greet）。
+window.__fns
+  .invoke<string>("greet", { name: document.title })
+  .then((reply) => {
+    if (status !== null) {
+      status.textContent = reply;
+    }
+  })
+  .catch((err: Error) => {
+    if (status !== null) {
+      status.textContent = "invoke failed: " + err.message;
+    }
+  });
+
+// 订阅内核事件（C++ 侧经 EventBus 发布主题）。
+window.__fns.onEvent((topic, payload) => {
+  console.log("[fns]", topic, payload);
+});
 )TS";
 
 constexpr std::string_view kVanillaStyle =
@@ -170,16 +148,26 @@ declare module "*.vue" {
 }
 )TS";
 
-constexpr std::string_view kVueTsMain = R"TS(import { createApp } from "vue";
+constexpr std::string_view kVueTsMain = R"TS(import "./fns-ipc.js";
+import { createApp } from "vue";
 import App from "./App.vue";
 
 createApp(App).mount("#app");
 )TS";
 
 constexpr std::string_view kVueTsApp = R"VUE(<script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 
-const message = ref<string>("Fenestra + Vue + TypeScript");
+const message = ref<string>("calling C++ ...");
+
+// 调用一个 C++ 命令（见 src/commands.cpp 的 greet）。
+onMounted(async () => {
+  try {
+    message.value = await window.__fns.invoke<string>("greet", { name: "Vue + TS" });
+  } catch (err) {
+    message.value = "invoke failed: " + (err as Error).message;
+  }
+});
 </script>
 
 <template>
@@ -249,7 +237,8 @@ constexpr std::string_view kReactTsConfig = R"JSON({
 }
 )JSON";
 
-constexpr std::string_view kReactTsMain = R"TSX(import { createRoot } from "react-dom/client";
+constexpr std::string_view kReactTsMain = R"TSX(import "./fns-ipc.js";
+import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./app.css";
 
@@ -259,11 +248,24 @@ if (root !== null) {
 }
 )TSX";
 
-constexpr std::string_view kReactTsApp = R"TSX(export default function App() {
+constexpr std::string_view kReactTsApp = R"TSX(import { useEffect, useState } from "react";
+import "./app.css";
+
+export default function App() {
+  const [message, setMessage] = useState("calling C++ ...");
+
+  // 调用一个 C++ 命令（见 src/commands.cpp 的 greet）。
+  useEffect(() => {
+    window.__fns
+      .invoke<string>("greet", { name: "React + TS" })
+      .then(setMessage)
+      .catch((err: Error) => setMessage("invoke failed: " + err.message));
+  }, []);
+
   return (
     <main>
       <h1>@NAME@</h1>
-      <p>Fenestra + React + TypeScript</p>
+      <p>{message}</p>
     </main>
   );
 }
@@ -306,7 +308,8 @@ constexpr std::string_view kSveltePackage = R"JSON({
 }
 )JSON";
 
-constexpr std::string_view kSvelteMain = R"JS(import { mount } from "svelte";
+constexpr std::string_view kSvelteMain = R"JS(import "./fns-ipc.js";
+import { mount } from "svelte";
 import App from "./App.svelte";
 import "./app.css";
 
@@ -315,7 +318,13 @@ export default target === null ? undefined : mount(App, { target });
 )JS";
 
 constexpr std::string_view kSvelteApp = R"SVELTE(<script>
-  let message = "Fenestra + Svelte";
+  let message = "calling C++ ...";
+
+  // 调用一个 C++ 命令（见 src/commands.cpp 的 greet）。
+  window.__fns
+    .invoke("greet", { name: "Svelte" })
+    .then((reply) => { message = reply; })
+    .catch((err) => { message = "invoke failed: " + err.message; });
 </script>
 
 <main>
@@ -367,17 +376,28 @@ constexpr std::string_view kSolidPackage = R"JSON({
 }
 )JSON";
 
-constexpr std::string_view kSolidMain = R"JSX(import { render } from "solid-js/web";
+constexpr std::string_view kSolidMain = R"JSX(import "./fns-ipc.js";
+import { render } from "solid-js/web";
 import App from "./App.jsx";
 
 render(() => <App />, document.getElementById("root"));
 )JSX";
 
-constexpr std::string_view kSolidApp = R"JSX(export default function App() {
+constexpr std::string_view kSolidApp = R"JSX(import { createSignal } from "solid-js";
+
+export default function App() {
+  const [message, setMessage] = createSignal("calling C++ ...");
+
+  // 调用一个 C++ 命令（见 src/commands.cpp 的 greet）。
+  window.__fns
+    .invoke("greet", { name: "Solid" })
+    .then(setMessage)
+    .catch((err) => setMessage("invoke failed: " + err.message));
+
   return (
     <main>
       <h1>@NAME@</h1>
-      <p>Fenestra + Solid</p>
+      <p>{message()}</p>
     </main>
   );
 }
@@ -404,6 +424,7 @@ bool write_extra_template(std::string_view name, const std::filesystem::path& fr
             {"index.html", kVanillaIndex},       {"package.json", kVanillaPackage},
             {"tsconfig.json", kVanillaTsConfig}, {"vite.config.js", config},
             {"src/main.ts", kVanillaMain},       {"src/style.css", kVanillaStyle},
+            {"src/fns.d.ts", kFnsDts},           {"src/fns-ipc.js", fns::frontend::kIpcClientJs},
         };
         return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
     }
@@ -411,10 +432,15 @@ bool write_extra_template(std::string_view name, const std::filesystem::path& fr
         const std::string config =
             make_vite_config(R"(import vue from "@vitejs/plugin-vue";)", "vue(), fenestraDevCsp");
         const std::vector<TemplateFile> files = {
-            {"index.html", kVueTsIndex},         {"package.json", kVueTsPackage},
-            {"tsconfig.json", kVueTsConfig},     {"vite.config.js", config},
-            {"src/main.ts", kVueTsMain},         {"src/App.vue", kVueTsApp},
+            {"index.html", kVueTsIndex},
+            {"package.json", kVueTsPackage},
+            {"tsconfig.json", kVueTsConfig},
+            {"vite.config.js", config},
+            {"src/main.ts", kVueTsMain},
+            {"src/App.vue", kVueTsApp},
             {"src/shims-vue.d.ts", kVueTsShims},
+            {"src/fns.d.ts", kFnsDts},
+            {"src/fns-ipc.js", fns::frontend::kIpcClientJs},
         };
         return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
     }
@@ -422,10 +448,15 @@ bool write_extra_template(std::string_view name, const std::filesystem::path& fr
         const std::string config = make_vite_config(R"(import react from "@vitejs/plugin-react";)",
                                                     "react(), fenestraDevCsp");
         const std::vector<TemplateFile> files = {
-            {"index.html", kReactTsIndex},     {"package.json", kReactTsPackage},
-            {"tsconfig.json", kReactTsConfig}, {"vite.config.js", config},
-            {"src/main.tsx", kReactTsMain},    {"src/App.tsx", kReactTsApp},
+            {"index.html", kReactTsIndex},
+            {"package.json", kReactTsPackage},
+            {"tsconfig.json", kReactTsConfig},
+            {"vite.config.js", config},
+            {"src/main.tsx", kReactTsMain},
+            {"src/App.tsx", kReactTsApp},
             {"src/app.css", kReactTsStyle},
+            {"src/fns.d.ts", kFnsDts},
+            {"src/fns-ipc.js", fns::frontend::kIpcClientJs},
         };
         return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
     }
@@ -433,9 +464,13 @@ bool write_extra_template(std::string_view name, const std::filesystem::path& fr
         const std::string config = make_vite_config(R"(import solid from "vite-plugin-solid";)",
                                                     "solid(), fenestraDevCsp");
         const std::vector<TemplateFile> files = {
-            {"index.html", kSolidIndex}, {"package.json", kSolidPackage},
-            {"vite.config.js", config},  {"src/main.jsx", kSolidMain},
-            {"src/App.jsx", kSolidApp},  {"src/app.css", kSolidStyle},
+            {"index.html", kSolidIndex},
+            {"package.json", kSolidPackage},
+            {"vite.config.js", config},
+            {"src/main.jsx", kSolidMain},
+            {"src/App.jsx", kSolidApp},
+            {"src/app.css", kSolidStyle},
+            {"src/fns-ipc.js", fns::frontend::kIpcClientJs},
         };
         return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
     }
@@ -444,9 +479,13 @@ bool write_extra_template(std::string_view name, const std::filesystem::path& fr
             make_vite_config(R"(import { svelte } from "@sveltejs/vite-plugin-svelte";)",
                              "svelte(), fenestraDevCsp");
         const std::vector<TemplateFile> files = {
-            {"index.html", kSvelteIndex},   {"package.json", kSveltePackage},
-            {"vite.config.js", config},     {"src/main.js", kSvelteMain},
-            {"src/App.svelte", kSvelteApp}, {"src/app.css", kSvelteStyle},
+            {"index.html", kSvelteIndex},
+            {"package.json", kSveltePackage},
+            {"vite.config.js", config},
+            {"src/main.js", kSvelteMain},
+            {"src/App.svelte", kSvelteApp},
+            {"src/app.css", kSvelteStyle},
+            {"src/fns-ipc.js", fns::frontend::kIpcClientJs},
         };
         return write_files(files, frontend, app_name) ? true : fail_write(name, frontend, error);
     }

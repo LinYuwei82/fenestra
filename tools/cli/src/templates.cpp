@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "fns/frontend/ipc_client.h"
 #include "templates_common.h"
 #include "templates_extra.h"
 
@@ -24,14 +25,29 @@ constexpr std::string_view kPlainIndex = R"HTML(<!doctype html>
 </head>
 <body>
   <h1>@NAME@</h1>
-  <p id="status">运行中</p>
+  <p id="status">calling C++ ...</p>
+  <script src="fns-ipc.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
 )HTML";
 
-constexpr std::string_view kPlainScript = R"JS(document.getElementById("status").textContent =
-  "Fenestra 已加载 " + document.title;
+constexpr std::string_view kPlainScript = R"JS(const status = document.getElementById("status");
+
+// 调用一个 C++ 命令（见 src/commands.cpp 的 greet；fns init 已生成注册表与绑定）。
+window.__fns
+  .invoke("greet", { name: document.title })
+  .then((reply) => {
+    status.textContent = reply;
+  })
+  .catch((err) => {
+    status.textContent = "invoke failed: " + err.message;
+  });
+
+// 订阅内核事件（C++ 侧经 EventBus 发布主题）。
+window.__fns.onEvent((topic, payload) => {
+  console.log("[fns]", topic, payload);
+});
 )JS";
 
 constexpr std::string_view kPlainStyle =
@@ -107,16 +123,26 @@ export default defineConfig({
 });
 )JS";
 
-constexpr std::string_view kVueMain = R"JS(import { createApp } from "vue";
+constexpr std::string_view kVueMain = R"JS(import "./fns-ipc.js";
+import { createApp } from "vue";
 import App from "./App.vue";
 
 createApp(App).mount("#app");
 )JS";
 
 constexpr std::string_view kVueApp = R"VUE(<script setup>
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 
-const message = ref("Fenestra + Vue");
+const message = ref("calling C++ ...");
+
+// 调用一个 C++ 命令（见 src/commands.cpp 的 greet）。
+onMounted(async () => {
+  try {
+    message.value = await window.__fns.invoke("greet", { name: "Vue" });
+  } catch (err) {
+    message.value = "invoke failed: " + err.message;
+  }
+});
 </script>
 
 <template>
@@ -201,7 +227,8 @@ export default defineConfig({
 });
 )JS";
 
-constexpr std::string_view kReactMain = R"JS(import React from "react";
+constexpr std::string_view kReactMain = R"JS(import "./fns-ipc.js";
+import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 
@@ -209,13 +236,24 @@ createRoot(document.getElementById("root")).render(<App />);
 )JS";
 
 constexpr std::string_view kReactApp = R"JSX(import React from "react";
+import { useEffect, useState } from "react";
 import "./app.css";
 
 export default function App() {
+  const [message, setMessage] = useState("calling C++ ...");
+
+  // 调用一个 C++ 命令（见 src/commands.cpp 的 greet）。
+  useEffect(() => {
+    window.__fns
+      .invoke("greet", { name: "React" })
+      .then(setMessage)
+      .catch((err) => setMessage("invoke failed: " + err.message));
+  }, []);
+
   return (
     <main>
       <h1>@NAME@</h1>
-      <p>Fenestra + React</p>
+      <p>{message}</p>
     </main>
   );
 }
@@ -228,19 +266,28 @@ h1 { font-size: 2rem; }
 
 const std::vector<TemplateFile> kPlainFiles = {
     {"index.html", kPlainIndex},
+    {"fns-ipc.js", fns::frontend::kIpcClientJs},
     {"app.js", kPlainScript},
     {"app.css", kPlainStyle},
 };
 
 const std::vector<TemplateFile> kVueFiles = {
-    {"index.html", kVueIndex}, {"package.json", kVuePackage}, {"vite.config.js", kViteVueConfig},
-    {"src/main.js", kVueMain}, {"src/App.vue", kVueApp},
+    {"index.html", kVueIndex},
+    {"package.json", kVuePackage},
+    {"vite.config.js", kViteVueConfig},
+    {"src/main.js", kVueMain},
+    {"src/fns-ipc.js", fns::frontend::kIpcClientJs},
+    {"src/App.vue", kVueApp},
 };
 
 const std::vector<TemplateFile> kReactFiles = {
-    {"index.html", kReactIndex},          {"package.json", kReactPackage},
-    {"vite.config.js", kViteReactConfig}, {"src/main.jsx", kReactMain},
-    {"src/App.jsx", kReactApp},           {"src/app.css", kReactStyle},
+    {"index.html", kReactIndex},
+    {"package.json", kReactPackage},
+    {"vite.config.js", kViteReactConfig},
+    {"src/main.jsx", kReactMain},
+    {"src/fns-ipc.js", fns::frontend::kIpcClientJs},
+    {"src/App.jsx", kReactApp},
+    {"src/app.css", kReactStyle},
 };
 
 }  // namespace
@@ -277,80 +324,6 @@ bool write_frontend_template(std::string_view name, const std::filesystem::path&
         return true;
     }
     return detail::write_extra_template(name, frontend, app_name, error);
-}
-
-namespace {
-
-constexpr std::string_view kProjectMainTemplate = R"CPP(#include <memory>
-#include <utility>
-
-#include "fns/kernel/platform.h"
-#include "fns/kernel/runtime.h"
-
-                                                        namespace fns::gen {
-                                                        std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets();
-                                                        }
-
-                                                        int main() {
-                                                            fns::kernel::RuntimeConfig config;
-                                                            config.window.title = "@NAME@";
-                                                            config.asset_provider = fns::gen::make_embedded_assets();
-                                                            config.start_url =
-                                                                "app://localhost/"
-                                                                "index.html";
-
-#if defined(_WIN32)
-                                                            auto platform = fns::kernel::make_win32_platform();
-#elif defined(__APPLE__)
-                                                            auto platform = fns::kernel::make_cocoa_platform();
-#else
-                                                            auto platform = fns::kernel::make_x11_platform();
-#endif
-
-                                                            fns::kernel::Runtime runtime(config, std::move(platform));
-                                                            if (!runtime.initialize()) {
-                                                                return 1;
-                                                            }
-                                                            return runtime.run();
-                                                        }
-)CPP";
-
-constexpr std::string_view kProjectCMakeTemplate = R"CMAKE(cmake_minimum_required(VERSION 3.28)
-project(@NAME@ LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-if(MSVC)
-    add_compile_options(/utf-8)
-endif()
-
-# FENESTRA_ROOT 指向 Fenestra 仓库根目录（CMake 变量或环境变量）。
-if(NOT FENESTRA_ROOT)
-    set(FENESTRA_ROOT "$ENV{FENESTRA_ROOT}")
-endif()
-if(NOT FENESTRA_ROOT)
-    message(FATAL_ERROR "请设置 FENESTRA_ROOT 指向 Fenestra 仓库")
-endif()
-
-add_subdirectory(${FENESTRA_ROOT} fenestra)
-
-add_executable(@NAME@ src/main.cpp generated/assets.gen.cpp)
-target_link_libraries(@NAME@ PRIVATE fns_kernel fns_platform)
-)CMAKE";
-
-}  // namespace
-
-bool scaffold_project(const std::string& app_name, const std::filesystem::path& dir,
-                      std::string& error) {
-    const std::string main_cpp = detail::replace_all(kProjectMainTemplate, "@NAME@", app_name);
-    const std::string cmake = detail::replace_all(kProjectCMakeTemplate, "@NAME@", app_name);
-    if (!detail::write_text(dir / "CMakeLists.txt", cmake) ||
-        !detail::write_text(dir / "src" / "main.cpp", main_cpp)) {
-        error = "cannot scaffold " + dir.string();
-        return false;
-    }
-    return true;
 }
 
 }  // namespace fns::cli

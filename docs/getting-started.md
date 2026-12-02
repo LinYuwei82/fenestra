@@ -93,11 +93,11 @@ npm run build
 cd ..\..
 ```
 
-此时直接 `fns build --dir hello-fns` 已经能跑出默认窗口。下面给它加一个真正的 C++ 命令。
+`fns init` 不止生成空壳：它同时写入了示例命令（`src/commands.h/.cpp`）、生成物（`generated/`）与全部接线，此时 `fns build --dir hello-fns` 已经能跑出调用 C++ 命令的窗口。下面拆解这套命令是怎么工作的。
 
 ## 4. 写第一个命令
 
-新建 `hello-fns/src/commands.h`，用 `FNS_COMMAND` 标注要暴露给前端的函数：
+打开 `fns init` 生成的 `hello-fns/src/commands.h`——用 `FNS_COMMAND` 标注的函数就是暴露给前端的命令：
 
 ```cpp
 #pragma once
@@ -111,7 +111,7 @@ FNS_COMMAND
 std::string greet(const std::string& name);
 ```
 
-对应的实现放在 `hello-fns/src/commands.cpp`：
+对应的实现在 `hello-fns/src/commands.cpp`：
 
 ```cpp
 #include "commands.h"
@@ -119,7 +119,7 @@ std::string greet(const std::string& name);
 std::string greet(const std::string& name) { return "Hello, " + name + "!"; }
 ```
 
-生成注册表与 TypeScript 声明：
+注册表与 TypeScript 声明在 `fns init` 时已自动生成；以后修改 `commands.h` 再手动重新生成：
 
 ```powershell
 fns gen bindings src\commands.h generated
@@ -155,6 +155,8 @@ controller.abort(); // Promise 以 AbortError 拒绝，内核丢弃结果
 ```
 
 ## 5. 接线：注册命令并注入前端客户端
+
+以下三步 `fns init` 已自动完成；本节解释接线细节，供手工增改或排查时参考。
 
 ### 5.1 把生成物加入构建
 
@@ -215,7 +217,7 @@ int main() {
 
 ### 5.3 让页面拿到 `window.__fns`
 
-前端客户端是一段自包含脚本，源码在框架仓库的 `include/fns/frontend/ipc_client.h` 中（常量 `kIpcClientJs`）。把 `R"JS(` 与 `)JS"` 之间的内容复制为 `hello-fns/frontend/src/fns-ipc.js`，然后在 `frontend/src/main.js` 第一行导入它：
+前端客户端是一段自包含脚本，源码在框架仓库的 `include/fns/frontend/ipc_client.h` 中（常量 `kIpcClientJs`）。`fns init` 已把它写为 `frontend/fns-ipc.js`（Vite 模板是 `frontend/src/fns-ipc.js`）并在入口处导入：
 
 ```js
 import "./fns-ipc.js";
@@ -229,7 +231,7 @@ createApp(App).mount("#app");
 
 ## 6. 前端调用命令
 
-编辑 `frontend/src/App.vue`：
+`fns init` 的前端模板（plain 的 `app.js`、Vite 模板的 `App` 组件）已包含调用示例。以 vue 模板的 `frontend/src/App.vue` 为例：
 
 ```vue
 <script setup>

@@ -76,7 +76,7 @@ $env:FENESTRA_ROOT = "$PWD"
 .\build\Release\fns.exe dev --dir hello-fns
 ```
 
-`fns dev` 对带前端工程的模板自动启动 Vite 热更新（127.0.0.1:5173）；`plain` 模板直接内嵌资源运行。第一个 C++ 命令、绑定生成与打包的完整流程见 [上手教程](docs/getting-started.md)。
+`fns init` 生成的应用自带一个开箱可调用的 C++ 命令（`src/commands.cpp` 的 `greet`，前端经 `window.__fns.invoke("greet", ...)` 调用，窗口里显示 C++ 返回的问候）。`fns dev` 对带前端工程的模板自动启动 Vite 热更新（127.0.0.1:5173）；`plain` 模板直接内嵌资源运行。命令的增改、绑定生成与打包的完整流程见 [上手教程](docs/getting-started.md)。
 
 ## 目录结构
 
