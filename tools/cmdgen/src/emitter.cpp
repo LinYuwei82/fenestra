@@ -92,7 +92,7 @@ EmitResult Emitter::run() {
 
     result.bindings_ts.reserve(structs_.size() + functions_.size() + 96);
     result.bindings_ts += "// 自动生成，请勿手改\n\n";
-    result.bindings_ts += "import { invoke } from \"@fenestra/client\";\n\n";
+    result.bindings_ts += "import { invoke } from \"@fenestra-js/client\";\n\n";
     result.bindings_ts += structs_;
     result.bindings_ts += functions_;
     return result;
@@ -126,7 +126,7 @@ void Emitter::visit_command(const CommandDecl& decl) {
     functions_ += to_camel(decl.name);
     functions_ += "(" + join(ts_params, ", ") + "): Promise<" + ts_return + "> {\n";
 
-    // 函数体直接复用 @fenestra/client 的薄封装，参数按名字组成 JSON。
+    // 函数体直接复用 @fenestra-js/client 的薄封装，参数按名字组成 JSON。
     std::vector<std::string> payload_pairs;
     for (const Param& param : decl.params) {
         payload_pairs.push_back(param.name + ": " + param.name);

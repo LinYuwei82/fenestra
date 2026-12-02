@@ -1,6 +1,6 @@
 // 自动生成，请勿手改
 
-import { invoke } from "@fenestra/client";
+import { invoke } from "@fenestra-js/client";
 
 /** @capability app.greet */
 export function greet(name: string): Promise<string> {

@@ -1,13 +1,13 @@
-# @fenestra/client
+# @fenestra-js/client
 
 Fenestra 的前端 IPC 薄封装：把宿主注入的 `window.__fns` 包成带 TypeScript 类型的 Promise 接口，不含 WASM 或原生绑定。
 
 ```bash
-npm install @fenestra/client
+npm install @fenestra-js/client
 ```
 
 ```ts
-import { invoke, onEvent } from "@fenestra/client";
+import { invoke, onEvent } from "@fenestra-js/client";
 
 const controller = new AbortController();
 const result = await invoke<string>("report.export", { format: "pdf" }, { signal: controller.signal });
