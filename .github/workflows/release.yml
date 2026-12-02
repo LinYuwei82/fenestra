@@ -251,6 +251,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+
       - name: Download packages
         uses: actions/download-artifact@v4
         with:
@@ -390,3 +395,26 @@ jobs:
             fi
           done
           echo "- Gitee Release: \`$TAG\`（id: $release_id）" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish npm package (stable only)
+        if: needs.meta.outputs.channel == 'stable'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::warning::NPM_TOKEN 未配置，跳过 npm 发布（GitHub Release 不受影响）"
+            echo "- npm：skipped（未配置 NPM_TOKEN）" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if npm view "@fenestra-js/client@${VERSION}" version > /dev/null 2>&1; then
+            echo "::notice::npm 上已存在 @fenestra-js/client@${VERSION}，跳过（幂等重跑）"
+            echo "- npm：skipped（${VERSION} 已在线上）" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cd packages/fenestra-client
+          # npm 包版本对齐正式 tag（v1.0.0 -> 1.0.0），无需手动 bump package.json
+          npm version --allow-same-version --no-git-tag-version "$VERSION"
+          npm publish --access public
+          echo "- npm: \`@fenestra-js/client@${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
