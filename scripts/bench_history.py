@@ -10,8 +10,10 @@
 - 从日志中解析全部 `fns_bench: key=value ...` 结果行，逐指标取中值——
   共享 runner 的单次采样毛刺（观测到 +30%~+90% 漂移）经中值过滤，避免假回归；
 - 读取 history JSONL，取同平台最近一条作为基线，逐项对比（超过 tolerance 视为回归）；
-- 追加本次中值结果（带 UTC 时间戳与提交号），打印 Markdown 表，可选写入摘要文件；
-- 存在回归时返回 1（仍先追加记录，便于事后分析）。
+- 追加本次中值结果（带 UTC 时间戳与提交号），打印 Markdown 表（回归项标 ⚠️），
+  可选写入摘要文件；
+- 回归只告警不拦截（exit 0）：共享 runner 存在半小时级的整体变慢窗口
+  （观测到 2× 基线），拦截只会带来 rerun 噪音；历史记录保留事后分析能力。
 """
 
 from __future__ import annotations
@@ -83,15 +85,23 @@ def format_delta(current: float, baseline: float) -> str:
     return f"{(current - baseline) / baseline * 100:+.1f}%"
 
 
-def render(rows: list[tuple[str, float, float | None]], platform: str, commit: str) -> str:
+def render(
+    rows: list[tuple[str, float, float | None]],
+    platform: str,
+    commit: str,
+    regressed: set[str],
+) -> str:
     lines = [f"### 性能基准（{platform}，commit `{commit[:12]}`）", ""]
     lines.append("| 指标 | 本次 | 基线 | 变化 |")
     lines.append("| --- | ---: | ---: | ---: |")
     for name, current, baseline in rows:
+        delta = "n/a" if baseline is None else format_delta(current, baseline)
+        if name in regressed:
+            delta += " ⚠️"
         if baseline is None:
-            lines.append(f"| {name} | {current:.2f} | - | - |")
+            lines.append(f"| {name} | {current:.2f} | - | {delta} |")
         else:
-            lines.append(f"| {name} | {current:.2f} | {baseline:.2f} | {format_delta(current, baseline)} |")
+            lines.append(f"| {name} | {current:.2f} | {baseline:.2f} | {delta} |")
     lines.append("")
     return "\n".join(lines)
 
@@ -118,7 +128,7 @@ def main() -> int:
     baseline = find_baseline(entries, args.platform)
 
     rows: list[tuple[str, float, float | None]] = []
-    regressions: list[str] = []
+    regressed: set[str] = set()
     for name in METRICS:
         if name not in metrics:
             continue
@@ -127,7 +137,7 @@ def main() -> int:
         rows.append((name, current, previous))
         if isinstance(previous, (int, float)) and previous > 0:
             if current > previous * (1.0 + args.tolerance):
-                regressions.append(f"{name}: {previous:.2f} -> {current:.2f}")
+                regressed.add(name)
 
     entry = {
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -139,15 +149,16 @@ def main() -> int:
     with history_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
 
-    report = render(rows, args.platform, args.commit)
+    report = render(rows, args.platform, args.commit, regressed)
     print(report)
     if args.summary:
         Path(args.summary).write_text(report, encoding="utf-8")
-    if regressions:
-        print("bench_history: 检测到性能回归：", file=sys.stderr)
-        for item in regressions:
-            print(f"  - {item}", file=sys.stderr)
-        return 1
+    if regressed:
+        # 只告警不拦截：慢窗口是 runner 整体变慢，拦截只会产生 rerun 噪音。
+        print("bench_history: 检测到性能回归（警告，不拦截）：", file=sys.stderr)
+        for name in regressed:
+            print(f"  - {name}", file=sys.stderr)
+        return 0
     print("bench_history: 无回归")
     return 0
 

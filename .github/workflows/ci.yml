@@ -214,6 +214,8 @@ jobs:
           set -o pipefail
           # 跑 3 轮取中值：共享 runner 的单次采样毛刺（观测到 +30%~+90%）会
           # 造成假回归；bench_history.py 对日志中全部结果行逐指标取中值。
+          # 回归只告警不拦截：runner 存在半小时级的整体变慢窗口（2× 基线），
+          # 拦截只会产生 rerun 噪音；历史记录与 ⚠️ 表格保留事后分析能力。
           : > bench.log
           for _ in 1 2 3; do "$BIN" | tee -a bench.log; done
           python scripts/check_binary_size.py "$BIN" 3145728
