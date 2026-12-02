@@ -159,6 +159,15 @@ class Runtime {
     bool set_clipboard_text(std::string_view text);
     std::optional<std::string> clipboard_text() const;
 
+    // 文件对话框：在指定窗口（默认第一个窗口）上弹出打开/多选/保存/选目录面板。
+    // 选项非法、窗口不存在或平台不支持时返回 false 且不触发回调；受理后回调
+    // 恰在平台 UI 线程触发一次，取消/失败 confirmed=false 且 paths 为空。
+    bool show_file_dialog(const FileDialogOptions& options, FileDialogCallback callback,
+                          std::size_t index = 0);
+
+    // 对话框能力是否可用（平台后端是否实现）。
+    bool dialog_supported() const noexcept;
+
     // 打印第一个窗口的页面；无 WebView 时返回 false。
     bool print_page();
 

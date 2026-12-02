@@ -214,4 +214,21 @@ inline bool register_window_class() {
     return true;
 }
 
+// 创建顶层窗口并把 Win32Window 作为 GPTR 挂上；失败返回 nullptr。
+// 回填句柄仍由调用方在 CreateWindowExW 返回后执行 attach()。
+inline HWND create_top_level_window(const WindowOptions& options, Win32Window& window) {
+    const std::wstring title = utf8_to_utf16(options.title);
+    DWORD style = WS_OVERLAPPEDWINDOW;
+    if (!options.resizable) {
+        style &= ~static_cast<DWORD>(WS_THICKFRAME | WS_MAXIMIZEBOX);
+    }
+    // 按客户区尺寸反推窗口外框，保证内容区域与调用方要求一致。
+    RECT rect{0, 0, options.width, options.height};
+    AdjustWindowRectEx(&rect, style, FALSE, 0);
+    const int width = static_cast<int>(rect.right - rect.left);
+    const int height = static_cast<int>(rect.bottom - rect.top);
+    return CreateWindowExW(0, kWindowClass, title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT,
+                           width, height, nullptr, nullptr, GetModuleHandleW(nullptr), &window);
+}
+
 }  // namespace fns::kernel::win32_detail

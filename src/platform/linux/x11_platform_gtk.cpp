@@ -17,48 +17,9 @@
 #include "fns/kernel/url_policy.h"
 #include "x11_accessibility_gtk.h"
 #include "x11_system_gtk.h"
+#include "x11_text.h"
 
-namespace {
-
-std::string js_string_literal(std::string_view text) {
-    std::string out;
-    out.reserve(text.size() + 2);
-    out.push_back('"');
-    static constexpr char kHex[] = "0123456789abcdef";
-    for (const char raw : text) {
-        const auto c = static_cast<unsigned char>(raw);
-        switch (c) {
-            case '"':
-                out += "\\\"";
-                break;
-            case '\\':
-                out += "\\\\";
-                break;
-            case '\n':
-                out += "\\n";
-                break;
-            case '\r':
-                out += "\\r";
-                break;
-            case '\t':
-                out += "\\t";
-                break;
-            default:
-                if (c < 0x20) {
-                    out += "\\u00";
-                    out.push_back(kHex[c >> 4]);
-                    out.push_back(kHex[c & 0x0F]);
-                } else {
-                    out.push_back(raw);
-                }
-                break;
-        }
-    }
-    out.push_back('"');
-    return out;
-}
-
-}  // namespace
+namespace fns::kernel {
 
 namespace fns::kernel {
 namespace {
@@ -220,7 +181,7 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
 
     void post_text(std::string_view text) override {
         const std::string script =
-            "window.__fns&&window.__fns._receive(" + js_string_literal(text) + ");";
+            "window.__fns&&window.__fns._receive(" + gtk_detail::js_string_literal(text) + ");";
         eval(script);
     }
 
@@ -468,6 +429,16 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
             return false;
         }
         return system_.set_menu_bar(gtk_window->handle(), menu, std::move(command));
+    }
+
+    bool dialog_supported() const override { return true; }
+    bool show_file_dialog(Window& window, const FileDialogOptions& options,
+                          FileDialogCallback callback) override {
+        auto* gtk_window = dynamic_cast<X11Window*>(&window);
+        if (gtk_window == nullptr) {
+            return false;
+        }
+        return system_.show_file_dialog(gtk_window->handle(), options, std::move(callback));
     }
 
    private:

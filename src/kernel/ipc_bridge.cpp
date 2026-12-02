@@ -16,6 +16,7 @@
 #include "fns/kernel/command.h"
 #include "fns/kernel/command_executor.h"
 #include "fns/kernel/crash.h"
+#include "fns/kernel/diagnostic.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/log.h"
 #include "fns/kernel/metrics.h"
@@ -114,7 +115,7 @@ class KernelIpcBridge final : public IpcBridge {
             return;
         }
         if (!descriptor->capability.empty() && !security_.is_allowed(descriptor->capability)) {
-            fail(frame.id, Status::Forbidden);
+            fail(frame.id, Status::Forbidden, Diagnostic::forbidden(descriptor->capability));
             return;
         }
 
@@ -201,11 +202,20 @@ class KernelIpcBridge final : public IpcBridge {
         }
     }
 
-    void fail(std::uint32_t id, Status status) {
+    // 无 detail 的失败回裸 code 字符串（旧格式）；带 detail 时升级为
+    // {"code":"...","detail":"..."} JSON 信封，前端解析后 code 语义不变。
+    void fail(std::uint32_t id, Status status, std::string_view detail = {}) {
         metrics().increment("ipc.error");
-        const std::string_view code = status_name(status);
-        log_warn("ipc.error", "\"code\":\"" + std::string(code) + "\"");
-        send_frame(ipc::FrameType::Error, id, {}, code);
+        const std::string code(status_name(status));
+        if (detail.empty()) {
+            log_warn("ipc.error", "\"code\":\"" + code + "\"");
+            send_frame(ipc::FrameType::Error, id, {}, code);
+            return;
+        }
+        log_warn("ipc.error",
+                 "\"code\":\"" + code + "\",\"detail\":\"" + std::string(detail) + "\"");
+        send_frame(ipc::FrameType::Error, id, {},
+                   "{\"code\":\"" + code + "\",\"detail\":\"" + std::string(detail) + "\"}");
     }
 
     // 非法 Base64 或非法帧：回 bad_request 并计入指标，不进入命令分发。

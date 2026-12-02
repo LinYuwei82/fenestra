@@ -17,7 +17,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **C++23**：`std::expected`、`std::span`、`std::string_view` 等现代设施，热路径不依赖异常控制流。
 - **紧凑帧协议**：20 字节定长头 + 方法名 + 载荷，全部小端，单帧上限 64 MiB。
 - **二进制 IPC 通路**：内核桥直接收发二进制帧，经 Base64 文本承载于 WebView 消息通道；前端用内置 `window.__fns.invoke/onEvent` 封装。
-- **异步 IPC**：命令默认进入固定大小线程池（`ipc_workers`，0 表示按硬件并发度取 2..8），前端 Promise 支持 `AbortSignal`；`sync_ok = true` 的内存级快命令可留在 IPC/UI 线程同步执行；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行，排队中的串行任务同样受 `timeout_ms` 约束，超时/取消会摘出等待队列并释放串行许可；错误码经 Error 帧完整回传，`cancelled`/`timed_out` 分别映射为 `AbortError`/`TimeoutError`，其余为带 `code` 的 `Error`。
+- **异步 IPC**：命令默认进入固定大小线程池（`ipc_workers`，0 表示按硬件并发度取 2..8），前端 Promise 支持 `AbortSignal`；`sync_ok = true` 的内存级快命令可留在 IPC/UI 线程同步执行；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行，排队中的串行任务同样受 `timeout_ms` 约束，超时/取消会摘出等待队列并释放串行许可；错误码经 Error 帧完整回传，`cancelled`/`timed_out` 分别映射为 `AbortError`/`TimeoutError`，其余为带 `code` 的 `Error`；能力拒绝等带修复指引的失败以 `{"code","detail"}` JSON 信封回传，`detail` 遵循"发生了什么 + 具体哪个值 + 改哪个配置字段"三要素（`Diagnostic` 统一产出）。
 - **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
 - **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；生成的函数直接依赖 npm 包 `packages/fenestra-client`（纯 JS + 类型声明，无原生绑定）。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
@@ -31,7 +31,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **配置 / 状态 / 国际化**：`Fenestra.toml` 声明式配置（窗口、权限、打包、更新，校验失败给出行号）、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG/DEB）；`fns icon` 从一张源图产出多尺寸 `.ico`/`.icns`/PNG 集；Linux 可选 `FENESTRA_ENABLE_APPIMAGE=ON` 生成 `appimage` 目标（需 linuxdeploy，打包 `fns` CLI 为 `Fenestra-x86_64.AppImage`，无 FUSE 环境可设 `APPIMAGE_EXTRACT_AND_RUN=1`）；`fns-sign` 提供 Ed25519 清单签名/校验。
-- **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件关联与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `WebView::set_file_drop_enabled` / `register_protocol`；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。深链接启动参数由 `deep_link_from_arguments` 解析；macOS 运行期经 AppleEvent 推送（`Runtime::enable_deep_link_events`），Windows/Linux 依赖转发到已运行实例的命令行并如实返回 `NotSupported`。
+- **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件对话框与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `show_file_dialog` / `WebView::set_file_drop_enabled` / `register_protocol`；文件对话框覆盖打开/多选/保存/选目录，回调在平台 UI 线程恰触发一次；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。深链接启动参数由 `deep_link_from_arguments` 解析；macOS 运行期经 AppleEvent 推送（`Runtime::enable_deep_link_events`），Windows/Linux 依赖转发到已运行实例的命令行并如实返回 `NotSupported`。
 - **无障碍**：`AccessibilityOptions` 设置窗口/WebView 可访问名称、角色与 WebView Tab 焦点循环；`forward_accessibility_preferences` 默认开启，约 1 秒轮询屏幕阅读器/高对比度/减少动画偏好，注入 `window.__fnsAccessibility` 与 `data-fns-*`，变化时发布 `accessibility.changed`。能力按平台如实降级：Win32 以窗口标题作为可访问名称，对话框/警告框角色与菜单独立名称不可设置（`menu_accessible_names = false`）；macOS 用 `NSAccessibilitySubrole` 表达对话框/警告框；Linux 通过 ATK 设置角色，`Application` 角色不支持。可用 `accessibility_support()` 查询后再决定降级路径。
 - **系统钥匙串**：`Runtime::set_secret` / `secret` / `delete_secret` 按 service/account 存取凭据；Windows 凭据管理器、macOS Keychain 与 Linux libsecret 原生实现（libsecret 缺失时自动降级为不支持）。
 - **多显示器**：`list_monitors()` 返回显示器几何与主屏标记（Windows 原生枚举，其他平台暂返回空）。
@@ -164,6 +164,7 @@ CI 从 `bench-history` 分支恢复历史、运行基准并对比，超过 30% �
 | `fns/kernel/menu.h` | 平台无关菜单模型、构建器与结构校验 |
 | `fns/kernel/tray.h` | 托盘图标显示/隐藏、提示、右键菜单与激活回调 |
 | `fns/kernel/notification.h` | 系统通知内容校验 |
+| `fns/kernel/dialog.h` | 文件对话框选项校验与结果契约（打开/多选/保存/选目录） |
 | `fns/kernel/file_association.h` | 文件关联计划、注册/注销（默认 dry-run） |
 | `fns/kernel/secret_store.h` | 系统钥匙串条目校验（service/account/secret） |
 
@@ -428,7 +429,7 @@ cmake --build build-updater --config Release
 ctest --test-dir build-updater -C Release --output-on-failure
 ```
 
-依赖：Ed25519 验签使用仓库内置的公有领域 TweetNaCl 轻量实现，无外部密码学依赖；网络层在 Windows 上使用系统 WinHTTP，其他平台返回 `UnsupportedPlatform`，框架不携带 TLS 栈。
+依赖：Ed25519 验签使用仓库内置的公有领域 TweetNaCl 轻量实现，无外部密码学依赖；网络层按平台使用系统 API——Windows WinHTTP、macOS NSURLSession、Linux libcurl（构建期探测，缺失时降级为 `UnsupportedPlatform`），框架不携带 TLS 栈。三平台下载语义一致：默认跟随重定向（上限 20 跳）、连接超时 15s、整体超时 30s。
 
 ### v1 行为
 

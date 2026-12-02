@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "fns/kernel/accessibility.h"
+#include "fns/kernel/dialog.h"
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
 #include "fns/kernel/secret_store.h"
@@ -84,6 +85,13 @@ class Platform {
     virtual Status install_deep_link_handler(std::string_view,
                                              std::function<void(std::string_view)>) {
         return Status::NotSupported;
+    }
+
+    // 文件对话框（打开/多选/保存/选目录）；不支持的后端返回 false 且不触发回调。
+    // 受理后回调恰在平台 UI 线程触发一次；取消/失败 confirmed=false 且 paths 为空。
+    virtual bool dialog_supported() const { return false; }
+    virtual bool show_file_dialog(Window&, const FileDialogOptions&, FileDialogCallback) {
+        return false;
     }
 };
 

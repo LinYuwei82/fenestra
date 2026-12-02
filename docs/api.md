@@ -84,6 +84,8 @@ template <class T> using Result = std::expected<T, Status>;
 | `enable_deep_link_events()` | 安装平台原生深链接入口（macOS AppleEvent）；Windows/Linux 返回 `NotSupported` |
 | `tray()` | 首次调用按平台创建托盘图标 |
 | `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与剪贴板 |
+| `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false` |
+| `dialog_supported()` | 文件对话框能力是否可用 |
 | `print_page()` | 打印首个窗口页面 |
 | `set_secret() / secret() / delete_secret()` | 系统钥匙串读写，不支持的平台返回 `false` / `nullopt` |
 | `set_menu_bar(Menu) / menu_bar()` | 为全部窗口安装应用菜单栏 |
@@ -366,6 +368,8 @@ heartbeat_ms = 5000                # 0 表示关闭探活
 | `tray.h` | `TrayIcon`：`supported / show / hide / visible / set_tooltip / set_menu / on_activate / on_command` |
 | `menu.h` | `MenuItem`、`MenuBuilder`、`validate_menu`、`find_menu_item`、`count_menu_commands`；命令 id 在整棵树内唯一 |
 | `notification.h` | `Notification{title, body, silent}`、`valid_notification` |
+| `diagnostic.h` | `Diagnostic::forbidden(capability)`：能力拒绝的统一 detail 文案（三要素：现象 + 值 + 修复字段）；后续 CSP/导航/资源诊断复用此范式 |
+| `dialog.h` | `FileDialogOptions{title, default_path, filters, multi_select, directory, save}`、`FileDialogResult{confirmed, paths}`、`valid_file_dialog_options`；弹出经 `Runtime::show_file_dialog` |
 | `secret_store.h` | `Secret{service, account, secret}`、`validate_secret`；读写经 `Runtime` / `Platform` |
 | `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed / Disabled`，`is_primary()`、`listen(handler)`、`forward(args)` |
 | `file_association.h` | `validate_file_association`、`plan_file_association`、`register/unregister_file_association(..., dry_run = true)` |

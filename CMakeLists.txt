@@ -133,11 +133,25 @@ endif()
 # ---------- 可选自动更新模块（默认关闭，不影响默认构建） ----------
 option(FENESTRA_ENABLE_UPDATER "Build optional auto-update module" OFF)
 if(FENESTRA_ENABLE_UPDATER)
-    # 网络层按平台条件编译：Windows 用系统 WinHTTP，其他平台只有占位实现。
+    # 网络层按平台条件编译：Windows 用系统 WinHTTP，macOS 用系统 NSURLSession，
+    # Linux 用系统 libcurl（缺失时降级为 UnsupportedPlatform 占位）。
     if(WIN32)
         set(FNS_UPDATER_HTTP_SOURCE updater/src/http_winhttp.cpp)
+    elseif(APPLE)
+        enable_language(OBJCXX)
+        set(FNS_UPDATER_HTTP_SOURCE updater/src/http_apple.mm)
     else()
-        set(FNS_UPDATER_HTTP_SOURCE updater/src/http_none.cpp)
+        find_package(PkgConfig QUIET)
+        if(PkgConfig_FOUND)
+            pkg_check_modules(CURL QUIET IMPORTED_TARGET libcurl)
+        endif()
+        if(CURL_FOUND)
+            set(FNS_UPDATER_HTTP_SOURCE updater/src/http_curl.cpp)
+            message(STATUS "Updater HTTP: libcurl")
+        else()
+            set(FNS_UPDATER_HTTP_SOURCE updater/src/http_none.cpp)
+            message(STATUS "Updater HTTP: stub (libcurl not found)")
+        endif()
     endif()
 
     add_library(fns_updater STATIC
@@ -157,12 +171,22 @@ if(FENESTRA_ENABLE_UPDATER)
     # Ed25519 验签使用仓库内置的公有领域 TweetNaCl，无外部密码学依赖。
     if(WIN32)
         target_link_libraries(fns_updater PUBLIC winhttp)
+    elseif(APPLE)
+        target_link_libraries(fns_updater PUBLIC "-framework Foundation")
+    elseif(CURL_FOUND)
+        target_link_libraries(fns_updater PUBLIC PkgConfig::CURL)
     endif()
 
     add_executable(updater_test updater/tests/updater_test.cpp)
     target_include_directories(updater_test PRIVATE updater/src)
     target_link_libraries(updater_test PRIVATE fns_updater)
     add_test(NAME updater COMMAND updater_test)
+
+    # 网络层工厂冒烟：不依赖外网，仅校验实现存在与错误映射。
+    add_executable(http_test updater/tests/http_test.cpp)
+    target_link_libraries(http_test PRIVATE fns_updater)
+    fns_apply_warnings(http_test)
+    add_test(NAME http COMMAND http_test)
 
     add_executable(sign_test updater/tests/sign_test.cpp)
     target_link_libraries(sign_test PRIVATE fns_updater)
@@ -209,6 +233,9 @@ add_library(fns_kernel STATIC
     src/kernel/csp.cpp
     src/kernel/url_policy.cpp
     src/kernel/database.cpp
+    src/kernel/dialog.cpp
+    src/kernel/diagnostic.cpp
+    src/kernel/runtime_dialog.cpp
     src/kernel/dev_metrics_panel.cpp
     src/kernel/dev_reload.cpp
     src/kernel/i18n.cpp
@@ -316,6 +343,7 @@ if(WIN32)
     add_library(fns_platform_win32 STATIC
         src/platform/windows/win32_platform.cpp
         src/platform/windows/win32_system.cpp
+        src/platform/windows/win32_dialog.cpp
         src/platform/windows/win32_accessibility.cpp
         src/platform/windows/webview2_asset.cpp)
     # 第三方头整体按 SYSTEM 处理，抑制其内部告警，同时不放松本工程 /W4 /WX。
@@ -339,12 +367,14 @@ elseif(APPLE)
     enable_language(OBJCXX)
     add_library(fns_platform_cocoa STATIC
         src/platform/macos/cocoa_platform.mm
-        src/platform/macos/cocoa_system.mm)
+        src/platform/macos/cocoa_system.mm
+        src/platform/macos/cocoa_deeplink.mm
+        src/platform/macos/cocoa_dialog.mm)
     set_source_files_properties(src/platform/macos/cocoa_platform.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
         "-framework Cocoa" "-framework WebKit" "-framework Security" "-framework CoreServices"
-        "-framework ApplicationServices")
+        "-framework ApplicationServices" "-framework UniformTypeIdentifiers")
     fns_apply_warnings(fns_platform_cocoa)
 
     add_library(fns_platform ALIAS fns_platform_cocoa)
@@ -360,6 +390,7 @@ else()
         add_library(fns_platform_x11 STATIC
             src/platform/linux/x11_platform_gtk.cpp
             src/platform/linux/x11_system_gtk.cpp
+            src/platform/linux/x11_dialog_gtk.cpp
             src/platform/linux/x11_accessibility_gtk.cpp)
         target_link_libraries(fns_platform_x11 PUBLIC fns_kernel PkgConfig::WEBKITGTK)
         target_compile_definitions(fns_platform_x11 PUBLIC FNS_X11_REAL=1)
@@ -623,6 +654,12 @@ add_executable(system_ui_test tests/system_ui_test.cpp)
 target_link_libraries(system_ui_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(system_ui_test)
 add_test(NAME system_ui COMMAND system_ui_test)
+
+# 文件对话框：选项校验、Runtime 转发与 null 平台的"不支持"回退。
+add_executable(dialog_test tests/dialog_test.cpp)
+target_link_libraries(dialog_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(dialog_test)
+add_test(NAME dialog COMMAND dialog_test)
 
 add_executable(file_association_test tests/file_association_test.cpp)
 target_link_libraries(file_association_test PRIVATE fns_kernel)

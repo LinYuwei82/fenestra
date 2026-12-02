@@ -16,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "fns/kernel/dialog.h"
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
 #include "fns/kernel/secret_store.h"
@@ -48,6 +49,9 @@ class SystemIntegration {
                                            std::string_view account) const;
     bool secret_delete(std::string_view service, std::string_view account);
     bool set_menu_bar(HWND hwnd, const Menu& menu, std::function<void(std::string_view)> command);
+    // IFileDialog 模态文件对话框；Show 在 UI 线程泵消息，返回后同步触发回调。
+    bool show_file_dialog(HWND parent, const FileDialogOptions& options,
+                          FileDialogCallback callback);
 
     // 由窗口的 WM_COMMAND 转发；命中已注册命令返回 true。
     bool dispatch_menu_command(UINT command);

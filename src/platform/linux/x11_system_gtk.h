@@ -6,6 +6,7 @@
 #include <optional>
 #include <string_view>
 
+#include "fns/kernel/dialog.h"
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
 #include "fns/kernel/secret_store.h"
@@ -40,6 +41,9 @@ class SystemIntegration {
     // window 的直接子控件为垂直 GtkBox 时，把菜单栏插入其顶部。
     bool set_menu_bar(GtkWidget* window, const Menu& menu,
                       std::function<void(std::string_view)> command);
+    // GtkFileChooserNative 非阻塞文件对话框；回调在 GTK 主线程触发。
+    bool show_file_dialog(GtkWidget* parent, const FileDialogOptions& options,
+                          FileDialogCallback callback);
 
    private:
     static void on_activate(GtkStatusIcon* icon, gpointer user_data);

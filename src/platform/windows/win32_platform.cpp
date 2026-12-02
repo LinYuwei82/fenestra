@@ -43,8 +43,8 @@
 namespace fns::kernel {
 namespace {
 
+using win32_detail::create_top_level_window;
 using win32_detail::environment_host;
-using win32_detail::kWindowClass;
 using win32_detail::register_window_class;
 using win32_detail::utf16_to_utf8;
 using win32_detail::utf8_to_utf16;
@@ -394,19 +394,7 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
             return std::unexpected(Status::Failed);
         }
         auto window = std::make_unique<Win32Window>();
-        const std::wstring title = utf8_to_utf16(options.title);
-        DWORD style = WS_OVERLAPPEDWINDOW;
-        if (!options.resizable) {
-            style &= ~static_cast<DWORD>(WS_THICKFRAME | WS_MAXIMIZEBOX);
-        }
-        // 按客户区尺寸反推窗口外框，保证内容区域与调用方要求一致。
-        RECT rect{0, 0, options.width, options.height};
-        AdjustWindowRectEx(&rect, style, FALSE, 0);
-        const int width = static_cast<int>(rect.right - rect.left);
-        const int height = static_cast<int>(rect.bottom - rect.top);
-        HWND hwnd = CreateWindowExW(0, kWindowClass, title.c_str(), style, CW_USEDEFAULT,
-                                    CW_USEDEFAULT, width, height, nullptr, nullptr,
-                                    GetModuleHandleW(nullptr), window.get());
+        const HWND hwnd = create_top_level_window(options, *window);
         if (hwnd == nullptr) {
             return std::unexpected(Status::Failed);
         }
@@ -485,6 +473,16 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
         win32_window->set_menu_command_handler(
             [this](UINT command_id) { (void)system_.dispatch_menu_command(command_id); });
         return true;
+    }
+
+    bool dialog_supported() const override { return true; }
+    bool show_file_dialog(Window& window, const FileDialogOptions& options,
+                          FileDialogCallback callback) override {
+        auto* win32_window = dynamic_cast<Win32Window*>(&window);
+        if (win32_window == nullptr) {
+            return false;
+        }
+        return system_.show_file_dialog(win32_window->hwnd(), options, std::move(callback));
     }
 
    private:

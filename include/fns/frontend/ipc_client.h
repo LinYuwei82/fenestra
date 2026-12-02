@@ -139,14 +139,29 @@ inline constexpr std::string_view kIpcClientJs = R"JS((function () {
   // C++ 侧错误码到前端异常：错误对象统一带 code 属性。
   // cancelled -> AbortError，timed_out -> TimeoutError，其余（invalid_argument /
   // not_found / forbidden / not_supported / failed / bad_request）保持 Error。
-  function errorFor(code) {
+  // 内核可回传 {"code":"...","detail":"..."} JSON 信封（如能力拒绝带修复指引）；
+  // 解析失败或旧格式裸字符串按原语义处理，code 读取不受影响。
+  function errorFor(payload) {
+    var code = payload;
+    var detail = null;
+    if (typeof payload === "string" && payload.charAt(0) === "{") {
+      try {
+        var parsed = JSON.parse(payload);
+        if (parsed && typeof parsed.code === "string") {
+          code = parsed.code;
+          detail = typeof parsed.detail === "string" ? parsed.detail : null;
+        }
+      } catch (e) {
+        // 非法 JSON：按原始文本处理。
+      }
+    }
     if (code === "cancelled") {
       return abortError();
     }
     if (code === "timed_out") {
-      return namedError("TimeoutError", "The command timed out.", code);
+      return namedError("TimeoutError", detail || "The command timed out.", code);
     }
-    var error = new Error(code);
+    var error = new Error(detail || code);
     error.code = code;
     return error;
   }

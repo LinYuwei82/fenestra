@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "fns/ipc/frame.h"
+#include "fns/kernel/diagnostic.h"
 #include "fns/kernel/command.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
@@ -159,14 +160,24 @@ void test_ipc_security() {
     const auto bridge = fns::kernel::make_kernel_ipc_bridge(commands, security, events, webview);
 
     // 默认拒绝：受保护命令回 Error 帧 forbidden，且不执行处理器。
+    // 载荷为 JSON 信封：code 语义不变，detail 携带 capability 名与修复指引。
     webview.fire_message(fns::test::invoke_text(1, "fs.read", "secret"));
     const auto denied_frame = fns::test::decode_text(webview.last_text());
     CHECK(denied_frame && denied_frame->type == fns::ipc::FrameType::Error);
     CHECK(denied_frame && denied_frame->id == 1);
-    CHECK(denied_frame && denied_frame->payload == "forbidden");
+    CHECK(denied_frame &&
+          denied_frame->payload.find("\"code\":\"forbidden\"") != std::string::npos);
+    CHECK(denied_frame &&
+          denied_frame->payload.find("'fs.read'") != std::string::npos);
+    CHECK(denied_frame &&
+          denied_frame->payload.find("[permissions]") != std::string::npos);
     const auto denied = bridge->invoke(fns::kernel::InvokeRequest{"fs.read", "direct"});
     CHECK(!denied.has_value());
     CHECK(!denied.has_value() && denied.error() == Status::Forbidden);
+
+    // detail 里的 capability 名需经 JSON 转义，可直接嵌入信封。
+    const auto detail = fns::kernel::Diagnostic::forbidden("we\"ird");
+    CHECK(detail.find("'we\\\"ird'") != std::string::npos);
 
     // 空能力命令始终放行。
     webview.fire_message(fns::test::invoke_text(2, "public.ping", ""));
