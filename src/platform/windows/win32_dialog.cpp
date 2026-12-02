@@ -59,7 +59,7 @@ void finish_with(IShellItem* item, IShellItemArray* items, FileDialogCallback& c
         if (SUCCEEDED(items->GetCount(&count))) {
             for (DWORD i = 0; i < count; ++i) {
                 ComPtr<IShellItem> entry;
-                if (SUCCEEDED(items->GetItemAt(i, &entry.GetAddressOf()))) {
+                if (SUCCEEDED(items->GetItemAt(i, entry.GetAddressOf()))) {
                     std::string path = shell_item_path(entry.Get());
                     if (!path.empty()) {
                         result.paths.emplace_back(std::move(path));
