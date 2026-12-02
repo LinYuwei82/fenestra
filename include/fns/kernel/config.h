@@ -76,6 +76,32 @@ struct HostConfig {
     int heartbeat_ms = 5000;
 };
 
+// 单实例与深链接声明；single_instance_id 为空表示禁用单实例。
+struct InstanceConfig {
+    std::string single_instance_id;
+    std::string deep_link_scheme;
+    bool activate_on_forward = true;
+};
+
+// 崩溃报告声明；app_id 为空禁用报告写入。
+struct CrashConfig {
+    bool enabled = true;
+    std::string dump_dir;
+    std::string app_id = "fenestra";
+    std::string app_version;
+};
+
+// 运行时调优：CSP 强制度、开发面板、IPC 线程池与 WebView 重建。
+// ipc_workers 为 0 表示按硬件并发度取 2..8；webview_max_restarts 重建上限。
+struct RuntimeTuning {
+    bool strict_csp = false;
+    bool dev_metrics_panel = false;
+    bool webview_auto_restart = true;
+    int webview_max_restarts = 3;
+    int ipc_workers = 0;
+    bool forward_accessibility_preferences = true;
+};
+
 // Fenestra.toml 的应用配置视图；未出现的字段保留默认值。
 struct AppConfig {
     std::string name = "Fenestra";
@@ -92,13 +118,13 @@ struct AppConfig {
     UpdateConfig update;
     PluginConfig plugins;
     HostConfig host;
+    InstanceConfig instance;
+    CrashConfig crash;
+    RuntimeTuning runtime;
 };
 
 // 解析 TOML 子集：支持 [section]、key = "string" | int | true/false、逗号分隔列表与 # 注释。
 // 未知 section/键、取值非法与必填缺失都会返回带行号的 ConfigError。
 std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text);
-
-// 读取并解析配置文件；文件不可读时返回行号 0 的 Syntax 错误。
-std::expected<AppConfig, ConfigError> load_app_config(const std::filesystem::path& path);
 
 }  // namespace fns::kernel

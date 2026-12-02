@@ -232,6 +232,7 @@ add_library(fns_kernel STATIC
     src/kernel/command_executor.cpp
     src/kernel/command_runtime.cpp
     src/kernel/config.cpp
+    src/kernel/config_binding.cpp
     src/kernel/crash.cpp
     src/kernel/csp.cpp
     src/kernel/url_policy.cpp

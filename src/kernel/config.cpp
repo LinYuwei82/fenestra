@@ -98,7 +98,8 @@ ConfigError make_error(ConfigErrorKind kind, std::size_t line, std::string messa
 bool is_known_section(std::string_view section) {
     return section == "app" || section == "window" || section == "build" || section == "security" ||
            section == "permissions" || section == "package" || section == "update" ||
-           section == "plugins" || section == "host";
+           section == "plugins" || section == "host" || section == "instance" ||
+           section == "crash" || section == "runtime";
 }
 
 // 公钥为 32 字节 Ed25519 公钥的十六进制表示（64 个十六进制字符）。
@@ -391,6 +392,65 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
                                                   "host 未知键 " + key_name));
             }
+        } else if (section == "instance") {
+            if (key == "single_instance_id") {
+                config.instance.single_instance_id = unquote(value);
+            } else if (key == "deep_link_scheme") {
+                config.instance.deep_link_scheme = unquote(value);
+            } else if (key == "activate_on_forward") {
+                if (!parse_bool(value, config.instance.activate_on_forward)) {
+                    return invalid("需要 true/false");
+                }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "instance 未知键 " + key_name));
+            }
+        } else if (section == "crash") {
+            if (key == "enabled") {
+                if (!parse_bool(value, config.crash.enabled)) {
+                    return invalid("需要 true/false");
+                }
+            } else if (key == "dump_dir") {
+                config.crash.dump_dir = unquote(value);
+            } else if (key == "app_id") {
+                config.crash.app_id = unquote(value);
+            } else if (key == "app_version") {
+                config.crash.app_version = unquote(value);
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "crash 未知键 " + key_name));
+            }
+        } else if (section == "runtime") {
+            if (key == "strict_csp") {
+                if (!parse_bool(value, config.runtime.strict_csp)) {
+                    return invalid("需要 true/false");
+                }
+            } else if (key == "dev_metrics_panel") {
+                if (!parse_bool(value, config.runtime.dev_metrics_panel)) {
+                    return invalid("需要 true/false");
+                }
+            } else if (key == "webview_auto_restart") {
+                if (!parse_bool(value, config.runtime.webview_auto_restart)) {
+                    return invalid("需要 true/false");
+                }
+            } else if (key == "webview_max_restarts") {
+                if (!parse_int(value, config.runtime.webview_max_restarts) ||
+                    config.runtime.webview_max_restarts < 0) {
+                    return invalid("需要非负整数");
+                }
+            } else if (key == "ipc_workers") {
+                if (!parse_int(value, config.runtime.ipc_workers) ||
+                    config.runtime.ipc_workers < 0) {
+                    return invalid("需要非负整数");
+                }
+            } else if (key == "forward_accessibility_preferences") {
+                if (!parse_bool(value, config.runtime.forward_accessibility_preferences)) {
+                    return invalid("需要 true/false");
+                }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "runtime 未知键 " + key_name));
+            }
         }
     }
 
@@ -426,15 +486,6 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                        "plugins.signature_policy = \"require\" 需要同时配置 public_key"));
     }
     return config;
-}
-
-std::expected<AppConfig, ConfigError> load_app_config(const std::filesystem::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
-        return std::unexpected(make_error(ConfigErrorKind::Syntax, 0, "无法读取 " + path.string()));
-    }
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    return parse_app_config(text);
 }
 
 }  // namespace fns::kernel

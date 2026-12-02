@@ -287,7 +287,8 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 
 ## 8. 配置、状态与国际化
 
-- `parse_app_config` / `load_app_config`（`config.h`）：解析 `Fenestra.toml` 子集，返回 `AppConfig`。错误为带行号的 `ConfigError`（`kind + line + message`，`to_string()` 输出 `line N: ...`）。
+- `parse_app_config`（`config.h`）/ `load_app_config`（`config_binding.h`）：解析 `Fenestra.toml` 子集，返回 `AppConfig`。错误为带行号的 `ConfigError`（`kind + line + message`，`to_string()` 输出 `line N: ...`）。
+- `apply_runtime_options`（`config_binding.h`）：把声明的 window/security/instance/crash/runtime 字段应用到 `RuntimeConfig`（entry 拼接为 `app://localhost/<entry>`；未声明的字符串字段保留默认值）。permissions/package/update/plugins 属于安全与打包域，由应用代码另行接线。
 
 完整的声明式配置覆盖四块：
 
@@ -345,6 +346,25 @@ log_path = "logs/plugin-host.log"  # 留空仅写 stderr
 max_memory_mb = 256                # 0 表示不限制
 max_cpu_seconds = 30               # 0 表示不限制
 heartbeat_ms = 5000                # 0 表示关闭探活
+
+[instance]
+single_instance_id = "com.example.demo"  # 空则禁用单实例
+deep_link_scheme = "demo"
+activate_on_forward = true
+
+[crash]
+enabled = true
+dump_dir = "dumps"                 # 留空只写 stderr
+app_id = "fenestra"
+app_version = "1.0.0"              # 留空回落到 [app].version
+
+[runtime]
+strict_csp = false                 # 强制生产 CSP（同 FNS_STRICT_CSP=1）
+dev_metrics_panel = false          # 开发态指标浮层
+webview_auto_restart = true
+webview_max_restarts = 3
+ipc_workers = 0                    # 0 = 按硬件并发度取 2..8
+forward_accessibility_preferences = true
 ```
 
 校验规则：

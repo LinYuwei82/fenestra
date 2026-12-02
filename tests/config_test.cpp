@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "fns/kernel/config.h"
+#include "fns/kernel/config_binding.h"
 
 namespace {
 
@@ -177,8 +178,7 @@ int main() {
     const auto missing_key =
         parse_app_config("[plugins]\nenabled = true\nsignature_policy = \"require\"\n");
     CHECK(!missing_key.has_value());
-    CHECK(!missing_key.has_value() &&
-          missing_key.error().kind == ConfigErrorKind::MissingRequired);
+    CHECK(!missing_key.has_value() && missing_key.error().kind == ConfigErrorKind::MissingRequired);
     CHECK(!missing_key.has_value() && missing_key.error().line == 3);
     // 关闭插件时允许缺省公钥；未声明 [plugins] 的旧配置不受影响。
     CHECK(parse_app_config("[plugins]\nenabled = false\n").has_value());
@@ -189,6 +189,76 @@ int main() {
 
     // to_string 带行号，便于 CLI 直接输出。
     CHECK(!unknown_key.has_value() && unknown_key.error().to_string().find("line 2:") == 0);
+
+    // 运行时 section：instance / crash / runtime 的解析与默认值保留。
+    const auto runtime_sample = parse_app_config(R"(
+[instance]
+single_instance_id = "com.example.demo"
+deep_link_scheme = "demo"
+activate_on_forward = false
+
+[crash]
+enabled = false
+dump_dir = "dumps"
+app_version = "9.9.9"
+
+[runtime]
+strict_csp = true
+dev_metrics_panel = true
+webview_auto_restart = false
+webview_max_restarts = 5
+ipc_workers = 4
+)");
+    CHECK(runtime_sample.has_value());
+    if (runtime_sample.has_value()) {
+        CHECK(runtime_sample->instance.single_instance_id == "com.example.demo");
+        CHECK(runtime_sample->instance.deep_link_scheme == "demo");
+        CHECK(!runtime_sample->instance.activate_on_forward);
+        CHECK(!runtime_sample->crash.enabled);
+        CHECK(runtime_sample->crash.dump_dir == "dumps");
+        CHECK(runtime_sample->crash.app_id == "fenestra");  // 默认保留
+        CHECK(runtime_sample->crash.app_version == "9.9.9");
+        CHECK(runtime_sample->runtime.strict_csp);
+        CHECK(runtime_sample->runtime.dev_metrics_panel);
+        CHECK(!runtime_sample->runtime.webview_auto_restart);
+        CHECK(runtime_sample->runtime.webview_max_restarts == 5);
+        CHECK(runtime_sample->runtime.ipc_workers == 4);
+    }
+    const auto instance_unknown = parse_app_config("[instance]\nnope = 1\n");
+    CHECK(!instance_unknown.has_value() && instance_unknown.error().line == 2);
+    CHECK(!parse_app_config("[crash]\nenabled = maybe\n").has_value());
+    CHECK(!parse_app_config("[runtime]\nipc_workers = -2\n").has_value());
+
+    // apply_runtime_options：声明的字段写入 RuntimeConfig，未声明的保留默认。
+    if (runtime_sample.has_value()) {
+        fns::kernel::RuntimeConfig runtime;
+        const std::string default_csp = runtime.content_security_policy;
+        apply_runtime_options(*runtime_sample, runtime);
+        CHECK(runtime.single_instance_id == "com.example.demo");
+        CHECK(runtime.deep_link_scheme == "demo");
+        CHECK(!runtime.activate_on_forward);
+        CHECK(!runtime.crash_handler_enabled);
+        CHECK(runtime.crash_dump_dir == "dumps");
+        CHECK(runtime.crash_app_version == "9.9.9");
+        CHECK(runtime.strict_csp);
+        CHECK(!runtime.webview_auto_restart);
+        CHECK(runtime.webview_max_restarts == 5);
+        CHECK(runtime.ipc_workers == 4);
+        CHECK(runtime.start_url == "app://localhost/index.html");  // entry 默认值
+        CHECK(runtime.content_security_policy == default_csp);     // 未声明则保留
+    }
+
+    // entry 与 CSP 覆盖：显式声明的字段生效。
+    const auto entry_sample = parse_app_config(
+        "[app]\nname = \"X\"\n[build]\nentry = \"main.html\"\n[security]\n"
+        "content_security_policy = \"default-src 'none'\"\n");
+    CHECK(entry_sample.has_value());
+    if (entry_sample.has_value()) {
+        fns::kernel::RuntimeConfig runtime;
+        apply_runtime_options(*entry_sample, runtime);
+        CHECK(runtime.start_url == "app://localhost/main.html");
+        CHECK(runtime.content_security_policy == "default-src 'none'");
+    }
 
     std::printf("config_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
