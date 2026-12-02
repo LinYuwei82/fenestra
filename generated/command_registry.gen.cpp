@@ -35,7 +35,7 @@ void register_commands(::fns::kernel::CommandRegistry& registry) {
         descriptor.one_way = entry.one_way;
         descriptor.sync_ok = entry.sync_ok;
         descriptor.handler = [fn = entry.fn](std::string_view payload)
-            -> ::fns::kernel::CommandResult {
+            -> ::fns::kernel::Result<std::string> {
             auto value = ::fns::Value::parse(payload);
             if (!value) {
                 return std::unexpected(::fns::kernel::Status::InvalidArgument);
