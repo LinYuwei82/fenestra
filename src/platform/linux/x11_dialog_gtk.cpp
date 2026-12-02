@@ -60,15 +60,12 @@ bool SystemIntegration::show_file_dialog(GtkWidget* parent, const FileDialogOpti
     if (!callback) {
         return false;
     }
-    const GtkFileChooserAction action = options.save   ? GTK_FILE_CHOOSER_ACTION_SAVE
-                                        : options.directory
-                                            ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER
-                                            : GTK_FILE_CHOOSER_ACTION_OPEN;
-    GtkFileChooserNative* native =
-        gtk_file_chooser_native_new(options.title.empty() ? nullptr
-                                                          : std::string(options.title).c_str(),
-                                    parent != nullptr ? GTK_WINDOW(parent) : nullptr, action,
-                                    nullptr, nullptr);
+    const GtkFileChooserAction action = options.save        ? GTK_FILE_CHOOSER_ACTION_SAVE
+                                        : options.directory ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER
+                                                            : GTK_FILE_CHOOSER_ACTION_OPEN;
+    GtkFileChooserNative* native = gtk_file_chooser_native_new(
+        options.title.empty() ? nullptr : std::string(options.title).c_str(),
+        parent != nullptr ? GTK_WINDOW(parent) : nullptr, action, nullptr, nullptr);
     if (native == nullptr) {
         return false;
     }

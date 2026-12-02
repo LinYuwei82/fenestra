@@ -104,10 +104,9 @@
         if (url != nil) {
             const std::string uri = cocoa_detail::to_utf8(url.absoluteString);
             if (fns::kernel::should_open_in_system_browser(uri)) {
-                fns::kernel::Diagnostic::log_event("navigation.intercepted", uri,
-                                                   "external_scheme",
-                                                   fns::kernel::Diagnostic::navigation_intercepted(
-                                                       uri, "external_scheme"));
+                fns::kernel::Diagnostic::log_event(
+                    "navigation.intercepted", uri, "external_scheme",
+                    fns::kernel::Diagnostic::navigation_intercepted(uri, "external_scheme"));
                 [[NSWorkspace sharedWorkspace] openURL:url];
                 decisionHandler(WKNavigationActionPolicyCancel);
                 return;

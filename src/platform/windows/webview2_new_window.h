@@ -44,8 +44,9 @@ inline bool install_external_navigation_guard(ICoreWebView2* webview, EventRegis
                 const std::string uri = utf16_to_utf8(raw);
                 CoTaskMemFree(raw);
                 if (user_initiated != FALSE && should_open_in_system_browser(uri)) {
-                    Diagnostic::log_event("navigation.intercepted", uri, "external_scheme",
-                                          Diagnostic::navigation_intercepted(uri, "external_scheme"));
+                    Diagnostic::log_event(
+                        "navigation.intercepted", uri, "external_scheme",
+                        Diagnostic::navigation_intercepted(uri, "external_scheme"));
                     (void)args->put_Cancel(TRUE);
                     const std::wstring wide = utf8_to_utf16(uri);
                     (void)ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
@@ -73,16 +74,16 @@ inline bool install_new_window_interception(ICoreWebView2* webview, EventRegistr
                     const std::string uri = utf16_to_utf8(raw);
                     CoTaskMemFree(raw);
                     if (new_window_action(uri) == NewWindowAction::OpenInSystemBrowser) {
-                        Diagnostic::log_event("navigation.intercepted", uri, "external_scheme",
-                                              Diagnostic::navigation_intercepted(
-                                                  uri, "external_scheme"));
+                        Diagnostic::log_event(
+                            "navigation.intercepted", uri, "external_scheme",
+                            Diagnostic::navigation_intercepted(uri, "external_scheme"));
                         const std::wstring wide = utf8_to_utf16(uri);
                         (void)ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
                                             SW_SHOWNORMAL);
                     } else {
-                        Diagnostic::log_event("navigation.intercepted", uri, "blocked_by_policy",
-                                              Diagnostic::navigation_intercepted(
-                                                  uri, "blocked_by_policy"));
+                        Diagnostic::log_event(
+                            "navigation.intercepted", uri, "blocked_by_policy",
+                            Diagnostic::navigation_intercepted(uri, "blocked_by_policy"));
                     }
                 }
                 (void)args->put_Handled(TRUE);

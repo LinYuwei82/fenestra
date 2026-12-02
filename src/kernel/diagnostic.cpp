@@ -7,9 +7,10 @@ namespace fns::kernel {
 std::string Diagnostic::forbidden(std::string_view capability) {
     // forbidden 的返回值直接嵌入 JSON 信封，capability 名须转义。
     const std::string name = json_escape(capability);
-    return "capability '" + name + "' 被拒绝：当前 runtime 未授予该能力。"
-           "修复：在 Fenestra.toml 的 [permissions] allow 中加入 '" + name +
-           "'，或运行时调用 security().allow('" + name + "')。";
+    return "capability '" + name +
+           "' 被拒绝：当前 runtime 未授予该能力。"
+           "修复：在 Fenestra.toml 的 [permissions] allow 中加入 '" +
+           name + "'，或运行时调用 security().allow('" + name + "')。";
 }
 
 std::string Diagnostic::navigation_intercepted(std::string_view url, std::string_view reason) {
@@ -28,8 +29,9 @@ std::string Diagnostic::csp_violation(std::string_view url, std::string_view dir
     if (!directive.empty()) {
         detail += "（违反指令：" + std::string(directive) + "）";
     }
-    detail += "。修复：如需访问外部接口，在 RuntimeConfig::allowed_connect_origins 中"
-              "显式加入该 origin；CSP 由内核注入，页面内无法绕过。";
+    detail +=
+        "。修复：如需访问外部接口，在 RuntimeConfig::allowed_connect_origins 中"
+        "显式加入该 origin；CSP 由内核注入，页面内无法绕过。";
     return detail;
 }
 

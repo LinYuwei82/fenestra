@@ -85,12 +85,11 @@ bool SystemIntegration::show_file_dialog(HWND parent, const FileDialogOptions& o
         return false;
     }
     ComPtr<IFileDialog> dialog;
-    const HRESULT hr =
-        options.save
-            ? CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER,
-                               IID_PPV_ARGS(dialog.GetAddressOf()))
-            : CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
-                               IID_PPV_ARGS(dialog.GetAddressOf()));
+    const HRESULT hr = options.save
+                           ? CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                              IID_PPV_ARGS(dialog.GetAddressOf()))
+                           : CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                              IID_PPV_ARGS(dialog.GetAddressOf()));
     if (FAILED(hr)) {
         callback(FileDialogResult{});
         return true;
@@ -113,7 +112,8 @@ bool SystemIntegration::show_file_dialog(HWND parent, const FileDialogOptions& o
     if (!options.default_path.empty()) {
         if (options.save) {
             // 保存框预填文件名；目录部分交给默认文件夹。
-            (void)dialog->SetFileName(utf8_to_utf16(options.default_path.filename().string()).c_str());
+            (void)dialog->SetFileName(
+                utf8_to_utf16(options.default_path.filename().string()).c_str());
         }
         ComPtr<IShellItem> folder;
         if (SUCCEEDED(SHCreateItemFromParsingName(
@@ -150,8 +150,7 @@ bool SystemIntegration::show_file_dialog(HWND parent, const FileDialogOptions& o
     }
 
     ComPtr<IFileOpenDialog> open_dialog;
-    const bool is_open_dialog =
-        SUCCEEDED(dialog.As(&open_dialog)) && open_dialog != nullptr;
+    const bool is_open_dialog = SUCCEEDED(dialog.As(&open_dialog)) && open_dialog != nullptr;
     ComPtr<IShellItemArray> items;
     if (options.multi_select && is_open_dialog &&
         SUCCEEDED(open_dialog->GetResults(items.GetAddressOf()))) {

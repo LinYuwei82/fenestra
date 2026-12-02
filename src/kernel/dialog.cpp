@@ -28,8 +28,7 @@ bool valid_file_dialog_options(const FileDialogOptions& options) noexcept {
     if (has_control_character(options.title)) {
         return false;
     }
-    if (!options.default_path.empty() &&
-        has_control_character(options.default_path.string())) {
+    if (!options.default_path.empty() && has_control_character(options.default_path.string())) {
         return false;
     }
     // 目录选择不使用扩展名过滤；其余模式允许空过滤器，但给出的过滤器必须合法。

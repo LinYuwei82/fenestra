@@ -269,9 +269,9 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
         if (uri == nullptr || !fns::kernel::should_open_in_system_browser(uri)) {
             return FALSE;
         }
-        fns::kernel::Diagnostic::log_event("navigation.intercepted", uri, "external_scheme",
-                                           fns::kernel::Diagnostic::navigation_intercepted(
-                                               uri, "external_scheme"));
+        fns::kernel::Diagnostic::log_event(
+            "navigation.intercepted", uri, "external_scheme",
+            fns::kernel::Diagnostic::navigation_intercepted(uri, "external_scheme"));
         webkit_policy_decision_ignore(decision);
         g_app_info_launch_default_for_uri(uri, nullptr, nullptr);
         return TRUE;
