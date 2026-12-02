@@ -1,5 +1,7 @@
 #include "win32_webview.h"
 
+#include <wrl/event.h>
+
 #include <string>
 #include <string_view>
 #include <utility>
