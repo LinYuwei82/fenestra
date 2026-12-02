@@ -1,5 +1,8 @@
 // e2e：目录式 URL（app://localhost/xiaotu/）应回退到目录下的 index.html，
 // 并按 HTML 返回 Content-Type，导航后才能执行脚本并完成 IPC 回报。
+// 临时根每进程唯一（fenestra-directory-smoke-<pid>）：旧版共用固定路径且
+// 启动时无条件 remove_all，多实例互删资产导致 404 后 ack 永不到来、进程
+// 挂死（狗粮复盘）。清理交给 RAII，任何 return 路径都不泄漏目录。
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -7,20 +10,47 @@
 #include <string_view>
 #include <system_error>
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 #include "../platform_factory.h"
 #include "fns/frontend/ipc_client.h"
 #include "fns/kernel/runtime.h"
+
+namespace fs = std::filesystem;
+
+// 作用域退出时递归删除临时根：早退/异常路径同样无残留。
+struct TempRootGuard {
+    fs::path root;
+    ~TempRootGuard() {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
+};
+
+std::string process_tag() {
+#if defined(_WIN32)
+    return std::to_string(GetCurrentProcessId());
+#else
+    return std::to_string(getpid());
+#endif
+}
 
 int main() {
     using fns::examples::make_host_platform;
     using fns::kernel::CommandDescriptor;
     using fns::kernel::Runtime;
     using fns::kernel::RuntimeConfig;
-    namespace fs = std::filesystem;
 
     std::error_code ec;
-    const fs::path root = fs::temp_directory_path(ec) / "fenestra-directory-smoke";
-    fs::remove_all(root, ec);
+    const fs::path root =
+        fs::temp_directory_path(ec) / ("fenestra-directory-smoke-" + process_tag());
+    TempRootGuard guard{root};
     fs::create_directories(root / "xiaotu", ec);
     {
         // 页面通过绝对路径引用根目录下的客户端与脚本；严格 CSP 禁止内联脚本。
@@ -68,7 +98,6 @@ int main() {
     }
 
     runtime.run();
-    fs::remove_all(root, ec);
 
     if (ack == "Fenestra Directory") {
         std::printf("directory_smoke: OK\n");

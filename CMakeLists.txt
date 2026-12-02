@@ -926,6 +926,10 @@ add_executable(directory_smoke examples/directory_smoke/main.cpp)
 target_link_libraries(directory_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(directory_smoke)
 
+# 并发回归启动器：纯进程编排，不链接框架库。
+add_executable(directory_smoke_concurrent examples/directory_smoke/concurrent_main.cpp)
+fns_apply_warnings(directory_smoke_concurrent)
+
 add_executable(not_found_smoke examples/not_found_smoke/main.cpp)
 target_link_libraries(not_found_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(not_found_smoke)
@@ -999,6 +1003,22 @@ fns_add_e2e_test(generated generated_smoke)
 fns_add_e2e_test(asset asset_smoke)
 fns_add_e2e_test(multi_window multi_window_smoke)
 fns_add_e2e_test(directory directory_smoke)
+
+# directory_smoke 并发回归（狗粮复盘：多实例互删固定临时目录）。只进 e2e
+# 组不进 gui；Windows 沿用 e2e_guard 的无桌面跳过（77）约定。
+if(FNS_E2E_LAUNCHER)
+    add_test(NAME e2e_directory_concurrent
+             COMMAND directory_smoke_concurrent ${FNS_E2E_LAUNCHER}
+                     $<TARGET_FILE:directory_smoke>)
+else()
+    add_test(NAME e2e_directory_concurrent
+             COMMAND directory_smoke_concurrent $<TARGET_FILE:directory_smoke>)
+endif()
+set_tests_properties(e2e_directory_concurrent PROPERTIES TIMEOUT 180 LABELS "e2e")
+if(WIN32)
+    set_property(TEST e2e_directory_concurrent PROPERTY SKIP_RETURN_CODE 77)
+endif()
+
 fns_add_e2e_test(not_found not_found_smoke)
 fns_add_e2e_test(async_ipc async_ipc_smoke)
 if(FENESTRA_ENABLE_UPDATER)
