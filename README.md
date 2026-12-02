@@ -45,6 +45,38 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - [技术方案（HTML）](docs/cpp-desktop-framework.html) —— 架构、IPC、命令生成、性能与自动更新设计；下载后用浏览器打开。
 - [插件独立进程宿主](docs/plugin-host.md) —— ABI 边界、宿主协议、进程创建、崩溃隔离与阶段拆解。
 
+## 五分钟上手
+
+前置：CMake ≥ 3.28 与支持 C++23 的编译器（Windows: VS 2022；macOS: Xcode Command Line Tools；Linux: GCC 13 / Clang）。
+
+macOS / Linux：
+
+```bash
+git clone https://github.com/LinYuwei82/fenestra.git
+cd fenestra
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+
+export FENESTRA_ROOT="$PWD"    # 应用构建时用它定位框架仓库
+./build/fns init hello-fns
+./build/fns dev --dir hello-fns
+```
+
+Windows（PowerShell）：
+
+```powershell
+git clone https://github.com/LinYuwei82/fenestra.git
+cd fenestra
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+
+$env:FENESTRA_ROOT = "$PWD"
+.\build\Release\fns.exe init hello-fns
+.\build\Release\fns.exe dev --dir hello-fns
+```
+
+`fns dev` 对带前端工程的模板自动启动 Vite 热更新（127.0.0.1:5173）；`plain` 模板直接内嵌资源运行。第一个 C++ 命令、绑定生成与打包的完整流程见 [上手教程](docs/getting-started.md)。
+
 ## 目录结构
 
 ```
@@ -83,6 +115,8 @@ fenestra/
 ```
 
 ## 工程 CLI（fns）
+
+> 下文以 Windows 路径为例；macOS / Linux 的单配置构建中二进制位于 `build/fns` 与 `build/fns-gen`。
 
 ```powershell
 build\Release\fns.exe init  my-app                        # 原生 HTML/JS 模板
