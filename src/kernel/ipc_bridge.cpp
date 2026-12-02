@@ -67,6 +67,11 @@ class KernelIpcBridge final : public IpcBridge {
         send_frame(ipc::FrameType::Event, 0, topic, payload);
     }
 
+    void send_event(std::string_view topic, std::string_view payload) override {
+        // 仅回传事件帧给页面；EventBus 由调用方 publish 一次，避免多窗口重复投递。
+        deliver_event(std::string(topic), std::string(payload), false);
+    }
+
     void emit_diagnostic(std::string_view event, std::string_view url, std::string_view reason,
                          std::string_view hint) override {
         // 载荷与 JSONL 字段对称：url/reason 恒有，hint 为空时省略。
@@ -76,20 +81,22 @@ class KernelIpcBridge final : public IpcBridge {
             payload += ",\"hint\":\"" + json_escape(hint) + "\"";
         }
         payload += "}";
-        deliver_event(std::string(event), std::move(payload));
+        deliver_event(std::string(event), std::move(payload), true);
     }
 
    private:
     // publish + 事件帧回传整体切到 UI 线程：publish 本身线程安全，但
     // post_text 受平台引擎线程模型约束（与 Worker 回包共用 post_to_ui 管线）。
     // alive 标记保证迟到的投递在桥销毁后安全退出。
-    void deliver_event(std::string topic, std::string payload) {
+    void deliver_event(std::string topic, std::string payload, bool publish) {
         auto deliver = [this, alive = alive_, topic = std::move(topic),
-                        payload = std::move(payload)] {
+                        payload = std::move(payload), publish] {
             if (!alive->load()) {
                 return;
             }
-            events_.publish(topic, payload);
+            if (publish) {
+                events_.publish(topic, payload);
+            }
             send_frame(ipc::FrameType::Event, 0, topic, payload);
         };
         if (post_to_ui_) {

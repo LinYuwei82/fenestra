@@ -242,6 +242,8 @@ class Runtime {
     void initialize_crash_handling();
     // 首个实例收到转发命令行：激活主窗口并发布事件。
     void on_forwarded_command(const InstanceCommandLine& args);
+    // 内核主题投递：EventBus publish 一次 + 各窗口 IPC 桥回传事件帧。
+    void deliver_topic(const std::string& topic, const std::string& payload);
     // 从参数中提取并发布深链接事件（scheme 为空时跳过）。
     void publish_deep_links(const std::vector<std::string>& args);
 

@@ -72,7 +72,8 @@ Status Runtime::enable_deep_link_events() {
                                                     if (!windows_.empty()) {
                                                         (void)focus_window(0);
                                                     }
-                                                    events_.publish("deep_link.opened", url);
+                                                    deliver_topic("deep_link.opened",
+                                                                  std::string(url));
                                                 });
 }
 
@@ -80,9 +81,20 @@ void Runtime::on_forwarded_command(const InstanceCommandLine& args) {
     if (config_.activate_on_forward && !windows_.empty()) {
         (void)focus_window(0);
     }
-    events_.publish("instance.forwarded", arguments_json(args));
+    deliver_topic("instance.forwarded", arguments_json(args));
     publish_deep_links(args);
     log_info("instance.command", "\"args\":" + std::to_string(static_cast<long long>(args.size())));
+}
+
+// 内核主题投递：EventBus 只 publish 一次（内核订阅者单份），页面侧按窗口
+// 逐个回传事件帧——此前只 publish 不回传，前端 onEvent 收不到（狗粮 #16）。
+void Runtime::deliver_topic(const std::string& topic, const std::string& payload) {
+    events_.publish(topic, payload);
+    for (auto& slot : windows_) {
+        if (slot.ipc) {
+            slot.ipc->send_event(topic, payload);
+        }
+    }
 }
 
 void Runtime::publish_deep_links(const std::vector<std::string>& args) {
@@ -91,7 +103,7 @@ void Runtime::publish_deep_links(const std::vector<std::string>& args) {
     }
     for (const std::string& arg : args) {
         if (auto url = deep_link_from_arguments({arg}, config_.deep_link_scheme)) {
-            events_.publish("deep_link.opened", *url);
+            deliver_topic("deep_link.opened", *url);
         }
     }
 }

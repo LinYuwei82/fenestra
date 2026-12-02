@@ -37,6 +37,11 @@ class IpcBridge {
     virtual Result<InvokeResponse> invoke(const InvokeRequest& request) = 0;
     virtual void emit_event(std::string_view topic, std::string_view payload) = 0;
 
+    // 仅把事件帧回传给页面，不投递 EventBus。多窗口场景内核主题由调用方
+    // publish 一次（内核订阅者只收一份），再对每个窗口的桥各调一次本方法。
+    // 实现必须把投递切回 UI 线程并带存活标记（与 emit_diagnostic 相同约束）。
+    virtual void send_event(std::string_view topic, std::string_view payload) = 0;
+
     // 诊断事件推前端：JSONL 由调用点（Diagnostic::report）负责，本方法只负责
     // publish + 事件帧回传。实现必须把投递切回 UI 线程（平台 post_text 的
     // 线程模型约束），载荷为 {"url","reason","hint"?} JSON。
