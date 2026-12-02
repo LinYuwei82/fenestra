@@ -428,10 +428,21 @@ elseif(APPLE)
     enable_language(OBJCXX)
     add_library(fns_platform_cocoa STATIC
         src/platform/macos/cocoa_platform.mm
+        src/platform/macos/cocoa_webview.mm
+        src/platform/macos/cocoa_webview_drop.mm
+        src/platform/macos/cocoa_webview_pdf.mm
+        src/platform/macos/cocoa_webview_eval.mm
+        src/platform/macos/cocoa_webview_edit.mm
         src/platform/macos/cocoa_system.mm
         src/platform/macos/cocoa_deeplink.mm
         src/platform/macos/cocoa_dialog.mm)
-    set_source_files_properties(src/platform/macos/cocoa_platform.mm
+    set_source_files_properties(
+        src/platform/macos/cocoa_platform.mm
+        src/platform/macos/cocoa_webview.mm
+        src/platform/macos/cocoa_webview_drop.mm
+        src/platform/macos/cocoa_webview_pdf.mm
+        src/platform/macos/cocoa_webview_eval.mm
+        src/platform/macos/cocoa_webview_edit.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
         "-framework Cocoa" "-framework WebKit" "-framework Security" "-framework CoreServices"
