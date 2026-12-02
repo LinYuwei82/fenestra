@@ -13,7 +13,7 @@
 
 ## 2. ABI 边界
 
-插件侧看到的接口仍是 [`plugin.h`](../include/fns/kernel/plugin.h) 中的纯 C 结构：
+插件侧看到的接口仍是 [`plugin.h`](https://github.com/LinYuwei82/fenestra/blob/main/include/fns/kernel/plugin.h) 中的纯 C 结构：
 
 ```c
 int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
@@ -21,12 +21,12 @@ int fns_plugin_entry(uint32_t abi_version, const PluginHost* host);
 
 - 宿主进程内用现有的 `Plugin::open` + `Plugin::attach` 加载并校验 ABI，插件作者无感知。
 - 主进程不再持有插件句柄；`Plugin` 保留给可信第一方插件与既有测试使用。
-- 新接口 [`plugin_host.h`](../include/fns/kernel/plugin_host.h) 负责“拉起宿主 → 加载插件 → 注册代理命令”。
+- 新接口 [`plugin_host.h`](https://github.com/LinYuwei82/fenestra/blob/main/include/fns/kernel/plugin_host.h) 负责“拉起宿主 → 加载插件 → 注册代理命令”。
 - 插件注册时上报的 `name` 与 `capability` 由宿主原样回传给主进程；主进程用同一 capability 走 `CapabilityPolicy` 检查，权限语义不变。
 
 ## 3. 宿主协议与帧格式
 
-复用 [`fns/ipc/frame.h`](../include/fns/ipc/frame.h) 的 20 字节帧头（magic `FNS1`、version、type、flags、id、method_len、payload_len），上限 64 MiB。管道是二进制通道，不做 Base64，不再叠加一层 JSON。
+复用 [`fns/ipc/frame.h`](https://github.com/LinYuwei82/fenestra/blob/main/include/fns/ipc/frame.h) 的 20 字节帧头（magic `FNS1`、version、type、flags、id、method_len、payload_len），上限 64 MiB。管道是二进制通道，不做 Base64，不再叠加一层 JSON。
 
 | 方向 | FrameType | method | payload |
 | --- | --- | --- | --- |
