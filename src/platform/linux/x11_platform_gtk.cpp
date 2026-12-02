@@ -179,6 +179,8 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
 
     void on_crashed(CrashCallback callback) override { crash_cb_ = std::move(callback); }
 
+    void on_diagnostic(DiagnosticSink callback) override { diagnostic_cb_ = std::move(callback); }
+
     // 供平台层模拟渲染进程崩溃（诊断/测试），回调在 WebView 之外调用。
     CrashCallback crash_callback() const { return crash_cb_; }
 
@@ -249,8 +251,8 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
     static gboolean on_decide_policy(WebKitWebView* webview, WebKitPolicyDecision* decision,
                                      WebKitPolicyDecisionType type, gpointer user_data) {
         (void)webview;
-        (void)user_data;
-        if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) {
+        auto* self = static_cast<GtkWebView*>(user_data);
+        if (self == nullptr || type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) {
             return FALSE;
         }
         auto* navigation = WEBKIT_NAVIGATION_POLICY_DECISION(decision);
@@ -262,8 +264,8 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
         if (uri == nullptr || !fns::kernel::should_open_in_system_browser(uri)) {
             return FALSE;
         }
-        fns::kernel::Diagnostic::log_event(
-            "navigation.intercepted", uri, "external_scheme",
+        fns::kernel::Diagnostic::report(
+            self->diagnostic_cb_, "navigation.intercepted", uri, "external_scheme",
             fns::kernel::Diagnostic::navigation_intercepted(uri, "external_scheme"));
         webkit_policy_decision_ignore(decision);
         g_app_info_launch_default_for_uri(uri, nullptr, nullptr);
@@ -288,8 +290,9 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
         }
         const gchar* page_uri = webkit_web_view_get_uri(WEBKIT_WEB_VIEW(self->web_));
         const std::string uri = page_uri != nullptr ? std::string(page_uri) : std::string();
-        fns::kernel::Diagnostic::log_event("csp.violated", uri, "renderer_console",
-                                           fns::kernel::Diagnostic::csp_violation(uri, ""));
+        fns::kernel::Diagnostic::report(self->diagnostic_cb_, "csp.violated", uri,
+                                        "renderer_console",
+                                        fns::kernel::Diagnostic::csp_violation(uri, ""));
     }
 #endif
 
@@ -318,7 +321,8 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
             return;
         }
         bool used_404 = false;
-        const auto content = fns::kernel::load_asset_or_404(*self->assets_, *path, used_404);
+        const auto content =
+            fns::kernel::load_asset_or_404(*self->assets_, *path, used_404, self->diagnostic_cb_);
         if (!content.has_value()) {
             GError* error =
                 g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "asset not found");
@@ -342,6 +346,7 @@ class GtkWebView final : public detail::WebViewAccessibilityBase {
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
     CrashCallback crash_cb_;
+    DiagnosticSink diagnostic_cb_;
 };
 
 class X11Platform final : public gtk_detail::AccessibilityPlatformBase {

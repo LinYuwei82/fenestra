@@ -5,8 +5,9 @@
 #include <utility>
 
 #include "fns/ipc/frame.h"
-#include "fns/kernel/diagnostic.h"
+#include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
+#include "fns/kernel/diagnostic.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/ipc.h"
 #include "fns/kernel/security.h"
@@ -40,6 +41,11 @@ class FakeWebView final : public WebView {
     void on_navigation_completed(NavigationCallback) override {}
 
     void on_message(MessageCallback callback) override { message_cb_ = std::move(callback); }
+
+    void on_diagnostic(fns::kernel::DiagnosticSink callback) override {
+        diagnostic_cb_ = std::move(callback);
+    }
+
     void post_text(std::string_view text) override { last_text_ = std::string(text); }
     void set_asset_provider(const fns::kernel::AssetProvider*) override {}
 
@@ -49,11 +55,20 @@ class FakeWebView final : public WebView {
         }
     }
 
+    // 模拟平台/内核触发诊断事件（真实平台里 JSONL 已由 Diagnostic::report 落盘）。
+    void fire_diagnostic(std::string_view event, std::string_view url, std::string_view reason,
+                         std::string_view hint) {
+        if (diagnostic_cb_) {
+            diagnostic_cb_(event, url, reason, hint);
+        }
+    }
+
     const std::string& last_text() const { return last_text_; }
     void clear() { last_text_.clear(); }
 
    private:
     MessageCallback message_cb_;
+    fns::kernel::DiagnosticSink diagnostic_cb_;
     std::string last_text_;
 };
 
@@ -167,10 +182,8 @@ void test_ipc_security() {
     CHECK(denied_frame && denied_frame->id == 1);
     CHECK(denied_frame &&
           denied_frame->payload.find("\"code\":\"forbidden\"") != std::string::npos);
-    CHECK(denied_frame &&
-          denied_frame->payload.find("'fs.read'") != std::string::npos);
-    CHECK(denied_frame &&
-          denied_frame->payload.find("[permissions]") != std::string::npos);
+    CHECK(denied_frame && denied_frame->payload.find("'fs.read'") != std::string::npos);
+    CHECK(denied_frame && denied_frame->payload.find("[permissions]") != std::string::npos);
     const auto denied = bridge->invoke(fns::kernel::InvokeRequest{"fs.read", "direct"});
     CHECK(!denied.has_value());
     CHECK(!denied.has_value() && denied.error() == Status::Forbidden);
@@ -180,11 +193,11 @@ void test_ipc_security() {
     CHECK(detail.find("'we\\\"ird'") != std::string::npos);
 
     // 诊断文案三要素：现象 + 值 + 修复字段；URL 等值由 log_event 统一转义。
-    const auto nav_hint = fns::kernel::Diagnostic::navigation_intercepted(
-        "https://example.com", "external_scheme");
+    const auto nav_hint =
+        fns::kernel::Diagnostic::navigation_intercepted("https://example.com", "external_scheme");
     CHECK(nav_hint.find("系统浏览器") != std::string::npos);
-    const auto block_hint = fns::kernel::Diagnostic::navigation_intercepted(
-        "app://localhost/next", "blocked_by_policy");
+    const auto block_hint = fns::kernel::Diagnostic::navigation_intercepted("app://localhost/next",
+                                                                            "blocked_by_policy");
     CHECK(block_hint.find("拦截") != std::string::npos);
     const auto csp_hint =
         fns::kernel::Diagnostic::csp_violation("app://localhost/index.html", "connect-src");
@@ -248,6 +261,74 @@ void test_emit_event() {
     events.unsubscribe(id);
 }
 
+// 诊断事件推前端：sink 注册后事件帧回传页面并投递 EventBus 订阅者；
+// 未注册 sink 时 Diagnostic::report 只落 JSONL，不崩溃。
+void test_diagnostic_events() {
+    using fns::kernel::CommandRegistry;
+
+    CommandRegistry commands;
+    FakeWebView webview;
+    fns::kernel::CapabilityPolicy security;
+    fns::kernel::EventBus events;
+    const auto bridge = fns::kernel::make_kernel_ipc_bridge(commands, security, events, webview);
+
+    // 模拟 Runtime 接线：sink 直接转给桥（无 post_to_ui 时在当前线程投递）。
+    webview.on_diagnostic(
+        [&bridge](std::string_view event, std::string_view url, std::string_view reason,
+                  std::string_view hint) { bridge->emit_diagnostic(event, url, reason, hint); });
+
+    std::string received;
+    (void)events.subscribe(
+        "asset.miss", [&received](std::string_view payload) { received = std::string(payload); });
+
+    webview.fire_diagnostic("asset.miss", "missing.js", "not_found",
+                            "资源未命中：请检查 asset_root 目录。");
+    const auto frame = fns::test::decode_text(webview.last_text());
+    CHECK(frame && frame->type == fns::ipc::FrameType::Event);
+    CHECK(frame && frame->id == 0);
+    CHECK(frame && frame->method == "asset.miss");
+    CHECK(frame && frame->payload.find("\"url\":\"missing.js\"") != std::string::npos);
+    CHECK(frame && frame->payload.find("\"reason\":\"not_found\"") != std::string::npos);
+    CHECK(frame && frame->payload.find("\"hint\":\"") != std::string::npos);
+    CHECK(received.find("\"url\":\"missing.js\"") != std::string::npos);
+
+    // hint 为空时省略字段，与 JSONL 输出对称；url/reason 值需经 JSON 转义。
+    webview.clear();
+    webview.fire_diagnostic("csp.violated", "app://x/a\"b", "renderer_console", "");
+    const auto no_hint = fns::test::decode_text(webview.last_text());
+    CHECK(no_hint && no_hint->method == "csp.violated");
+    CHECK(no_hint && no_hint->payload.find("\"hint\"") == std::string::npos);
+    CHECK(no_hint && no_hint->payload.find("app://x/a\\\"b") != std::string::npos);
+
+    // 未注册 sink：report 只落 JSONL，页面收不到事件帧，也不崩溃。
+    FakeWebView plain;
+    webview.clear();
+    fns::kernel::Diagnostic::report(
+        fns::kernel::DiagnosticSink(), "navigation.intercepted", "https://example.com",
+        "external_scheme",
+        fns::kernel::Diagnostic::navigation_intercepted("https://example.com", "external_scheme"));
+    CHECK(plain.last_text().empty());
+
+    // load_asset_or_404 的 sink 参数：未命中时把 asset.miss 转发给前端。
+    std::string sink_event;
+    std::string sink_reason;
+    fns::kernel::DiagnosticSink sink = [&sink_event, &sink_reason](
+                                           std::string_view event, std::string_view url,
+                                           std::string_view reason, std::string_view hint) {
+        (void)url;
+        (void)hint;
+        sink_event = std::string(event);
+        sink_reason = std::string(reason);
+    };
+    const auto provider = fns::kernel::make_memory_asset_provider({});
+    bool used_404 = false;
+    const auto missing = fns::kernel::load_asset_or_404(*provider, "gone.js", used_404, sink);
+    CHECK(!missing.has_value());
+    CHECK(!used_404);
+    CHECK(sink_event == "asset.miss");
+    CHECK(sink_reason == "not_found");
+}
+
 }  // namespace
 
 int main() {
@@ -255,6 +336,7 @@ int main() {
     test_capability_policy();
     test_ipc_security();
     test_emit_event();
+    test_diagnostic_events();
 
     std::printf("events_security_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

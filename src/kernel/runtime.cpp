@@ -256,6 +256,14 @@ bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_vi
     // 崩溃回调按槽位索引登记，重建后重新指向新的 WebView。
     view.on_crashed([this, index] { on_webview_crashed(index); });
 
+    // 诊断事件：JSONL 由调用点无条件落盘；经 post_to_ui 切回 UI 线程推前端。
+    // 桥先于 WebView 析构，alive 标记保证迟到的投递安全退出。
+    IpcBridge* bridge = slot.ipc.get();
+    view.on_diagnostic([bridge](std::string_view event, std::string_view url,
+                                std::string_view reason, std::string_view hint) {
+        if (bridge != nullptr) bridge->emit_diagnostic(event, url, reason, hint);
+    });
+
     // 页面导航会重置注入脚本，导航完成后重新下发系统偏好与窗口语义。
     view.on_navigation_completed([this, index](bool) {
         if (index < windows_.size()) {

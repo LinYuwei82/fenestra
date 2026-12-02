@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "fns/kernel/accessibility.h"
+#include "fns/kernel/diagnostic.h"
 #include "fns/kernel/status.h"
 
 namespace fns::kernel {
@@ -54,6 +55,11 @@ class WebView {
 
     // 注册渲染进程崩溃回调；后端不支持时静默忽略。
     virtual void on_crashed(CrashCallback callback) { (void)callback; }
+
+    // 注册诊断事件 sink：导航拦截 / CSP 违规 / 资源未命中经 Diagnostic::report
+    // 转发（JSONL 始终保留）。回调可能由平台回调线程触发，实现方自行切换线程；
+    // 后端不支持时静默忽略。
+    virtual void on_diagnostic(DiagnosticSink callback) { (void)callback; }
 
     // 向页面发送纯文本；后端未就绪时静默丢弃。
     virtual void post_text(std::string_view text) = 0;

@@ -70,7 +70,7 @@ void attach_response(ICoreWebView2WebResourceRequestedEventArgs* args,
 
 void handle_request(const AssetProvider& provider, ICoreWebView2Environment* environment,
                     ICoreWebView2WebResourceRequestedEventArgs* args,
-                    const DocumentFallbackCallback& on_document_404) {
+                    const DocumentFallbackCallback& on_document_404, const DiagnosticSink& diag) {
     Microsoft::WRL::ComPtr<ICoreWebView2WebResourceRequest> request;
     LPWSTR raw_uri = nullptr;
     if (FAILED(args->get_Request(request.GetAddressOf())) || request == nullptr ||
@@ -88,7 +88,7 @@ void handle_request(const AssetProvider& provider, ICoreWebView2Environment* env
     }
 
     bool used_404 = false;
-    const auto content = load_asset_or_404(provider, *path, used_404);
+    const auto content = load_asset_or_404(provider, *path, used_404, diag);
     if (!content) {
         attach_response(args, environment, 404, L"Not Found", L"Content-Type: text/plain\r\n",
                         "asset not found");
@@ -115,7 +115,7 @@ void handle_request(const AssetProvider& provider, ICoreWebView2Environment* env
 
 bool attach_asset_interceptor(ICoreWebView2* webview, ICoreWebView2Environment* environment,
                               const AssetProvider& provider, EventRegistrationToken& token,
-                              DocumentFallbackCallback on_document_404) {
+                              DocumentFallbackCallback on_document_404, DiagnosticSink diag) {
     if (webview == nullptr || environment == nullptr) {
         return false;
     }
@@ -127,10 +127,10 @@ bool attach_asset_interceptor(ICoreWebView2* webview, ICoreWebView2Environment* 
     Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_ref = environment;
     return SUCCEEDED(webview->add_WebResourceRequested(
         Microsoft::WRL::Callback<ICoreWebView2WebResourceRequestedEventHandler>(
-            [&provider, environment_ref, on_document_404](
+            [&provider, environment_ref, on_document_404, diag](
                 ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
                 if (args != nullptr) {
-                    handle_request(provider, environment_ref.Get(), args, on_document_404);
+                    handle_request(provider, environment_ref.Get(), args, on_document_404, diag);
                 }
                 return S_OK;
             })

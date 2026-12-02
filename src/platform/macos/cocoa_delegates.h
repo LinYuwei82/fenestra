@@ -13,7 +13,11 @@
 #include "fns/kernel/url_policy.h"
 
 // app:// 协议处理器：把请求路径交给 AssetProvider，未命中回退站点 404.html。
-@interface FnsAssetHandler : NSObject <WKURLSchemeHandler>
+@interface FnsAssetHandler : NSObject <WKURLSchemeHandler> {
+   @public
+    // 诊断 sink：宿主 WebView 注册后回填，未注册时保持空（只落 JSONL）。
+    fns::kernel::DiagnosticSink diag;
+}
 @property(nonatomic, assign) const fns::kernel::AssetProvider* provider;
 @end
 
@@ -26,7 +30,7 @@
     bool used_404 = false;
     std::optional<std::string> content;
     if (path.has_value() && self.provider != nullptr) {
-        content = fns::kernel::load_asset_or_404(*self.provider, *path, used_404);
+        content = fns::kernel::load_asset_or_404(*self.provider, *path, used_404, self->diag);
     }
     if (!content.has_value()) {
         NSData* body = [NSData dataWithBytes:"asset not found" length:15];
@@ -80,7 +84,11 @@
 @end
 
 // 导航完成、渲染进程崩溃回调与导航政策。
-@interface FnsNavigationDelegate : NSObject <WKNavigationDelegate>
+@interface FnsNavigationDelegate : NSObject <WKNavigationDelegate> {
+   @public
+    // 诊断 sink：宿主 WebView 注册后回填，未注册时保持空（只落 JSONL）。
+    fns::kernel::DiagnosticSink diag;
+}
 @property(nonatomic, copy) void (^on_finish)(BOOL);
 @property(nonatomic, copy) void (^on_crash)(void);
 @end
@@ -104,8 +112,8 @@
         if (url != nil) {
             const std::string uri = cocoa_detail::to_utf8(url.absoluteString);
             if (fns::kernel::should_open_in_system_browser(uri)) {
-                fns::kernel::Diagnostic::log_event(
-                    "navigation.intercepted", uri, "external_scheme",
+                fns::kernel::Diagnostic::report(
+                    self->diag, "navigation.intercepted", uri, "external_scheme",
                     fns::kernel::Diagnostic::navigation_intercepted(uri, "external_scheme"));
                 [[NSWorkspace sharedWorkspace] openURL:url];
                 decisionHandler(WKNavigationActionPolicyCancel);

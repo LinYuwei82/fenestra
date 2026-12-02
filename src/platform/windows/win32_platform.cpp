@@ -136,13 +136,13 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
 
     void on_crashed(CrashCallback callback) override { crash_cb_ = std::move(callback); }
 
+    void on_diagnostic(DiagnosticSink callback) override { diagnostic_cb_ = std::move(callback); }
+
     // 供平台层模拟渲染进程崩溃（诊断/测试），回调在 WebView 之外调用。
     CrashCallback crash_callback() const { return crash_cb_; }
 
     void post_text(std::string_view text) override {
-        if (webview_ == nullptr) {
-            return;
-        }
+        if (webview_ == nullptr) return;
         const std::wstring wide = utf8_to_utf16(text);
         (void)webview_->PostWebMessageAsString(wide.c_str());
     }
@@ -225,7 +225,7 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
 
         // 外链默认交给系统浏览器，避免 http(s) 页面顶掉应用界面。
         (void)win32_detail::install_external_navigation_guard(
-            webview_.Get(), navigation_starting_token_, &document_404_uri_);
+            webview_.Get(), navigation_starting_token_, &document_404_uri_, diagnostic_cb_);
 
         (void)webview_->add_NavigationCompleted(
             Microsoft::WRL::Callback<ICoreWebView2NavigationCompletedEventHandler>(
@@ -272,7 +272,8 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
             &message_token_);
 
         // target="_blank" / window.open：外链交给系统浏览器，其余一律拦截。
-        (void)win32_detail::install_new_window_interception(webview_.Get(), new_window_token_);
+        (void)win32_detail::install_new_window_interception(webview_.Get(), new_window_token_,
+                                                            diagnostic_cb_);
 
         // 渲染/浏览器进程异常退出时上报崩溃，交由 Runtime 决定隔离与重启。
         (void)webview_->add_ProcessFailed(
@@ -300,7 +301,7 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
         if (assets_ != nullptr) {
             (void)win32_detail::attach_asset_interceptor(
                 webview_.Get(), environment_.Get(), *assets_, asset_token_,
-                [this](std::string_view uri) { document_404_uri_.assign(uri); });
+                [this](std::string_view uri) { document_404_uri_.assign(uri); }, diagnostic_cb_);
         }
 
         ready_ = true;
@@ -360,6 +361,7 @@ class Win32WebView final : public detail::WebViewAccessibilityBase {
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
     CrashCallback crash_cb_;
+    DiagnosticSink diagnostic_cb_;
     const AssetProvider* assets_ = nullptr;
     // 主文档回退到 404 页时记录 URI，供 NavigationCompleted 修正成功状态。
     std::string document_404_uri_;

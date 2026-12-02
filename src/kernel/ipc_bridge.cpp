@@ -67,7 +67,38 @@ class KernelIpcBridge final : public IpcBridge {
         send_frame(ipc::FrameType::Event, 0, topic, payload);
     }
 
+    void emit_diagnostic(std::string_view event, std::string_view url, std::string_view reason,
+                         std::string_view hint) override {
+        // 载荷与 JSONL 字段对称：url/reason 恒有，hint 为空时省略。
+        std::string payload =
+            "{\"url\":\"" + json_escape(url) + "\",\"reason\":\"" + json_escape(reason) + "\"";
+        if (!hint.empty()) {
+            payload += ",\"hint\":\"" + json_escape(hint) + "\"";
+        }
+        payload += "}";
+        deliver_event(std::string(event), std::move(payload));
+    }
+
    private:
+    // publish + 事件帧回传整体切到 UI 线程：publish 本身线程安全，但
+    // post_text 受平台引擎线程模型约束（与 Worker 回包共用 post_to_ui 管线）。
+    // alive 标记保证迟到的投递在桥销毁后安全退出。
+    void deliver_event(std::string topic, std::string payload) {
+        auto deliver = [this, alive = alive_, topic = std::move(topic),
+                        payload = std::move(payload)] {
+            if (!alive->load()) {
+                return;
+            }
+            events_.publish(topic, payload);
+            send_frame(ipc::FrameType::Event, 0, topic, payload);
+        };
+        if (post_to_ui_) {
+            post_to_ui_(std::move(deliver));
+        } else {
+            deliver();
+        }
+    }
+
     // 先查命令再判能力：未知命令一律 NotFound；空能力视为公开命令直接放行。
     CommandResult dispatch(std::string_view method, std::string_view payload) const {
         const CommandDescriptor* descriptor = commands_.find(method);

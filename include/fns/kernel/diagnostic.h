@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -16,6 +17,13 @@ namespace fns::kernel {
 //   （external_scheme / blocked_by_policy / fallback_404 / not_found /
 //   renderer_console），前端据此判断是否展示；hint 直接复用本类文案。
 //   平台拿不到的信息留空，不伪造。
+//
+// 前端推送：三类事件在落 JSONL 的同时，可经 DiagnosticSink 转发给页面
+// （WebView::on_diagnostic 注册，由 IpcBridge::emit_diagnostic 投递）；
+// 展示与否由应用层决定，框架只负责上报。JSONL 日志不依赖 sink，始终保留。
+using DiagnosticSink = std::function<void(std::string_view event, std::string_view url,
+                                          std::string_view reason, std::string_view hint)>;
+
 class Diagnostic {
    public:
     Diagnostic() = delete;
@@ -39,6 +47,11 @@ class Diagnostic {
     // hint 为空时不输出该字段。
     static void log_event(std::string_view event, std::string_view url, std::string_view reason,
                           std::string_view hint);
+
+    // 统一诊断上报：无条件落 JSONL；sink 非空时把同一事件转发给前端。
+    // 可在平台回调线程直接调用；sink 实现方负责线程切换。
+    static void report(const DiagnosticSink& sink, std::string_view event, std::string_view url,
+                       std::string_view reason, std::string_view hint);
 };
 
 }  // namespace fns::kernel

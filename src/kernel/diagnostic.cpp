@@ -51,4 +51,13 @@ void Diagnostic::log_event(std::string_view event, std::string_view url, std::st
     log_info(event, fields);
 }
 
+void Diagnostic::report(const DiagnosticSink& sink, std::string_view event, std::string_view url,
+                        std::string_view reason, std::string_view hint) {
+    // JSONL 是诊断事件的唯一持久出口，不依赖前端 sink 是否注册。
+    log_event(event, url, reason, hint);
+    if (sink) {
+        sink(event, url, reason, hint);
+    }
+}
+
 }  // namespace fns::kernel

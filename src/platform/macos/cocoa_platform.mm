@@ -221,6 +221,13 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
 
     void on_crashed(CrashCallback callback) override { crash_cb_ = std::move(callback); }
 
+    void on_diagnostic(DiagnosticSink callback) override {
+        diagnostic_cb_ = std::move(callback);
+        // ObjC 委托持有 sink 拷贝：注册发生在首次导航前，回填时机足够早。
+        asset_handler_->diag = diagnostic_cb_;
+        navigation_delegate_->diag = diagnostic_cb_;
+    }
+
     // 供平台层模拟渲染进程崩溃（诊断/测试），回调在 WebView 之外调用。
     CrashCallback crash_callback() const { return crash_cb_; }
 
@@ -263,6 +270,7 @@ class CocoaWebView final : public detail::WebViewAccessibilityBase {
     NavigationCallback nav_cb_;
     MessageCallback message_cb_;
     CrashCallback crash_cb_;
+    DiagnosticSink diagnostic_cb_;
 };
 
 class CocoaPlatform final : public Platform {

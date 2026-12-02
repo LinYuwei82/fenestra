@@ -36,6 +36,12 @@ class IpcBridge {
 
     virtual Result<InvokeResponse> invoke(const InvokeRequest& request) = 0;
     virtual void emit_event(std::string_view topic, std::string_view payload) = 0;
+
+    // 诊断事件推前端：JSONL 由调用点（Diagnostic::report）负责，本方法只负责
+    // publish + 事件帧回传。实现必须把投递切回 UI 线程（平台 post_text 的
+    // 线程模型约束），载荷为 {"url","reason","hint"?} JSON。
+    virtual void emit_diagnostic(std::string_view event, std::string_view url,
+                                 std::string_view reason, std::string_view hint) = 0;
 };
 
 // 创建内核侧最小 IPC 桥：接管 WebView 的前端消息并转发到命令注册表。

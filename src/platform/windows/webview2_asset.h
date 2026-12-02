@@ -7,6 +7,8 @@
 #include <functional>
 #include <string_view>
 
+#include "fns/kernel/diagnostic.h"
+
 namespace fns::kernel {
 class AssetProvider;
 }
@@ -18,8 +20,10 @@ using DocumentFallbackCallback = std::function<void(std::string_view uri)>;
 
 // 为 WebView2 挂接 app:// 资源拦截：注册过滤器并把请求转给 provider。
 // provider 的生命周期必须长于 WebView；environment 用于构造 WebResourceResponse。
+// diag 为诊断 sink：asset.miss 事件在落 JSONL 的同时转发给前端。
 bool attach_asset_interceptor(ICoreWebView2* webview, ICoreWebView2Environment* environment,
                               const AssetProvider& provider, EventRegistrationToken& token,
-                              DocumentFallbackCallback on_document_404 = {});
+                              DocumentFallbackCallback on_document_404 = {},
+                              DiagnosticSink diag = {});
 
 }  // namespace fns::kernel::win32_detail

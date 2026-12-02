@@ -27,18 +27,10 @@ namespace fns::kernel {
 
 // 宿主回传稳定错误码，主进程据此映射 Status。
 inline Status status_from_error_code(std::string_view code) {
-    if (code == "not_found") {
-        return Status::NotFound;
-    }
-    if (code == "forbidden") {
-        return Status::Forbidden;
-    }
-    if (code == "invalid_argument") {
-        return Status::InvalidArgument;
-    }
-    if (code == "not_supported") {
-        return Status::NotSupported;
-    }
+    if (code == "not_found") return Status::NotFound;
+    if (code == "forbidden") return Status::Forbidden;
+    if (code == "invalid_argument") return Status::InvalidArgument;
+    if (code == "not_supported") return Status::NotSupported;
     return Status::Failed;
 }
 

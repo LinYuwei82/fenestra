@@ -20,14 +20,15 @@ namespace fns::kernel::win32_detail {
 // 用户触发的 http(s) 外链与 mailto:/tel: 交给系统浏览器，避免顶掉应用界面。
 // document_404_uri 非空时在每次导航开始时清空 404 回退标记。
 inline bool install_external_navigation_guard(ICoreWebView2* webview, EventRegistrationToken& token,
-                                              std::string* document_404_uri) {
+                                              std::string* document_404_uri,
+                                              DiagnosticSink diag = {}) {
     if (webview == nullptr) {
         return false;
     }
     return SUCCEEDED(webview->add_NavigationStarting(
         Microsoft::WRL::Callback<ICoreWebView2NavigationStartingEventHandler>(
-            [document_404_uri](ICoreWebView2*,
-                               ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+            [document_404_uri, diag](ICoreWebView2*,
+                                     ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
                 // 每次导航重新统计 404 回退状态，避免上一次的标记影响本次结果。
                 if (document_404_uri != nullptr) {
                     document_404_uri->clear();
@@ -44,9 +45,8 @@ inline bool install_external_navigation_guard(ICoreWebView2* webview, EventRegis
                 const std::string uri = utf16_to_utf8(raw);
                 CoTaskMemFree(raw);
                 if (user_initiated != FALSE && should_open_in_system_browser(uri)) {
-                    Diagnostic::log_event(
-                        "navigation.intercepted", uri, "external_scheme",
-                        Diagnostic::navigation_intercepted(uri, "external_scheme"));
+                    Diagnostic::report(diag, "navigation.intercepted", uri, "external_scheme",
+                                       Diagnostic::navigation_intercepted(uri, "external_scheme"));
                     (void)args->put_Cancel(TRUE);
                     const std::wstring wide = utf8_to_utf16(uri);
                     (void)ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
@@ -59,13 +59,14 @@ inline bool install_external_navigation_guard(ICoreWebView2* webview, EventRegis
 }
 
 // 外链交给系统浏览器，其余目标一律 Handled=TRUE 拦截，避免额外弹窗。
-inline bool install_new_window_interception(ICoreWebView2* webview, EventRegistrationToken& token) {
+inline bool install_new_window_interception(ICoreWebView2* webview, EventRegistrationToken& token,
+                                            DiagnosticSink diag = {}) {
     if (webview == nullptr) {
         return false;
     }
     return SUCCEEDED(webview->add_NewWindowRequested(
         Microsoft::WRL::Callback<ICoreWebView2NewWindowRequestedEventHandler>(
-            [](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
+            [diag](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
                 if (args == nullptr) {
                     return S_OK;
                 }
@@ -74,15 +75,15 @@ inline bool install_new_window_interception(ICoreWebView2* webview, EventRegistr
                     const std::string uri = utf16_to_utf8(raw);
                     CoTaskMemFree(raw);
                     if (new_window_action(uri) == NewWindowAction::OpenInSystemBrowser) {
-                        Diagnostic::log_event(
-                            "navigation.intercepted", uri, "external_scheme",
+                        Diagnostic::report(
+                            diag, "navigation.intercepted", uri, "external_scheme",
                             Diagnostic::navigation_intercepted(uri, "external_scheme"));
                         const std::wstring wide = utf8_to_utf16(uri);
                         (void)ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr,
                                             SW_SHOWNORMAL);
                     } else {
-                        Diagnostic::log_event(
-                            "navigation.intercepted", uri, "blocked_by_policy",
+                        Diagnostic::report(
+                            diag, "navigation.intercepted", uri, "blocked_by_policy",
                             Diagnostic::navigation_intercepted(uri, "blocked_by_policy"));
                     }
                 }

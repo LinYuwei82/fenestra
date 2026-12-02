@@ -6,6 +6,9 @@ namespace fns::frontend {
 
 // 前端 IPC 客户端：把二进制帧以 Base64 文本经 WebView 消息通道收发。
 // 暴露 window.__fns.invoke(method, payload) 与 window.__fns.onEvent(handler)；
+// onEvent 除内核/插件事件外，也会收到诊断事件 navigation.intercepted /
+// csp.violated / asset.miss（payload 为 {"url","reason","hint"?} JSON，
+// 是否展示由应用层决定）。
 // 帧格式与 include/fns/ipc/frame.h 保持一致（小端、20 字节定长头）。
 inline constexpr std::string_view kIpcClientJs = R"JS((function () {
   "use strict";

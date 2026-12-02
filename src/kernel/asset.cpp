@@ -272,17 +272,17 @@ std::unique_ptr<AssetProvider> make_memory_asset_provider(
 }
 
 std::optional<std::string> load_asset_or_404(const AssetProvider& provider, std::string_view path,
-                                             bool& used_404_page) {
+                                             bool& used_404_page, const DiagnosticSink& sink) {
     used_404_page = false;
     if (auto content = provider.load(path)) {
         return content;
     }
     auto page = provider.load("404.html");
     if (!page) {
-        Diagnostic::log_event("asset.miss", path, "not_found", Diagnostic::asset_miss(path));
+        Diagnostic::report(sink, "asset.miss", path, "not_found", Diagnostic::asset_miss(path));
         return std::nullopt;
     }
-    Diagnostic::log_event("asset.miss", path, "fallback_404", Diagnostic::asset_miss(path));
+    Diagnostic::report(sink, "asset.miss", path, "fallback_404", Diagnostic::asset_miss(path));
     used_404_page = true;
     return page;
 }

@@ -1,11 +1,14 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include "fns/kernel/diagnostic.h"
 
 namespace fns::kernel {
 
@@ -35,7 +38,9 @@ std::unique_ptr<AssetProvider> make_memory_asset_provider(
 
 // 资源未命中时尝试站点根目录的 404.html；used_404_page 表示返回的是兜底页面。
 // 未提供 404.html 时返回 nullopt，由平台层使用默认错误响应。
+// sink 非空时把 asset.miss 事件同步转发给前端（JSONL 始终落盘）。
 std::optional<std::string> load_asset_or_404(const AssetProvider& provider, std::string_view path,
-                                             bool& used_404_page);
+                                             bool& used_404_page,
+                                             const DiagnosticSink& sink = DiagnosticSink());
 
 }  // namespace fns::kernel
