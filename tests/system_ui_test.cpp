@@ -134,20 +134,20 @@ void check_menu_model() {
 
     // 重复 id、空子菜单与携带 id 的分隔符都必须被拒绝。
     Menu duplicate;
-    duplicate.push_back({MenuItemKind::Command, "dup", "A", "", true, false, {}});
-    duplicate.push_back({MenuItemKind::Command, "dup", "B", "", true, false, {}});
+    duplicate.push_back({MenuItemKind::Command, "dup", "A", "", true, false, {}, ""});
+    duplicate.push_back({MenuItemKind::Command, "dup", "B", "", true, false, {}, ""});
     CHECK(!validate_menu(duplicate).empty());
 
     Menu empty_submenu;
-    empty_submenu.push_back({MenuItemKind::Submenu, "", "Empty", "", true, false, {}});
+    empty_submenu.push_back({MenuItemKind::Submenu, "", "Empty", "", true, false, {}, ""});
     CHECK(!validate_menu(empty_submenu).empty());
 
     Menu bad_separator;
-    bad_separator.push_back({MenuItemKind::Separator, "sep", "", "", true, false, {}});
+    bad_separator.push_back({MenuItemKind::Separator, "sep", "", "", true, false, {}, ""});
     CHECK(!validate_menu(bad_separator).empty());
 
     Menu empty_id;
-    empty_id.push_back({MenuItemKind::Command, "", "NoId", "", true, false, {}});
+    empty_id.push_back({MenuItemKind::Command, "", "NoId", "", true, false, {}, ""});
     CHECK(!validate_menu(empty_id).empty());
 }
 
@@ -170,7 +170,7 @@ void check_tray(FakePlatform& platform) {
         CHECK(platform.shown);
         CHECK(platform.tooltip == "Fenestra Test");
 
-        CHECK(!tray.set_menu(Menu{{MenuItemKind::Command, "", "bad", "", true, false, {}}}));
+        CHECK(!tray.set_menu(Menu{{MenuItemKind::Command, "", "bad", "", true, false, {}, ""}}));
         CHECK(tray.set_menu(sample_menu()));
         CHECK(platform.menu.size() == 3);
 
@@ -200,17 +200,18 @@ void check_null_platform() {
     CHECK(!tray.supported());
     CHECK(!tray.show());
     CHECK(!tray.visible());
-    CHECK(!null_platform->notify(Notification{"title", "body", false}));
+    CHECK(!null_platform->notify(Notification{"title", "body", false, ""}));
     CHECK(!null_platform->clipboard_set_text("text"));
     CHECK(!null_platform->clipboard_get_text().has_value());
 }
 
 void check_notification() {
-    CHECK(fns::kernel::valid_notification(Notification{"Title", "", false}));
-    CHECK(fns::kernel::valid_notification(Notification{"Title", "Body", true}));
-    CHECK(!fns::kernel::valid_notification(Notification{"", "Body", false}));
-    CHECK(!fns::kernel::valid_notification(Notification{"Ti\ntle", "Body", false}));
-    CHECK(!fns::kernel::valid_notification(Notification{"Title", std::string("Bo\0dy", 5), false}));
+    CHECK(fns::kernel::valid_notification(Notification{"Title", "", false, ""}));
+    CHECK(fns::kernel::valid_notification(Notification{"Title", "Body", true, ""}));
+    CHECK(!fns::kernel::valid_notification(Notification{"", "Body", false, ""}));
+    CHECK(!fns::kernel::valid_notification(Notification{"Ti\ntle", "Body", false, ""}));
+    CHECK(!fns::kernel::valid_notification(
+        Notification{"Title", std::string("Bo\0dy", 5), false, ""}));
 }
 
 void check_runtime() {
@@ -221,8 +222,8 @@ void check_runtime() {
     (void)runtime.initialize();
 
     CHECK(runtime.tray().supported());
-    CHECK(runtime.notify(Notification{"Title", "Body", false}));
-    CHECK(!runtime.notify(Notification{"", "Body", false}));
+    CHECK(runtime.notify(Notification{"Title", "Body", false, ""}));
+    CHECK(!runtime.notify(Notification{"", "Body", false, ""}));
 
     // 剪贴板与打印转发到平台/WebView；假平台没有窗口，打印应失败。
     CHECK(runtime.set_clipboard_text("hello"));
