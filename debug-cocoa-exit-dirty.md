@@ -7,7 +7,10 @@
   复用已开关于窗，不再堆积槽位。回归见 `tests/cocoa_window_lifetime_test.mm` 新增
   `*-slot-detach` / `close-main-native-suspend` / `about-reuse` 场景（本机全绿）。
   窗口/桥/生命周期语义见 `docs/api.md`「窗口槽位生命周期」。
-  边界：Windows（`WM_DESTROY`）/ Linux（GTK）尚未接关闭通知，槽位仍随析构统一拆除。
+  边界（2026-12-03 后续对齐）：Windows（`WM_DESTROY`）/ Linux/GTK（`destroy`）已接关闭通知——
+  Windows 真机 `win32_close_guard` closed 场景 + 全量 ctest 67/67 + 交互桌面 e2e 11/11；
+  Linux `gtk_window_lifetime`（xvfb）+ 全量 ctest 64/64。两平台未做 macOS 级真机多轮验收，
+  验证层级见 `docs/api.md`「窗口槽位生命周期」。
 - Issue: 核对真实 MoteFenestra 有脏文档退出/关窗，以及 CocoaWindow 所有权和销毁顺序。
 - Project root: `/Users/lin/Projects/fenestra`（框架所有权）与 `/Users/lin/Projects/mote`（应用分支）。
 - Evidence Source: existing local structured log path + macOS `.ips` + 自动化动作结果。
