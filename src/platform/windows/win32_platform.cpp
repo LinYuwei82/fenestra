@@ -215,6 +215,68 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
         return result == IDOK;
     }
 
+    // 三选一：保存 / 不保存 / 取消。优先 TaskDialogIndirect 保留自定义文案；
+    // 回退 MessageBox 时用系统本地化的「是 / 否 / 取消」，语义仍是保存确认。
+    ConfirmDialogChoice confirm_save_dialog(Window& window,
+                                            const ConfirmDialogOptions& options) override {
+        auto* win32_window = dynamic_cast<Win32Window*>(&window);
+        const HWND parent = win32_window != nullptr ? win32_window->hwnd() : nullptr;
+        const std::wstring title = win32_detail::utf8_to_utf16(options.title);
+        const std::wstring message = win32_detail::utf8_to_utf16(options.message);
+        const std::wstring save = win32_detail::utf8_to_utf16(
+            options.save_label.empty() ? std::string("保存") : options.save_label);
+        const std::wstring discard = win32_detail::utf8_to_utf16(
+            options.confirm_label.empty() ? std::string("不保存") : options.confirm_label);
+        const std::wstring cancel = win32_detail::utf8_to_utf16(
+            options.cancel_label.empty() ? std::string("取消") : options.cancel_label);
+
+        using TaskDialogIndirectFn = HRESULT(WINAPI*)(const TASKDIALOGCONFIG*, int*, int*, BOOL*);
+        const HMODULE comctl32 = LoadLibraryW(L"comctl32.dll");
+        const auto task_dialog_indirect = comctl32 != nullptr
+                                              ? reinterpret_cast<TaskDialogIndirectFn>(
+                                                    GetProcAddress(comctl32, "TaskDialogIndirect"))
+                                              : nullptr;
+        if (task_dialog_indirect != nullptr) {
+            TASKDIALOG_BUTTON buttons[] = {
+                {IDYES, save.c_str()},
+                {IDNO, discard.c_str()},
+                {IDCANCEL, cancel.c_str()},
+            };
+            TASKDIALOGCONFIG config{};
+            config.cbSize = sizeof(config);
+            config.hwndParent = parent;
+            config.hInstance = GetModuleHandleW(nullptr);
+            config.dwFlags =
+                TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+            config.pszWindowTitle = title.c_str();
+            config.pszMainIcon = TD_WARNING_ICON;
+            config.pszContent = message.c_str();
+            config.pButtons = buttons;
+            config.cButtons = ARRAYSIZE(buttons);
+            config.nDefaultButton = IDYES;
+            int pressed = IDCANCEL;
+            const HRESULT hr = task_dialog_indirect(&config, &pressed, nullptr, nullptr);
+            if (SUCCEEDED(hr)) {
+                if (pressed == IDYES) {
+                    return ConfirmDialogChoice::Save;
+                }
+                if (pressed == IDNO) {
+                    return ConfirmDialogChoice::Discard;
+                }
+                return ConfirmDialogChoice::Cancel;
+            }
+        }
+        const int result = MessageBoxW(parent, message.c_str(), title.c_str(),
+                                       MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON1);
+        if (result == IDYES) {
+            return ConfirmDialogChoice::Save;
+        }
+        if (result == IDNO) {
+            return ConfirmDialogChoice::Discard;
+        }
+        return ConfirmDialogChoice::Cancel;
+    }
+
     bool dialog_supported() const override { return true; }
     bool show_file_dialog(Window& window, const FileDialogOptions& options,
                           FileDialogCallback callback) override {

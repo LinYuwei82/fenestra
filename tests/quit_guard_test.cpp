@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "capability_test_util.h"
 #include "fns/kernel/runtime.h"
@@ -187,6 +188,7 @@ void check_set_dirty_command() {
     CHECK(!fixture.runtime->window_dirty(99));
 }
 
+using fns::kernel::ConfirmDialogChoice;
 using fns::kernel::QuitGuardOptions;
 using fns::kernel::RuntimeConfig;
 using fns::kernel::SessionEndInfo;
@@ -273,6 +275,189 @@ void check_guard_session_end_opt_out() {
     CHECK(fixture.platform->confirm_calls == 0);
 }
 
+// 未注册保存回调：明确降级为二选一，不提供假装成功的「保存」项。
+void check_no_save_hook_degrades_to_two_choice() {
+    RuntimeConfig config;
+    config.quit_guard.enabled = true;
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    fixture.runtime->set_window_dirty(0, true);
+
+    fixture.platform->confirm_result = false;
+    CHECK(!fixture.platform->quit_handler());
+    CHECK(fixture.platform->save_confirm_calls == 0);
+    CHECK(fixture.platform->confirm_calls == 1);
+    CHECK(fixture.platform->last_confirm.confirm_label == "退出");
+}
+
+// 保存并退出：保存全部脏窗口后重入终止；干净窗口不参与。
+void check_save_choice_saves_all_dirty() {
+    RuntimeConfig config;
+    config.quit_guard.enabled = true;
+    std::vector<std::size_t> saved;
+    config.quit_guard.save = [&saved](std::size_t index) {
+        saved.push_back(index);
+        return true;
+    };
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    CHECK(fixture.runtime->create_window({}) != nullptr);
+    CHECK(fixture.runtime->create_window({}) != nullptr);
+    fixture.runtime->set_window_dirty(0, true);
+    fixture.runtime->set_window_dirty(1, false);
+    fixture.runtime->set_window_dirty(2, true);
+
+    fixture.platform->save_confirm_result = ConfirmDialogChoice::Save;
+    CHECK(!fixture.platform->quit_handler());
+    CHECK(fixture.platform->save_confirm_calls == 1);
+    CHECK(fixture.platform->confirm_calls == 0);
+    CHECK(saved.size() == 2);
+    CHECK(saved.size() == 2 && saved[0] == 0 && saved[1] == 2);
+    CHECK(fixture.platform->terminate_requests == 1);
+    // 第一个脏窗口被激活；三选一文案默认「保存 / 不保存 / 取消」。
+    CHECK(fixture.platform->windows[0]->focus_count == 1);
+    CHECK(fixture.platform->last_save_confirm.save_label == "保存");
+    CHECK(fixture.platform->last_save_confirm.confirm_label == "不保存");
+    CHECK(fixture.platform->last_save_confirm.cancel_label == "取消");
+
+    // 保存后重入：force 分支直接放行，不再询问或重复保存。
+    CHECK(fixture.platform->quit_handler());
+    CHECK(fixture.platform->save_confirm_calls == 1);
+    CHECK(saved.size() == 2);
+}
+
+// 不保存退出：不调用保存钩子，直接重入终止。
+void check_discard_choice_skips_save() {
+    RuntimeConfig config;
+    config.quit_guard.enabled = true;
+    int saves = 0;
+    config.quit_guard.save = [&saves](std::size_t) {
+        ++saves;
+        return true;
+    };
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    fixture.runtime->set_window_dirty(0, true);
+
+    fixture.platform->save_confirm_result = ConfirmDialogChoice::Discard;
+    CHECK(!fixture.platform->quit_handler());
+    CHECK(saves == 0);
+    CHECK(fixture.platform->terminate_requests == 1);
+}
+
+// 取消：不保存、不重入，进程继续运行。
+void check_cancel_choice_keeps_running() {
+    RuntimeConfig config;
+    config.quit_guard.enabled = true;
+    int saves = 0;
+    config.quit_guard.save = [&saves](std::size_t) {
+        ++saves;
+        return true;
+    };
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    fixture.runtime->set_window_dirty(0, true);
+
+    fixture.platform->save_confirm_result = ConfirmDialogChoice::Cancel;
+    CHECK(!fixture.platform->quit_handler());
+    CHECK(saves == 0);
+    CHECK(fixture.platform->terminate_requests == 0);
+
+    // 再次请求仍要询问：没有留下「已确认」的 force 状态。
+    CHECK(!fixture.platform->quit_handler());
+    CHECK(fixture.platform->save_confirm_calls == 2);
+}
+
+// 保存失败：不退出（保留内容），也不假装成功；下次仍会重新确认。
+void check_save_failure_aborts_quit() {
+    RuntimeConfig config;
+    config.quit_guard.enabled = true;
+    bool save_ok = false;
+    int saves = 0;
+    config.quit_guard.save = [&](std::size_t) {
+        ++saves;
+        return save_ok;
+    };
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    fixture.runtime->set_window_dirty(0, true);
+
+    fixture.platform->save_confirm_result = ConfirmDialogChoice::Save;
+    CHECK(!fixture.platform->quit_handler());
+    CHECK(saves == 1);
+    CHECK(fixture.platform->terminate_requests == 0);
+
+    save_ok = true;
+    CHECK(!fixture.platform->quit_handler());
+    CHECK(saves == 2);
+    CHECK(fixture.platform->terminate_requests == 1);
+}
+
+// 会话结束 Query：三选一与普通退出共用，但确认后不自行重入终止。
+void check_session_query_save_choice() {
+    RuntimeConfig config;
+    config.quit_guard.enabled = true;
+    bool save_ok = true;
+    int saves = 0;
+    config.quit_guard.save = [&](std::size_t) {
+        ++saves;
+        return save_ok;
+    };
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    fixture.runtime->set_window_dirty(0, true);
+
+    fixture.platform->save_confirm_result = ConfirmDialogChoice::Save;
+    CHECK(fixture.platform->session_end_handler(query_info()));
+    CHECK(saves == 1);
+    CHECK(fixture.platform->save_confirm_calls == 1);
+    CHECK(fixture.platform->terminate_requests == 0);
+
+    fixture.platform->save_confirm_result = ConfirmDialogChoice::Discard;
+    CHECK(fixture.platform->session_end_handler(query_info()));
+    CHECK(saves == 1);
+
+    fixture.platform->save_confirm_result = ConfirmDialogChoice::Cancel;
+    CHECK(!fixture.platform->session_end_handler(query_info()));
+
+    save_ok = false;
+    fixture.platform->save_confirm_result = ConfirmDialogChoice::Save;
+    CHECK(!fixture.platform->session_end_handler(query_info()));
+    CHECK(saves == 2);
+}
+
+// 会话结束 End（SIGTERM / logind / WM_ENDSESSION）：不能弹框否决，只同步落盘。
+void check_session_end_persists_without_dialog() {
+    RuntimeConfig config;
+    config.quit_guard.enabled = true;
+    bool save_ok = true;
+    int saves = 0;
+    config.quit_guard.save = [&](std::size_t) {
+        ++saves;
+        return save_ok;
+    };
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    fixture.runtime->set_window_dirty(0, true);
+
+    CHECK(fixture.platform->session_end_handler(end_info(SessionEndReason::Sigterm)));
+    CHECK(saves == 1);
+    CHECK(fixture.platform->confirm_calls == 0);
+    CHECK(fixture.platform->save_confirm_calls == 0);
+    CHECK(fixture.platform->terminate_requests == 0);
+
+    // 本轮结束已被取消（proceeding=false）：不需要收尾，不保存。
+    SessionEndInfo cancelled = end_info(SessionEndReason::Shutdown);
+    cancelled.proceeding = false;
+    CHECK(fixture.platform->session_end_handler(cancelled));
+    CHECK(saves == 1);
+
+    // 保存失败也不能否决最终结束：仍然放行。
+    save_ok = false;
+    CHECK(fixture.platform->session_end_handler(end_info(SessionEndReason::Sigterm)));
+    CHECK(saves == 2);
+}
+
 }  // namespace
 
 int main() {
@@ -286,6 +471,13 @@ int main() {
     check_session_query_clean_and_dirty();
     check_session_end_is_not_vetoable();
     check_guard_session_end_opt_out();
+    check_no_save_hook_degrades_to_two_choice();
+    check_save_choice_saves_all_dirty();
+    check_discard_choice_skips_save();
+    check_cancel_choice_keeps_running();
+    check_save_failure_aborts_quit();
+    check_session_query_save_choice();
+    check_session_end_persists_without_dialog();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "quit_guard_test: %d failure(s)\n", g_failures);

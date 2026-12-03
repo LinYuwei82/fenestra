@@ -15,6 +15,7 @@
 #include "cocoa_app_terminate.h"
 #include "cocoa_deeplink.h"
 #include "cocoa_dialog.h"
+#include "cocoa_quit_alert.h"
 #include "cocoa_system.h"
 #include "cocoa_text.h"
 #include "cocoa_webview.h"
@@ -162,6 +163,36 @@ static BOOL fns_has_real_visible_window(NSApplication* app) {
 }
 
 @end
+
+namespace fns::kernel::cocoa_detail {
+
+using ::cocoa_detail::to_ns;
+
+NSAlert* make_quit_alert(const ConfirmDialogOptions& options, bool with_save) {
+    NSAlert* alert = [[NSAlert alloc] init];
+    alert.alertStyle = NSAlertStyleWarning;
+    alert.messageText = to_ns(options.title);
+    if (!options.message.empty()) {
+        alert.informativeText = to_ns(options.message);
+    }
+    if (with_save) {
+        // 顺序固定为 保存 / 不保存 / 取消，runModal 分别返回 First/Second/Third。
+        [alert addButtonWithTitle:to_ns(options.save_label.empty() ? "保存"
+                                                                   : options.save_label)];
+        [alert addButtonWithTitle:to_ns(options.confirm_label.empty() ? "不保存"
+                                                                     : options.confirm_label)];
+        [alert addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消"
+                                                                    : options.cancel_label)];
+    } else {
+        [alert addButtonWithTitle:to_ns(options.confirm_label.empty() ? "确定"
+                                                                     : options.confirm_label)];
+        [alert addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消"
+                                                                    : options.cancel_label)];
+    }
+    return alert;
+}
+
+}  // namespace fns::kernel::cocoa_detail
 
 namespace fns::kernel {
 namespace {
@@ -383,17 +414,25 @@ class CocoaPlatform final : public Platform {
     bool confirm_dialog(Window& window, const ConfirmDialogOptions& options) override {
         (void)window;
         @autoreleasepool {
-            NSAlert* alert = [[NSAlert alloc] init];
-            alert.alertStyle = NSAlertStyleWarning;
-            alert.messageText = to_ns(options.title);
-            if (!options.message.empty()) {
-                alert.informativeText = to_ns(options.message);
-            }
-            [alert addButtonWithTitle:to_ns(options.confirm_label.empty() ? "确定"
-                                                                        : options.confirm_label)];
-            [alert addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消"
-                                                                       : options.cancel_label)];
+            NSAlert* alert = cocoa_detail::make_quit_alert(options, false);
             return [alert runModal] == NSAlertFirstButtonReturn;
+        }
+    }
+
+    // 三选一：保存 / 不保存 / 取消；只有显式选择「保存」才返回 Save。
+    ConfirmDialogChoice confirm_save_dialog(Window& window,
+                                            const ConfirmDialogOptions& options) override {
+        (void)window;
+        @autoreleasepool {
+            NSAlert* alert = cocoa_detail::make_quit_alert(options, true);
+            const NSModalResponse response = [alert runModal];
+            if (response == NSAlertFirstButtonReturn) {
+                return ConfirmDialogChoice::Save;
+            }
+            if (response == NSAlertSecondButtonReturn) {
+                return ConfirmDialogChoice::Discard;
+            }
+            return ConfirmDialogChoice::Cancel;
         }
     }
 

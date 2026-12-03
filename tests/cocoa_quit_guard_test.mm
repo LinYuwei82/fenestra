@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "cocoa_app_terminate.h"
+#include "cocoa_quit_alert.h"
 #include "cocoa_system.h"
 #include "fns/kernel/menu.h"
 
@@ -131,12 +132,41 @@ void check_quit_state_is_process_level() {
     CHECK(calls == 3);
 }
 
+// 三选一退出框：按钮顺序必须固定为 保存 / 不保存 / 取消，runModal 返回值
+// 与顺序一一对应（First/Second/Third）；二选一模式不应出现保存按钮。
+void check_quit_alert_button_shape() {
+    @autoreleasepool {
+        fns::kernel::ConfirmDialogOptions options;
+        options.title = "退出测试？";
+        options.message = "有未保存的修改。";
+        options.save_label = "保存";
+        options.confirm_label = "不保存";
+        options.cancel_label = "取消";
+
+        NSAlert* three = fns::kernel::cocoa_detail::make_quit_alert(options, true);
+        CHECK(three != nil);
+        CHECK(three.buttons.count == 3);
+        CHECK([[three.buttons[0] title] isEqualToString:@"保存"]);
+        CHECK([[three.buttons[1] title] isEqualToString:@"不保存"]);
+        CHECK([[three.buttons[2] title] isEqualToString:@"取消"]);
+        CHECK([three.messageText isEqualToString:@"退出测试？"]);
+        CHECK([three.informativeText isEqualToString:@"有未保存的修改。"]);
+
+        NSAlert* two = fns::kernel::cocoa_detail::make_quit_alert(options, false);
+        CHECK(two != nil);
+        CHECK(two.buttons.count == 2);
+        CHECK([[two.buttons[0] title] isEqualToString:@"不保存"]);
+        CHECK([[two.buttons[1] title] isEqualToString:@"取消"]);
+    }
+}
+
 }  // namespace
 
 int main() {
     check_empty_menu_still_has_quit_key_equivalent();
     check_app_items_survive_menu_rebuild();
     check_quit_state_is_process_level();
+    check_quit_alert_button_shape();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "cocoa_quit_guard_test: %d failure(s)\n", g_failures);

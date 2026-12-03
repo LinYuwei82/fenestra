@@ -312,11 +312,13 @@ macOS 默认主菜单 `9d88cb5`。
 
 - **关闭/退出/会话结束的覆盖边界（2026-12-03 核对）**：`window.close_requested` 覆盖
   macOS、Windows、Linux 的普通窗口关闭（`WM_CLOSE` / GTK `delete-event`）。应用级
-  `quit_guard` 的普通退出拦截仅 macOS arm（Cmd+Q、菜单退出、Dock 退出）。系统会话结束
-  统一走 `app.session_end`：Windows `WM_QUERYENDSESSION`（`query`）在脏窗口且
-  `guard_session_end` 开启时可同步否决（`ENDSESSION_CRITICAL` 除外），`WM_ENDSESSION`
-  （`end`）只通知；Linux 的 GTK query-end、logind `PrepareForShutdown` / `SessionRemoved`
-  与 SIGTERM 全部只能按 `end` 通知并争取同步落盘，不能否决关机/登出。因此 #19 与退出拦截
+  `quit_guard` 的普通退出拦截仅 macOS arm（Cmd+Q、菜单退出、Dock 退出）；注册
+  `quit_guard.save` 后为「保存 / 不保存 / 取消」三选一，未注册时降级为二选一。
+  系统会话结束统一走 `app.session_end`：Windows `WM_QUERYENDSESSION`（`query`）在
+  脏窗口且 `guard_session_end` 开启时可同步否决（`ENDSESSION_CRITICAL` 除外），
+  `WM_ENDSESSION`（`end`）只通知并触发同步保存；Linux 的 GTK query-end、logind
+  `PrepareForShutdown` / `SessionRemoved` 与 SIGTERM 全部只能按 `end` 通知并争取
+  同步落盘，不能否决关机/登出。因此 #19 与退出拦截
   都不能概括为“全平台可拦截”：Windows 可拦可取消的会话结束，Linux 只能收尾。
   详见 `docs/api.md`「系统会话结束」。
 - **mote Fenestra 外壳的真机验收范围未能确认**：只有提交 `9253482`（Windows 真机修复）

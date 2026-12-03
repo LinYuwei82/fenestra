@@ -44,7 +44,8 @@ struct AccessibilityOptions {
 };
 
 // 框架级退出拦截（默认流程）：框架负责遍历窗口、找出第一个脏窗口并激活它、
-// 弹出确认框、确认后 force 重入终止；应用只提供 dirty 判定与文案。
+// 弹出确认框；注册了 save 回调时为「保存 / 不保存 / 取消」三选一，否则明确
+// 降级为「不保存 / 取消」二选一。应用只提供 dirty 判定、可选同步保存与文案。
 // 与 intercept_app_quit（兼容模式：只发布 app.quit_requested 交给前端）互斥，
 // 同时配置时 quit_guard 优先。普通应用级终止手势目前仅 macOS 接入；
 // Windows/Linux 的窗口关闭由 window.close_requested 拦截覆盖。系统会话结束
@@ -56,13 +57,20 @@ struct QuitGuardOptions {
     // 每窗口 dirty 判定（index 为窗口序号）。为空时读取 set_window_dirty 推入的
     // 每窗口标记（前端可经内置命令 window.set_dirty 更新）。
     std::function<bool(std::size_t index)> is_dirty;
+    // 同步保存回调：在平台 UI 线程调用，index 为窗口序号；返回 true 表示该窗口
+    // 的未保存内容已落盘。为空时退出确认不提供「保存」选项（明确降级为
+    // 「不保存 / 取消」），会话结束的最终通知也不会调用保存，不会假装成功。
+    std::function<bool(std::size_t index)> save;
     // 是否把窗口标题拼进提示正文；默认 true。
     bool include_window_name = true;
     // 文案覆盖：为空时使用框架默认（标题按应用名生成）。按钮文案同理。
+    // 配置了 save 时，confirm_label 表示三选一里的「不保存」按钮。
     std::string title;
     std::string message;
     std::string confirm_label;
     std::string cancel_label;
+    // 三选一的「保存」按钮文案；为空时默认「保存」。
+    std::string save_label;
 };
 
 struct RuntimeConfig {
@@ -364,6 +372,11 @@ class Runtime {
     // 框架级退出拦截：找脏窗口 / 激活 / 确认 / force 重入终止。
     // 返回 true 表示本次直接放行；false 表示已拦截（取消或等待重入）。
     bool on_quit_guard_request();
+    // 当前所有脏窗口索引（按窗口顺序）。
+    std::vector<std::size_t> dirty_window_indices() const;
+    // 依次调用 quit_guard.save 同步保存全部脏窗口；任一失败返回 false。
+    // 未注册 save 回调时返回 false（调用方不应在此时声称保存成功）。
+    bool save_dirty_windows();
     // 系统会话结束：发布同步 app.session_end 事件；仅可取消 Query 使用
     // quit_guard 的 dirty 判定与确认框，End/不可取消通知始终放行。
     bool on_session_end(const SessionEndInfo& info);
