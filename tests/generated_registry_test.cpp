@@ -66,9 +66,11 @@ int main() {
     // 字符串转义、vector 裸数字。
     const auto status_result = registry.invoke("status", "{}");
     CHECK(status_result.has_value());
-    CHECK(status_result.has_value() &&
-          *status_result ==
-              R"({"name":"demo \"win\"","ready":true,"uptime_ms":"5000000000","ports":[8080,9090],"last_error":null})");
+    // 含 \" 的 raw string 不入 CHECK(#cond) 实参：MSVC 传统预处理器串化时
+    // 会原样带出反斜杠转义，产出破损字面量（C2017/C3688）。
+    const std::string expected_status =
+        R"({"name":"demo \"win\"","ready":true,"uptime_ms":"5000000000","ports":[8080,9090],"last_error":null})";
+    CHECK(status_result.has_value() && *status_result == expected_status);
 
     // 未知参数、类型不符：参数提取抛异常，注册表统一转为 Failed。
     const auto missing_key = registry.invoke("greet", R"({"other":"Fenestra"})");
