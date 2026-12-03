@@ -1,0 +1,30 @@
+{"scenario": "quit-confirm", "round": 1, "exit_code": -15, "valid": false, "invalid_reason": "quit-confirm-dialog-missing", "reports": [], "save_exists": false}
+{"scenario": "quit-confirm", "round": 2, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "quit-confirm", "round": 3, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "quit-confirm", "round": 4, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "quit-confirm", "round": 5, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+SUMMARY quit-confirm valid 4 / 5 codes [0] reports 0
+{"scenario": "quit-cancel-then-confirm", "round": 1, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "quit-cancel-then-confirm", "round": 2, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "quit-cancel-then-confirm", "round": 3, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "quit-cancel-then-confirm", "round": 4, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "quit-cancel-then-confirm", "round": 5, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+SUMMARY quit-cancel-then-confirm valid 5 / 5 codes [0] reports 0
+{"scenario": "close-discard", "round": 1, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "close-discard", "round": 2, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "close-discard", "round": 3, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "close-discard", "round": 4, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "close-discard", "round": 5, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+SUMMARY close-discard valid 5 / 5 codes [0] reports 0
+{"scenario": "close-save", "round": 1, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": true}
+{"scenario": "close-save", "round": 2, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": true}
+{"scenario": "close-save", "round": 3, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": true}
+{"scenario": "close-save", "round": 4, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": true}
+{"scenario": "close-save", "round": 5, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": true}
+SUMMARY close-save valid 5 / 5 codes [0] reports 0
+{"scenario": "close-cancel", "round": 1, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "close-cancel", "round": 2, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "close-cancel", "round": 3, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "close-cancel", "round": 4, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+{"scenario": "close-cancel", "round": 5, "exit_code": 0, "valid": true, "invalid_reason": null, "reports": [], "save_exists": false}
+SUMMARY close-cancel valid 5 / 5 codes [0] reports 0
