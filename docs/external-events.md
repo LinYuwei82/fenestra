@@ -1,7 +1,7 @@
 # 外部事件统一入口设计（深链接 / 文件打开 / 二次实例参数）
 
 > 对应 fenestra issue **#6**（WP4，吸收 DOGFOODING #14 剩余 / #15 / #16 与路线图第 9 项）。
-> 状态：**设计评审中，未实施**。实施前本文档为口径依据；能力矩阵在对应阶段落地前保持现有"Windows/Linux 运行期依赖二次启动转发"的真实表述，不得提前写"已支持"。
+> 状态：**已评审定稿（2026-12-04，证据逐条对照 main `1bb913b` 复核通过，见 §11），未实施**。实施前本文档为口径依据；能力矩阵在对应阶段落地前保持现有"Windows/Linux 运行期依赖二次启动转发"的真实表述，不得提前写"已支持"。
 > 勘查基线：main `8799f2c`（2026-12-04），所有 file:line 证据按此版本。
 
 ## 1. 目标与边界
@@ -88,7 +88,7 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
 
 - 结构：`std::map<ExternalEventKind, std::deque<std::vector<std::string>>>` + 每 kind 独立 `drained` 标志，`std::mutex` 保护——消除现状"无锁 + 未强制主线程"的约定依赖。
 - **有界**：每 kind 上限 32 事件（深链接/文件打开按条计，`ArgvForward` 按批计）；溢出丢最旧并 `log_warn("external.pending_overflow", kind+dropped)`，不静默。
-- 入队条件与现状 documents 同口径：**页面就绪前**（`drained` 未置位）的事件既照常投递也入缓冲；`drained` 置位后只投递不入缓冲——保持"取走之后不重复打开"的既有语义。
+- 入队条件与现状 documents 同口径：**页面就绪前**（`drained` 未置位）的事件既照常投递也入缓冲；`drained` 置位后只投递不入缓冲——保持"取走之后不重复打开"的既有语义。该口径的已知代价（有意继承）：监听已注册但尚未 take 的窗口期内，事件会**既实时送达、又在 take 时重放一次**，同时消费实时事件与 pending 的应用需按 payload 幂等；泛化后此窗口对三个 kind 一致，`take_pending_external_events(nullopt)` 读后即清含 `ArgvForward`，从不被 take 的 kind 缓冲至上限只产生 `pending_overflow` 告警，不阻塞投递。行为由 §9 单测钉住。
 - 消费 API：新增 `std::vector<ExternalEvent> take_pending_external_events(std::optional<ExternalEventKind> kind)`（nullopt = 全部）；`take_pending_documents()` 保留为实现 `FileOpen` 单项的兼容薄壳，内部置位同 kind 的 `drained`。cmdgen 侧应用可在启动命令里拉取，模式与 documents 相同。
 - "页面就绪"判定沿用现状（应用显式调用 take 视为就绪），不引入前端握手——避免为假设需求加协议。评审重点②。
 - `crash.recovered` 不在本管线内（无页面帧、 EventBus 直发 + "initialize 前订阅"文档约束已成立，`migration.md:127`），本设计**不动**它，仅在此声明边界。
@@ -99,6 +99,7 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
 
 - **从实例不改**：照旧转发 `startup_args`，无版本协商问题（旧主实例收新参数、新主实例收旧参数行为均不变）。
 - **`instance.forwarded` 照发**：classify 派生 `DeepLink`/`FileOpen` 的同时，原始参数批仍以既有主题发布——下游（mote）现有消费代码零破坏。事件"恰一次"判据指**每个归一化事件**（deep_link/file.opened 各一份），`instance.forwarded` 是既有的"原始参数快照"主题，不计入重复；判据文档按此措辞，评审重点③。
+- **下游预期迁移项（双开防线）**：mdpad 前端现在靠 `instance.forwarded` 自解析取文件（`frontend/src/main.ts` 的 `args.find(a !== "")` heuristic，§10.2 点名的反面教材）。Phase A classify 接通后，同一次双击会同时经定向 `file.opened` 与该 heuristic 两条路径触发打开——**mdpad 须在验收前删除 `instance.forwarded` 内的文件自解析**，只留 `file.opened` 一条消费路径。框架不发新契约、不代改应用；真机判据相应增加"**双击不双开**"（§9.2）。
 - 1 MiB 帧上限、2 s 连接重试、`FD_CLOEXEC`/`SO_RCVTIMEO` 等既有纪律全部保留（relaunch 教训不回退）。
 
 ## 6. 跨平台能力矩阵与降级口径（目标态）
@@ -127,7 +128,7 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
 - mdpad 的 `update_apply` 命令在应用侧组装：`pre_apply` 内调 `save_dirty_windows()`（未注册 save 回调返回 false，不得声称保存成功——沿用 quit_guard 同款口径）+ 需要用户确认时前端确认先行；等待用户属正常耗时 → 命令标注 `interactive = true`（#5 已交付能力）。
 - 平台×消息口径写入文档与判据：Windows 若用户拒绝 UAC/替换失败，进程可能即刻终止——该路径**无法保证**保存完成，矩阵不得写"保证保存"；macOS exec 替换在同一进程内，保存时序可控；Linux 同 macOS 口径。**可取消确认 = 应用层 pre_apply 之前；进入 apply 之后 = 只能收尾**。
 
-**7.3 DOGFOODING 残差点名**：mdpad `commands.cpp:232` 仍在调 deprecated 单参 `apply_update`——Phase B 交付时连带迁移，并让 `check_deprecated_apply.py` 收紧到该站点。
+**7.3 DOGFOODING 残差点名**：mdpad `commands.cpp:225` 仍在调 deprecated 单参 `apply_update`（`:231` 为单参 `relaunch` 站点）——Phase B 交付时连带迁移，并让 `check_deprecated_apply.py` 收紧到该站点。
 
 ## 8. 阶段拆解
 
@@ -145,15 +146,16 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
    - `event_forwarding_test` 扩展：多窗口下深链接**只到最近聚焦窗口一份**（现状广播断言重写）；`file.opened` 经转发 classify 到达定向窗口；`instance.forwarded` 原始批仍恰一次。
    - 新用例（仿 `event_forwarding_test` 的 FakePlatform 风格）：**冷启动竞态**——监听前产生的 `deep_link.opened` / `file.opened` / 转发批经 `take_pending_external_events()` 补齐，取走后新事件不再入缓冲；pending 溢出 32 条丢最旧 + 告警日志；`openable_extensions` 空配置时不识别 FileOpen（不猜）。
    - `pending_documents_` 现无锁：新增跨线程用例（模拟 native 回调线程与 take 竞争，ASan/TSan 手跑一轮，惯例同 updater 流式测试）。
+   - pending 重复窗口口径（§4）钉桩：监听注册后、take 前到达的事件**既实时送达又经 take 重放一次**——断言该预期行为而非当作缺陷；无人 take 的 kind 至 32 上限仅告警、不阻塞实时投递。
    - `relaunch(argv)`：POSIX 子进程 execv 后 argv 断言（`apply.cpp` 既有子进程模式）。
 2. **真机（三平台各三条路径，进程数恒为 1、事件恰一次）**
    - macOS：`open -a <App> <file>` / `open <scheme://...>` + 双击 odoc；冷启动与运行期各一轮。
-   - Windows 真机（H255，`192.168.2.200`，schtasks 落桌面会话惯例）：双击关联文档 ×（无实例/有实例）、`Start-Process` 带 URL；结果按规则 13 先归档 `docs/evidence/external-events-<date>/` 再清理。
+   - Windows 真机（H255，`192.168.2.200`，schtasks 落桌面会话惯例）：双击关联文档 ×（无实例/有实例）、`Start-Process` 带 URL；classify 接通后同场景断言**双击不双开**（前提：mdpad 已删 `instance.forwarded` 文件自解析，§5 下游迁移项）；结果按规则 13 先归档 `docs/evidence/external-events-<date>/` 再清理。
    - Debian13：xdg-open / 直接带参启动双场景。
    - 归档前 capability-matrix 验证层级只写实际达到的档位；Windows 无桌面会话时走 e2e_guard 77 跳过约定，真机轮必须落已登录 console 会话。
 3. **回归护栏**：`single_instance_test`（帧协议、UTF-8 往返、forward 失败降级）与 §5 不改帧格式的前提绑定，若 Phase C 启动才允许动协议，届时另出设计增量。
 
-## 10. 评审待决问题
+## 10. 评审裁决记录（四问均已收口）
 
 1. 深链接从"广播 + `focus_window(0)`"改为"定向最近聚焦"——**已裁决（2026-12-04）**：Phase A 实施。影响面排查：
    - **生产消费者：零。** mdpad（`src/`、`frontend/` 全库 grep `deep_link` 无命中）、mote（仅自研壳的 URL scheme 校验代码，不消费 fenestra 深链接事件）；capability-matrix 3.11 已记录三个应用均未设置 `deep_link_scheme`。
@@ -166,3 +168,11 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
 2. `openable_extensions` 的声明位置——**已裁决（2026-12-04）**：采用双源合并，`FileAssociation` 注册清单派生为主（防漂移），`RuntimeConfig.openable_extensions` 显式回退。证据支持：Windows 上 mdpad 正是经框架 `register_file_association` 声明 `.md`（`main.cpp:169-179`），派生源真实存在；Linux 侧注册 API 为 `NotSupported`（`file_association_test.cpp:116`），无注册动作可派生，显式配置是硬需求；macOS odoc 原生链路不依赖 classify，双源仅为运行期转发路径服务。合并规则：扩展名小写、去点、去重；两源皆空时**不识别** FileOpen（不猜），只发 `instance.forwarded`。
 3. pending 上限与 drained 语义——**已裁决（2026-12-04）**：维持每 kind 32 条。mdpad 实际节奏核对：启动时 0 号窗一次性取走（`frontend/src/main.ts` 启动段 + `fs_take_opened_files` 包装 `take_pending_documents()`），运行期逐条 `queueOpen`，远低于上限。`take` 为"读后即清"（沿用 `std::exchange` 现状）：单消费者假设由"外部事件已定向单窗投递"保障，mdpad 前端"仅 0 号窗消费启动路径"的自制守卫在 Phase A 落地后可简化——文档标注为下游可优化项，不代改应用。
 4. Windows `relaunch` 实现与 #10 的排期关系——**已裁决（2026-12-04）**：不并给 #10，留在本包 Phase B。理由：消费方现在就疼——mdpad `update.apply` 的 Windows 路径因 `relaunch` 返回 false 直接落 `IoError`（`commands.cpp:231-232`），这是运行时缺陷；#10 是发布链（`fns release` 一站式）域，与 updater apply 无共享代码，绑定排期只会拖累修复。#10 落地时在发布验证清单里引用本节口径即可。
+
+## 11. 评审记录
+
+1. **定稿评审（2026-12-04，对照 main `1bb913b`）**：§2/§5/§7/§10 全部 file:line 引用逐条复核，与代码零漂移（`8799f2c..1bb913b` 仅文档两笔，代码未动）。三处修订随定稿并入：
+   - §7.3 行号更正：deprecated `apply_update` 站点为 mdpad `commands.cpp:225`（原误引 `:232`，该行是 relaunch 失败后的 IoError return）。
+   - 新增**双开防线**（§5 下游迁移项 + §9.2 真机"双击不双开"断言）：classify 接通后 `file.opened` 与 mdpad `instance.forwarded` 自解析 heuristic 会对同一文件双路径触发，验收前必须摘除 heuristic。
+   - §4 明确 pending **重复窗口口径**（监听注册后至 take 前事件既实时送达又重放，应用按 payload 幂等）并新增 §9.1 钉桩用例；补 `take(nullopt)` 含 `ArgvForward`、无人 take 的 kind 到限仅告警不阻投递。
+2. §10.1–10.4 四问裁决维持原判，未因定稿评审改动。**下一步：按明示发话开工 Phase A（§8 内部顺序）。**
