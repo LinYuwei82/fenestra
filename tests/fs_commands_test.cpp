@@ -5,6 +5,12 @@
 #include <string_view>
 #include <system_error>
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 #include "fns/command_runtime.h"
 #include "fns/kernel/fs_commands.h"
 #include "fns/kernel/log.h"
@@ -16,6 +22,49 @@ namespace fs = std::filesystem;
 
 int g_failures = 0;
 fs::path g_temp;
+
+// UTF-8 → 原生路径：Windows 的 fs::path(std::string) 按 ACP 解读，直接用
+// UTF-8 字节构造会把中文名落到另一个文件；测试侧构造期望路径同样必须
+// 显式按 UTF-8 转换，否则失败会误报成命令实现的问题。
+fs::path path_from_utf8(std::string_view text) {
+#if defined(_WIN32)
+    if (text.empty()) {
+        return {};
+    }
+    const int size =
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+    if (size <= 0) {
+        return fs::path(std::string(text));
+    }
+    std::wstring wide(static_cast<std::size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), size);
+    return fs::path(wide);
+#else
+    return fs::path(std::string(text));
+#endif
+}
+
+// 原生路径 → UTF-8：Windows 的 path::string() 按 ACP 窄化，直接拼进 JSON
+// 会让被测命令按 UTF-8 解读时失真（用户名等含中文时必现）。
+std::string utf8_from_path(const fs::path& path) {
+#if defined(_WIN32)
+    const std::wstring& wide = path.native();
+    if (wide.empty()) {
+        return {};
+    }
+    const int size = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
+                                         nullptr, 0, nullptr, nullptr);
+    if (size <= 0) {
+        return {};
+    }
+    std::string utf8(static_cast<std::size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), utf8.data(), size,
+                        nullptr, nullptr);
+    return utf8;
+#else
+    return path.string();
+#endif
+}
 
 #define CHECK(cond)                                                              \
     do {                                                                         \
@@ -86,7 +135,7 @@ void test_read_write_roundtrip() {
     CHECK(detail_contains(read_back, "\"size\":5"));
 
     // 绝对路径（白名单内）同样可用；路径进 JSON 须经转义（Windows 反斜杠）。
-    const std::string abs = (root / "notes/a.txt").string();
+    const std::string abs = utf8_from_path(root / "notes/a.txt");
     auto abs_read = registry.invoke("fs.read", "{\"path\":\"" + json_escape(abs) + "\"}");
     CHECK(detail_contains(abs_read, "\"content\":\"hello\""));
 
@@ -129,7 +178,7 @@ void test_path_escaping() {
     }
 
     // 白名单外的绝对路径：拒绝。
-    const std::string outside = (g_temp / "outside.txt").string();
+    const std::string outside = utf8_from_path(g_temp / "outside.txt");
     write_file(g_temp / "outside.txt", "secret");
     auto abs_escape = registry.invoke("fs.read", "{\"path\":\"" + json_escape(outside) + "\"}");
     CHECK(!abs_escape.has_value());
@@ -194,7 +243,7 @@ void test_utf8_path_roundtrip() {
     const std::string rel = "{\"path\":\"" + json_escape(name) + "\",\"content\":\"中文内容\"}";
     auto written = registry.invoke("fs.write", rel);
     CHECK(written.has_value());
-    CHECK(read_file(root / name) == "中文内容");
+    CHECK(read_file(root / path_from_utf8(name)) == "中文内容");
 
     auto read_back = registry.invoke("fs.read", "{\"path\":\"" + json_escape(name) + "\"}");
     CHECK(read_back.has_value());
