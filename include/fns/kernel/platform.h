@@ -36,6 +36,15 @@ class Platform {
     virtual Result<std::unique_ptr<Window>> create_window(const WindowOptions& options) = 0;
     virtual Result<std::unique_ptr<WebView>> create_webview(Window& window) = 0;
 
+    // WebView 用户数据目录：必须在创建 WebView 之前调用。
+    // app_id 用于派生默认目录，override_dir（UTF-8）为空时使用默认值。
+    // 默认实现忽略；目前仅 WebView2 后端使用，其他后端无此概念。
+    virtual void configure_webview_user_data(std::string_view app_id,
+                                             std::string_view override_dir) {
+        (void)app_id;
+        (void)override_dir;
+    }
+
     // 进入主循环，返回进程退出码；无头平台立即返回 0。
     virtual int run() = 0;
     virtual void quit() = 0;

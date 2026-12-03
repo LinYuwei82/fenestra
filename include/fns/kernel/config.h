@@ -91,6 +91,13 @@ struct CrashConfig {
     std::string app_version;
 };
 
+// WebView 声明：user_data_dir 为空时按应用隔离到
+// %LOCALAPPDATA%\<app-id>\WebView2（应用标识优先 [app].identifier，其次 [crash].app_id）；
+// 非空时覆盖默认值，相对路径相对应用数据目录（%LOCALAPPDATA%）解析。
+struct WebViewConfig {
+    std::string user_data_dir;
+};
+
 // 运行时调优：CSP 强制度、开发面板、IPC 线程池与 WebView 重建。
 // ipc_workers 为 0 表示按硬件并发度取 2..8；webview_max_restarts 重建上限。
 struct RuntimeTuning {
@@ -120,6 +127,7 @@ struct AppConfig {
     HostConfig host;
     InstanceConfig instance;
     CrashConfig crash;
+    WebViewConfig webview;
     RuntimeTuning runtime;
 };
 

@@ -674,6 +674,14 @@ target_link_libraries(config_test PRIVATE fns_kernel)
 fns_apply_warnings(config_test)
 add_test(NAME config COMMAND config_test)
 
+# WebView2 用户数据目录解析：默认隔离目录、覆盖值与 app-id 合法化。
+# 纯路径逻辑，三平台都可编译；头文件位于 Windows 平台目录，需显式加 include 路径。
+add_executable(webview_user_data_test tests/webview_user_data_test.cpp)
+target_link_libraries(webview_user_data_test PRIVATE fns_kernel)
+target_include_directories(webview_user_data_test PRIVATE src/platform/windows)
+fns_apply_warnings(webview_user_data_test)
+add_test(NAME webview_user_data COMMAND webview_user_data_test)
+
 # 状态持久化：JSON 键值存储的原子保存与重新加载。
 add_executable(state_test tests/state_test.cpp)
 target_link_libraries(state_test PRIVATE fns_kernel)

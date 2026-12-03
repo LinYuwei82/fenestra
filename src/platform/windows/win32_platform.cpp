@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "fns/kernel/platform.h"
+#include "webview2_environment.h"
 #include "win32_accessibility.h"
 #include "win32_dpi.h"
 #include "win32_system.h"
@@ -65,6 +66,11 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
             return std::unexpected(Status::InvalidArgument);
         }
         return std::make_unique<Win32WebView>(win32_window->hwnd());
+    }
+    void configure_webview_user_data(std::string_view app_id,
+                                     std::string_view override_dir) override {
+        win32_detail::environment_host().configure_user_data_dir(std::string(app_id),
+                                                                 std::string(override_dir));
     }
     int run() override {
         MSG msg{};

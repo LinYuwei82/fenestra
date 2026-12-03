@@ -89,6 +89,12 @@ struct RuntimeConfig {
     std::string crash_app_id = "fenestra";
     // 崩溃报告中的应用版本；为空时使用内核版本 kVersionString。
     std::string crash_app_version;
+    // 应用标识（如 com.example.demo）：用于派生 WebView2 用户数据目录。
+    // 为空时回退 crash_app_id，再为空回退 "fenestra"；派生时做路径合法化。
+    std::string app_id;
+    // WebView2 用户数据目录覆盖值（UTF-8）：为空时使用
+    // %LOCALAPPDATA%\<app-id>\WebView2；相对路径相对 %LOCALAPPDATA% 解析。
+    std::string webview_user_data_dir;
     // 启动时应用的无障碍选项；默认只保留平台原生语义。
     AccessibilityOptions accessibility;
     // 是否把系统辅助功能偏好注入 WebView，并在变化时发布 accessibility.changed。

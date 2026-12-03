@@ -48,6 +48,10 @@ void apply_runtime_options(const AppConfig& config, RuntimeConfig& runtime) {
     runtime.crash_app_version =
         config.crash.app_version.empty() ? config.version : config.crash.app_version;
 
+    // 应用标识优先取 [app].identifier；为空时由使用方回退 crash_app_id。
+    runtime.app_id = config.identifier;
+    runtime.webview_user_data_dir = config.webview.user_data_dir;
+
     if (!config.entry.empty()) {
         runtime.start_url = "app://localhost/" + config.entry;
     }

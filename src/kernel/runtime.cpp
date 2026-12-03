@@ -149,6 +149,12 @@ bool Runtime::initialize() {
     // 默认对 app:// 的 HTML 资源注入 CSP；置空策略即关闭。
     assets_ = make_csp_asset_provider(assets_, config_.content_security_policy);
 
+    // WebView2 用户数据目录：必须在任何窗口/WebView 创建之前完成配置。
+    // 应用标识优先 [app].identifier，其次 [crash].app_id（再空由后端回退）。
+    platform_->configure_webview_user_data(
+        config_.app_id.empty() ? config_.crash_app_id : config_.app_id,
+        config_.webview_user_data_dir);
+
     if (!add_window(config_.window, config_.start_url, config_.start_html)) {
         return false;
     }

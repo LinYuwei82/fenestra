@@ -99,7 +99,7 @@ bool is_known_section(std::string_view section) {
     return section == "app" || section == "window" || section == "build" || section == "security" ||
            section == "permissions" || section == "package" || section == "update" ||
            section == "plugins" || section == "host" || section == "instance" ||
-           section == "crash" || section == "runtime";
+           section == "crash" || section == "webview" || section == "runtime";
 }
 
 // 公钥为 32 字节 Ed25519 公钥的十六进制表示（64 个十六进制字符）。
@@ -419,6 +419,13 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
             } else {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
                                                   "crash 未知键 " + key_name));
+            }
+        } else if (section == "webview") {
+            if (key == "user_data_dir") {
+                config.webview.user_data_dir = unquote(value);
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "webview 未知键 " + key_name));
             }
         } else if (section == "runtime") {
             if (key == "strict_csp") {

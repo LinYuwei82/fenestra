@@ -248,6 +248,29 @@ ipc_workers = 4
         CHECK(runtime.content_security_policy == default_csp);     // 未声明则保留
     }
 
+    // [webview]：user_data_dir 默认空，显式值写入 RuntimeConfig；app.identifier 进入 app_id。
+    const auto webview_sample = parse_app_config("[webview]\nuser_data_dir = \"profiles/demo\"\n");
+    CHECK(webview_sample.has_value());
+    if (webview_sample.has_value()) {
+        CHECK(webview_sample->webview.user_data_dir == "profiles/demo");
+        fns::kernel::RuntimeConfig runtime;
+        apply_runtime_options(*webview_sample, runtime);
+        CHECK(runtime.webview_user_data_dir == "profiles/demo");
+        CHECK(runtime.app_id.empty());  // 未声明 [app].identifier
+    }
+    const auto webview_defaults = parse_app_config("");
+    CHECK(webview_defaults.has_value());
+    CHECK(webview_defaults.has_value() && webview_defaults->webview.user_data_dir.empty());
+    const auto webview_unknown = parse_app_config("[webview]\nnope = 1\n");
+    CHECK(!webview_unknown.has_value() && webview_unknown.error().line == 2);
+    const auto identity = parse_app_config("[app]\nname = \"X\"\nidentifier = \"com.acme.app\"\n");
+    CHECK(identity.has_value());
+    if (identity.has_value()) {
+        fns::kernel::RuntimeConfig runtime;
+        apply_runtime_options(*identity, runtime);
+        CHECK(runtime.app_id == "com.acme.app");
+    }
+
     // entry 与 CSP 覆盖：显式声明的字段生效。
     const auto entry_sample = parse_app_config(
         "[app]\nname = \"X\"\n[build]\nentry = \"main.html\"\n[security]\n"
