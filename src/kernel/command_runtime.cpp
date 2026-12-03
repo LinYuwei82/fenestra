@@ -35,7 +35,8 @@ using detail::skip_ws;
 
 }  // namespace
 
-Value::Value(std::string text, bool is_error) : text_(std::move(text)), error_(is_error) {}
+Value::Value(std::string text, bool is_error, bool json_text)
+    : text_(std::move(text)), error_(is_error), json_text_(json_text) {}
 
 std::optional<Value> Value::parse(std::string_view json) {
     std::size_t begin = 0;
@@ -101,7 +102,7 @@ std::string Value::error_message() const {
 }
 
 std::string Value::to_json() const {
-    if (error_) {
+    if (error_ || json_text_) {
         return text_;
     }
     // 字符串值取解码后的内容：内核回包按文本回传，避免前端收到双重编码。

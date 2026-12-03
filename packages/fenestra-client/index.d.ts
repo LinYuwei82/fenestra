@@ -38,6 +38,8 @@ export interface FnsBridge {
  * 原生客户端始终 resolve 原始响应文本，不会统一规范化 C++ 返回编码：
  * 生成绑定的普通字符串已去掉 JSON 引号；number / boolean / 对象 / 数组
  * 仍是 JSON 文本，需要显式 Number、JSON.parse 等转换后才能按 T 使用。
+ * `fns gen bindings` 生成的绑定已对非 string 返回值自动 JSON.parse，
+ * 绕过绑定直接用本函数时仍需自行转换。
  * 直接注册的原生命令则原样返回 handler 给出的字符串。
  *
  * 失败时 reject 一个 `FenestraError`：cancelled -> AbortError，

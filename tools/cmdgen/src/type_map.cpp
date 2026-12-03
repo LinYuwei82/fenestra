@@ -1,6 +1,8 @@
 #include "cmdgen/type_map.h"
 
+#include <algorithm>
 #include <cctype>
+#include <string_view>
 #include <vector>
 
 namespace fns::cmdgen {
@@ -45,6 +47,8 @@ bool all_identifier(const std::string& text) {
     return true;
 }
 
+}  // namespace
+
 // 取最外层 <...> 中的内容。
 std::string template_inner(const std::string& type) {
     const std::size_t open = type.find('<');
@@ -85,8 +89,6 @@ std::vector<std::string> split_top_level(const std::string& text) {
     }
     return parts;
 }
-
-}  // namespace
 
 std::string strip_cv_ref(std::string type) {
     std::string result = trim(type);
@@ -154,14 +156,17 @@ std::optional<std::string> to_ts_type(const std::string& cpp_type) {
     if (type == "std::string" || type == "std::string_view") return "string";
     if (type == "bool") return "boolean";
     if (type == "float" || type == "double") return "number";
-    if (type == "int" || type == "long" || type == "short" || type == "std::size_t" ||
-        type == "int32_t" || type == "std::int32_t" ||
+    if (type == "int" || type == "short" || type == "int32_t" || type == "std::int32_t" ||
         type == "uint32_t" || type == "std::uint32_t" ||
         type == "std::uint8_t" || type == "uint8_t") {
         return "number";
     }
+    // 64 位（含 size_t：受支持平台上均 8 字节）映射 string，与运行时
+    // Value::from 的带引号口径配对（docs/cmdgen-serialization.md §3）。
+    // long / unsigned long 宽度随平台变化，此处一律不映射，validator 定向拒绝。
     if (type == "int64_t" || type == "std::int64_t" ||
         type == "uint64_t" || type == "std::uint64_t" ||
+        type == "std::size_t" || type == "size_t" ||
         type == "long long" || type == "unsigned long long") {
         return "string";  // 避免 JS 超过 2^53 的精度丢失
     }
@@ -175,7 +180,8 @@ std::optional<std::string> to_ts_type(const std::string& cpp_type) {
     if (starts_with(type, "std::optional<")) {
         auto inner = to_ts_type(template_inner(type));
         if (!inner) return std::nullopt;
-        return *inner + " | undefined";
+        // 缺省值序列化为 JSON null，与 parse 结果一致；undefined 会撒谎。
+        return *inner + " | null";
     }
     if (starts_with(type, "std::vector<")) {
         auto inner = to_ts_type(template_inner(type));
@@ -194,6 +200,32 @@ std::optional<std::string> to_ts_type(const std::string& cpp_type) {
         return type;  // 视为结构体接口名
     }
     return std::nullopt;
+}
+
+bool is_narrow_scalar_type(std::string_view base) {
+    static const char* const kNames[] = {
+        "std::string",      "std::string_view", "bool",
+        "double",           "float",            "int",
+        "short",            "int32_t",          "std::int32_t",
+        "uint32_t",         "std::uint32_t",    "std::uint8_t",
+        "uint8_t",          "int16_t",          "std::int16_t",
+        "uint16_t",         "std::uint16_t",
+    };
+    return std::any_of(std::begin(kNames), std::end(kNames),
+                       [&](const char* n) { return base == n; });
+}
+
+bool is_64bit_scalar_type(std::string_view base) {
+    static const char* const kNames[] = {
+        "int64_t",   "std::int64_t", "uint64_t",         "std::uint64_t",
+        "std::size_t", "size_t",     "long long",        "unsigned long long",
+    };
+    return std::any_of(std::begin(kNames), std::end(kNames),
+                       [&](const char* n) { return base == n; });
+}
+
+bool is_platform_long_type(std::string_view base) {
+    return base == "long" || base == "unsigned long";
 }
 
 std::string to_camel(std::string_view name) {

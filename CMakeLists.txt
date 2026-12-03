@@ -120,9 +120,15 @@ add_executable(cmdgen_test tests/cmdgen_test.cpp)
 target_link_libraries(cmdgen_test PRIVATE fns_cmdgen)
 fns_apply_warnings(cmdgen_test)
 
+# phase 2 出码口径用例独立成文件（500 行闸门），见 tests/cmdgen_phase2_test.cpp。
+add_executable(cmdgen_phase2_test tests/cmdgen_phase2_test.cpp)
+target_link_libraries(cmdgen_phase2_test PRIVATE fns_cmdgen)
+fns_apply_warnings(cmdgen_phase2_test)
+
 enable_testing()
 add_test(NAME frame_codec COMMAND frame_codec_test)
 add_test(NAME cmdgen COMMAND cmdgen_test)
+add_test(NAME cmdgen_phase2 COMMAND cmdgen_phase2_test)
 
 # ---------- 性能基准（默认关闭，CI 与本地性能核对时开启） ----------
 option(FENESTRA_ENABLE_BENCH "Build performance benchmarks" OFF)
@@ -616,6 +622,12 @@ add_executable(runtime_test tests/runtime_test.cpp)
 target_link_libraries(runtime_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(runtime_test)
 add_test(NAME runtime COMMAND runtime_test)
+
+# 命令运行时 Value：64 位带引号口径与 string 解码回归护栏（issue #4 phase 2）。
+add_executable(command_runtime_test tests/command_runtime_test.cpp)
+target_link_libraries(command_runtime_test PRIVATE fns_kernel)
+fns_apply_warnings(command_runtime_test)
+add_test(NAME command_runtime COMMAND command_runtime_test)
 
 # IPC 最小通路：命令注册表 + WebView 消息桥的单元测试。
 add_executable(ipc_test tests/ipc_test.cpp)

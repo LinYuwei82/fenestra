@@ -20,6 +20,8 @@ function bridge() {
  * @param {{ signal?: AbortSignal }} [options] signal 中止时发送 Cancel 帧
  * @returns {Promise<string>} 原始响应文本，不会自动 JSON.parse；
  * 数字、布尔和结构化 JSON 需要调用方自行转换。
+ * `fns gen bindings` 生成的绑定已对非 string 返回值自动 JSON.parse，
+ * 绕过绑定直接用本函数时仍需自行转换。
  */
 export function invoke(method, payload, options) {
   return bridge().invoke(method, payload, options);

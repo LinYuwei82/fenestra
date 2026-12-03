@@ -34,9 +34,17 @@ class Value {
 
     // 模板覆盖其余算术类型，避免为每种整型重复写重载。
     template <class T>
-        requires(std::is_integral_v<T> && !std::is_same_v<T, bool>)
+        requires(std::is_integral_v<T> && !std::is_same_v<T, bool> && sizeof(T) < 8)
     static Value from(T value) {
         return Value(std::to_string(value), false);
+    }
+
+    // 64 位整型：JSON number 在 JS 侧超过 2^53 会静默丢精度，按带引号字符串出。
+    // json_text 标志阻止 to_json 把这对引号当字符串包装剥掉。
+    template <class T>
+        requires(std::is_integral_v<T> && !std::is_same_v<T, bool> && sizeof(T) == 8)
+    static Value from(T value) {
+        return Value("\"" + std::to_string(value) + "\"", false, true);
     }
 
     // 错误值：标志置位，文本为 {"error":"..."}。
@@ -45,15 +53,18 @@ class Value {
     bool is_error() const;
     // 错误值时返回 error 字段解码后的消息文本；非错误值返回空。
     std::string error_message() const;
-    // 返回可回传给前端的文本：字符串取解码后的内容，其余保持 JSON 文本。
+    // 返回可回传给前端的文本：字符串取解码后的内容，其余保持 JSON 文本；
+    // 带 json_text 标志的值（如 64 位整型的引号串）原样透传，不解码。
     std::string to_json() const;
     View view() const;
 
    private:
-    Value(std::string text, bool is_error);
+    Value(std::string text, bool is_error, bool json_text = false);
 
     std::string text_;
     bool error_ = false;
+    // text_ 已是最终 JSON 文本，to_json 不得按字符串包装解码。
+    bool json_text_ = false;
 };
 
 // 零拷贝参数视图：引用一段 JSON 值文本，按需提取字段。
@@ -105,11 +116,11 @@ struct CommandEntry {
     bool interactive;
 };
 
-// 结构体参数的编解码入口；demo 只用到标量参数，此处仅声明不实例化。
+// 结构体参数的编解码入口；返回值侧由 cmdgen 聚合序列化生成（见
+// docs/cmdgen-serialization.md），应用只需特化 from。
 template <class T>
 struct Codec {
     static T from(Value::View view);
-    static Value to(const T& value);
 };
 
 }  // namespace fns

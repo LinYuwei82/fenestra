@@ -119,8 +119,10 @@ void test_emit() {
           std::string::npos);
     CHECK(result.bindings_ts.find("export function windowSize(signal?: AbortSignal): Promise<number> {") !=
           std::string::npos);
-    CHECK(result.bindings_ts.find("invoke<number>(\"window_size\", undefined, { signal })") !=
-          std::string::npos);
+    // 非 string 返回值：绑定层显式 parse（docs/cmdgen-serialization.md §3）。
+    CHECK(result.bindings_ts.find(
+              "invoke<string>(\"window_size\", undefined, { signal }).then((text) => "
+              "JSON.parse(text) as number);") != std::string::npos);
 }
 
 // CommandContext 首参 + interactive 属性（issue #5）：上下文不进 payload/绑定，
@@ -228,15 +230,8 @@ constexpr const char* kUnsupported = R"SRC(
 #pragma once
 #include <string>
 
-struct FileResult {
-    std::string content;
-};
-
 FNS_COMMAND
 void fire();
-
-FNS_COMMAND
-FileResult load();
 
 FNS_COMMAND
 std::vector<int> list();
@@ -248,9 +243,6 @@ FNS_COMMAND
 std::string take(std::string_view s);
 
 FNS_COMMAND
-std::int64_t big();
-
-FNS_COMMAND
 std::string wide(std::int64_t n);
 
 FNS_COMMAND
@@ -258,7 +250,21 @@ std::expected<std::string, std::string> wrong_err();
 
 FNS_COMMAND
 std::string unknown_struct(Untagged s);
+
+FNS_COMMAND
+long ambiguous();
 )SRC";
+
+bool has_issue_msg(const std::vector<fns::cmdgen::TypeIssue>& issues, std::string_view location,
+                   std::string_view message_part) {
+    for (const auto& issue : issues) {
+        if (issue.location.find(location) != std::string::npos &&
+            issue.message.find(message_part) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
 
 void test_validate_rejects_unsupported() {
     auto module = parse_module(kUnsupported);
@@ -267,21 +273,32 @@ void test_validate_rejects_unsupported() {
         return;
     }
     const auto issues = validate_module(*module);
+    for (const auto& issue : issues) {
+        std::fprintf(stderr, "issue: %s `%s`: %s\n", issue.location.c_str(), issue.type.c_str(),
+                     issue.message.c_str());
+    }
     CHECK(has_issue(issues, "命令 'fire'", "void"));
-    CHECK(has_issue(issues, "命令 'load'", "FileResult"));
     CHECK(has_issue(issues, "命令 'list'", "std::vector<int>"));
     CHECK(has_issue(issues, "命令 'maybe'", "std::optional<std::string>"));
     CHECK(has_issue(issues, "参数 's'", "std::string_view"));
-    CHECK(has_issue(issues, "命令 'big'", "std::int64_t"));
     CHECK(has_issue(issues, "参数 'n'", "std::int64_t"));
     CHECK(has_issue(issues, "命令 'wrong_err'", "std::string"));
     CHECK(has_issue(issues, "参数 's'", "Untagged"));
-    // 每条诊断都必须带修法，且 9 处违规各报一次。
-    CHECK(issues.size() == 9);
+    CHECK(has_issue(issues, "命令 'ambiguous'", "long"));
+    // phase 2 后的定向文案：顶层容器指向 struct 包装；long 指宽度问题；
+    // 参数侧 64 位说明"返回值方向已支持、参数另行排期"。
+    CHECK(has_issue_msg(issues, "命令 'list'", "包进本文件已声明的 struct"));
+    CHECK(has_issue_msg(issues, "命令 'ambiguous'", "宽度随平台变化"));
+    CHECK(has_issue_msg(issues, "参数 'n'", "返回值方向已支持"));
+    // string_view 参数不受 phase 2 影响；8 处违规各报一次、均带修法。
+    CHECK(issues.size() == 8);
     for (const auto& issue : issues) {
         CHECK(!issue.message.empty());
     }
 }
+
+// phase 2（struct 返回值聚合序列化 / 64 位带引号口径）用例拆至
+// tests/cmdgen_phase2_test.cpp（受 500 行闸门约束）。
 
 void test_generate_rejects_without_artifacts() {
     const auto dir = std::filesystem::temp_directory_path() / "fns-cmdgen-validate-test";
