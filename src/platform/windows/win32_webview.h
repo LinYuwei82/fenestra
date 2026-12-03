@@ -127,6 +127,8 @@ class Win32WebView final : public WebViewAccessibilityBase {
     DiagnosticSink diagnostic_cb_;
     FileDropCallback drop_cb_;
     Microsoft::WRL::ComPtr<win32_detail::FileDropTarget> drop_target_;
+    // 实际注册 IDropTarget 的窗口：优先 WebView2 子窗口，失败才退回父窗口。
+    HWND drop_hwnd_ = nullptr;
     bool drop_registered_ = false;
     bool ole_initialized_ = false;
     bool external_drop_disabled_ = false;
