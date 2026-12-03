@@ -389,7 +389,7 @@ runtime.set_file_drop_handler([](std::vector<std::string> paths) {
 
 `AllowExternalDrop(FALSE)` 只能阻止 Chromium **新建**拖放目标，拦不住它已经注册在渲染子窗口上的目标。如果只在控制器父窗口注册 `IDropTarget`，指针一进入正文区就会被渲染子窗口的目标接管，对方返回 `DROPEFFECT_NONE`——表现就是红色禁止光标、`DragEnter` 后立刻 `DragLeave`、永远收不到 `Drop`。
 
-**mdpad 和 mote 两个狗粮应用都撞过同一个问题**，用户侧症状都是「把文件拖进来毫无反应」。修复方式就是上面的注册顺序：优先渲染子窗口，遇到已注册目标先撤销再换成本进程实现，失败再逐级回退。
+**mdpad 和 mote 两个狗粮应用都撞过同一个问题**，用户侧症状都是「把文件拖进来毫无反应」。修复方式就是上面的注册顺序：优先渲染子窗口，遇到已注册目标先撤销再换成本进程实现，失败再逐级回退。完整的事故记录、日志特征与修法见 [故障排查 · Windows 文件拖放无反应](troubleshooting.md#windows-file-drop-noop)。
 
 ### 旁证：Tauri 的做法
 
