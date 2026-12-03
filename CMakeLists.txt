@@ -867,6 +867,14 @@ if(WIN32)
     fns_apply_warnings(win32_file_drop_test)
     add_test(NAME win32_file_drop COMMAND win32_file_drop_test)
 
+    # 关闭拦截：真实 WM_CLOSE 消息驱动悬置/放行语义；纯消息机制，
+    # 无交互桌面（会话 0）可跑，不带 gui 标签。
+    add_executable(win32_close_guard_test tests/win32_close_guard_test.cpp)
+    target_include_directories(win32_close_guard_test PRIVATE src)
+    target_link_libraries(win32_close_guard_test PRIVATE fns_kernel)
+    fns_apply_warnings(win32_close_guard_test)
+    add_test(NAME win32_close_guard COMMAND win32_close_guard_test)
+
     add_executable(win32_file_drop_integration_test
         tests/win32_file_drop_integration_test.cpp)
     target_link_libraries(win32_file_drop_integration_test PRIVATE fns_kernel fns_platform)
