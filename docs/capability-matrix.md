@@ -10,7 +10,7 @@
 
 | 仓库 | HEAD | 工作树状态 |
 | --- | --- | --- |
-| `fenestra` | `9d88cb5` | 有未提交改动：`about` 能力、`fs.write_atomic` / `fs.stat`、相关测试与文档 |
+| `fenestra` | `973bc80` | 本文涉及的能力均已提交；核对时另有与本报告无关的并行未提交改动，不纳入结论 |
 | `mdpad` | `b484a65` | 有未提交改动：接入框架 `about`（主程序、前端、索引页） |
 | `mote` | `8bdb7e7` | 有未提交改动：Fenestra 外壳的 `fns_updater` 桥接（5 个未跟踪文件 + 7 个 `M` 文件，含 `modules/update-fenestra/`、`native/tests/update_fenestra_tests.cpp`） |
 | `xiaotu-inventory` | `82fa078` | 干净 |
@@ -294,17 +294,20 @@ macOS 默认主菜单 `9d88cb5`。
 | --- | --- | --- |
 | 托盘 | 三个应用均无 `TrayIcon` / 平台托盘调用；框架测试只用 `FakePlatform` | 可能是设计过度（这三个应用都不是常驻托盘类产品），也可能是没被需要 |
 | 深链接 URL scheme | 三个应用均未设置 `deep_link_scheme` / 未调用 `register_protocol`；框架只有 `docs/acceptance-windows-report.md` 的转发链路真机证据 | 文件关联被 mdpad 使用，但“URL scheme 深链接”没有应用需求证据 |
-| `fs.write_atomic` / `fs.stat` | 三个应用均无 `fs.write_atomic` / `fs.stat` 调用；仅工作树实现与单测 | 三个应用都做整文件覆盖写，暂无原子写 / stat 需求证据 |
-| 关于页 | HEAD 上无实现（未提交）；三应用发布版本均未使用；mdpad 仅未提交接线 | 新能力，可能正在被 mdpad 采纳；当前只能算“框架有、应用未用” |
+| `fs.write_atomic` / `fs.stat` | 三个应用均无 `fs.write_atomic` / `fs.stat` 调用；框架已提交（`95ca0c1`，tag `v0.1.1-beta.108`） | 三个应用都做整文件覆盖写，暂无原子写 / stat 需求证据 |
+| 关于页 | 框架已提交（`85e0838` 起，`e7089a7` 扩展）；三应用发布版本均未使用；mdpad 仅未提交接线 | 新能力，可能正在被 mdpad 采纳；当前只能算“框架有、应用未用” |
 
 ## 5. 未能确认 / 证据边界
 
-- **关闭/退出拦截的覆盖边界（2026-12-03 补充）**：`window.close_requested` 已覆盖
-  macOS、Windows、Linux 的普通窗口关闭（`WM_CLOSE` / GTK `delete-event`）；应用级
-  `quit_guard` 仅 macOS 生效，覆盖 Cmd+Q、菜单退出与 Dock 退出，Windows/Linux 不 arm。
-  **Windows `WM_QUERYENDSESSION`（关机/注销）与 Linux systemd 登出/关机信号尚未覆盖，
-  Windows 关机或注销时未保存内容仍可能丢失。** 因此 #19 的“已修”仅指普通窗口关闭，
-  不能概括为“全平台、全退出路径的退出拦截已支持”。详见 `docs/api.md`「平台覆盖（如实）」。
+- **关闭/退出/会话结束的覆盖边界（2026-12-03 核对）**：`window.close_requested` 覆盖
+  macOS、Windows、Linux 的普通窗口关闭（`WM_CLOSE` / GTK `delete-event`）。应用级
+  `quit_guard` 的普通退出拦截仅 macOS arm（Cmd+Q、菜单退出、Dock 退出）。系统会话结束
+  统一走 `app.session_end`：Windows `WM_QUERYENDSESSION`（`query`）在脏窗口且
+  `guard_session_end` 开启时可同步否决（`ENDSESSION_CRITICAL` 除外），`WM_ENDSESSION`
+  （`end`）只通知；Linux 的 GTK query-end、logind `PrepareForShutdown` / `SessionRemoved`
+  与 SIGTERM 全部只能按 `end` 通知并争取同步落盘，不能否决关机/登出。因此 #19 与退出拦截
+  都不能概括为“全平台可拦截”：Windows 可拦可取消的会话结束，Linux 只能收尾。
+  详见 `docs/api.md`「系统会话结束」。
 - **mote Fenestra 外壳的真机验收范围未能确认**：只有提交 `9253482`（Windows 真机修复）
   和 `8bdb7e7`（macOS 退出拦截），没有像 `docs/acceptance-windows-report.md` 那样的
   完整验收清单。单实例转发、拖放、文件关联、以及工作树新增的 `fns_updater` 桥接

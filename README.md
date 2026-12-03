@@ -35,6 +35,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG/DEB）；`fns icon` 从一张源图产出多尺寸 `.ico`/`.icns`/PNG 集；Linux 可选 `FENESTRA_ENABLE_APPIMAGE=ON` 生成 `appimage` 目标（需 linuxdeploy，打包 `fns` CLI 为 `Fenestra-x86_64.AppImage`，无 FUSE 环境可设 `APPIMAGE_EXTRACT_AND_RUN=1`）；`fns-sign` 提供 Ed25519 清单签名/校验。
 - **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件对话框与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `show_file_dialog` / `WebView::set_file_drop_enabled` / `register_protocol`；文件对话框覆盖打开/多选/保存/选目录，回调在平台 UI 线程恰触发一次；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。深链接启动参数由 `deep_link_from_arguments` 解析；macOS 运行期经 AppleEvent 推送（`Runtime::enable_deep_link_events`），Windows/Linux 依赖转发到已运行实例的命令行并如实返回 `NotSupported`。
+- **退出与会话结束**：`RuntimeConfig::quit_guard` 提供框架级未保存确认（macOS Cmd+Q / 菜单「退出」/ Dock；Windows 可取消的 `WM_QUERYENDSESSION`），`window.close_requested` 覆盖三平台普通窗口关闭，系统会话结束统一发布 `app.session_end`（`query` / `end` 两阶段，字段 `phase / reason / source / cancelable / critical / proceeding`）。**能拦住的只有 Windows 可取消的 Query 阶段**（存在脏窗口且 `guard_session_end` 开启时同步否决；`ENDSESSION_CRITICAL` 除外）；`WM_ENDSESSION`、Linux 的 GTK query-end / logind / SIGTERM 都只能按 End 通知，应用应在 `EventBus` 回调里同步落盘，但系统仍可能终止进程，不能承诺取消关机或登出。前端 `onEvent` 是异步 IPC，不能作为关机前写完的保证。
 - **无障碍**：`AccessibilityOptions` 设置窗口/WebView 可访问名称、角色与 WebView Tab 焦点循环；`forward_accessibility_preferences` 默认开启，约 1 秒轮询屏幕阅读器/高对比度/减少动画偏好，注入 `window.__fnsAccessibility` 与 `data-fns-*`，变化时发布 `accessibility.changed`。能力按平台如实降级：Win32 以窗口标题作为可访问名称，对话框/警告框角色与菜单独立名称不可设置（`menu_accessible_names = false`）；macOS 用 `NSAccessibilitySubrole` 表达对话框/警告框；Linux 通过 ATK 设置角色，`Application` 角色不支持。可用 `accessibility_support()` 查询后再决定降级路径。
 - **系统钥匙串**：`Runtime::set_secret` / `secret` / `delete_secret` 按 service/account 存取凭据；Windows 凭据管理器、macOS Keychain 与 Linux libsecret 原生实现（libsecret 缺失时自动降级为不支持）。
 - **多显示器**：`list_monitors()` 返回显示器几何与主屏标记，Windows / macOS / Linux 均提供原生枚举。
@@ -47,6 +48,8 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - [贡献指南](CONTRIBUTING.md) —— 开发环境、提交前自查清单与提交约定。
 - [API 参考（Markdown）](docs/api.md) —— 按头文件整理的公开接口、生命周期与线程约束。
 - [迁移与升级指南](docs/migration.md) —— 旧 CLI / 模板 / 更新渠道的升级步骤与检查清单。
+- [能力矩阵](docs/capability-matrix.md) —— 框架能力与三个真实应用的采纳/证据对照，含平台边界。
+- [故障排查](docs/troubleshooting.md) —— 构建、平台与运行时问题的定位步骤。
 - [技术方案（HTML）](docs/cpp-desktop-framework.html) —— 架构、IPC、命令生成、性能与自动更新设计；下载后用浏览器打开。
 - [插件独立进程宿主](docs/plugin-host.md) —— ABI 边界、宿主协议、进程创建、崩溃隔离与阶段拆解。
 
@@ -143,6 +146,7 @@ fenestra/
 ├─ examples/async_ipc_smoke/      # Worker 异步命令 + AbortSignal 取消 + 超时验收样例
 ├─ packages/fenestra-client/      # npm 前端 API 包（纯类型 + window.__fns 薄封装）
 ├─ examples/update_smoke/         # 页面触发更新检查→下载校验的端到端样例
+├─ examples/session_end_smoke/    # 会话结束（关机/注销/SIGTERM）事件与同步落盘验收样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
 ├─ .clang-format / .clang-tidy
 ├─ .github/workflows/ci.yml / release.yml
