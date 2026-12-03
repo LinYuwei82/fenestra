@@ -23,6 +23,13 @@ namespace {
 using win32_detail::environment_host;
 using win32_detail::utf8_to_utf16;
 
+// 初始化/创建失败统一落结构化日志：保留原始 HRESULT，并附带可诊断的 detail。
+void log_webview_init_failure(std::string_view event, HRESULT hr) {
+    const std::string detail =
+        win32_detail::describe_webview_init_error(static_cast<std::uint32_t>(hr));
+    log_warn(event, "\"hr\":" + std::to_string(hr) + ",\"detail\":\"" + json_escape(detail) + "\"");
+}
+
 }  // namespace
 
 Win32WebView::Win32WebView(HWND hwnd) : hwnd_(hwnd) {
@@ -32,6 +39,8 @@ Win32WebView::Win32WebView(HWND hwnd) : hwnd_(hwnd) {
             return;
         }
         if (env == nullptr) {
+            const std::string& detail = environment_host().failure_detail();
+            log_warn("webview.environment_failed", "\"detail\":\"" + json_escape(detail) + "\"");
             notify_navigation(false);
             return;
         }
@@ -49,8 +58,7 @@ Win32WebView::Win32WebView(HWND hwnd) : hwnd_(hwnd) {
                         return S_OK;
                     }
                     if (FAILED(controller_result) || controller == nullptr) {
-                        log_warn("webview.controller_failed",
-                                 "\"hr\":" + std::to_string(controller_result));
+                        log_webview_init_failure("webview.controller_failed", controller_result);
                         notify_navigation(false);
                         return controller_result;
                     }
@@ -59,6 +67,7 @@ Win32WebView::Win32WebView(HWND hwnd) : hwnd_(hwnd) {
                 })
                 .Get());
         if (FAILED(create_hr)) {
+            log_webview_init_failure("webview.controller_failed", create_hr);
             notify_navigation(false);
         }
     });
@@ -168,7 +177,9 @@ void Win32WebView::teardown() {
 
 void Win32WebView::attach(ICoreWebView2Controller* controller) {
     controller_ = controller;
-    if (FAILED(controller_->get_CoreWebView2(&webview_)) || webview_ == nullptr) {
+    const HRESULT core_hr = controller_->get_CoreWebView2(&webview_);
+    if (FAILED(core_hr) || webview_ == nullptr) {
+        log_webview_init_failure("webview.controller_failed", core_hr);
         notify_navigation(false);
         return;
     }

@@ -5,6 +5,8 @@
 // Win32 侧用宽字符读取 %LOCALAPPDATA% 与配置覆盖值，避免经 string() 往返。
 
 #include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -79,6 +81,24 @@ inline std::filesystem::path resolve_webview_user_data_dir(
         return override_path.is_absolute() ? override_path : app_data_root / override_path;
     }
     return app_data_root / sanitize_app_id(app_id) / L"WebView2";
+}
+
+// WebView2 初始化/创建失败诊断：把 HRESULT 归一为可读 detail。
+// 纯字符串运算，跨平台可单测；E_ACCESSDENIED 明确指向完整性级别与 UDF ACL 不兼容。
+inline std::string describe_webview_init_error(std::uint32_t hresult) {
+    char code[11] = {};
+    std::snprintf(code, sizeof(code), "0x%08X", static_cast<unsigned>(hresult));
+    std::string detail = "WebView2 初始化失败（HRESULT ";
+    detail += code;
+    detail += "）";
+    if (hresult == 0x80070005u) {  // E_ACCESSDENIED
+        detail +=
+            "：当前进程的完整性级别与用户数据目录（UDF）的 ACL 不兼容。"
+            "常见原因是同一 Windows 用户在不同完整性级别下启动了 Fenestra"
+            "（例如管理员终端 vs 普通桌面）。这是已知边界，不是目标场景；"
+            "框架不会修改 UDF 的 ACL，遇到时请确保在同一完整性级别下启动。";
+    }
+    return detail;
 }
 
 }  // namespace fns::kernel::win32_detail

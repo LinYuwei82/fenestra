@@ -189,12 +189,13 @@ build-acceptance/acceptance-out/
 | 修复 | 失败分支记录 `webview.controller_failed` 及 HRESULT |
 | 回归 | 由真实窗口/页面加载验收覆盖失败路径的可观测性 |
 
-## 6. 风险与已知限制
+## 6. 风险、已知边界与已知限制
 
 1. **前台激活**：`SetForegroundWindow` 受 Windows 前台锁约束；自动化会话可能返回 false。验收将窗口可见/非最小化列为必需项，前台状态仅作信息记录。
 2. **共享 WebView2 用户数据目录**：崩溃进程退出后浏览器进程可能短暂驻留。本次连续多轮验收未再出现页面不加载；如 CI 环境出现该现象，可先确认 `msedgewebview2` 残留进程。
 3. **`sync_ok` 语义**：该标记表示“可在 IPC/UI 线程内联执行”，不是“换线程执行”。验收按此契约判定。
 4. **UIA 依赖桌面会话**：UI Automation 探针需要可用的桌面窗口站；无桌面会话下该用例不适用。
+5. **WebView2 用户数据目录的完整性级别边界（已知边界，不是已知限制）**：Fenestra 的 WebView2 UDF 按用户隔离（默认 `%LOCALAPPDATA%\<app-id>\WebView2`）；同一 Windows 用户在不同完整性级别下启动时，可能因 Windows MIC 的 ACL 规则无法共享同一 UDF。这不是目标场景，框架不会自动修改 UDF 的 ACL；遇到时请确保在同一完整性级别下启动（例如都在普通桌面或都在管理员终端）。该场景下 WebView2 初始化会以 `E_ACCESSDENIED`（`0x80070005`）失败，日志 `webview.environment_failed` / `webview.controller_failed` 的 `detail` 字段会给出完整性级别与 UDF ACL 不兼容的诊断说明。
 
 ## 7. 回归与质量闸门
 

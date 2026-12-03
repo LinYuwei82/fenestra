@@ -18,6 +18,7 @@ int g_failures = 0;
         }                                                                        \
     } while (false)
 
+using fns::kernel::win32_detail::describe_webview_init_error;
 using fns::kernel::win32_detail::resolve_webview_user_data_dir;
 using fns::kernel::win32_detail::sanitize_app_id;
 
@@ -60,11 +61,30 @@ void check_resolution() {
           root / relative_override);
 }
 
+void check_init_error_detail() {
+    // E_ACCESSDENIED：保留错误码，并指向完整性级别与 UDF ACL 的兼容问题。
+    const std::string denied = describe_webview_init_error(0x80070005u);
+    CHECK(denied.find("0x80070005") != std::string::npos);
+    CHECK(denied.find("完整性级别") != std::string::npos);
+    CHECK(denied.find("用户数据目录") != std::string::npos);
+    CHECK(denied.find("ACL") != std::string::npos);
+    CHECK(denied.find("同一 Windows 用户") != std::string::npos);
+    CHECK(denied.find("管理员终端") != std::string::npos);
+    CHECK(denied.find("普通桌面") != std::string::npos);
+    CHECK(denied.find("同一完整性级别下启动") != std::string::npos);
+
+    // 其他错误只保留 HRESULT，不误报为 ACL 问题。
+    const std::string other = describe_webview_init_error(0x8007139Fu);
+    CHECK(other.find("0x8007139F") != std::string::npos);
+    CHECK(other.find("完整性级别") == std::string::npos);
+}
+
 }  // namespace
 
 int main() {
     check_sanitize();
     check_resolution();
+    check_init_error_detail();
     std::printf("webview_user_data_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
 }

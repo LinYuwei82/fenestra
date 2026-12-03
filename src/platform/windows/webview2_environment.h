@@ -51,6 +51,9 @@ class EnvironmentHost {
         override_utf8_ = std::move(override_utf8);
     }
 
+    // 环境创建失败时的诊断 detail（含 HRESULT 与完整性级别提示）；未失败时为空。
+    const std::string& failure_detail() const noexcept { return failure_detail_; }
+
     // 必须在 UI 线程调用；环境就绪后回调（失败时传 nullptr），顺序与请求一致。
     void with_environment(Ready ready) {
         if (state_ == State::Ready) {
@@ -72,6 +75,7 @@ class EnvironmentHost {
     enum class State { Idle, Creating, Ready, Failed };
 
     void start() {
+        failure_detail_.clear();
         std::error_code ec;
         const std::filesystem::path user_data_folder = resolve_user_data_dir();
         std::filesystem::create_directories(user_data_folder, ec);
@@ -97,12 +101,13 @@ class EnvironmentHost {
             nullptr, folder.c_str(), options.Get(),
             Microsoft::WRL::Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
                 [this](HRESULT result, ICoreWebView2Environment* environment) -> HRESULT {
-                    finish(SUCCEEDED(result) && environment != nullptr ? environment : nullptr);
+                    finish(SUCCEEDED(result) && environment != nullptr ? environment : nullptr,
+                           result);
                     return S_OK;
                 })
                 .Get());
         if (FAILED(hr)) {
-            finish(nullptr);
+            finish(nullptr, hr);
         }
     }
 
@@ -141,7 +146,7 @@ class EnvironmentHost {
         }
     }
 
-    void finish(ICoreWebView2Environment* environment) {
+    void finish(ICoreWebView2Environment* environment, HRESULT result) {
         if (state_ != State::Creating) {
             // 同步失败与异步回调可能先后到达，只处理一次。
             return;
@@ -151,6 +156,7 @@ class EnvironmentHost {
             state_ = State::Ready;
         } else {
             state_ = State::Failed;
+            failure_detail_ = describe_webview_init_error(static_cast<std::uint32_t>(result));
         }
         std::vector<Ready> waiters = std::move(pending_);
         pending_.clear();
@@ -163,6 +169,7 @@ class EnvironmentHost {
     // 空 app_id 由 resolve_webview_user_data_dir 侧的合法化函数回退 "fenestra"。
     std::string app_id_;
     std::string override_utf8_;
+    std::string failure_detail_;
     std::vector<Ready> pending_;
     Microsoft::WRL::ComPtr<ICoreWebView2EnvironmentOptions4> environment_options_;
     Microsoft::WRL::ComPtr<ICoreWebView2CustomSchemeRegistration> scheme_registration_;
