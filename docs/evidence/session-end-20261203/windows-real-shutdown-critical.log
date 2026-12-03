@@ -1,0 +1,24 @@
+时间戳：2026-12-03 19:38:53 → 19:38:58（Asia/Shanghai，Windows 本机时间）
+原始日志：/Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/09d3c5f7ee249abc79ff80d1902c92bf/output.log
+说明：真实 Windows 关机。Query 阶段程序化选择“取消”并返回 FALSE；约 5 秒后仍收到带
+      ENDSESSION_CRITICAL 的 WM_ENDSESSION(TRUE)（wparam=1，lparam=1073741824=0x40000000），系统继续关机。
+      BOOT 行显示 19:43:44 已重新启动，证明关机真实发生。
+
+```text
+{"at":"2026-12-03T19:38:47","kind":"start","result":"cancel","save":"query","pid":21792}
+{"at":"2026-12-03T19:38:47","kind":"initialized"}
+{"at":"2026-12-03T19:38:47","kind":"ready","dirty":true}
+{"at":"2026-12-03T19:38:53","kind":"system_action","action":"shutdown","ok":true,"error":0}
+{"at":"2026-12-03T19:38:53","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"enter","wparam":0,"lparam":0}
+{"at":"2026-12-03T19:38:53","kind":"bus","payload":{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T19:38:53","kind":"save","source":"query","ok":true,"error":"The operation completed successfully."}
+{"at":"2026-12-03T19:38:53","kind":"test_choose","button":2}
+{"at":"2026-12-03T19:38:53","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"exit","result":0}
+{"at":"2026-12-03T19:38:58","kind":"win_message","message":"WM_ENDSESSION","phase":"enter","wparam":1,"lparam":1073741824}
+{"at":"2026-12-03T19:38:58","kind":"bus","payload":{"phase":"end","reason":"shutdown","source":"wm_endsession","cancelable":false,"critical":true,"proceeding":true}}
+{"at":"2026-12-03T19:38:58","kind":"win_message","message":"WM_ENDSESSION","phase":"exit","result":0}
+BOOT
+2026-12-03T19:43:44.5000000+08:00
+```
+
+注：`test_choose` 是程序化按钮选择，不是人眼/截图证据（见验证记录盲区）。

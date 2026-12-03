@@ -37,6 +37,9 @@ constexpr std::string_view kVanillaPackage = R"JSON({
     "build": "vite build",
     "preview": "vite preview"
   },
+  "dependencies": {
+    "@fenestra-js/client": "@FNS_CLIENT_VERSION@"
+  },
   "devDependencies": {
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
@@ -87,7 +90,6 @@ constexpr std::string_view kVanillaStyle =
     R"CSS(body { font-family: system-ui, sans-serif; margin: 3rem; }
 h1 { font-size: 2rem; }
 )CSS";
-
 // vue-ts
 constexpr std::string_view kVueTsIndex = R"HTML(<!doctype html>
 <html>
@@ -113,6 +115,7 @@ constexpr std::string_view kVueTsPackage = R"JSON({
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fenestra-js/client": "@FNS_CLIENT_VERSION@",
     "vue": "^3.5.13"
   },
   "devDependencies": {
@@ -138,7 +141,6 @@ constexpr std::string_view kVueTsConfig = R"JSON({
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue"]
 }
 )JSON";
-
 constexpr std::string_view kVueTsShims = R"TS(/// <reference types="vite/client" />
 
 declare module "*.vue" {
@@ -182,7 +184,6 @@ main { font-family: system-ui, sans-serif; margin: 3rem; }
 h1 { font-size: 2rem; }
 </style>
 )VUE";
-
 // react-ts
 constexpr std::string_view kReactTsIndex = R"HTML(<!doctype html>
 <html>
@@ -208,6 +209,7 @@ constexpr std::string_view kReactTsPackage = R"JSON({
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fenestra-js/client": "@FNS_CLIENT_VERSION@",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -275,7 +277,6 @@ constexpr std::string_view kReactTsStyle =
     R"CSS(main { font-family: system-ui, sans-serif; margin: 3rem; }
 h1 { font-size: 2rem; }
 )CSS";
-
 // svelte
 constexpr std::string_view kSvelteIndex = R"HTML(<!doctype html>
 <html>
@@ -299,6 +300,9 @@ constexpr std::string_view kSveltePackage = R"JSON({
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fenestra-js/client": "@FNS_CLIENT_VERSION@"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.3",
@@ -341,7 +345,6 @@ h1 { font-size: 2rem; }
 constexpr std::string_view kSvelteStyle =
     R"CSS(body { margin: 0; }
 )CSS";
-
 // solid
 constexpr std::string_view kSolidIndex = R"HTML(<!doctype html>
 <html>
@@ -367,6 +370,7 @@ constexpr std::string_view kSolidPackage = R"JSON({
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fenestra-js/client": "@FNS_CLIENT_VERSION@",
     "solid-js": "^1.9.3"
   },
   "devDependencies": {

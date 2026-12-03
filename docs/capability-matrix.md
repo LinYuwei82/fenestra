@@ -1,14 +1,24 @@
-# Fenestra 框架能力矩阵（证据版）
+# Fenestra 框架能力矩阵（2026-12-03 历史证据快照）
 
-> 写作时间：2026-12-03。范围：`/Users/lin/Projects/fenestra` 的框架能力，对照三个真实应用
+> **快照声明（2026-12-03 复核）**：本文原始调查针对 `fenestra@9d88cb5` 及当时三个外部应用的
+> 提交/工作树，记录的是**那个时间点**的使用与验证状态，不是实时能力清单，也不应据文中的
+> 「未提交」「未跟踪」判断当前 Fenestra 主干。下文保留原始证据与行号，不代表这些外部应用
+> 现在仍保持相同状态。当前框架 API 以 [api.md](api.md) 和源码为准。
+>
+> **Fenestra 侧后续状态更新**：调查中标为「仅工作树」的关于页与 `fs.stat` /
+> `fs.write_atomic` 已进入 `main`：关于页基础能力提交 `85e0838`、四层扩展 `e7089a7`，
+> `fs.stat` / `fs.write_atomic` 提交 `95ca0c1`。因此这些条目当前应理解为「已在框架主干，
+> 但原始调查时没有应用调用或真机验收证据」；这不等于外部应用已经完成接线或通过真机验证。
+>
+> 原始写作范围：`/Users/lin/Projects/fenestra` 的框架能力，对照三个真实应用
 > `xiaotu-inventory`、`mdpad`、`mote`。
 >
-> 本文只回答两个问题：**这个应用有没有真的在用 Fenestra 的这项能力**，以及**证据在哪**。
-> 没有找到证据的格子写「未验证」或「未能确认」，不做推测补齐。
+> 本文只回答两个问题：**在原始调查时点，这个应用有没有真的在用 Fenestra 的这项能力**，
+> 以及**证据在哪**。没有找到证据的格子写「未验证」或「未能确认」，不做推测补齐。
 
 ## 0. 先给结论式事实
 
-| 仓库 | HEAD | 工作树状态 |
+| 仓库 | 原始 HEAD | 原始工作树状态（历史记录，非当前状态） |
 | --- | --- | --- |
 | `fenestra` | `973bc80` | 本文涉及的能力均已提交；核对时另有与本报告无关的并行未提交改动，不纳入结论 |
 | `mdpad` | `b484a65` | 有未提交改动：接入框架 `about`（主程序、前端、索引页） |
@@ -78,14 +88,13 @@
 
 ### 3.2 fs 读写与原子写 / `fs.stat`
 
-**框架侧证据**（已提交部分）：`include/fns/kernel/fs_commands.h` 与
+**框架侧证据（原始调查时点）**：`include/fns/kernel/fs_commands.h` 与
 `src/kernel/fs_commands.cpp` 的 `fs.read` / `fs.write` / `fs.list`；提交 `9dbe1e8`；
 UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands_test.cpp`；
-文档 `docs/api.md:301-304`。
-**未提交部分**：`fs.write_atomic` 与 `fs.stat` 只存在于工作树（`git status` 显示
-`include/fns/kernel/fs_commands.h`、`src/kernel/fs_commands.cpp`、
-`tests/fs_commands_test.cpp` 均为 `M`；HEAD 版头文件只有 `read/write/list`）。
-`fs.write_atomic` 的实现入口在 `src/kernel/fs_commands.cpp:381`。
+文档 `docs/api.md`。
+**当时未提交、现已进入 main 的部分**：原始调查时 `fs.write_atomic` 与 `fs.stat` 只存在于
+工作树；后续由 `95ca0c1`（`feat(fs): fs.stat 单路径状态查询与 fs.write_atomic 原子替换`）
+提交。当前实现仍位于 `src/kernel/fs_commands.cpp`，具体行号会随后续修改漂移，应以函数名为准。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -169,9 +178,11 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 **框架侧证据**：`include/fns/kernel/about.h`、`src/kernel/about.cpp`、
 `src/kernel/runtime_about.cpp`、`tests/about_test.cpp`、`docs/api.md:310` 起
 （`about.info` / `about.open` / 默认页面 / 诊断复制）。
-**状态：以上文件全部为未跟踪或未提交**（`git status`：`?? include/fns/kernel/about.h`、
-`?? src/kernel/about.cpp`、`?? src/kernel/runtime_about.cpp`、`?? tests/about_test.cpp`；
-`docs/api.md`、`CMakeLists.txt`、`README.md` 为 `M`）。没有任何提交哈希。
+**状态（原始调查时点）**：以上文件当时全部为未跟踪或未提交（`git status`：
+`?? include/fns/kernel/about.h`、`?? src/kernel/about.cpp`、`?? src/kernel/runtime_about.cpp`、
+`?? tests/about_test.cpp`；`docs/api.md`、`CMakeLists.txt`、`README.md` 为 `M`）。
+**当前框架状态：已进入 `main`**，基础实现提交 `85e0838`，四层扩展提交 `e7089a7`；
+mdpad 等外部应用的接线状态未在本次复核中重新检查。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -179,7 +190,7 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 | `mdpad` | 部分用 | **仅未提交工作树**：`src/main.cpp:75-80` 注入 `config.about`，`:115-116` 授权 `about.info` / `about.open`；`frontend/src/main.ts:306-311` 的「关于」按钮调用 `about.open`；`frontend/index.html:16` 新增按钮。无提交、无真机验证记录 |
 | `mote` | 未用 | 自研：Windows `shell/win/about_dialog.cpp`（Fenestra 外壳也复用它），macOS `shell/mac/about_window.mm`；Fenestra macOS 外壳未接线关于页 |
 
-**判定**：框架能力已实现（工作树）且有单元测试，但**三个应用的发布版本都没有使用，也没有任何真机验证**。
+**判定（仅限原始调查时点）**：框架能力当时已在工作树实现且有单元测试；现在已进入主干。原始调查时**三个应用的发布版本都没有使用，也没有任何真机验证**；当前应用状态需重新核查，不能由本快照推断。
 
 ### 3.9 诊断与日志
 
@@ -231,22 +242,20 @@ macOS 默认主菜单 `9d88cb5`。
 ### 4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）
 
 1. **关于页**（`about`）
-   - 实现与单测只在工作树：`include/fns/kernel/about.h`、`src/kernel/about.cpp`、
-     `src/kernel/runtime_about.cpp`、`tests/about_test.cpp` 全部未跟踪；`README.md` /
-     `docs/api.md` / `CMakeLists.txt` 未提交。
-   - 唯一接线是 mdpad 的未提交工作树（`src/main.cpp:75-80`、`frontend/src/main.ts:306-311`）。
-   - 没有任何提交哈希、没有真机记录。
+   - 原始调查时实现与单测只在工作树；现已由 `85e0838` / `e7089a7` 提交到 `main`。
+   - 原始调查时唯一接线是 mdpad 的未提交工作树（`src/main.cpp:75-80`、`frontend/src/main.ts:306-311`）；本次未复核其当前状态。
+   - 原始调查时没有真机记录；「框架已提交」不等于「应用已采用或已验收」。
 
 2. **托盘**
    - `src/kernel/tray.cpp` + 三平台实现存在，但测试只用 `FakePlatform`
      （`tests/system_ui_test.cpp:154` 起），没有真实托盘图标的验收记录；三个应用均未使用。
 
 3. **`fs.write_atomic`**
-   - 仅工作树实现（`src/kernel/fs_commands.cpp:381`）与未提交测试；没有应用调用。
+   - 原始调查时只有工作树实现与测试；现已由 `95ca0c1` 进入 `main`。当时没有应用调用。
 
 4. **`fs.stat`**
-   - 仅工作树实现与未提交测试；截至写作时三个应用都没有 `fs.stat` 调用或授权
-     （mdpad 当前工作树只授权 `fs.read` / `fs.write`，见 `src/main.cpp:109-110`）。
+   - 原始调查时只有工作树实现与测试；现已由 `95ca0c1` 进入 `main`。截至原始调查时点，三个应用都没有 `fs.stat` 调用或授权
+     （mdpad 当时的工作树只授权 `fs.read` / `fs.write`，见 `src/main.cpp:109-110`）。
 
 5. **多窗口（专项真机）**
    - 有单测（`tests/runtime_test.cpp`）与 e2e（`examples/multi_window_smoke`，
@@ -274,7 +283,7 @@ macOS 默认主菜单 `9d88cb5`。
 | 文件对话框 | Fenestra / mote / xiaotu 三套 | Fenestra：`src/platform/*/*dialog*`；mote：`shell/win/dialogs.cpp`、`shell/mac/dialogs.mm`；xiaotu：`shell/win/main.cpp`（`IFileDialog`）、`shell/mac/webview.mm`（`NSOpenPanel` / `NSSavePanel`） |
 | 单实例 | Fenestra / mote 默认壳 / xiaotu 三套 | Fenestra：`src/kernel/single_instance*`；mote：`shell/win/main_window_documents.inc:57`（`FindWindowW`，提交 `8c55319`）；xiaotu：`shell/win/main.cpp:1844`（`CreateMutexW`） |
 | 自动更新 | Fenestra / mote / xiaotu 三套（mote 工作树正在把清单/验签/下载切到 Fenestra） | Fenestra：`updater/`；mote：`modules/update/` + `shell/win/updater_win.cpp` + `shell/mac/updater.mm`（Sparkle），工作树另有未提交的 `modules/update-fenestra/` 桥接；xiaotu：`core/{include,src}/*update*` + `shell/win/{updater_win,update_downloader,shell_relayup}.*` + `shell/mac/updater.mm`（Sparkle） |
-| 关于页 | Fenestra / mote / xiaotu 三套 | Fenestra：`about.h` / `about.cpp`（未提交）；mote：`shell/win/about_dialog.cpp`、`shell/mac/about_window.mm`；xiaotu：`shell/win/main.cpp:1198`、`shell/mac/webview.mm:978` |
+| 关于页 | Fenestra / mote / xiaotu 三套 | Fenestra：`about.h` / `about.cpp`（原始调查时未提交，现已进入 `main`）；mote：`shell/win/about_dialog.cpp`、`shell/mac/about_window.mm`；xiaotu：`shell/win/main.cpp:1198`、`shell/mac/webview.mm:978` |
 | 日志 | Fenestra / mote / xiaotu 三套 | Fenestra：`src/kernel/log.cpp`；mote：`shell/fenestra_win/mote_fenestra_win_shell.cpp:76` 的 `LogLine`（默认壳另有自研日志）；xiaotu：`shell/win/shell_log.cpp` |
 | 菜单 / 命令表 | Fenestra / mote / xiaotu 三套 | Fenestra：`menu.h` + `tools/cmdgen/`；mote：`core/command_table.h` + `shell/win/menus.cpp` + `shell/mac/menus.mm`；xiaotu：`shell/mac/webview.mm:972`（`NSMenu`）+ 服务端命令 |
 | 拖放 | Fenestra / mote 两套 | Fenestra：`src/platform/*/...drop*`；mote：`shell/win/drop_target.cpp` + `shell/mac` 的 `NSDraggingDestination` |
@@ -288,9 +297,11 @@ macOS 默认主菜单 `9d88cb5`。
 - mote 的默认壳与 Fenestra 外壳并存，拖放/多窗口/菜单各有两套路径，最容易出现
   “修了 A 壳、B 壳仍旧”的回归。
 
-### 4.3 框架有但三个应用都没用
+### 4.3 原始调查时框架有但三个应用都没用
 
-| 能力 | 证据 | 备注 |
+> 本节结论只描述原始调查时点；「框架有」的当前提交状态已单独注明，外部应用是否后来采用未在本次复核范围内。
+
+| 能力 | 原始证据 | 备注 |
 | --- | --- | --- |
 | 托盘 | 三个应用均无 `TrayIcon` / 平台托盘调用；框架测试只用 `FakePlatform` | 可能是设计过度（这三个应用都不是常驻托盘类产品），也可能是没被需要 |
 | 深链接 URL scheme | 三个应用均未设置 `deep_link_scheme` / 未调用 `register_protocol`；框架只有 `docs/acceptance-windows-report.md` 的转发链路真机证据 | 文件关联被 mdpad 使用，但“URL scheme 深链接”没有应用需求证据 |
@@ -301,18 +312,20 @@ macOS 默认主菜单 `9d88cb5`。
 
 - **关闭/退出/会话结束的覆盖边界（2026-12-03 核对）**：`window.close_requested` 覆盖
   macOS、Windows、Linux 的普通窗口关闭（`WM_CLOSE` / GTK `delete-event`）。应用级
-  `quit_guard` 的普通退出拦截仅 macOS arm（Cmd+Q、菜单退出、Dock 退出）。系统会话结束
-  统一走 `app.session_end`：Windows `WM_QUERYENDSESSION`（`query`）在脏窗口且
-  `guard_session_end` 开启时可同步否决（`ENDSESSION_CRITICAL` 除外），`WM_ENDSESSION`
-  （`end`）只通知；Linux 的 GTK query-end、logind `PrepareForShutdown` / `SessionRemoved`
-  与 SIGTERM 全部只能按 `end` 通知并争取同步落盘，不能否决关机/登出。因此 #19 与退出拦截
+  `quit_guard` 的普通退出拦截仅 macOS arm（Cmd+Q、菜单退出、Dock 退出）；注册
+  `quit_guard.save` 后为「保存 / 不保存 / 取消」三选一，未注册时降级为二选一。
+  系统会话结束统一走 `app.session_end`：Windows `WM_QUERYENDSESSION`（`query`）在
+  脏窗口且 `guard_session_end` 开启时可同步否决（`ENDSESSION_CRITICAL` 除外），
+  `WM_ENDSESSION`（`end`）只通知并触发同步保存；Linux 的 GTK query-end、logind
+  `PrepareForShutdown` / `SessionRemoved` 与 SIGTERM 全部只能按 `end` 通知并争取
+  同步落盘，不能否决关机/登出。因此 #19 与退出拦截
   都不能概括为“全平台可拦截”：Windows 可拦可取消的会话结束，Linux 只能收尾。
   详见 `docs/api.md`「系统会话结束」。
 - **mote Fenestra 外壳的真机验收范围未能确认**：只有提交 `9253482`（Windows 真机修复）
   和 `8bdb7e7`（macOS 退出拦截），没有像 `docs/acceptance-windows-report.md` 那样的
   完整验收清单。单实例转发、拖放、文件关联、以及工作树新增的 `fns_updater` 桥接
   在该外壳上的真机结果都只能写到“未见记录”。
-- **mdpad 的关于页与 fs.stat**：仅工作树，未提交；本文按写作时的工作树记录，提交后结论可能变化。
+- **mdpad 的关于页与 fs.stat**：原始调查时仅见工作树接线/调用状态，未提交；本文保留当时记录。Fenestra 框架侧能力现已进入 `main`，但 mdpad 自身是否提交、是否授权及是否完成真机验收，本次未重新核查。
 - **xiaotu-inventory**：已确认不消费 Fenestra（全仓 0 引用），因此不存在“框架能力未验证”
   的问题；它的自研实现只用于「重复实现」结论。
 - **诊断事件**：框架有实现与单测，但没有应用订阅；是否有真机消费，未能确认。
@@ -326,13 +339,13 @@ macOS 默认主菜单 `9d88cb5`。
   （构建 `568eafc`，功能提交 `3fa6a95`）
 - 对话框：`tests/dialog_test.cpp`；`9d4b5e5`、`4ef7388`
 - fs：`tests/fs_commands_test.cpp`；`9dbe1e8`、`36a799e`、`712f42f`、`2249905`；
-  `fs.write_atomic` / `fs.stat` 未提交
+  `fs.write_atomic` / `fs.stat` 原始调查时未提交，后续提交为 `95ca0c1`
 - 单实例：`tests/single_instance_test.cpp`；`a3012d1`、`cc9a938`、`3211c79`
 - 拖放：`tests/file_drop_test.cpp`、`tests/win32_file_drop_integration_test.cpp`；`1a88933`
 - 托盘：`tests/system_ui_test.cpp`（`FakePlatform`）；`cb644bb`
 - 多窗口：`tests/runtime_test.cpp`、`examples/multi_window_smoke`；`0446b2d`
 - 更新：`updater/tests/*`、`examples/update_smoke`；`2d4dc65`、`20b8e1b`、`6fec351`、`4f935e8`
-- 关于页：`tests/about_test.cpp`（未跟踪）；无提交
+- 关于页：`tests/about_test.cpp`；原始调查时未跟踪，后续提交为 `85e0838`，扩展为 `e7089a7`
 - 日志 / 崩溃 / 诊断：`tests/log_file_test.cpp`、`tests/crash_test.cpp`、
   `tests/observability_test.cpp`；`490146f`、`4c6278b`、`2184c95`、`1a4e4e0`、`31264ad`
 - 菜单 / 命令表：`tests/standard_edit_menu_test.cpp`、`tests/cmdgen_test.cpp`；

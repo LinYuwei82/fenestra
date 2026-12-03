@@ -717,11 +717,17 @@ target_link_libraries(database_test PRIVATE fns_kernel)
 fns_apply_warnings(database_test)
 add_test(NAME database COMMAND database_test)
 
-# CLI 脚手架：plain/vue/react 模板文件齐全，未知模板必须失败。
+# 脚手架 npm 版本范围跟随内核版本；从 version.h 取期望值，避免测试另写一份版本号。
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/include/fns/kernel/version.h
+    FNS_VERSION_LINE REGEX "kVersionString =")
+string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" FNS_CLIENT_VERSION "${FNS_VERSION_LINE}")
+
+# CLI 脚手架：全部内置模板文件齐全、客户端依赖与 Windows 接线正确，未知模板必须失败。
 add_test(NAME cli_templates
     COMMAND ${CMAKE_COMMAND}
         -DCLI=$<TARGET_FILE:fns_cli>
         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-templates
+        -DEXPECTED_CLIENT_VERSION=${FNS_CLIENT_VERSION}
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_templates.cmake)
 
 # CLI 命令生成：bindings 与注册表生成、--check 漂移比对。

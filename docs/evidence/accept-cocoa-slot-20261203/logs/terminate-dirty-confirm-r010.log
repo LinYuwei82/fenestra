@@ -1,0 +1,5 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+TERMINATE_BEGIN
+QUIT_GUARD index=0 dirty=1 request=1
+ALERT_AUTO_CONFIRM
+{"level":"info","message":"window.closed","fields":{{"index":0}}}

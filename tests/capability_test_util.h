@@ -133,6 +133,12 @@ class RecordingPlatform final : public fns::kernel::Platform {
         last_confirm = options;
         return confirm_result;
     }
+    fns::kernel::ConfirmDialogChoice confirm_save_dialog(
+        Window&, const fns::kernel::ConfirmDialogOptions& options) override {
+        ++save_confirm_calls;
+        last_save_confirm = options;
+        return save_confirm_result;
+    }
 
     bool clipboard_set_text(std::string_view text) override {
         last_text = std::string(text);
@@ -180,9 +186,13 @@ class RecordingPlatform final : public fns::kernel::Platform {
     bool quit_guard_supported_flag = true;
     bool confirm_result = true;
     int confirm_calls = 0;
+    fns::kernel::ConfirmDialogOptions last_confirm;
+    fns::kernel::ConfirmDialogChoice save_confirm_result =
+        fns::kernel::ConfirmDialogChoice::Discard;
+    int save_confirm_calls = 0;
+    fns::kernel::ConfirmDialogOptions last_save_confirm;
     int terminate_requests = 0;
     int quit_calls = 0;
-    fns::kernel::ConfirmDialogOptions last_confirm;
     std::string last_text;
     std::string last_html;
     std::string last_html_text;

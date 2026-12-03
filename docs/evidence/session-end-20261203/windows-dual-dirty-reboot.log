@@ -1,0 +1,26 @@
+时间戳：2026-12-03 20:26:37（初始化） / 20:26:43（reboot 系统动作） / 20:34:29（两窗口 Query）
+原始日志：/Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/4e5c9239d7fd718c97acd343fc855c0c/output.log
+说明：双脏窗口（window_count=2）发起真实 reboot。两个 hwnd 各收到一次 WM_QUERYENDSESSION
+      （reason=shutdown，lparam=1），程序化选择“确认”并各自返回 1（TRUE）。
+      日志顶部另有同一对 hwnd 的 send_ok/result 探测行，保留原文以免误读。
+
+```text
+{"hwnd":591514,"title":"Fenestra Session End Dirty 2","send_ok":1,"result":1,"elapsed_ms":157}
+{"hwnd":198490,"title":"Fenestra Session End Dirty","send_ok":1,"result":1,"elapsed_ms":154}
+{"at":"2026-12-03T20:26:37","kind":"start","result":"cancel","save":"end","pid":16104}
+{"at":"2026-12-03T20:26:37","kind":"initialized","window_count":2}
+{"at":"2026-12-03T20:26:37","kind":"message_trace","hwnd":591514,"installed":true}
+{"at":"2026-12-03T20:26:37","kind":"message_trace","hwnd":198490,"installed":true}
+{"at":"2026-12-03T20:26:37","kind":"ready","dirty":true}
+{"at":"2026-12-03T20:26:43","kind":"system_action","action":"reboot","ok":true,"error":0}
+{"at":"2026-12-03T20:34:29","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"enter","hwnd":591514,"wparam":0,"lparam":1}
+{"at":"2026-12-03T20:34:29","kind":"bus","payload":{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T20:34:29","kind":"test_choose","button":1}
+{"at":"2026-12-03T20:34:29","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"exit","hwnd":591514,"result":1}
+{"at":"2026-12-03T20:34:29","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"enter","hwnd":198490,"wparam":0,"lparam":1}
+{"at":"2026-12-03T20:34:29","kind":"bus","payload":{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T20:34:29","kind":"test_choose","button":1}
+{"at":"2026-12-03T20:34:29","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"exit","hwnd":198490,"result":1}
+```
+
+注：`test_choose` 是程序化按钮选择；本文件不能证明确认框的实际视觉呈现。

@@ -92,6 +92,16 @@ bool Runtime::show_about_window() {
     if (!platform_) {
         return false;
     }
+    // 已打开的关于窗直接复用：每次新建会堆积槽位与 WKWebView（关窗后
+    // about_window_index_ 悬挂正是退出崩溃取证路径之一）。
+    if (about_window_index_.has_value() && *about_window_index_ < windows_.size()) {
+        WindowSlot& existing = windows_[*about_window_index_];
+        if (!existing.closed && existing.window != nullptr) {
+            existing.window->focus();
+            return true;
+        }
+        about_window_index_.reset();
+    }
     const std::string& product = about_.brand().product_name;
     WindowOptions options;
     options.title = product.empty() ? "关于" : "关于 " + product;
@@ -114,7 +124,8 @@ bool Runtime::show_about_window() {
 }
 
 bool Runtime::refresh_about_window() {
-    if (!about_window_index_.has_value() || *about_window_index_ >= windows_.size()) {
+    if (!about_window_index_.has_value() || *about_window_index_ >= windows_.size() ||
+        windows_[*about_window_index_].closed) {
         log_warn("about.refresh_failed", "\"reason\":\"window_not_found\"");
         return false;
     }

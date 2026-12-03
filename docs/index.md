@@ -1,11 +1,11 @@
 # Fenestra
 
-C++23 桌面应用框架：**内核 + 命令网关 + Web 前端**。写 C++ 命令、配 TOML、嵌 Web 页面，构建产物是单个可执行文件。
+C++23 桌面应用框架：**内核 + 命令网关 + Web 前端**。写 C++ 命令、配 TOML、嵌 Web 页面，前端资源默认内嵌进可执行文件；平台运行库（如 Windows 的 `WebView2Loader.dll`）和可选插件/更新产物需随应用一起分发。
 
 ## 特性一览
 
-- **单二进制交付**：前端资源内嵌，`fns build` 直接出可执行文件
-- **命令网关**：`CommandDescriptor` 声明 C++ 命令，`fns gen bindings` 自动生成类型化前端绑定
+- **前端资源内嵌**：`fns build` 默认把 Web 产物嵌入可执行文件；平台动态库与可选组件另行分发
+- **命令网关**：`CommandDescriptor` 声明 C++ 命令，`fns gen bindings` 生成前端类型声明与调用封装；运行时编解码边界见 API 文档
 - **声明式配置**：`Fenestra.toml` 配置窗口、安全、单实例、崩溃报告与运行时调优
 - **插件进程隔离**：插件跑在独立进程宿主中，崩溃不带走主进程
 - **诊断事件**：`navigation.intercepted` / `csp.violated` / `asset.miss` 推送到前端

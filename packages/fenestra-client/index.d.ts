@@ -25,15 +25,23 @@ export interface FenestraError extends Error {
 
 /** 宿主注入的原始客户端（由框架的 IPC 客户端脚本提供）。 */
 export interface FnsBridge {
+  /** 成功时 resolve 原始响应文本；不会自动 JSON.parse。 */
   invoke(method: string, payload?: unknown, options?: InvokeOptions): Promise<string>;
   onEvent(handler: EventHandler): void;
 }
 
 /**
  * 调用后端命令。
- * 后端返回文本时按 `T` 使用；结构化结果请传入对应的接口类型。
+ *
+ * @typeParam T 仅为调用方声明的返回类型，不会在运行时校验或转换。
+ * 原生客户端始终 resolve 原始响应文本，不会统一规范化 C++ 返回编码：
+ * 生成绑定的普通字符串已去掉 JSON 引号；number / boolean / 对象 / 数组
+ * 仍是 JSON 文本，需要显式 Number、JSON.parse 等转换后才能按 T 使用。
+ * 直接注册的原生命令则原样返回 handler 给出的字符串。
+ *
  * 失败时 reject 一个 `FenestraError`：cancelled -> AbortError，
- * timed_out -> TimeoutError，其余为带 code 的 Error。
+ * timed_out -> TimeoutError，其余为带 code 的 Error；
+ * 错误信封的 detail 非空时用作 Error.message。
  */
 export function invoke<T = string>(
   method: string,

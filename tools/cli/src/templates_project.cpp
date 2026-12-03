@@ -102,6 +102,12 @@ add_executable(@NAME@
 # command_registry.gen.cpp 以相对路径 include "commands.h"。
 target_include_directories(@NAME@ PRIVATE src)
 target_link_libraries(@NAME@ PRIVATE fns_kernel fns_platform)
+
+if(WIN32)
+    # fns_platform 不会自动完成这两项；新 Windows 工程默认开箱即用。
+    fns_copy_webview2_loader(@NAME@)
+    fns_make_gui_app(@NAME@)
+endif()
 )CMAKE";
 
 }  // namespace

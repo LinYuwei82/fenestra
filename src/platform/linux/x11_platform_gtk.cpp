@@ -312,6 +312,38 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
         return response == GTK_RESPONSE_OK;
     }
 
+    // 三选一：保存 / 不保存 / 取消。GTK 的按钮从右往左按添加顺序堆叠，
+    // 因此先加取消、再加不保存、最后加保存，使保存成为最右侧默认按钮。
+    ConfirmDialogChoice confirm_save_dialog(Window& window,
+                                            const ConfirmDialogOptions& options) override {
+        auto* gtk_window = dynamic_cast<X11Window*>(&window);
+        GtkWindow* parent = gtk_window != nullptr ? GTK_WINDOW(gtk_window->handle()) : nullptr;
+        GtkWidget* dialog = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING,
+                                                   GTK_BUTTONS_NONE, "%s", options.title.c_str());
+        if (dialog == nullptr) {
+            return ConfirmDialogChoice::Cancel;
+        }
+        gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s",
+                                                 options.message.c_str());
+        const std::string save = options.save_label.empty() ? "保存" : options.save_label;
+        const std::string discard =
+            options.confirm_label.empty() ? "不保存" : options.confirm_label;
+        const std::string cancel = options.cancel_label.empty() ? "取消" : options.cancel_label;
+        gtk_dialog_add_button(GTK_DIALOG(dialog), cancel.c_str(), GTK_RESPONSE_CANCEL);
+        gtk_dialog_add_button(GTK_DIALOG(dialog), discard.c_str(), GTK_RESPONSE_NO);
+        gtk_dialog_add_button(GTK_DIALOG(dialog), save.c_str(), GTK_RESPONSE_YES);
+        gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_YES);
+        const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+        gtk_widget_destroy(dialog);
+        if (response == GTK_RESPONSE_YES) {
+            return ConfirmDialogChoice::Save;
+        }
+        if (response == GTK_RESPONSE_NO) {
+            return ConfirmDialogChoice::Discard;
+        }
+        return ConfirmDialogChoice::Cancel;
+    }
+
     bool dialog_supported() const override { return true; }
     bool show_file_dialog(Window& window, const FileDialogOptions& options,
                           FileDialogCallback callback) override {

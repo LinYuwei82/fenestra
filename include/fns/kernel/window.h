@@ -53,6 +53,10 @@ class Window {
     // 文件与第二实例 argv 的目标窗口。平台不支持时保持默认无操作。
     virtual void set_focus_handler(std::function<void()> handler) { (void)handler; }
 
+    // 窗口真实关闭（windowWillClose / 等价的平台事件）时恰触发一次，
+    // 在平台 UI 线程回调。Runtime 据此失效槽位；未实现的平台保持 no-op。
+    virtual void set_closed_handler(std::function<void()> handler) { (void)handler; }
+
     // 父子层级：parent 为 nullptr 时解除关系；不支持时返回 false。
     virtual bool set_parent(Window* parent) {
         (void)parent;

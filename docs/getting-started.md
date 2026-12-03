@@ -2,7 +2,7 @@
 
 本教程从零开始，带你构建 Fenestra CLI、创建第一个应用、写一个 C++ 命令、在前端调用它，最后完成开发态热更新与生产构建。全程约半小时。
 
-完成后你会得到一个窗口应用：页面上的按钮调用 C++ 命令并显示返回值，前端改动可热更新，最终产物是内嵌前端资源的单个可执行文件。
+完成后你会得到一个窗口应用：页面上的按钮调用 C++ 命令并显示返回值，前端改动可热更新，前端资源默认内嵌进可执行文件。Windows 分发时还需带上构建后复制到同目录的 `WebView2Loader.dll`，并确保系统装有 WebView2 Runtime。
 
 ## 1. 环境准备
 
@@ -84,16 +84,16 @@ fns init hello-fns --template vue
 | `svelte` | Svelte 5 + Vite |
 | `solid` | Solid + Vite |
 
-Vue / React 模板需要先安装依赖并产出 `frontend/dist`，`fns build` 会优先嵌入该目录：
+Vue / React 模板需要先安装依赖并产出 `frontend/dist`，`fns build` 会优先嵌入该目录。以下命令回到 `hello-fns` 项目根目录执行：
 
 ```powershell
 cd hello-fns\frontend
 npm install
 npm run build
-cd ..\..
+cd ..
 ```
 
-`fns init` 不止生成空壳：它同时写入了示例命令（`src/commands.h/.cpp`）、生成物（C++ 注册表在 `generated/`，TypeScript 绑定在 `frontend/src/generated/`）与全部接线，此时 `fns build --dir hello-fns` 已经能跑出调用 C++ 命令的窗口。下面拆解这套命令是怎么工作的。
+`fns init` 不止生成空壳：它同时写入了示例命令（`src/commands.h/.cpp`）、生成物（C++ 注册表在 `generated/`，TypeScript 绑定在 `frontend/src/generated/`）与全部接线。在 `hello-fns` 根目录执行 `fns build`（或在其父目录执行 `fns build --dir hello-fns`）即可构建。下面拆解这套命令是怎么工作的。
 
 ## 4. 写第一个命令
 
@@ -119,10 +119,14 @@ std::string greet(const std::string& name);
 std::string greet(const std::string& name) { return "Hello, " + name + "!"; }
 ```
 
-注册表与 TypeScript 声明在 `fns init` 时已自动生成；以后修改 `commands.h` 再手动重新生成：
+以下命令均在 `hello-fns` 项目根目录执行。注册表与 TypeScript 声明在 `fns init` 时已自动生成；以后修改 `commands.h` 再手动重新生成：
 
 ```powershell
 fns gen bindings src\commands.h generated --ts-out frontend\src\generated
+```
+
+```bash
+fns gen bindings src/commands.h generated --ts-out frontend/src/generated
 ```
 
 输出：
@@ -134,18 +138,49 @@ TypeScript 绑定落在 `frontend/src/generated` 内，前端代码可用相对�
 
 生成器按**参数名**映射 JSON 字段，所以前端要传 `{"name": "..."}`；默认能力名为 `app.greet`。
 
-`bindings.gen.ts` 依赖仓库内的 npm 包 `packages/fenestra-client`（纯 JS + TypeScript 类型，无原生绑定）：
+`bindings.gen.ts` 依赖 npm 包 `@fenestra-js/client`（框架仓库内位于 `packages/fenestra-client`，纯 JS + TypeScript 类型，无原生绑定）。当前 `fns init` 已把该包写入所有模板的 `frontend/package.json`，版本范围跟随内核的稳定 `major.minor.patch`（当前为 `^0.1.0`）；进入 `frontend` 执行 `npm install` 后即可直接 import，无需再手动添加依赖。
+
+旧项目若缺少该依赖，可在 `hello-fns/frontend` 中执行：
 
 ```powershell
-npm install ..\..\packages\fenestra-client   # 或发布后 npm install @fenestra-js/client
+npm install @fenestra-js/client
 ```
+
+若需要与当前框架工作树中的客户端源码完全同步（例如使用尚未发布的新 API），把 `FENESTRA_ROOT` 替换为实际路径后改用本地包：
+
+```powershell
+npm install "$env:FENESTRA_ROOT\packages\fenestra-client"
+```
+
+```bash
+npm install "$FENESTRA_ROOT/packages/fenestra-client"
+```
+
+如果直接使用模板自带的 `window.__fns` 和 `fns-ipc.js`，则不需要 import 这个 npm 包；但生成的 `bindings.gen.ts` 仍依赖它。
 
 ```ts
 // frontend/src/App.ts（与 generated/ 同级）
 import { greet } from "./generated/bindings.gen";
 
-const text = await greet("Fenestra"); // Promise<string>
+const text = await greet("Fenestra"); // 类型为 Promise<string>；greet 的运行时结果也是普通文本
 ```
+
+**泛型不等于运行时转换。** 原生客户端对成功响应直接 resolve 原始 payload，不执行 `JSON.parse`。`greet` 这类字符串返回值已经去掉外层引号，可以直接显示；数字、布尔和结构化结果即使在 `bindings.gen.ts` 中被声明为 `Promise<number>`、`Promise<boolean>` 或某个接口，运行时也仍是 JSON 文本，需要显式转换：
+
+```ts
+import { invoke } from "@fenestra-js/client";
+
+const count = Number(await invoke<string>("counter.value"));
+const enabled = JSON.parse(await invoke<string>("feature.enabled")) as boolean;
+// fs.stat 需已注册、授权，且 path 位于 FsOptions::roots 内。
+const info = JSON.parse(await invoke<string>("fs.stat", { path: "README.md" })) as {
+  path: string;
+  type: "file" | "dir" | "other" | "none";
+  size: number;
+};
+```
+
+当前代码生成器对复杂类型的支持也有限：TS 中能生成 `vector / map / optional / interface` 声明，不代表 C++ 适配器已能编译。`Value::View::require<T>` 直接支持的参数只有 `std::string / int / bool / double`；结构体参数需要自行特化 `fns::Codec<T>`，而结构体、容器、`optional` 等返回值还需要额外的 `Value::from` 支持。第一个命令请使用上述标量类型，复杂命令的细节见 [API 参考](api.md) 的「命令运行时」一节。
 
 需要取消或超时时，直接使用包的 `invoke` 并传 `AbortSignal`：
 
@@ -159,7 +194,7 @@ controller.abort(); // Promise 以 AbortError 拒绝，内核丢弃结果
 
 ## 5. 接线：注册命令并注入前端客户端
 
-以下三步 `fns init` 已自动完成；本节解释接线细节，供手工增改或排查时参考。
+命令注册、资源生成、前端 IPC 注入，以及 Windows 的 `WebView2Loader.dll` 复制和 GUI 子系统设置，均已由当前 `fns init` 准备；下面解释具体接线，供手工增改、旧项目升级或排查时参考。
 
 ### 5.1 把生成物加入构建
 
@@ -175,7 +210,16 @@ add_executable(hello-fns
 # 生成的 command_registry.gen.cpp 会 #include "commands.h"
 target_include_directories(hello-fns PRIVATE src)
 target_link_libraries(hello-fns PRIVATE fns_kernel fns_platform)
+
+if(WIN32)
+    # 链接 fns_platform 不会自动复制 DLL；这两个函数由 Fenestra 顶层 CMake 提供。
+    fns_copy_webview2_loader(hello-fns)
+    # 使用 WIN32 子系统并保留标准 main 入口，避免启动时出现控制台黑窗。
+    fns_make_gui_app(hello-fns)
+endif()
 ```
+
+当前 `fns init` 生成的 CMake 已包含上述 `WIN32` 接线。旧项目若没有，需要手动补上并重新运行 CMake 配置；否则 Windows 上可能缺少 `WebView2Loader.dll`，或启动时附带控制台窗口。这两个函数是客户端应用需要显式调用的约定，不是链接目标的自动副作用。
 
 ### 5.2 在 main.cpp 中注册命令
 
@@ -264,11 +308,13 @@ main { font-family: system-ui, sans-serif; margin: 3rem; }
 
 ## 7. 开发态热更新（fns dev）
 
-确保已经执行过 `npm install`，然后在任意目录运行：
+确保已经在 `hello-fns/frontend` 中执行过 `npm install`，然后在 `hello-fns` 项目根目录运行：
 
 ```powershell
-fns dev --dir hello-fns
+fns dev
 ```
+
+也可以在其父目录运行 `fns dev --dir hello-fns`。
 
 `fns dev` 会：
 
@@ -289,43 +335,45 @@ fns dev --dir hello-fns
 
 ## 8. 构建与打包
 
-先生成前端产物，再嵌入并编译：
+在 `hello-fns` 项目根目录生成前端产物，再嵌入并编译：
 
 ```powershell
-cd hello-fns\frontend
+cd frontend
 npm run build
-cd ..\..
+cd ..
 
-fns build --dir hello-fns
+fns build
 ```
 
-产物：
+在其父目录时，最后一条可写成 `fns build --dir hello-fns`。产物位于项目自己的构建目录：
 
-- Windows：`hello-fns\build\Release\hello-fns.exe`
-- macOS / Linux：`hello-fns\build\hello-fns`
+- Windows：`hello-fns\build\Release\hello-fns.exe`，同目录还会复制 `WebView2Loader.dll`
+- macOS / Linux：`hello-fns/build/hello-fns`（多配置生成器可能位于 `build/Release/`）
 
-前端资源会以 zstd 压缩后嵌入可执行文件（压缩反而变大时自动存原样），因此分发时只需要这一个文件。运行环境要求：
+前端资源会以 zstd 压缩后嵌入可执行文件（压缩反而变大时自动存原样），应用业务前端不需要作为独立目录随包分发；但平台动态库、插件宿主和更新模块等可选产物仍需按实际启用情况一起分发。运行环境要求：
 
-- Windows：WebView2 Runtime；
+- Windows：WebView2 Runtime，以及同目录的 `WebView2Loader.dll`；
 - Linux：`libwebkit2gtk-4.1` 等运行库；
 - macOS：系统自带 WKWebView。
 
-打包成压缩包即可分发：
+打包成压缩包即可分发。以下命令假设当前位于 `hello-fns` 的父目录：
 
 ```powershell
-Compress-Archive -Path hello-fns\build\Release\hello-fns.exe -DestinationPath hello-fns-windows.zip
+Compress-Archive -Path hello-fns\build\Release\hello-fns.exe, hello-fns\build\Release\WebView2Loader.dll -DestinationPath hello-fns-windows.zip
 ```
 
 ```bash
 tar -czf hello-fns-linux.tar.gz -C hello-fns/build hello-fns
 ```
 
-需要更细的控制时：
+需要更细的控制时，在 `hello-fns` 根目录执行：
 
 ```powershell
-fns embed frontend generated\assets.gen.cpp      # 只生成资源表（默认 zstd）
-fns embed frontend generated\assets.gen.cpp --compress=none   # 仅本地调试：不压缩
+fns embed frontend\dist generated\assets.gen.cpp  # Vite 模板嵌入构建后的 frontend/dist
+fns embed frontend\dist generated\assets.gen.cpp --compress=none   # 仅本地调试：不压缩
 ```
+
+`plain` 模板没有 `dist` 构建步骤，将输入目录换成 `frontend`。
 
 ## 9. 单实例、文件打开与深链接
 

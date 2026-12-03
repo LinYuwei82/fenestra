@@ -1,0 +1,10 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOW_ABOUT
+{"level":"info","message":"about.window","fields":{"index":1}}
+PERFORM_CLOSE_ABOUT_BEGIN
+KEY_WINDOW title= class=(null)
+TERMINATE_BEGIN
+QUIT_GUARD index=0 dirty=0 request=1
+QUIT_GUARD index=1 dirty=0 request=2
+{"level":"info","message":"window.closed","fields":{{"index":0}}}
+{"level":"info","message":"window.closed","fields":{{"index":1}}}

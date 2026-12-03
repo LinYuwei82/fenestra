@@ -1,5 +1,6 @@
 # 验证 fns init 的内置前端模板与未知模板错误路径。
-# 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录> -P test_cli_templates.cmake
+# 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录>
+#       -DEXPECTED_CLIENT_VERSION=<major.minor.patch> -P test_cli_templates.cmake
 
 file(REMOVE_RECURSE "${OUT}")
 
@@ -22,6 +23,29 @@ function(expect_files template)
     endforeach()
     if(NOT EXISTS "${OUT}/${template}/src/main.cpp" OR NOT EXISTS "${OUT}/${template}/CMakeLists.txt")
         message(FATAL_ERROR "${template} template missing project skeleton")
+    endif()
+    # 所有模板（包括 plain）都必须声明生成绑定所需的客户端包。
+    if(NOT EXISTS "${OUT}/${template}/frontend/package.json")
+        message(FATAL_ERROR "${template} template missing frontend/package.json")
+    endif()
+    file(READ "${OUT}/${template}/frontend/package.json" package_json)
+    if(NOT package_json MATCHES "\"@fenestra-js/client\": \"\\^${EXPECTED_CLIENT_VERSION}\"")
+        message(FATAL_ERROR "${template} has wrong/missing @fenestra-js/client version: ${package_json}")
+    endif()
+    if(package_json MATCHES "@FNS_CLIENT_VERSION@")
+        message(FATAL_ERROR "${template} left an unresolved client version placeholder")
+    endif()
+    # Windows 新工程必须显式接线 loader 复制与 GUI 子系统；链接 fns_platform
+    # 不会自动完成这两件事。这里检查生成项目中的真实 CMake 文本。
+    file(READ "${OUT}/${template}/CMakeLists.txt" project_cmake)
+    string(FIND "${project_cmake}" "if(WIN32)" windows_block)
+    string(FIND "${project_cmake}" "fns_copy_webview2_loader(${template})" loader_call)
+    string(FIND "${project_cmake}" "fns_make_gui_app(${template})" gui_call)
+    if(windows_block EQUAL -1 OR loader_call EQUAL -1 OR loader_call LESS windows_block)
+        message(FATAL_ERROR "${template} missing Windows WebView2 loader copying")
+    endif()
+    if(gui_call EQUAL -1 OR gui_call LESS windows_block)
+        message(FATAL_ERROR "${template} missing Windows GUI subsystem setup")
     endif()
     # 开箱即用的示例命令与生成物（所有模板共享）。
     foreach(relative src/commands.h src/commands.cpp generated/command_registry.gen.cpp

@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "fns/kernel/dev_metrics_panel.h"
 #include "fns/kernel/log.h"
 #include "fns/kernel/runtime.h"
 
@@ -134,18 +135,28 @@ bool Runtime::quit_guard_active() const noexcept {
 
 ConfirmDialogOptions Runtime::quit_guard_dialog_options(std::size_t index) const {
     ConfirmDialogOptions options;
+    const bool can_save = static_cast<bool>(config_.quit_guard.save);
     const std::string app_name =
         config_.window.title.empty() ? std::string("应用") : config_.window.title;
     options.title = config_.quit_guard.title.empty()
                         ? "退出 " + app_name + "？"
                         : config_.quit_guard.title;
-    options.message = config_.quit_guard.message.empty()
-                          ? "有未保存的修改。退出将丢弃这些修改。"
-                          : config_.quit_guard.message;
-    options.confirm_label =
-        config_.quit_guard.confirm_label.empty() ? "退出" : config_.quit_guard.confirm_label;
+    if (!config_.quit_guard.message.empty()) {
+        options.message = config_.quit_guard.message;
+    } else {
+        options.message = can_save ? "有未保存的修改。是否先保存？"
+                                   : "有未保存的修改。退出将丢弃这些修改。";
+    }
+    // 无保存回调时保持旧的二选一文案；有保存回调时 confirm 按钮表示「不保存」。
+    if (!config_.quit_guard.confirm_label.empty()) {
+        options.confirm_label = config_.quit_guard.confirm_label;
+    } else {
+        options.confirm_label = can_save ? "不保存" : "退出";
+    }
     options.cancel_label =
         config_.quit_guard.cancel_label.empty() ? "取消" : config_.quit_guard.cancel_label;
+    options.save_label =
+        config_.quit_guard.save_label.empty() ? "保存" : config_.quit_guard.save_label;
     if (config_.quit_guard.include_window_name && index < windows_.size() &&
         !windows_[index].title.empty()) {
         options.message += "\n\n" + windows_[index].title;
@@ -153,34 +164,71 @@ ConfirmDialogOptions Runtime::quit_guard_dialog_options(std::size_t index) const
     return options;
 }
 
+std::vector<std::size_t> Runtime::dirty_window_indices() const {
+    std::vector<std::size_t> dirty;
+    for (std::size_t i = 0; i < windows_.size(); ++i) {
+        if (windows_[i].closed) {
+            continue;
+        }
+        if (window_dirty(i)) {
+            dirty.push_back(i);
+        }
+    }
+    return dirty;
+}
+
+// 三选一的「保存」与会话结束最终通知共用：逐个窗口调用应用的同步保存钩子。
+// 不做任何「清 dirty」的假设——保存后是否已落盘由应用的回调负责；任一失败
+// 都如实返回 false，让调用方保留进程而不是假装保存成功。
+bool Runtime::save_dirty_windows() {
+    if (!config_.quit_guard.save) {
+        return false;
+    }
+    bool ok = true;
+    for (const std::size_t index : dirty_window_indices()) {
+        if (!config_.quit_guard.save(index)) {
+            log_warn("quit_guard.save_failed",
+                     "{\"index\":" + std::to_string(static_cast<long long>(index)) + "}");
+            ok = false;
+        }
+    }
+    return ok;
+}
+
 // 框架级退出拦截（默认流程）：只有框架知道窗口集合与如何重入终止。
 // 1) force 已置：本次是确认后的第二次进入，直接放行（不再询问）；
 // 2) 找第一个脏窗口并激活；没有脏窗口直接放行；
-// 3) 弹框架确认框；取消中止，确认置 force 后异步重入终止流程。
+// 3) 有 save 回调时弹三选一：保存（全部成功才继续）/ 不保存 / 取消；
+//    没有 save 回调时退化为二选一，绝不提供假装成功的保存项；
+// 4) 继续退出则置 force 后异步重入终止流程。
 bool Runtime::on_quit_guard_request() {
     if (quit_guard_force_) {
         quit_guard_force_ = false;
         return true;
     }
 
-    std::size_t dirty = windows_.size();
-    for (std::size_t i = 0; i < windows_.size(); ++i) {
-        if (window_dirty(i)) {
-            dirty = i;
-            break;
-        }
-    }
-    if (dirty == windows_.size()) {
+    const std::vector<std::size_t> dirty = dirty_window_indices();
+    if (dirty.empty()) {
         return true;  // 没有脏窗口：本次终止直接放行
     }
+    const std::size_t first = dirty.front();
 
-    (void)focus_window(dirty);
-    if (platform_ == nullptr || windows_[dirty].window == nullptr) {
+    (void)focus_window(first);
+    if (platform_ == nullptr || windows_[first].window == nullptr) {
         return false;
     }
-    const ConfirmDialogOptions options = quit_guard_dialog_options(dirty);
-    if (!platform_->confirm_dialog(*windows_[dirty].window, options)) {
-        return false;  // 取消：进程继续运行
+    const ConfirmDialogOptions options = quit_guard_dialog_options(first);
+    if (config_.quit_guard.save) {
+        const ConfirmDialogChoice choice =
+            platform_->confirm_save_dialog(*windows_[first].window, options);
+        if (choice == ConfirmDialogChoice::Cancel) {
+            return false;
+        }
+        if (choice == ConfirmDialogChoice::Save && !save_dirty_windows()) {
+            return false;  // 保存失败：留在进程内，不丢内容
+        }
+    } else if (!platform_->confirm_dialog(*windows_[first].window, options)) {
+        return false;  // 无保存回调：二选一取消，进程继续运行
     }
     quit_guard_force_ = true;
     platform_->request_app_terminate();
@@ -199,7 +247,7 @@ bool Runtime::set_window_title(std::size_t index, std::string title) {
 
 bool Runtime::close_window(std::size_t index) {
     Window* target = window_at(index);
-    if (target == nullptr) {
+    if (target == nullptr || windows_[index].closed) {
         return false;
     }
     target->close();
@@ -216,6 +264,55 @@ void Runtime::on_close_requested(std::size_t index) {
     const std::string payload = "{\"index\":" + std::to_string(static_cast<long long>(index)) + "}";
     log_info("window.close_requested", payload);
     deliver_topic_to_window(index, "window.close_requested", payload);
+}
+
+// 窗口真实关闭（取证 debug-cocoa-exit-dirty.md：槽位不随关窗失效导致
+// WebView/IPC 常驻与 exit 阶段重复 close）。同步置墓碑让所有决策路径立刻
+// 排除该槽位，资源拆除投递到主线程——与 webview.crashed 同理，不能在窗口
+// 自身 close 回调栈内销毁后端对象。槽位向量不 erase，保持 index 稳定。
+void Runtime::on_window_closed(std::size_t index) {
+    if (index >= windows_.size()) {
+        return;
+    }
+    WindowSlot& slot = windows_[index];
+    if (slot.closed) {
+        return;
+    }
+    slot.closed = true;
+    if (about_window_index_ == index) {
+        about_window_index_.reset();
+    }
+    const std::string payload = "{\"index\":" + std::to_string(static_cast<long long>(index)) + "}";
+    log_info("window.closed", payload);
+    // 走统一管线：EventBus publish + 存活窗口 IPC 回传，应用可据此过滤
+    // 已关闭槽位（如多窗口 confirm/定向逻辑）。
+    deliver_topic("window.closed", payload);
+    if (platform_ != nullptr) {
+        std::weak_ptr<std::atomic<bool>> alive = window_teardown_alive_;
+        platform_->post([this, alive, index] {
+            const auto held = alive.lock();
+            if (held != nullptr && held->load()) {
+                detach_window_slot(index);
+            }
+        });
+    } else {
+        detach_window_slot(index);
+    }
+}
+
+void Runtime::detach_window_slot(std::size_t index) {
+    if (index >= windows_.size()) {
+        return;
+    }
+    WindowSlot& slot = windows_[index];
+    if (!slot.closed) {
+        return;
+    }
+    // 与 restart_webview 一致的析构序：指标面板 -> IPC 桥 -> WebView -> 窗口。
+    slot.metrics_panel.reset();
+    slot.ipc.reset();
+    slot.webview.reset();
+    slot.window.reset();
 }
 
 // 应用退出拦截回调（与窗口关闭拦截同一套管线）：只悬置不退出——确认经
@@ -247,9 +344,10 @@ const char* session_reason_name(SessionEndReason reason) {
 
 }  // namespace
 
-// 系统会话结束：先同步发布内核事件（原生订阅者可在此执行保存），再处理
-// Windows Query 的 dirty 确认。End 阶段只通知，绝不弹“取消结束”的框：
-// WM_ENDSESSION(TRUE)、SIGTERM、logind/GTK query-end 都没有否决语义。
+// 系统会话结束：先同步发布内核事件（原生订阅者可在此执行保存），再按阶段处理。
+// - Query（仅 Windows、可取消）：三选一确认；保存失败或取消时否决本次结束。
+// - End（WM_ENDSESSION / SIGTERM / logind / GTK）：不能否决也不弹框，只在
+//   确实要结束时调用同步保存钩子尽力落盘，失败只记录、不阻止系统。
 bool Runtime::on_session_end(const SessionEndInfo& info) {
     const std::string payload = std::string("{\"phase\":\"") + session_phase_name(info.phase) +
                                 "\",\"reason\":\"" + session_reason_name(info.reason) +
@@ -260,31 +358,50 @@ bool Runtime::on_session_end(const SessionEndInfo& info) {
     log_info("app.session_end", payload);
     deliver_topic("app.session_end", payload);
 
-    const bool can_veto = info.phase == SessionEndPhase::Query && info.cancelable &&
-                          !info.critical && info.proceeding;
-    if (!can_veto || !config_.quit_guard.enabled || !config_.guard_session_end) {
+    const bool guard_active = config_.quit_guard.enabled && config_.guard_session_end;
+    if (!guard_active) {
         return true;
     }
 
-    std::size_t dirty = windows_.size();
-    for (std::size_t i = 0; i < windows_.size(); ++i) {
-        if (window_dirty(i)) {
-            dirty = i;
-            break;
+    if (info.phase == SessionEndPhase::End) {
+        // proceeding=false 表示本轮结束已被其他应用/用户取消，不需要收尾。
+        if (info.proceeding && config_.quit_guard.save) {
+            (void)save_dirty_windows();
         }
-    }
-    if (dirty == windows_.size()) {
         return true;
     }
 
-    (void)focus_window(dirty);
-    if (platform_ == nullptr || windows_[dirty].window == nullptr) {
+    // Query 但不可取消（ENDSESSION_CRITICAL）：不能弹「可取消」的框，也不能否决；
+    // 系统随后会发 End，落盘集中在 End 阶段完成。
+    if (!info.cancelable || info.critical || !info.proceeding) {
+        return true;
+    }
+
+    const std::vector<std::size_t> dirty = dirty_window_indices();
+    if (dirty.empty()) {
+        return true;
+    }
+    const std::size_t first = dirty.front();
+
+    (void)focus_window(first);
+    if (platform_ == nullptr || windows_[first].window == nullptr) {
         return false;
     }
-    // 与普通退出共用 dirty 文案；取消返回 false，由 Win32 转成 QueryEndSession
-    // 的 FALSE。确认返回 true，不调用 request_app_terminate：系统会继续发送
-    // WM_ENDSESSION，不能在 Query 内自行退出而跳过最终收尾通知。
-    return platform_->confirm_dialog(*windows_[dirty].window, quit_guard_dialog_options(dirty));
+    const ConfirmDialogOptions options = quit_guard_dialog_options(first);
+    if (config_.quit_guard.save) {
+        const ConfirmDialogChoice choice =
+            platform_->confirm_save_dialog(*windows_[first].window, options);
+        if (choice == ConfirmDialogChoice::Cancel) {
+            return false;  // 取消：否决本次可取消的注销/关机
+        }
+        if (choice == ConfirmDialogChoice::Save && !save_dirty_windows()) {
+            return false;  // 保存失败：否决结束，保留进程与内容
+        }
+        return true;
+    }
+    // 无保存回调：保持旧的二选一，取消返回 false，确认返回 true；不调用
+    // request_app_terminate，系统会继续发送最终的 End 通知。
+    return platform_->confirm_dialog(*windows_[first].window, options);
 }
 
 }  // namespace fns::kernel

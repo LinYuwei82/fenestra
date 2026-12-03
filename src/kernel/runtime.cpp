@@ -88,6 +88,9 @@ Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
       assets_(std::make_shared<NullAssetProvider>()) {}
 
 Runtime::~Runtime() {
+    // 先关闭析构令牌，再停各类回调源：主线程队列里尚未执行的
+    // window.closed 拆除块据此跳过，不再触碰悬空 this。
+    window_teardown_alive_->store(false);
     // 先停单实例监听，避免转发回调进入正在销毁的窗口与平台。
     if (single_instance_) {
         single_instance_.reset();
@@ -268,6 +271,9 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
     // 关闭拦截（狗粮 #19）：用户原生关闭时发布 window.close_requested，
     // 确认走内置命令 window.close -> close_window（绕过拦截）。
     windows_.back().window->set_close_request_handler([this, index] { on_close_requested(index); });
+    // 真实关闭（含红点直接关闭、无拦截窗口）→ 槽位失效，修复关窗后
+    // WebView/IPC 与槽位常驻（取证 debug-cocoa-exit-dirty.md）。
+    windows_.back().window->set_closed_handler([this, index] { on_window_closed(index); });
     windows_.back().window->set_focus_handler([this, index] {
         active_window_index_ = index;
         // 窗口成为 key/前台窗口时，把原生键盘焦点交给它自己的 WebView。
@@ -357,7 +363,7 @@ int Runtime::run() {
         return 1;
     }
     for (auto& slot : windows_) {
-        if (slot.window) {
+        if (slot.window && !slot.closed) {
             slot.window->show();
         }
     }
@@ -403,7 +409,7 @@ WebView* Runtime::webview_at(std::size_t index) noexcept {
 
 bool Runtime::focus_window(std::size_t index) {
     Window* target = window_at(index);
-    if (target == nullptr) {
+    if (target == nullptr || windows_[index].closed) {
         return false;
     }
     active_window_index_ = index;
@@ -466,6 +472,9 @@ bool Runtime::restart_webview(std::size_t index) {
         return false;
     }
     WindowSlot& slot = windows_[index];
+    if (slot.closed || slot.window == nullptr) {
+        return false;
+    }
     if (slot.restarts >= config_.webview_max_restarts) {
         return false;
     }

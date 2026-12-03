@@ -1,0 +1,23 @@
+时间戳：2026-12-03 20:38:35 启动 → 20:39:12 收到 SessionRemoved 并保存
+原始日志：/Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/2d15b2a25c7cf2d3e4b28d07b85e2972/output.log
+说明：真实 logind SessionRemoved。测试进程名为 removed-survivor1，会话移除后仍存活；
+      收到本会话的 logind_session_removed（reason=logoff）并同步保存成功。
+
+```text
+ABcd654321,
+REPORT
+{"at":"2026-12-03T20:38:35","kind":"start","result":"cancel","save":"all","pid":5560}
+{"at":"2026-12-03T20:38:35","kind":"before_initialize"}
+{"at":"2026-12-03T20:38:35","kind":"platform_created"}
+{"at":"2026-12-03T20:38:35","kind":"initialized"}
+{"at":"2026-12-03T20:38:35","kind":"ready","dirty":true}
+{"at":"2026-12-03T20:39:12","kind":"bus","payload":{"phase":"end","reason":"logoff","source":"logind_session_removed","cancelable":false,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T20:39:12","kind":"save","source":"end","ok":true,"error":"Success"}
+STATE
+{"saved":true,"source":"end","sequence":1}
+CRITICAL
+    PID STAT
+   5560 Ssl
+```
+
+注：该场景的前提是测试进程已移出会话 cgroup；仍留在 cgroup 的进程会先收到 SIGTERM（见验证记录）。

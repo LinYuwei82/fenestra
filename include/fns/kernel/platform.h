@@ -26,14 +26,19 @@ struct PlatformInfo {
     bool supported = false;
 };
 
-// 模态确认框：标题、正文与两个按钮文案。空文案由后端回落为系统默认。
+// 模态确认框：标题、正文与按钮文案。空文案由后端回落为系统默认。
 // 用于框架级退出拦截；必须在平台 UI 线程调用，返回 true 表示用户点确认。
+// save_label 仅三选一模式（confirm_save_dialog）使用。
 struct ConfirmDialogOptions {
     std::string title;
     std::string message;
     std::string confirm_label;
     std::string cancel_label;
+    std::string save_label;
 };
+
+// 三选一确认结果：保存后继续 / 放弃修改继续 / 取消。
+enum class ConfirmDialogChoice { Save, Discard, Cancel };
 
 // 系统会话结束通知。Query 是唯一可能取消的阶段（当前仅 Windows）；
 // End 是最终通知，proceeding=false 表示另一个应用或用户取消了本次会话结束。
@@ -114,6 +119,15 @@ class Platform {
         (void)window;
         (void)options;
         return true;
+    }
+
+    // 三选一确认框：保存 / 不保存 / 取消。返回 Save 表示用户选择先保存，
+    // 调用方负责同步落盘。默认实现退化为二选一：选择确认返回 Discard，
+    // 取消返回 Cancel，绝不假装保存成功。必须在平台 UI 线程调用。
+    virtual ConfirmDialogChoice confirm_save_dialog(Window& window,
+                                                    const ConfirmDialogOptions& options) {
+        return confirm_dialog(window, options) ? ConfirmDialogChoice::Discard
+                                               : ConfirmDialogChoice::Cancel;
     }
 
     // 从任意线程投递任务到平台主线程执行。

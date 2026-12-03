@@ -18,7 +18,8 @@ function bridge() {
  * @param {string} method 命令名（与 CommandDescriptor::name 一致）
  * @param {unknown} [payload] JSON 值或已序列化文本
  * @param {{ signal?: AbortSignal }} [options] signal 中止时发送 Cancel 帧
- * @returns {Promise<unknown>}
+ * @returns {Promise<string>} 原始响应文本，不会自动 JSON.parse；
+ * 数字、布尔和结构化 JSON 需要调用方自行转换。
  */
 export function invoke(method, payload, options) {
   return bridge().invoke(method, payload, options);

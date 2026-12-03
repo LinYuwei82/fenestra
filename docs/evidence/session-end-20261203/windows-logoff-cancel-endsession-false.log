@@ -1,0 +1,40 @@
+时间戳：
+  第一次 2026-12-03 19:49:47 → 19:50:54
+  第二次 2026-12-03 20:24:57 → 20:25:58
+原始日志：
+  /Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/f8c3095674bf1e667cc79f862414b4eb/output.log
+  /Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/29d5a57b77df6e9b1ad9b392f80d4776/output.log
+说明：真实注销。Query 阶段程序化选择“取消”并返回 FALSE；约 60 秒后收到
+      WM_ENDSESSION(FALSE)（wparam=0，lparam=2147483648=0x80000000=ENDSESSION_LOGOFF），
+      app.session_end 的 proceeding=false，表示系统取消了本轮结束。
+
+第一次（60 秒）：
+
+```text
+{"at":"2026-12-03T19:49:47","kind":"start","result":"cancel","save":"query","pid":13568}
+{"at":"2026-12-03T19:49:47","kind":"ready","dirty":true}
+{"at":"2026-12-03T19:49:53","kind":"system_action","action":"logoff","ok":true,"error":87}
+{"at":"2026-12-03T19:49:54","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"enter","wparam":0,"lparam":2147483648}
+{"at":"2026-12-03T19:49:54","kind":"bus","payload":{"phase":"query","reason":"logoff","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T19:49:54","kind":"save","source":"query","ok":true,"error":"The operation completed successfully."}
+{"at":"2026-12-03T19:49:54","kind":"test_choose","button":2}
+{"at":"2026-12-03T19:49:54","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"exit","result":0}
+{"at":"2026-12-03T19:50:54","kind":"win_message","message":"WM_ENDSESSION","phase":"enter","wparam":0,"lparam":2147483648}
+{"at":"2026-12-03T19:50:54","kind":"bus","payload":{"phase":"end","reason":"logoff","source":"wm_endsession","cancelable":false,"critical":false,"proceeding":false}}
+{"at":"2026-12-03T19:50:54","kind":"win_message","message":"WM_ENDSESSION","phase":"exit","result":0}
+```
+
+第二次（61 秒）：
+
+```text
+{"at":"2026-12-03T20:24:57","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"enter","hwnd":264222,"wparam":0,"lparam":2147483648}
+{"at":"2026-12-03T20:24:57","kind":"bus","payload":{"phase":"query","reason":"logoff","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T20:24:57","kind":"save","source":"query","ok":true,"error":"The operation completed successfully."}
+{"at":"2026-12-03T20:24:57","kind":"test_choose","button":2}
+{"at":"2026-12-03T20:24:57","kind":"win_message","message":"WM_QUERYENDSESSION","phase":"exit","hwnd":264222,"result":0}
+{"at":"2026-12-03T20:25:58","kind":"win_message","message":"WM_ENDSESSION","phase":"enter","hwnd":133132,"wparam":0,"lparam":2147483648}
+{"at":"2026-12-03T20:25:58","kind":"bus","payload":{"phase":"end","reason":"logoff","source":"wm_endsession","cancelable":false,"critical":false,"proceeding":false}}
+{"at":"2026-12-03T20:25:58","kind":"win_message","message":"WM_ENDSESSION","phase":"exit","hwnd":133132,"result":0}
+{"at":"2026-12-03T20:25:58","kind":"win_message","message":"WM_ENDSESSION","phase":"enter","hwnd":264222,"wparam":0,"lparam":2147483648}
+{"at":"2026-12-03T20:25:58","kind":"win_message","message":"WM_ENDSESSION","phase":"exit","hwnd":264222,"result":0}
+```
