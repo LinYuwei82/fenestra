@@ -1,0 +1,29 @@
+时间戳：2026-12-03 20:55–20:58 CST（文件 mtime 20:58:05）
+原始日志：/tmp/fns-rebase-win-build.log（1,875,658 字节）
+摘录范围：第 1–9 行 + 末尾构建步骤
+说明：VS2022 Developer Command Prompt v17.14.45 + MSVC 14.44.35207，构建目录 C:/fns-session-end-build。
+      日志最后一行停在 [163/164]，没有 [164/164] 或 "Build succeeded" 汇总行；无 error C / error LNK / fatal error。
+      三个验收目标已链接成功：win32_close_guard_test.exe、quit_guard_test.exe、session_end_smoke.exe。
+
+```text
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.14.45
+** Copyright (c) 2025 Microsoft Corporation
+**********************************************************************
+[0/1] Re-running CMake...
+-- zstd not found; fns embed/build default --compress=zstd will fail (use --compress=none for local-only builds)
+-- Configuring done (0.2s)
+-- Generating done (0.2s)
+-- Build files have been written to: C:/fns-session-end-build
+[1/164] Scanning C:\fns-session-end\updater\src\tweetnacl_randombytes.cpp for CXX dependencies
+[2/164] Scanning C:\fns-session-end\updater\src\signature_tweetnacl.cpp for CXX dependencies
+...
+[158/164] Building CXX object CMakeFiles\quit_guard_test.dir\tests\quit_guard_test.cpp.obj
+[159/164] Building CXX object CMakeFiles\win32_close_guard_test.dir\tests\win32_close_guard_test.cpp.obj
+[160/164] Linking CXX executable win32_close_guard_test.exe
+[161/164] Linking CXX executable quit_guard_test.exe
+[162/164] Building CXX object CMakeFiles\session_end_smoke.dir\examples\session_end_smoke\main.cpp.obj
+[163/164] Linking CXX executable session_end_smoke.exe; Copying WebView2Loader.dll next to session_end_smoke
+```
+
+注意：日志在 [163/164] 后结束，未捕获到最终成功汇总；不要把它写成“显式 Build succeeded”。

@@ -45,6 +45,8 @@ _deps/
 *.exp
 *.idb
 *.log
+# 验证证据摘录需要入库（原始命令日志仍在仓库外）
+!docs/evidence/session-end-20261203/*.log
 
 # OS / editor
 .DS_Store
