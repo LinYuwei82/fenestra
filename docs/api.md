@@ -323,26 +323,41 @@ struct AboutUpdateStatus {
     std::string last_checked_at;  // ISO-8601 UTC
     std::string last_error;
 };
-struct AboutInfo {
+struct AboutInfo {  // 框架级字段：不可变、顺序固定
     std::string app_version, build_number, framework_version, diagnostics_path;
     AboutUpdateStatus update;
 };
+struct AboutExtraField { std::string label, value, link; };  // 只支持字符串（可附链接）
+struct AboutLink { std::string label, url; };
+struct AboutAction {
+    std::string id, label, command;
+    std::function<void()> handler;  // command 与 handler 二选一
+};
+struct AboutExtensions { std::vector<AboutExtraField> extra_fields; std::vector<AboutLink> links;
+                         std::vector<AboutAction> actions; };
 struct AboutOptions {
     std::string app_version, build_number;
     std::filesystem::path diagnostics_path;
     AboutBrand brand;
+    AboutExtensions extensions;                       // 应用扩展字段、链接与动作
     std::shared_ptr<AboutPage> page;                  // 空 = 默认页
     std::function<AboutUpdateStatus()> update_status; // 空 = 未检查
 };
-class AboutPage { virtual std::string render(const AboutInfo&, const AboutBrand&) const = 0; };
+class AboutPage { virtual std::string render(const AboutInfo&, const AboutBrand&,
+                                            const AboutExtensions&) const = 0; };
 std::unique_ptr<AboutPage> make_default_about_page();
 ```
 
-- 数据 API：`Runtime::about().info()` / `info_json()`；对应内置命令 `about.info`（capability 同名，默认拒绝），应用可自行渲染。
-- 默认页面：`make_default_about_page()` 产出完整 HTML，展示应用版本、构建号、框架版本、当前版本、更新状态、最近检查与诊断路径，并提供「复制诊断信息」。页面经内置路由 `app://localhost/__fenestra/about.html` 提供，同时提供 `__fenestra/about.css` / `about.js`。品牌区为空时整块省略。
-- 可插拔：`AboutOptions::page` 或 `Runtime::about().set_page(...)` 可整体替换默认页面；置空恢复默认实现，与 `ApplyStrategy` 的注入方式一致。
+- 数据 API：`Runtime::about().info()` / `info_json()`；对应内置命令 `about.info`（capability 同名，默认拒绝），应用可自行渲染。`info_json` 同时包含 `extraFields` / `links` / `actions`（动作只含 id/label/command，不含回调）。
+- 默认页面：`make_default_about_page()` 产出完整 HTML，固定展示应用版本、构建号、框架版本、当前版本、更新状态、最近检查与诊断路径；随后按注入顺序展示 `extra_fields`（字符串键值，可带链接），再接链接区与动作区。页面经内置路由 `app://localhost/__fenestra/about.html` 提供，同时提供 `__fenestra/about.css` / `about.js` / `ipc.js`。品牌区为空时整块省略。
+- 扩展字段边界：`AboutExtraField` 只有字符串值，最多附带一个链接；不提供任意 widget/组件，避免默认页膨胀成小型 UI 框架。
+- 链接区：`AboutLink` 由框架渲染为 `<a>`，语义交给平台导航策略（外链进系统浏览器），框架不预设「官网」等含义。
+- 动作区：`AboutAction` 用稳定 `id` 表达；`handler` 在 UI 线程执行，`command` 走命令注册表。框架不解释「检查更新」等语义。默认页动作按钮经 `about.action`（capability 同名，框架初始化时放行）转发 id。
+- 刷新边界：应用动作拿到新状态后，用 `Runtime::about().set_update_status(status)`（或重新安装 provider）写回，再调用 `Runtime::refresh_about_window()` 触发默认页重新渲染；框架不替应用执行检查。默认页同时暴露 `window.__fnsAbout.refresh()`，供完全接管刷新的应用驱动。诊断文本在渲染时生成，刷新后复制即为最新状态。
+- 可插拔：`AboutOptions::page` 或 `Runtime::about().set_page(...)` 可整体替换默认页面（仅用于确实要换布局的场景）；置空恢复默认实现。
 - 打开页面：`Runtime::show_about_window()` 或内置命令 `about.open`（Main 线程，capability 同名）。窗口不经过 `window.close_requested` 拦截。
 - 更新状态：`update_status` 由应用桥接现有 updater 的最近一次检查结果；框架只展示，不改变渠道、强制或验签语义。
+- 诊断复制：`about_diagnostics_text` 包含框架字段、`extra_fields`、链接与动作标识（id/命令），只读数据、不执行动作，复制结果自包含。
 - 品牌与诊断路径属于应用配置：`app_version` / `build_number` / `diagnostics_path` 为空时页面如实显示「未提供」「未配置」。
 
 ### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）

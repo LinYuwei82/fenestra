@@ -171,6 +171,10 @@ class Runtime {
     // 窗口关闭不经过 window.close_requested 拦截；失败返回 false。
     bool show_about_window();
 
+    // 重新渲染已经打开的关于页窗口：重新读取 AboutService 数据并加载页面。
+    // 动作回调写回新状态（set_update_status）后调用；关于页未打开返回 false。
+    bool refresh_about_window();
+
     // 第一个窗口及其附属对象；initialize 之前为 nullptr。
     Window* window() noexcept;
     WebView* webview() noexcept;
@@ -381,6 +385,9 @@ class Runtime {
     std::unique_ptr<SingleInstance> single_instance_;
     InstanceState instance_state_ = InstanceState::Disabled;
     bool instance_attempted_ = false;
+    // 关于页窗口索引与刷新序号：refresh 用序号绕过 WebView 缓存。
+    std::optional<std::size_t> about_window_index_;
+    unsigned about_refresh_sequence_ = 0;
     // 启动阶段收到的打开文档，供前端就绪后补齐；取走后不再缓冲。
     std::vector<std::string> pending_documents_;
     bool documents_drained_ = false;

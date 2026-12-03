@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace fns::kernel {
 
@@ -51,12 +52,48 @@ struct AboutBrand {
     std::string copyright;
 };
 
+// 应用扩展字段：只支持字符串值（最多附带一个链接），不引入任意 widget。
+// 框架只负责按注入顺序渲染键值行，并让复制出的诊断信息包含这些字段。
+struct AboutExtraField {
+    std::string label;
+    std::string value;
+    // 可选；非空时值渲染为可点击链接。
+    std::string link;
+};
+
+// 链接区：应用注入的纯链接，框架不预设语义，点击交给平台导航策略。
+struct AboutLink {
+    std::string label;
+    std::string url;
+};
+
+// 动作区：语义完全由应用决定。
+// id 是稳定标识，用于诊断文本与前端 IPC；command 与 handler 二选一：
+// - command 非空：框架经命令注册表执行；
+// - 否则调用 handler（UI 线程）。
+// 框架不执行检查、不解释动作含义。
+struct AboutAction {
+    std::string id;
+    std::string label;
+    std::string command;
+    std::function<void()> handler;
+};
+
+// 应用注入的扩展内容：键值字段、链接与动作。
+struct AboutExtensions {
+    std::vector<AboutExtraField> extra_fields;
+    std::vector<AboutLink> links;
+    std::vector<AboutAction> actions;
+};
+
 // 关于页渲染接口：接口与默认实现分离，应用可整体替换（与 ApplyStrategy 同一思路）。
 class AboutPage {
    public:
     virtual ~AboutPage() = default;
     // 返回完整 HTML 文档；自定义页面自行决定样式与脚本。
-    virtual std::string render(const AboutInfo& info, const AboutBrand& brand) const = 0;
+    // extensions 为应用注入的扩展字段、链接与动作。
+    virtual std::string render(const AboutInfo& info, const AboutBrand& brand,
+                               const AboutExtensions& extensions) const = 0;
 };
 
 // 默认最小关于页：展示框架级信息，并提供「复制诊断信息」。
@@ -68,6 +105,8 @@ struct AboutOptions {
     std::string build_number;
     std::filesystem::path diagnostics_path;
     AboutBrand brand;
+    // 应用扩展内容：键值字段、链接与动作；默认页负责渲染，不解释语义。
+    AboutExtensions extensions;
     // 为空时使用 make_default_about_page()；非空时整体替换默认页面。
     std::shared_ptr<AboutPage> page;
     // 最近一次更新检查结果；应用可桥接现有 updater，不改变其语义。
@@ -82,9 +121,15 @@ class AboutService {
 
     void set_brand(AboutBrand brand);
     void set_page(std::shared_ptr<AboutPage> page);
+    void set_extensions(AboutExtensions extensions);
     void set_update_status(std::function<AboutUpdateStatus()> provider);
+    // 直接写回最近一次检查结果；动作回调拿到新状态后可经此更新数据。
+    void set_update_status(AboutUpdateStatus status);
 
     const AboutBrand& brand() const noexcept;
+    const AboutExtensions& extensions() const noexcept;
+    // 按 id 查找动作；未找到返回 nullptr。指针在 options 生命周期内有效。
+    const AboutAction* find_action(std::string_view id) const;
     AboutInfo info() const;
     std::string info_json() const;
     std::string page_html() const;
@@ -94,11 +139,13 @@ class AboutService {
     std::shared_ptr<AboutPage> default_page_;
 };
 
-// 把 AboutInfo 序列化为 camelCase JSON（稳定字段顺序）。
-std::string about_info_json(const AboutInfo& info);
+// 把 AboutInfo 与应用扩展内容序列化为 camelCase JSON（稳定字段顺序）。
+std::string about_info_json(const AboutInfo& info, const AboutExtensions& extensions = {});
 
-// 诊断信息纯文本（版本、构建、更新状态与诊断路径），供用户复制到反馈里。
-std::string about_diagnostics_text(const AboutInfo& info, const AboutBrand& brand);
+// 诊断信息纯文本（框架字段 + 扩展字段 + 链接/动作标识），供用户复制到反馈里。
+// 只读取数据，不执行动作；复制结果自包含。
+std::string about_diagnostics_text(const AboutInfo& info, const AboutBrand& brand,
+                                   const AboutExtensions& extensions = {});
 
 // 内置路由：__fenestra/about.html / about.css / about.js。
 // 其余路径透传给 inner（应用资源）；框架路由优先于应用同名资源。

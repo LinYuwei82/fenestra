@@ -5,6 +5,7 @@
 #include <string_view>
 #include <utility>
 
+#include "fns/frontend/ipc_client.h"
 #include "fns/kernel/asset.h"
 #include "fns/kernel/version.h"
 #include "json_text.h"
@@ -15,6 +16,7 @@ namespace {
 constexpr std::string_view kAboutHtmlPath = "__fenestra/about.html";
 constexpr std::string_view kAboutCssPath = "__fenestra/about.css";
 constexpr std::string_view kAboutJsPath = "__fenestra/about.js";
+constexpr std::string_view kAboutIpcPath = "__fenestra/ipc.js";
 
 constexpr std::string_view kAboutCss = R"CSS(:root {
   color-scheme: light dark;
@@ -64,6 +66,12 @@ dl { margin: 0; }
 .row:last-child { border-bottom: 0; }
 dt { flex: 0 0 96px; color: var(--muted); }
 dd { margin: 0; flex: 1; word-break: break-all; }
+.section { margin-top: 18px; }
+.section h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.links { margin: 0; padding: 0; list-style: none; }
+.links li { padding: 3px 0; }
+.links a { color: var(--accent); text-decoration: none; }
+.links a:hover { text-decoration: underline; }
 .diagnostics { margin-top: 18px; }
 .diagnostics label { display: block; color: var(--muted); margin-bottom: 6px; }
 textarea {
@@ -95,30 +103,59 @@ constexpr std::string_view kAboutJs = R"JS((function () {
   var button = document.getElementById('fns-about-copy');
   var area = document.getElementById('fns-about-diagnostics');
   var status = document.getElementById('fns-about-copy-status');
-  if (!button || !area || !status) { return; }
 
-  function report(ok) {
-    status.textContent = ok ? '已复制' : '复制失败，请手动全选复制';
+  function report(text) {
+    if (!status) { return; }
+    status.textContent = text;
     window.setTimeout(function () { status.textContent = ''; }, 3000);
   }
   function fallback() {
+    if (!area) { return false; }
     try {
       area.focus();
       area.select();
-      report(document.execCommand('copy'));
+      return document.execCommand('copy');
     } catch (error) {
-      report(false);
+      return false;
     }
   }
-  button.addEventListener('click', function () {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(area.value).then(
-        function () { report(true); },
-        function () { fallback(); });
-      return;
-    }
-    fallback();
-  });
+  if (button && area) {
+    button.addEventListener('click', function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(area.value).then(
+          function () { report('已复制'); },
+          function () { report(fallback() ? '已复制' : '复制失败，请手动全选复制'); });
+        return;
+      }
+      report(fallback() ? '已复制' : '复制失败，请手动全选复制');
+    });
+  }
+
+  // 动作区：框架只转发 id，语义由应用命令/回调决定。
+  var actionButtons = document.querySelectorAll('[data-fns-about-action]');
+  for (var i = 0; i < actionButtons.length; ++i) {
+    (function (item) {
+      item.addEventListener('click', function () {
+        var id = item.getAttribute('data-fns-about-action');
+        if (!id) { return; }
+        if (!window.__fns || typeof window.__fns.invoke !== 'function') {
+          report('动作不可用：IPC 未注入');
+          return;
+        }
+        item.disabled = true;
+        window.__fns.invoke('about.action', { id: id }).then(
+          function () { report('已执行'); },
+          function (error) {
+            report('动作失败：' + ((error && (error.message || error.code)) || '未知错误'));
+          }).then(function () { item.disabled = false; });
+      });
+    })(actionButtons[i]);
+  }
+
+  // 供应用接管刷新时使用：默认页可被外部驱动重新渲染。
+  window.__fnsAbout = {
+    refresh: function () { window.location.reload(); }
+  };
 })();)JS";
 
 std::string path_text(const std::filesystem::path& path) {
@@ -190,9 +227,45 @@ void append_row(std::string& html, std::string_view label, const std::string& va
     html += "</dd></div>";
 }
 
+// 只放行 http/https/mailto；其余（如 javascript:）按纯文本处理。
+bool is_safe_link(std::string_view url) {
+    const auto starts_with_ignore_case = [](std::string_view text, std::string_view prefix) {
+        if (text.size() < prefix.size()) {
+            return false;
+        }
+        for (std::size_t i = 0; i < prefix.size(); ++i) {
+            const char a = text[i];
+            const char b = prefix[i];
+            const char lower = (a >= 'A' && a <= 'Z') ? static_cast<char>(a - 'A' + 'a') : a;
+            if (lower != b) {
+                return false;
+            }
+        }
+        return true;
+    };
+    return starts_with_ignore_case(url, "https://") ||
+           starts_with_ignore_case(url, "http://") ||
+           starts_with_ignore_case(url, "mailto:");
+}
+
+void append_extra_field_row(std::string& html, const AboutExtraField& field) {
+    html += "<div class=\"row\"><dt>";
+    html += escape_html(field.label);
+    html += "</dt><dd>";
+    if (!field.link.empty() && is_safe_link(field.link)) {
+        html += "<a href=\"" + escape_html(field.link) + "\" target=\"_blank\" rel=\"noreferrer\">";
+        html += escape_html(field.value);
+        html += "</a>";
+    } else {
+        html += escape_html(field.value);
+    }
+    html += "</dd></div>";
+}
+
 class DefaultAboutPage final : public AboutPage {
    public:
-    std::string render(const AboutInfo& info, const AboutBrand& brand) const override {
+    std::string render(const AboutInfo& info, const AboutBrand& brand,
+                       const AboutExtensions& extensions) const override {
         const std::string document_title =
             brand.product_name.empty() ? std::string("关于") : "关于 " + brand.product_name;
         const std::string current_version =
@@ -202,6 +275,7 @@ class DefaultAboutPage final : public AboutPage {
         html += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
         html += "<title>" + escape_html(document_title) + "</title>";
         html += "<link rel=\"stylesheet\" href=\"/__fenestra/about.css\">";
+        html += "<script src=\"/__fenestra/ipc.js\" defer></script>";
         html += "</head><body><main>";
 
         const bool has_brand =
@@ -229,12 +303,44 @@ class DefaultAboutPage final : public AboutPage {
         append_row(html, "更新状态", update_state_text(info.update));
         append_row(html, "最近检查", last_checked_text(info.update));
         append_row(html, "诊断信息路径", display_or(info.diagnostics_path, "未配置"));
+        // 应用扩展字段：只渲染字符串键值，顺序由应用注入顺序决定。
+        for (const AboutExtraField& field : extensions.extra_fields) {
+            append_extra_field_row(html, field);
+        }
         html += "</dl></section>";
+
+        if (!extensions.links.empty()) {
+            html += "<section class=\"section links-area\"><h2>链接</h2><ul class=\"links\">";
+            for (const AboutLink& link : extensions.links) {
+                const std::string label = link.label.empty() ? link.url : link.label;
+                if (is_safe_link(link.url)) {
+                    html += "<li><a href=\"" + escape_html(link.url) +
+                            "\" target=\"_blank\" rel=\"noreferrer\">" + escape_html(label) +
+                            "</a></li>";
+                } else {
+                    html += "<li>" + escape_html(label) + "</li>";
+                }
+            }
+            html += "</ul></section>";
+        }
+
+        if (!extensions.actions.empty()) {
+            html += "<section class=\"section actions-area\"><h2>操作</h2><div class=\"actions\">";
+            for (const AboutAction& action : extensions.actions) {
+                if (action.id.empty()) {
+                    continue;
+                }
+                const std::string label = action.label.empty() ? action.id : action.label;
+                html += "<button type=\"button\" data-fns-about-action=\"" +
+                        escape_html(action.id) + "\">" + escape_html(label) + "</button>";
+            }
+            html += "</div></section>";
+        }
 
         html += "<section class=\"diagnostics\">";
         html += "<label for=\"fns-about-diagnostics\">诊断信息（复制后可直接粘贴到反馈）</label>";
         html += "<textarea id=\"fns-about-diagnostics\" readonly>";
-        html += escape_html(about_diagnostics_text(info, brand));
+        html += escape_html(about_diagnostics_text(info, brand, extensions));
         html += "</textarea>";
         html += "<div class=\"actions\"><button id=\"fns-about-copy\" type=\"button\">";
         html += "复制诊断信息</button><span id=\"fns-about-copy-status\"></span></div>";
@@ -260,6 +366,9 @@ class AboutAssetProvider final : public AssetProvider {
         }
         if (path == kAboutJsPath) {
             return std::string(kAboutJs);
+        }
+        if (path == kAboutIpcPath) {
+            return std::string(fns::frontend::kIpcClientJs);
         }
         return inner_ ? inner_->load(path) : std::nullopt;
     }
@@ -296,11 +405,30 @@ void AboutService::set_brand(AboutBrand brand) { options_.brand = std::move(bran
 
 void AboutService::set_page(std::shared_ptr<AboutPage> page) { options_.page = std::move(page); }
 
+void AboutService::set_extensions(AboutExtensions extensions) {
+    options_.extensions = std::move(extensions);
+}
+
 void AboutService::set_update_status(std::function<AboutUpdateStatus()> provider) {
     options_.update_status = std::move(provider);
 }
 
+void AboutService::set_update_status(AboutUpdateStatus status) {
+    options_.update_status = [status = std::move(status)] { return status; };
+}
+
 const AboutBrand& AboutService::brand() const noexcept { return options_.brand; }
+
+const AboutExtensions& AboutService::extensions() const noexcept { return options_.extensions; }
+
+const AboutAction* AboutService::find_action(std::string_view id) const {
+    for (const AboutAction& action : options_.extensions.actions) {
+        if (action.id == id) {
+            return &action;
+        }
+    }
+    return nullptr;
+}
 
 AboutInfo AboutService::info() const {
     AboutInfo info;
@@ -317,14 +445,26 @@ AboutInfo AboutService::info() const {
     return info;
 }
 
-std::string AboutService::info_json() const { return about_info_json(info()); }
+std::string AboutService::info_json() const { return about_info_json(info(), options_.extensions); }
 
 std::string AboutService::page_html() const {
     const AboutPage& page = options_.page ? *options_.page : *default_page_;
-    return page.render(info(), options_.brand);
+    return page.render(info(), options_.brand, options_.extensions);
 }
 
-std::string about_info_json(const AboutInfo& info) {
+namespace {
+
+void append_json_array(std::string& json, std::string_view name, bool& first) {
+    if (!first) {
+        json += ",";
+    }
+    first = false;
+    json += "\"" + std::string(name) + "\":[";
+}
+
+}  // namespace
+
+std::string about_info_json(const AboutInfo& info, const AboutExtensions& extensions) {
     std::string json = "{\"appVersion\":\"" + fns::detail::escape_string(info.app_version) + "\"";
     json += ",\"buildNumber\":\"" + fns::detail::escape_string(info.build_number) + "\"";
     json += ",\"frameworkVersion\":\"" +
@@ -341,11 +481,52 @@ std::string about_info_json(const AboutInfo& info) {
     json += "\"";
     json += ",\"lastCheckedAt\":\"" + fns::detail::escape_string(info.update.last_checked_at) +
             "\"";
-    json += ",\"lastError\":\"" + fns::detail::escape_string(info.update.last_error) + "\"}}";
+    json += ",\"lastError\":\"" + fns::detail::escape_string(info.update.last_error) + "\"}";
+
+    bool first = false;
+    append_json_array(json, "extraFields", first);
+    bool first_field = true;
+    for (const AboutExtraField& field : extensions.extra_fields) {
+        if (!first_field) {
+            json += ",";
+        }
+        first_field = false;
+        json += "{\"label\":\"" + fns::detail::escape_string(field.label) + "\"";
+        json += ",\"value\":\"" + fns::detail::escape_string(field.value) + "\"";
+        json += ",\"link\":\"" + fns::detail::escape_string(field.link) + "\"}";
+    }
+    json += "]";
+
+    append_json_array(json, "links", first);
+    bool first_link = true;
+    for (const AboutLink& link : extensions.links) {
+        if (!first_link) {
+            json += ",";
+        }
+        first_link = false;
+        json += "{\"label\":\"" + fns::detail::escape_string(link.label) + "\"";
+        json += ",\"url\":\"" + fns::detail::escape_string(link.url) + "\"}";
+    }
+    json += "]";
+
+    // 动作只暴露标识与语义来源（command），不含回调，也不会在序列化时执行。
+    append_json_array(json, "actions", first);
+    bool first_action = true;
+    for (const AboutAction& action : extensions.actions) {
+        if (!first_action) {
+            json += ",";
+        }
+        first_action = false;
+        json += "{\"id\":\"" + fns::detail::escape_string(action.id) + "\"";
+        json += ",\"label\":\"" + fns::detail::escape_string(action.label) + "\"";
+        json += ",\"command\":\"" + fns::detail::escape_string(action.command) + "\"}";
+    }
+    json += "]}";
     return json;
 }
 
-std::string about_diagnostics_text(const AboutInfo& info, const AboutBrand& brand) {
+std::string about_diagnostics_text(const AboutInfo& info, const AboutBrand& brand,
+                                   const AboutExtensions& extensions) {
     const std::string name = brand.product_name.empty() ? std::string("应用") : brand.product_name;
     std::string text = name + " 诊断信息\n";
     text += "应用版本: " + display_or(info.app_version, "未提供") + "\n";
@@ -355,6 +536,34 @@ std::string about_diagnostics_text(const AboutInfo& info, const AboutBrand& bran
     text += "更新状态: " + update_state_text(info.update) + "\n";
     text += "最近检查: " + last_checked_text(info.update) + "\n";
     text += "诊断信息路径: " + display_or(info.diagnostics_path, "未配置") + "\n";
+
+    if (!extensions.extra_fields.empty()) {
+        text += "\n[扩展字段]\n";
+        for (const AboutExtraField& field : extensions.extra_fields) {
+            text += field.label + ": " + field.value;
+            if (!field.link.empty()) {
+                text += " (" + field.link + ")";
+            }
+            text += "\n";
+        }
+    }
+    if (!extensions.links.empty()) {
+        text += "\n[链接]\n";
+        for (const AboutLink& link : extensions.links) {
+            text += link.label + ": " + link.url + "\n";
+        }
+    }
+    if (!extensions.actions.empty()) {
+        text += "\n[动作]\n";
+        for (const AboutAction& action : extensions.actions) {
+            text += action.label.empty() ? action.id : action.label;
+            text += " [" + action.id + "]";
+            if (!action.command.empty()) {
+                text += " -> " + action.command;
+            }
+            text += "\n";
+        }
+    }
     return text;
 }
 

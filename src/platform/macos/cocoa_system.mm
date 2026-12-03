@@ -433,16 +433,37 @@ bool SystemIntegration::set_menu_bar(void* window, const Menu& menu,
         main.autoenablesItems = NO;
 
         // macOS 约定：首项为应用菜单，至少提供退出命令。
+        // 重建主菜单时复用已有的应用菜单，避免丢掉应用插入的「关于」「检查更新」等项。
         NSMenuItem* app_item = [[NSMenuItem alloc] initWithTitle:@""
                                                           action:nil
                                                    keyEquivalent:@""];
-        NSMenu* app_menu = [[NSMenu alloc] initWithTitle:@""];
-        NSString* quit_title =
-            [@"Quit " stringByAppendingString:NSProcessInfo.processInfo.processName];
-        NSMenuItem* quit = [[NSMenuItem alloc] initWithTitle:quit_title
-                                                      action:@selector(terminate:)
-                                               keyEquivalent:@"q"];
-        [app_menu addItem:quit];
+        NSMenu* previous = (__bridge NSMenu*)bar_menu_;
+        NSMenu* app_menu = nil;
+        if (previous != nil && previous.numberOfItems > 0) {
+            NSMenuItem* previous_app = previous.itemArray.firstObject;
+            // 复用时必须先和旧主菜单解绑：NSMenuItem.submenu 不允许一个菜单同时
+            // 挂两个父项（空菜单装默认主菜单、应用随后 set_menu_bar 会走到这里）。
+            app_menu = [[previous_app.submenu retain] autorelease];
+            previous_app.submenu = nil;
+        }
+        if (app_menu == nil) {
+            app_menu = [[NSMenu alloc] initWithTitle:@""];
+        }
+        bool has_quit = false;
+        for (NSMenuItem* item in app_menu.itemArray) {
+            if (item.action == @selector(terminate:)) {
+                has_quit = true;
+                break;
+            }
+        }
+        if (!has_quit) {
+            NSString* quit_title =
+                [@"Quit " stringByAppendingString:NSProcessInfo.processInfo.processName];
+            NSMenuItem* quit = [[NSMenuItem alloc] initWithTitle:quit_title
+                                                          action:@selector(terminate:)
+                                                   keyEquivalent:@"q"];
+            [app_menu addItem:quit];
+        }
         app_item.submenu = app_menu;
         [main addItem:app_item];
 

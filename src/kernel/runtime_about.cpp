@@ -4,11 +4,26 @@
 
 #include "fns/kernel/log.h"
 #include "fns/kernel/runtime.h"
+#include "json_text.h"
 
 namespace fns::kernel {
 namespace {
 
 constexpr std::string_view kAboutWindowUrl = "app://localhost/__fenestra/about.html";
+
+// 从前端 payload 中提取动作 id：接受 {"id":"..."} 或裸 id 文本。
+bool extract_action_id(std::string_view payload, std::string& id) {
+    std::string_view field;
+    if (fns::detail::find_member(payload, "id", field)) {
+        std::size_t pos = 0;
+        return fns::detail::parse_string(field, pos, id);
+    }
+    if (payload.empty() || payload.front() == '{') {
+        return false;
+    }
+    id = std::string(payload);
+    return true;
+}
 
 }  // namespace
 
@@ -35,6 +50,42 @@ void Runtime::register_about_commands() {
         return "true";
     };
     (void)commands_.add(std::move(open_command));
+
+    // 动作区：框架只按 id 查找并执行，语义由应用注入的回调/命令决定。
+    // 该命令由框架内置关于页调用，因此在这里放行能力；应用页面的能力策略不受影响。
+    security_.allow("about.action");
+    CommandDescriptor action_command;
+    action_command.name = "about.action";
+    action_command.capability = "about.action";
+    action_command.exec_on = ExecOn::Main;
+    action_command.handler = [this](std::string_view payload) -> CommandResult {
+        std::string id;
+        if (!extract_action_id(payload, id)) {
+            return std::unexpected(CommandError(Status::InvalidArgument, "缺少动作 id"));
+        }
+        const AboutAction* action = about_.find_action(id);
+        if (action == nullptr) {
+            return std::unexpected(CommandError(Status::NotFound, "未找到关于页动作：" + id));
+        }
+        if (action->handler) {
+            try {
+                action->handler();
+            } catch (...) {
+                return std::unexpected(Status::Failed);
+            }
+            return "true";
+        }
+        if (action->command.empty()) {
+            return std::unexpected(CommandError(Status::InvalidArgument, "动作未绑定回调或命令"));
+        }
+        // 命令型动作在 UI 线程同步执行；需要异步或阻塞的工作应由应用注册为回调。
+        auto result = commands_.invoke(action->command, "");
+        if (!result) {
+            return result;
+        }
+        return *result;
+    };
+    (void)commands_.add(std::move(action_command));
 }
 
 bool Runtime::show_about_window() {
@@ -53,11 +104,34 @@ bool Runtime::show_about_window() {
         log_warn("about.window_failed", "\"reason\":\"create_window\"");
         return false;
     }
+    about_window_index_ = windows_.size() - 1;
+    log_info("about.window", "\"index\":" + std::to_string(*about_window_index_));
     // 关于页没有未保存状态，不需要前端确认流程；清空拦截后原生关闭直接生效。
     window->set_close_request_handler(nullptr);
     window->show();
     window->focus();
     return true;
+}
+
+bool Runtime::refresh_about_window() {
+    if (!about_window_index_.has_value() || *about_window_index_ >= windows_.size()) {
+        log_warn("about.refresh_failed", "\"reason\":\"window_not_found\"");
+        return false;
+    }
+    WebView* view = windows_[*about_window_index_].webview.get();
+    if (view == nullptr) {
+        log_warn("about.refresh_failed", "\"reason\":\"webview_missing\"");
+        return false;
+    }
+    // 序号只用于绕过 WebView 缓存；app:// 资源解析会忽略查询串。
+    ++about_refresh_sequence_;
+    const std::string url =
+        std::string(kAboutWindowUrl) + "?refresh=" + std::to_string(about_refresh_sequence_);
+    const bool loaded = view->load_url(url);
+    log_info("about.refresh",
+             "\"index\":" + std::to_string(*about_window_index_) +
+                 ",\"loaded\":" + (loaded ? "true" : "false"));
+    return loaded;
 }
 
 }  // namespace fns::kernel

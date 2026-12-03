@@ -122,22 +122,18 @@ class CloseGuardPlatform final : public fns::kernel::Platform {
     int run() override { return inner_->run(); }
     void quit() override { ++quit_calls_; }
     void post(std::function<void()> task) override { inner_->post(std::move(task)); }
-    void set_quit_request_handler(std::function<void()> handler) override {
+    void set_quit_request_handler(std::function<bool()> handler) override {
         quit_handler_ = std::move(handler);
     }
 
     // 模拟用户 Cmd+Q / 菜单退出：平台把悬置意图交给 Runtime。
-    void user_quit() {
-        if (quit_handler_) {
-            quit_handler_();
-        }
-    }
+    bool user_quit() { return quit_handler_ ? quit_handler_() : false; }
     bool has_quit_handler() const { return static_cast<bool>(quit_handler_); }
     int quit_calls() const { return quit_calls_; }
 
    private:
     std::unique_ptr<fns::kernel::Platform> inner_;
-    std::function<void()> quit_handler_;
+    std::function<bool()> quit_handler_;
     int quit_calls_ = 0;
 };
 
@@ -487,6 +483,25 @@ int main() {
         CHECK(allowed.has_value());
         CHECK(raw->quit_calls() == 1);
         app.events().unsubscribe(sub);
+    }
+
+    // 关于页动作：框架按 id 分发，语义由应用回调决定；内置关于页可直接调用。
+    {
+        auto config = make_config();
+        bool fired = false;
+        config.about.extensions.actions = {
+            {"test.action", "测试动作", "", [&fired] { fired = true; }},
+        };
+        Runtime app(config, make_null_platform());
+        CHECK(app.initialize());
+        CHECK(app.security().is_allowed("about.action"));
+        const auto result =
+            app.commands().invoke("about.action", "{\"id\":\"test.action\"}");
+        CHECK(result.has_value());
+        CHECK(fired);
+        const auto missing =
+            app.commands().invoke("about.action", "{\"id\":\"missing\"}");
+        CHECK(!missing.has_value());
     }
 
     // App 只做薄转发，行为应与 Runtime 一致。
