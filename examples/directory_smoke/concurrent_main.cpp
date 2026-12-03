@@ -31,6 +31,19 @@ std::string quote_join(const std::vector<std::string>& args) {
     return cmd;
 }
 
+// Windows 的 _popen 经 cmd.exe /c 执行：命令行以引号开头且含多组引号时，
+// cmd 会剥掉首尾引号，把 "A" "B" 变成 A" "B（实测报 "The filename,
+// directory name, or volume label syntax is incorrect."）。整体再包一层
+// 引号后 cmd 还原出原本的两段，退出码与输出才可信。
+std::string command_line(const std::vector<std::string>& args) {
+    const std::string joined = quote_join(args);
+#if defined(_WIN32)
+    return '"' + joined + '"';
+#else
+    return joined;
+#endif
+}
+
 void read_all(FILE* stream, std::string& out) {
     char buffer[256];
     while (std::fgets(buffer, sizeof(buffer), stream) != nullptr) {
@@ -69,7 +82,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     const std::vector<std::string> args(argv + 1, argv + argc);
-    const std::string cmd = quote_join(args);
+    const std::string cmd = command_line(args);
 
     // 先把两个进程都拉起再等结果，保证生命周期重叠（旧样例的互删窗口）。
     FILE* first = FNS_POPEN(cmd.c_str(), "r");
