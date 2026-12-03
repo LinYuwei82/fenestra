@@ -32,9 +32,7 @@ void Runtime::register_about_commands() {
     CommandDescriptor info_command;
     info_command.name = "about.info";
     info_command.capability = "about.info";
-    info_command.handler = [this](std::string_view) -> CommandResult {
-        return about_.info_json();
-    };
+    info_command.handler = [this](std::string_view) -> CommandResult { return about_.info_json(); };
     (void)commands_.add(std::move(info_command));
 
     // 打开默认/自定义关于页。创建窗口必须使用 UI 线程。
@@ -128,9 +126,8 @@ bool Runtime::refresh_about_window() {
     const std::string url =
         std::string(kAboutWindowUrl) + "?refresh=" + std::to_string(about_refresh_sequence_);
     const bool loaded = view->load_url(url);
-    log_info("about.refresh",
-             "\"index\":" + std::to_string(*about_window_index_) +
-                 ",\"loaded\":" + (loaded ? "true" : "false"));
+    log_info("about.refresh", "\"index\":" + std::to_string(*about_window_index_) +
+                                  ",\"loaded\":" + (loaded ? "true" : "false"));
     return loaded;
 }
 

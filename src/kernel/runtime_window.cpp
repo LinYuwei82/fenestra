@@ -128,20 +128,32 @@ bool Runtime::window_dirty(std::size_t index) const {
     return windows_[index].dirty;
 }
 
-bool Runtime::quit_guard_active() const noexcept {
-    return config_.quit_guard.enabled;
+bool Runtime::focus_window(std::size_t index) {
+    Window* target = window_at(index);
+    if (target == nullptr) {
+        return false;
+    }
+    active_window_index_ = index;
+    target->focus();
+    // 原生 focus 回调通常已经完成转移；这里再补一次，覆盖不产生焦点回调
+    // 或回调时序较早的平台。只操作目标窗口自己的 WebView。
+    if (windows_[index].webview) {
+        (void)windows_[index].webview->focus_webview();
+    }
+    set_crash_window(windows_[index].title);
+    return true;
 }
+
+bool Runtime::quit_guard_active() const noexcept { return config_.quit_guard.enabled; }
 
 ConfirmDialogOptions Runtime::quit_guard_dialog_options(std::size_t index) const {
     ConfirmDialogOptions options;
     const std::string app_name =
         config_.window.title.empty() ? std::string("应用") : config_.window.title;
-    options.title = config_.quit_guard.title.empty()
-                        ? "退出 " + app_name + "？"
-                        : config_.quit_guard.title;
-    options.message = config_.quit_guard.message.empty()
-                          ? "有未保存的修改。退出将丢弃这些修改。"
-                          : config_.quit_guard.message;
+    options.title =
+        config_.quit_guard.title.empty() ? "退出 " + app_name + "？" : config_.quit_guard.title;
+    options.message = config_.quit_guard.message.empty() ? "有未保存的修改。退出将丢弃这些修改。"
+                                                         : config_.quit_guard.message;
     options.confirm_label =
         config_.quit_guard.confirm_label.empty() ? "退出" : config_.quit_guard.confirm_label;
     options.cancel_label =

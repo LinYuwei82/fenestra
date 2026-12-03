@@ -629,7 +629,7 @@ if (auto installed = fns::updater::apply_update(*path, *strategy)) {
 }
 ```
 
-单参 `apply_update(package)` 已标记 `[[deprecated("use ApplyStrategy")]]`：默认分发仅为兼容旧调用方，新代码必须显式传策略；CI 会静态检查生产代码不再调用该重载。
+单参 `apply_update(package)` 已标记 `[[deprecated("use ApplyStrategy")]]`：默认分发仅为兼容旧调用方，新代码必须显式传策略；CI 会静态检查除 `apply_test.cpp` 兼容测试外不再出现该调用（包括其他测试与示例）。
 
 ### 安装与平台边界（apply 层）
 

@@ -323,6 +323,7 @@ jobs:
         run: python3 scripts/check_line_limit.py
 
       - name: Check deprecated updater apply usage
+        # 旧重载只允许在 apply_test.cpp 中做兼容性验证。
         run: python3 scripts/check_deprecated_apply.py
 
       - name: Generate SBOM

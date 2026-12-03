@@ -678,7 +678,7 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 
 `download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。哈希与大小校验是 download/apply 编排的内部步骤，不作为可单独调用的公共 API；校验不能脱离编排单独使用（无法保证「先验签、后解析、再校验、原子落盘」的顺序）。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程流式读写并增量计算 SHA-256，`on_progress(downloaded, total)` 按块回调（8–64 KB，框架不节流；`total` 在 `size` 缺省时为 0），`on_complete(result)` 在整个任务结束时触发一次且位于最后一次进度之后；`cancel()` 通过停止令牌返回 `Cancelled` 且不再触发后续进度，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。已知总大小时最后一次进度在哈希与落盘成功后才出现。
 
-安装由 `apply_update(package, strategy)` 显式完成：由调用方决定落地方式（Windows NSIS 静默安装 / 绿色包整树替换 / AppImage / .app 交换，或应用自实现的 Sparkle 等策略）。单参 `apply_update(package)` 已标记 `[[deprecated("use ApplyStrategy")]]`，默认分发仅为兼容旧调用方；新代码必须显式传策略，CI 会静态检查生产代码不再调用该重载。
+安装由 `apply_update(package, strategy)` 显式完成：由调用方决定落地方式（Windows NSIS 静默安装 / 绿色包整树替换 / AppImage / .app 交换，或应用自实现的 Sparkle 等策略）。单参 `apply_update(package)` 已标记 `[[deprecated("use ApplyStrategy")]]`，默认分发仅为兼容旧调用方；新代码必须显式传策略。CI 静态检查只允许 `updater/tests/apply_test.cpp` 调用旧重载，其他生产代码、测试与示例均不得新增调用。
 
 ## 12. 版本
 

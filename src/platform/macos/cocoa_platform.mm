@@ -12,12 +12,14 @@
 #include <string_view>
 #include <utility>
 
+#include "cocoa_app_delegate.h"
 #include "cocoa_app_terminate.h"
 #include "cocoa_deeplink.h"
 #include "cocoa_dialog.h"
 #include "cocoa_system.h"
 #include "cocoa_text.h"
 #include "cocoa_webview.h"
+#include "cocoa_window_delegate.h"
 #include "fns/kernel/platform.h"
 
 namespace fns::kernel::cocoa_detail {
@@ -51,117 +53,6 @@ BOOL should_terminate_app() {
 }
 
 }  // namespace fns::kernel::cocoa_detail
-
-// 窗口关闭拦截（狗粮 #19）：armed 时 windowShouldClose 悬置关闭并回调一次；
-// force_close 放行程序化 close()，避免二次进入拦截造成无限悬置。
-// ObjC 声明须在全局作用域；仅本翻译单元使用，随文件实现避免共享头里
-// @implementation 重复链接。
-@interface FnsWindowDelegate : NSObject <NSWindowDelegate>
-@property(nonatomic) BOOL intercept;
-@property(nonatomic) BOOL force_close;
-@property(nonatomic, copy) void (^on_close_request)(void);
-@property(nonatomic, copy) void (^on_focus)(void);
-@end
-
-@implementation FnsWindowDelegate
-
-- (BOOL)windowShouldClose:(NSWindow*)window {
-    (void)window;
-    if (self.force_close) {
-        self.force_close = NO;
-        return YES;
-    }
-    if (self.intercept && self.on_close_request != nil) {
-        self.on_close_request();
-        return NO;
-    }
-    return YES;
-}
-
-- (void)windowDidBecomeKey:(NSWindow*)window {
-    (void)window;
-    if (self.on_focus != nil) {
-        self.on_focus();
-    }
-}
-
-@end
-
-// 应用级委托：最后一个窗口关闭后终止应用。**不依赖** NSApplication 的
-// applicationShouldTerminateAfterLastWindowClosed 隐性查询——中文输入法
-// 会向应用进程注入 TUINSWindow 等不可见辅助窗口（狗粮实测：主窗口关闭时
-// NSApp.windows 仍含 2 个窗口，隐性查询永不触发，应用驻留 Dock）。改为
-// 显式观测 NSWindowWillCloseNotification，下一个 runloop 检查是否仍有
-// 可见的「真窗口」（排除输入法辅助窗口），没有则 terminate。
-// 托盘常驻类应用可经 RuntimeConfig::exit_on_last_window_closed 关闭此语义。
-@interface FnsAppDelegate : NSObject <NSApplicationDelegate>
-@property(nonatomic) BOOL exit_on_last_window_closed;
-@property(nonatomic, strong) id will_close_observer;
-@end
-
-@implementation FnsAppDelegate
-
-- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender {
-    (void)sender;
-    // 兜底路径：无输入法辅助窗口干扰时 NSApp 会走这里。主路径是下面的
-    // 显式检查；两者语义一致，先到先得（terminate 幂等）。
-    if (!self.exit_on_last_window_closed) {
-        return NO;
-    }
-    // 窗口关闭拦截已在 windowShouldClose 里完成确认，这里的终止不再重复
-    // 询问；放行一次。
-    fns::kernel::cocoa_detail::allow_next_terminate();
-    return YES;
-}
-
-- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
-    (void)sender;
-    return fns::kernel::cocoa_detail::should_terminate_app() ? NSTerminateNow
-                                                             : NSTerminateCancel;
-}
-
-// 可见且非输入法辅助窗口（TUINSWindow 前缀；Apple 私有注入类，无公开 API
-// 区分，社区通行做法按前缀过滤）才计入「真窗口」。
-static BOOL fns_has_real_visible_window(NSApplication* app) {
-    for (NSWindow* w in app.windows) {
-        if (!w.isVisible) {
-            continue;
-        }
-        NSString* cls = NSStringFromClass([w class]);
-        if ([cls hasPrefix:@"TUINS"] || [cls hasPrefix:@"TIInput"]) {
-            continue;
-        }
-        return YES;
-    }
-    return NO;
-}
-
-- (void)install_will_close_observer {
-    __weak FnsAppDelegate* weakSelf = self;
-    NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
-    self.will_close_observer =
-        [nc addObserverForName:NSWindowWillCloseNotification
-                        object:nil
-                         queue:nil
-                    usingBlock:^(NSNotification* note) {
-                      (void)note;
-                      dispatch_async(dispatch_get_main_queue(), ^{
-                        FnsAppDelegate* strongSelf = weakSelf;
-                        if (strongSelf == nil || !strongSelf.exit_on_last_window_closed) {
-                            return;
-                        }
-                        if (fns_has_real_visible_window([NSApplication sharedApplication])) {
-                            return;
-                        }
-                        // 最后窗口已关闭：窗口关闭拦截已完成确认，这里直接放行
-                        // 终止，不能再走一次应用退出确认（此时也没有页面可询问）。
-                        fns::kernel::cocoa_detail::allow_next_terminate();
-                        [[NSApplication sharedApplication] terminate:nil];
-                      });
-                    }];
-}
-
-@end
 
 namespace fns::kernel {
 namespace {
@@ -390,9 +281,9 @@ class CocoaPlatform final : public Platform {
                 alert.informativeText = to_ns(options.message);
             }
             [alert addButtonWithTitle:to_ns(options.confirm_label.empty() ? "确定"
-                                                                        : options.confirm_label)];
+                                                                          : options.confirm_label)];
             [alert addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消"
-                                                                       : options.cancel_label)];
+                                                                         : options.cancel_label)];
             return [alert runModal] == NSAlertFirstButtonReturn;
         }
     }

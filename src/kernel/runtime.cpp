@@ -296,11 +296,12 @@ bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_vi
 
     // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
     // Worker 命令结果经平台消息循环切回 UI 线程再回包。
-    slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view, executor_.get(),
-                                      [platform = platform_.get()](std::function<void()> task) {
-                                          platform->post(std::move(task));
-                                      },
-                                      index);
+    slot.ipc = make_kernel_ipc_bridge(
+        commands_, security_, events_, view, executor_.get(),
+        [platform = platform_.get()](std::function<void()> task) {
+            platform->post(std::move(task));
+        },
+        index);
 
     // 开发态指标面板：随窗口创建，析构早于 WebView。
     if (config_.dev_metrics_panel) {
@@ -396,22 +397,6 @@ WebView* Runtime::webview_at(std::size_t index) noexcept {
     return index < windows_.size() ? windows_[index].webview.get() : nullptr;
 }
 
-bool Runtime::focus_window(std::size_t index) {
-    Window* target = window_at(index);
-    if (target == nullptr) {
-        return false;
-    }
-    active_window_index_ = index;
-    target->focus();
-    // 原生 focus 回调通常已经完成转移；这里再补一次，覆盖不产生焦点回调
-    // 或回调时序较早的平台。只操作目标窗口自己的 WebView。
-    if (windows_[index].webview) {
-        (void)windows_[index].webview->focus_webview();
-    }
-    set_crash_window(windows_[index].title);
-    return true;
-}
-
 const std::optional<CrashRecord>& Runtime::last_crash() const noexcept { return last_crash_; }
 
 void Runtime::initialize_crash_handling() {
@@ -504,22 +489,6 @@ void Runtime::on_webview_crashed(std::size_t index) {
             (void)restart_webview(index);
         }
     });
-}
-
-bool Runtime::set_secret(const Secret& secret) {
-    if (!platform_ || validate_secret(secret) != Status::Ok) {
-        return false;
-    }
-    return platform_->secret_write(secret);
-}
-
-std::optional<std::string> Runtime::secret(std::string_view service,
-                                           std::string_view account) const {
-    return platform_ ? platform_->secret_read(service, account) : std::nullopt;
-}
-
-bool Runtime::delete_secret(std::string_view service, std::string_view account) {
-    return platform_ ? platform_->secret_delete(service, account) : false;
 }
 
 }  // namespace fns::kernel

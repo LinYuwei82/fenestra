@@ -85,7 +85,7 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 **未提交部分**：`fs.write_atomic` 与 `fs.stat` 只存在于工作树（`git status` 显示
 `include/fns/kernel/fs_commands.h`、`src/kernel/fs_commands.cpp`、
 `tests/fs_commands_test.cpp` 均为 `M`；HEAD 版头文件只有 `read/write/list`）。
-`fs.write_atomic` 的实现入口在 `src/kernel/fs_commands.cpp:381`。
+`fs.write_atomic` 的实现入口在 `src/kernel/fs_commands.cpp:233`，临时文件落盘与替换在 `src/kernel/fs_file_utils.cpp`。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 ### 3.6 多窗口
 
 **框架侧证据**：`Runtime::create_window`（`docs/api.md:82`）；测试
-`tests/runtime_test.cpp:168`、`:434`；e2e 样例 `examples/multi_window_smoke/main.cpp`，
+`tests/runtime_test.cpp:61`、`:297`；e2e 样例 `examples/multi_window_smoke/main.cpp`，
 注册为 `e2e_multi_window`（`CMakeLists.txt:1048`），提交 `0446b2d`。
 
 | 应用 | 使用情况 | 证据 |
@@ -152,8 +152,8 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 
 ### 3.7 自动更新（清单 / 验签 / 下载 / 应用）
 
-**框架侧证据**：`updater/include/fns/updater/*`；测试 `updater/tests/updater_test.cpp`、
-`sign_test.cpp`、`keyring_test.cpp`、`apply_test.cpp`、`channel_test.cpp`、
+**框架侧证据**：`updater/include/fns/updater/*`；测试 `updater/tests/updater_test.cpp`
+及 `updater_test_*.cpp`、`sign_test.cpp`、`keyring_test.cpp`、`apply_test.cpp`、`channel_test.cpp`、
 `http_test.cpp`、`http_body_test.cpp`；e2e `examples/update_smoke`（`CMakeLists.txt:1069`）；
 提交 `2d4dc65`、`20b8e1b`、`6fec351`、`4f935e8`；README「自动更新」章节
 （`README.md:503-621`）。

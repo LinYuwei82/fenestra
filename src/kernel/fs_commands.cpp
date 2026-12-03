@@ -3,12 +3,7 @@
 // 这里只做路径白名单与读写上限；错误 detail 遵循诊断三要素。
 #include "fns/kernel/fs_commands.h"
 
-#include <algorithm>
-#include <atomic>
-#include <cerrno>
 #include <cstdint>
-#include <cstdio>
-#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -19,22 +14,19 @@
 
 #include "fns/command_runtime.h"
 #include "fns/kernel/log.h"
+#include "fs_file_utils.h"
 #include "json_text.h"
-
-#if defined(_WIN32)
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#else
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
 
 namespace fns::kernel {
 namespace {
 
 namespace fs = std::filesystem;
+using fs_detail::atomic_temp_path;
+using fs_detail::file_mtime_ms;
+using fs_detail::path_from_utf8;
+using fs_detail::path_to_utf8;
+using fs_detail::replace_with_temp;
+using fs_detail::write_temp_synced;
 
 // fs.stat 的最小契约：payload 只允许一个 path 成员。
 // 返回首个多余字段名（如 list/entries/recursive），没有多余字段时返回 nullopt。
@@ -74,52 +66,6 @@ std::optional<std::string> first_extra_field(std::string_view payload) {
         }
         return std::nullopt;
     }
-}
-
-// Windows 的 fs::path(std::string) 按 ANSI 代码页（简中系统 GBK）解读窄字符串，
-// 而框架对命令行/Web 的路径约定是 UTF-8：中文路径经它构造直接抛
-// "No mapping for the Unicode character exists in the target multi-byte code
-// page"（执行器 catch 后回给前端裸 failed，狗粮 #25 后续实测）。
-// 命令边界统一显式按 UTF-8 转换；非法 UTF-8 退回 ACP 构造，让错误沿
-// resolve_path/not_found 路径报告而不是抛异常。
-fs::path path_from_utf8(std::string_view raw) {
-#if defined(_WIN32)
-    if (raw.empty()) {
-        return {};
-    }
-    const int size =
-        MultiByteToWideChar(CP_UTF8, 0, raw.data(), static_cast<int>(raw.size()), nullptr, 0);
-    if (size <= 0) {
-        return fs::path(std::string(raw));
-    }
-    std::wstring wide(static_cast<std::size_t>(size), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, raw.data(), static_cast<int>(raw.size()), wide.data(), size);
-    return fs::path(wide);
-#else
-    return fs::path(std::string(raw));
-#endif
-}
-
-// 对称边界：fs::path::string() 在 Windows 按 ACP 窄化，中文路径回给前端即乱码。
-std::string path_to_utf8(const fs::path& path) {
-#if defined(_WIN32)
-    const std::wstring& wide = path.native();
-    if (wide.empty()) {
-        return {};
-    }
-    const int size = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
-                                         nullptr, 0, nullptr, nullptr);
-    if (size <= 0) {
-        return {};
-    }
-    std::string utf8(static_cast<std::size_t>(size), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), utf8.data(), size,
-                        nullptr, nullptr);
-    // 显式长度查询返回的字节数不含结尾 NUL，无需截尾（对照 system.cpp 的 -1 约定）。
-    return utf8;
-#else
-    return path.string();
-#endif
 }
 
 // 解析进白名单：返回 canonical 路径；越界/无法解析时返回 nullopt 并给出 detail。
@@ -282,100 +228,6 @@ CommandResult fs_write(const FsOptions& options, std::string_view payload) {
            "\",\"size\":" + std::to_string(content.size()) + "}";
 }
 
-// 原子写的临时文件与目标同目录，保证 rename 不跨文件系统。
-// 后缀带进程内自增序号，避免同一路径的并发/重试互相覆盖。
-fs::path atomic_temp_path(const fs::path& target) {
-    static std::atomic<std::uint64_t> counter{0};
-    const std::uint64_t seq = counter.fetch_add(1, std::memory_order_relaxed);
-    fs::path temp = target;
-    temp += fs::path(".fns-tmp-" + std::to_string(seq));
-    return temp;
-}
-
-// 写临时文件并落盘（fsync / FlushFileBuffers）；失败时 detail 说明原因。
-bool write_temp_synced(const fs::path& temp, std::string_view content, std::string& detail) {
-    const std::string temp_utf8 = path_to_utf8(temp);
-#if defined(_WIN32)
-    HANDLE handle = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                                FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (handle == INVALID_HANDLE_VALUE) {
-        detail = "无法创建临时文件 '" + temp_utf8 + "'：Windows 错误 " +
-                 std::to_string(GetLastError()) + "。";
-        return false;
-    }
-    bool ok = true;
-    std::size_t offset = 0;
-    while (offset < content.size()) {
-        const DWORD chunk =
-            static_cast<DWORD>(std::min<std::size_t>(content.size() - offset, 1024 * 1024));
-        DWORD written = 0;
-        if (!WriteFile(handle, content.data() + offset, chunk, &written, nullptr) ||
-            written == 0) {
-            detail = "写入临时文件 '" + temp_utf8 + "' 失败：Windows 错误 " +
-                     std::to_string(GetLastError()) + "。";
-            ok = false;
-            break;
-        }
-        offset += written;
-    }
-    if (ok && !FlushFileBuffers(handle)) {
-        detail = "刷新临时文件 '" + temp_utf8 + "' 失败：Windows 错误 " +
-                 std::to_string(GetLastError()) + "。";
-        ok = false;
-    }
-    CloseHandle(handle);
-    return ok;
-#else
-    const int fd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0) {
-        detail = "无法创建临时文件 '" + temp_utf8 + "'：" + std::strerror(errno) + "。";
-        return false;
-    }
-    bool ok = true;
-    std::size_t offset = 0;
-    while (offset < content.size()) {
-        const ssize_t written = ::write(fd, content.data() + offset, content.size() - offset);
-        if (written < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            detail = "写入临时文件 '" + temp_utf8 + "' 失败：" + std::strerror(errno) + "。";
-            ok = false;
-            break;
-        }
-        offset += static_cast<std::size_t>(written);
-    }
-    if (ok && ::fsync(fd) != 0) {
-        detail = "刷新临时文件 '" + temp_utf8 + "' 失败：" + std::strerror(errno) + "。";
-        ok = false;
-    }
-    if (::close(fd) != 0 && ok) {
-        detail = "关闭临时文件 '" + temp_utf8 + "' 失败：" + std::strerror(errno) + "。";
-        ok = false;
-    }
-    return ok;
-#endif
-}
-
-// 用临时文件原地替换目标；失败时目标保持原样。
-bool replace_with_temp(const fs::path& temp, const fs::path& target, std::string& detail) {
-#if defined(_WIN32)
-    if (!MoveFileExW(temp.c_str(), target.c_str(),
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        detail = "替换 '" + path_to_utf8(target) + "' 失败：Windows 错误 " +
-                 std::to_string(GetLastError()) + "。";
-        return false;
-    }
-    return true;
-#else
-    if (::rename(temp.c_str(), target.c_str()) != 0) {
-        detail = "替换 '" + path_to_utf8(target) + "' 失败：" + std::strerror(errno) + "。";
-        return false;
-    }
-    return true;
-#endif
-}
-
 // 原子写：临时文件落盘后 rename 替换目标。任一步失败都清理临时文件，
 // 目标文件保持调用前的字节内容，不会出现"已截断、未写完"的中间态。
 CommandResult fs_write_atomic(const FsOptions& options, std::string_view payload) {
@@ -411,9 +263,8 @@ CommandResult fs_write_atomic(const FsOptions& options, std::string_view payload
     fs::create_directories(path->parent_path(), ec);
     if (ec) {
         return std::unexpected(CommandError{
-            Status::Failed, "无法创建目录 '" + path_to_utf8(path->parent_path()) +
-                                "'：" + ec.message() +
-                                "。目标文件未改动。修复：确认父目录可写。"});
+            Status::Failed, "无法创建目录 '" + path_to_utf8(path->parent_path()) + "'：" +
+                                ec.message() + "。目标文件未改动。修复：确认父目录可写。"});
     }
 
     const fs::path temp = atomic_temp_path(*path);
@@ -426,46 +277,13 @@ CommandResult fs_write_atomic(const FsOptions& options, std::string_view payload
     if (!replace_with_temp(temp, *path, detail)) {
         std::error_code cleanup_ec;
         fs::remove(temp, cleanup_ec);
-        return std::unexpected(CommandError{
-            Status::Failed, detail + "目标文件保持原样；临时文件已清理。"
-                                     "修复：确认目标不是目录且未被其他进程独占。"});
+        return std::unexpected(
+            CommandError{Status::Failed, detail + "目标文件保持原样；临时文件已清理。"
+                                                  "修复：确认目标不是目录且未被其他进程独占。"});
     }
 
     return "{\"path\":\"" + json_escape(path_to_utf8(*path)) +
            "\",\"size\":" + std::to_string(content.size()) + "}";
-}
-
-// Unix 毫秒时间戳；路径不存在或状态查询失败时返回 0。
-// 用平台 stat 而不是 file_time_type→system_clock 转换：Apple libc++ 的
-// file_clock 互转支持滞后，直接取原生时间戳更可移植。
-std::int64_t file_mtime_ms(const fs::path& path) {
-#if defined(_WIN32)
-    WIN32_FILE_ATTRIBUTE_DATA data{};
-    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
-        return 0;
-    }
-    ULARGE_INTEGER stamp;
-    stamp.LowPart = data.ftLastWriteTime.dwLowDateTime;
-    stamp.HighPart = data.ftLastWriteTime.dwHighDateTime;
-    // FILETIME 从 1601-01-01 起、单位 100ns；换到 Unix 纪元后转毫秒。
-    constexpr std::uint64_t kUnixEpoch100ns = 116444736000000000ULL;
-    if (stamp.QuadPart < kUnixEpoch100ns) {
-        return 0;
-    }
-    return static_cast<std::int64_t>((stamp.QuadPart - kUnixEpoch100ns) / 10000ULL);
-#else
-    struct ::stat info{};
-    if (::stat(path.c_str(), &info) != 0) {
-        return 0;
-    }
-#if defined(__APPLE__)
-    const auto& mtime = info.st_mtimespec;
-#else
-    const auto& mtime = info.st_mtim;
-#endif
-    return static_cast<std::int64_t>(mtime.tv_sec) * 1000 +
-           static_cast<std::int64_t>(mtime.tv_nsec) / 1000000;
-#endif
 }
 
 // 单路径状态查询：只回答存在性、文件/目录类型、大小与 mtime，绝不返回子项，
@@ -475,11 +293,11 @@ CommandResult fs_stat(const FsOptions& options, std::string_view payload) {
         return std::unexpected(invalid_payload("payload 不是合法 JSON"));
     }
     if (const auto extra = first_extra_field(payload)) {
-        return std::unexpected(CommandError{
-            Status::InvalidArgument,
-            "fs.stat 只接受单路径查询：payload 仅允许 {\"path\":\"...\"}，"
-            "不支持附加字段 '" +
-                *extra + "'（目录枚举须使用独立授权的 fs.list）。"});
+        return std::unexpected(
+            CommandError{Status::InvalidArgument,
+                         "fs.stat 只接受单路径查询：payload 仅允许 {\"path\":\"...\"}，"
+                         "不支持附加字段 '" +
+                             *extra + "'（目录枚举须使用独立授权的 fs.list）。"});
     }
 
     const auto path = parse_and_resolve(options, payload);
@@ -490,10 +308,9 @@ CommandResult fs_stat(const FsOptions& options, std::string_view payload) {
     std::error_code ec;
     const bool exists = fs::exists(*path, ec);
     if (ec) {
-        return std::unexpected(
-            CommandError{Status::Failed, "无法查询 '" + path_to_utf8(*path) + "' 是否存在：" +
-                                             ec.message() +
-                                             "。修复：确认进程对该路径及父目录有访问权限。"});
+        return std::unexpected(CommandError{
+            Status::Failed, "无法查询 '" + path_to_utf8(*path) + "' 是否存在：" + ec.message() +
+                                "。修复：确认进程对该路径及父目录有访问权限。"});
     }
 
     std::string type = "none";
@@ -515,10 +332,9 @@ CommandResult fs_stat(const FsOptions& options, std::string_view payload) {
         mtime = file_mtime_ms(*path);
     }
 
-    return "{\"path\":\"" + json_escape(path_to_utf8(*path)) + "\",\"exists\":" +
-           (exists ? "true" : "false") + ",\"type\":\"" + type +
-           "\",\"size\":" + std::to_string(size) +
-           ",\"mtime\":" + std::to_string(mtime) + "}";
+    return "{\"path\":\"" + json_escape(path_to_utf8(*path)) +
+           "\",\"exists\":" + (exists ? "true" : "false") + ",\"type\":\"" + type +
+           "\",\"size\":" + std::to_string(size) + ",\"mtime\":" + std::to_string(mtime) + "}";
 }
 
 CommandResult fs_list(const FsOptions& options, std::string_view payload) {

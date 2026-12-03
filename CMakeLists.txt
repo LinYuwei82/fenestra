@@ -187,8 +187,16 @@ if(FENESTRA_ENABLE_UPDATER)
         target_link_libraries(fns_updater PUBLIC PkgConfig::CURL)
     endif()
 
-    add_executable(updater_test updater/tests/updater_test.cpp)
-    target_include_directories(updater_test PRIVATE updater/src)
+    add_executable(updater_test
+        updater/tests/updater_test.cpp
+        updater/tests/updater_test_support.cpp
+        updater/tests/updater_test_codec.cpp
+        updater/tests/updater_test_check.cpp
+        updater/tests/updater_test_download.cpp
+        updater/tests/updater_test_profile.cpp
+        updater/tests/updater_test_state.cpp
+    )
+    target_include_directories(updater_test PRIVATE updater/src updater/tests)
     target_link_libraries(updater_test PRIVATE fns_updater)
     add_test(NAME updater COMMAND updater_test)
 
@@ -265,6 +273,7 @@ add_library(fns_kernel STATIC
     src/kernel/asset.cpp
     src/kernel/asset_bundle.cpp
     src/kernel/about.cpp
+    src/kernel/about_json.cpp
     src/kernel/command.cpp
     src/kernel/command_executor.cpp
     src/kernel/command_runtime.cpp
@@ -301,6 +310,7 @@ add_library(fns_kernel STATIC
     src/kernel/event.cpp
     src/kernel/file_association.cpp
     src/kernel/fs_commands.cpp
+    src/kernel/fs_file_utils.cpp
     src/kernel/menu.cpp
     src/kernel/notification.cpp
     src/kernel/protocol_registration.cpp
@@ -447,6 +457,8 @@ elseif(APPLE)
     enable_language(OBJCXX)
     add_library(fns_platform_cocoa STATIC
         src/platform/macos/cocoa_platform.mm
+        src/platform/macos/cocoa_app_delegate.mm
+        src/platform/macos/cocoa_window_delegate.mm
         src/platform/macos/cocoa_webview.mm
         src/platform/macos/cocoa_webview_drop.mm
         src/platform/macos/cocoa_webview_pdf.mm
@@ -457,6 +469,8 @@ elseif(APPLE)
         src/platform/macos/cocoa_dialog.mm)
     set_source_files_properties(
         src/platform/macos/cocoa_platform.mm
+        src/platform/macos/cocoa_app_delegate.mm
+        src/platform/macos/cocoa_window_delegate.mm
         src/platform/macos/cocoa_webview.mm
         src/platform/macos/cocoa_webview_drop.mm
         src/platform/macos/cocoa_webview_pdf.mm
