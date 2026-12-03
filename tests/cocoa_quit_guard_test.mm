@@ -58,6 +58,50 @@ void check_empty_menu_still_has_quit_key_equivalent() {
     }
 }
 
+// 坑 1b：主菜单重建时应用插入的应用菜单项（关于/检查更新）必须保留。
+// 第二次 set_menu_bar 会复用旧应用菜单；修复前未先解绑，AppKit 的
+// -[NSMenuItem setSubmenu:] 会断言并终止进程。
+void check_app_items_survive_menu_rebuild() {
+    @autoreleasepool {
+        [NSApplication sharedApplication];
+        fns::kernel::cocoa_detail::SystemIntegration system;
+        const fns::kernel::Menu menu = fns::kernel::MenuBuilder{}
+                                           .command("app.custom", "Custom")
+                                           .build();
+        CHECK(system.set_menu_bar(nullptr, menu, [](std::string_view) {}));
+
+        NSMenu* app_menu = NSApp.mainMenu.itemArray.firstObject.submenu;
+        CHECK(app_menu != nil);
+        NSMenuItem* about = [[NSMenuItem alloc] initWithTitle:@"关于 Mote"
+                                                       action:nil
+                                                keyEquivalent:@""];
+        NSMenuItem* check = [[NSMenuItem alloc] initWithTitle:@"检查更新…"
+                                                       action:nil
+                                                keyEquivalent:@""];
+        [app_menu insertItem:about atIndex:0];
+        [app_menu insertItem:check atIndex:1];
+        CHECK([app_menu itemWithTitle:@"关于 Mote"] != nil);
+        CHECK([app_menu itemWithTitle:@"检查更新…"] != nil);
+
+        // 第二次 set_menu_bar：触发主菜单重建与旧应用菜单复用。
+        BOOL rebuilt = NO;
+        @try {
+            rebuilt = system.set_menu_bar(nullptr, menu, [](std::string_view) {});
+        } @catch (NSException* exception) {
+            std::fprintf(stderr, "FAIL %s:%d: set_menu_bar threw %s: %s\n", __FILE__,
+                         __LINE__, exception.name.UTF8String, exception.reason.UTF8String);
+            ++g_failures;
+        }
+        CHECK(rebuilt);
+
+        NSMenuItem* rebuilt_app = NSApp.mainMenu.itemArray.firstObject;
+        CHECK(rebuilt_app != nil);
+        CHECK(rebuilt_app.submenu != nil);
+        CHECK([rebuilt_app.submenu itemWithTitle:@"关于 Mote"] != nil);
+        CHECK([rebuilt_app.submenu itemWithTitle:@"检查更新…"] != nil);
+    }
+}
+
 // 坑 2：状态放在进程级；delegate 被替换（此处表现为换一个调用点）后仍然拦截。
 void check_quit_state_is_process_level() {
     __block int calls = 0;
@@ -91,6 +135,7 @@ void check_quit_state_is_process_level() {
 
 int main() {
     check_empty_menu_still_has_quit_key_equivalent();
+    check_app_items_survive_menu_rebuild();
     check_quit_state_is_process_level();
 
     if (g_failures != 0) {
