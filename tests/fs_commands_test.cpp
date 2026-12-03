@@ -92,11 +92,12 @@ bool detail_contains(const CommandResult& result, std::string_view needle) {
 void test_registration_and_capabilities() {
     CommandRegistry registry;
     const int registered = register_fs_commands(registry, FsOptions{{g_temp}});
-    CHECK(registered == 3);
-    CHECK(registry.size() == 3);
+    CHECK(registered == 5);
+    CHECK(registry.size() == 5);
 
     // capability 与命令名一一对应，网关据此接 CapabilityPolicy。
-    for (const char* name : {"fs.read", "fs.write", "fs.list"}) {
+    for (const char* name :
+         {"fs.read", "fs.write", "fs.write_atomic", "fs.stat", "fs.list"}) {
         const CommandDescriptor* descriptor = registry.find(name);
         CHECK(descriptor != nullptr);
         if (descriptor) {
@@ -117,7 +118,7 @@ void test_registration_and_capabilities() {
                           .serial = false,
                           .sync_ok = false,
                           .handler = [](std::string_view) { return std::string("dup"); }});
-    CHECK(register_fs_commands(again, FsOptions{{g_temp}}) == 2);
+    CHECK(register_fs_commands(again, FsOptions{{g_temp}}) == 4);
 }
 
 void test_read_write_roundtrip() {
@@ -161,6 +162,122 @@ void test_list() {
         CHECK(listed->find("\"size\":5") != std::string::npos);
         CHECK(listed->find("\"truncated\":false") != std::string::npos);
     }
+}
+
+// 目录内是否残留原子写的临时文件。
+bool has_temp_file(const fs::path& directory) {
+    std::error_code ec;
+    for (const fs::directory_entry& entry : fs::directory_iterator(directory, ec)) {
+        if (entry.path().filename().string().find(".fns-tmp-") != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// fs.stat：单路径存在性/类型/大小/mtime；不能顺带枚举目录内容。
+void test_stat() {
+    CommandRegistry registry;
+    const fs::path root = g_temp / "stat";
+    fs::create_directories(root / "sub");
+    write_file(root / "a.txt", "12345");
+    (void)register_fs_commands(registry, FsOptions{{root}});
+
+    auto file = registry.invoke("fs.stat", R"({"path":"a.txt"})");
+    CHECK(detail_contains(file, "\"exists\":true"));
+    CHECK(detail_contains(file, "\"type\":\"file\""));
+    CHECK(detail_contains(file, "\"size\":5"));
+    // mtime 必须是非零的 Unix 毫秒时间戳（自动保存基线用）。
+    CHECK(file && file->find("\"mtime\":0") == std::string::npos);
+    CHECK(detail_contains(file, "\"mtime\":"));
+
+    auto dir = registry.invoke("fs.stat", R"({"path":"sub"})");
+    CHECK(detail_contains(dir, "\"exists\":true"));
+    CHECK(detail_contains(dir, "\"type\":\"dir\""));
+    // 目录查询只回类型/元数据，不返回任何子项。
+    CHECK(dir && dir->find("\"entries\"") == std::string::npos);
+
+    auto missing = registry.invoke("fs.stat", R"({"path":"nope.txt"})");
+    CHECK(detail_contains(missing, "\"exists\":false"));
+    CHECK(detail_contains(missing, "\"type\":\"none\""));
+    CHECK(detail_contains(missing, "\"size\":0"));
+    CHECK(detail_contains(missing, "\"mtime\":0"));
+
+    // 白名单边界与 fs.read 一致：越界一律 Forbidden。
+    auto outside = registry.invoke("fs.stat", R"({"path":"../../outside.txt"})");
+    CHECK(!outside.has_value());
+    if (!outside) {
+        CHECK(outside.error().code == Status::Forbidden);
+    }
+
+    // 枚举请求必须被拒绝：payload 只允许 path，附加字段即 invalid_argument。
+    for (const char* payload : {R"({"path":".","list":true})",
+                                R"({"path":".","entries":true})",
+                                R"({"path":".","recursive":true})"}) {
+        auto denied = registry.invoke("fs.stat", payload);
+        CHECK(!denied.has_value());
+        if (!denied) {
+            CHECK(denied.error().code == Status::InvalidArgument);
+            CHECK(denied.error().detail.find("fs.stat 只接受单路径查询") !=
+                  std::string::npos);
+            CHECK(denied.error().detail.find("fs.list") != std::string::npos);
+        }
+    }
+
+    // 语法错误沿用统一的 invalid_argument 形态。
+    auto bad = registry.invoke("fs.stat", "not json");
+    CHECK(!bad.has_value() && bad.error().code == Status::InvalidArgument);
+}
+
+// fs.write_atomic：临时文件 + rename；失败时目标不变、临时文件不残留。
+void test_atomic_write() {
+    CommandRegistry registry;
+    const fs::path root = g_temp / "atomic";
+    fs::create_directories(root);
+    (void)register_fs_commands(registry, FsOptions{{root}});
+
+    // 成功路径：内容正确，且不留下临时文件。
+    auto written = registry.invoke("fs.write_atomic", R"({"path":"a.txt","content":"v1"})");
+    CHECK(written.has_value());
+    CHECK(read_file(root / "a.txt") == "v1");
+    CHECK(!has_temp_file(root));
+
+    // 覆盖已有文件：整体替换为新内容。
+    auto replaced = registry.invoke("fs.write_atomic", R"({"path":"a.txt","content":"v2"})");
+    CHECK(replaced.has_value());
+    CHECK(read_file(root / "a.txt") == "v2");
+    CHECK(!has_temp_file(root));
+
+    // 替换阶段失败：目标是目录，rename 必然失败。
+    // 断言目录内原文件字节不变，且临时文件已被清理。
+    const fs::path dir_target = root / "dir-target";
+    fs::create_directories(dir_target);
+    write_file(dir_target / "keep.txt", "keep");
+    auto failed =
+        registry.invoke("fs.write_atomic", R"({"path":"dir-target","content":"boom"})");
+    CHECK(!failed.has_value());
+    if (!failed) {
+        CHECK(failed.error().code == Status::Failed);
+        CHECK(failed.error().detail.find("目标文件保持原样") != std::string::npos);
+    }
+    CHECK(read_file(dir_target / "keep.txt") == "keep");
+    CHECK(!has_temp_file(root));
+
+    // 超过写入上限：在落临时文件前拒绝，目标保持原字节。
+    FsOptions small;
+    small.roots = {root};
+    small.max_write_bytes = 2;
+    CommandRegistry limited;
+    (void)register_fs_commands(limited, small);
+    auto too_big =
+        limited.invoke("fs.write_atomic", R"({"path":"a.txt","content":"12345"})");
+    CHECK(!too_big.has_value() && too_big.error().code == Status::InvalidArgument);
+    CHECK(read_file(root / "a.txt") == "v2");
+    CHECK(!has_temp_file(root));
+
+    // 参数缺失沿用统一的 invalid_argument 形态。
+    auto missing = registry.invoke("fs.write_atomic", R"({"path":"x.txt"})");
+    CHECK(!missing.has_value() && missing.error().code == Status::InvalidArgument);
 }
 
 void test_path_escaping() {
@@ -271,6 +388,8 @@ int main() {
     test_registration_and_capabilities();
     test_read_write_roundtrip();
     test_list();
+    test_stat();
+    test_atomic_write();
     test_path_escaping();
     test_limits_and_errors();
     test_utf8_path_roundtrip();

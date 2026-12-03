@@ -298,11 +298,13 @@ struct FsOptions {
 int register_fs_commands(CommandRegistry&, const FsOptions& = {});
 ```
 
-- 命令与线格式：`fs.read {"path"}` → `{path,size,content}`；`fs.write {"path","content"}` → `{path,size}`；`fs.list {"path"}` → `{path,truncated,entries:[{name,type,size}]}`。前端经 `window.__fns.invoke(...)` 或生成绑定调用。
-- 能力对接：capability 与命令同名（`fs.read` / `fs.write` / `fs.list`），`CapabilityPolicy` 默认拒绝，需在 `[permissions] allow` 或 `security().allow()` 显式授予。
+- 命令与线格式：`fs.read {"path"}` → `{path,size,content}`；`fs.write {"path","content"}` → `{path,size}`；`fs.write_atomic {"path","content"}` → `{path,size}`；`fs.stat {"path"}` → `{path,exists,type,size,mtime}`（`type` 为 `file` / `dir` / `other` / `none`，`mtime` 为 Unix 毫秒）；`fs.list {"path"}` → `{path,truncated,entries:[{name,type,size}]}`。前端经 `window.__fns.invoke(...)` 或生成绑定调用。
+- 能力对接：capability 与命令同名（`fs.read` / `fs.write` / `fs.write_atomic` / `fs.stat` / `fs.list`），`CapabilityPolicy` 默认拒绝，需在 `[permissions] allow` 或 `security().allow()` 显式授予。
+- 最小粒度：`fs.stat` 只回答单个路径的存在性、类型、大小与 mtime，payload 出现 `path` 之外的字段（如 `list` / `entries` / `recursive`）即返回 `invalid_argument`，不具备目录枚举权；枚举仍需单独授予 `fs.list`。
+- 原子写：`fs.write_atomic` 先在同目录写临时文件并落盘（`fsync` / `FlushFileBuffers`），再用 `rename` / `MoveFileEx` 替换目标；任一步失败都清理临时文件、目标文件保持原字节，不会留下截断的半成品。
 - 路径边界：相对路径按第一个根解析；canonical（含符号链接展开）后必须落在某个根内，越界返回 `forbidden`（detail 指向 `FsOptions::roots`）；`roots` 为空时 fail-closed。
 - 上限：读/写字节数超限返回 `invalid_argument`（detail 指向 `max_read_bytes` / `max_write_bytes`）；`fs.list` 非递归，超过 `max_list_entries` 截断并置 `truncated: true`。
-- 调度：三条命令均为 `Worker` + `serial = true`，避免并发写同一文件。
+- 调度：五条命令均为 `Worker` + `serial = true`，避免并发写同一文件。
 - 路径编码：命令边界约定 UTF-8；Windows 上实现用 `MultiByteToWideChar` / `WideCharToMultiByte` 在原生宽字符与 UTF-8 之间显式转换，绝不把 `path::string()` 的 ACP 窄串直接当 UTF-8。现象、根因与修法见 [上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) 与 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
 
 ### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）
