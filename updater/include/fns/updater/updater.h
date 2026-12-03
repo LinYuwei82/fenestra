@@ -13,6 +13,8 @@
 #include "fns/updater/error.h"
 #include "fns/updater/http.h"
 #include "fns/updater/keyring.h"
+#include "fns/updater/manifest.h"
+#include "fns/updater/state.h"
 #include "fns/updater/version.h"
 
 namespace fns::updater {
@@ -27,17 +29,12 @@ struct UpdateConfig {
     // 多密钥；非空时按清单 key_id 选择 Manifest 用途密钥，public_key_hex 不再参与。
     // 追加在末尾，保证既有聚合初始化（4/5 个字段）源码兼容。
     Keyring keyring;
-};
-
-// 检查成功后的可用更新信息。
-struct UpdateInfo {
-    Version version{};
-    std::uint64_t release_seq = 0;
-    std::string url;
-    std::string sha256_hex;
-    std::uint64_t size = 0;  // 0 表示清单未提供，下载时跳过大小校验
-    std::string notes;
-    ReleaseChannel channel = ReleaseChannel::Stable;
+    // 可选清单 profile；为空时使用内置 SchemaV1Profile。
+    // 注入 v2 profile 时仍复用同一套验签（keyring/public_key_hex）与编排判定。
+    std::shared_ptr<const ManifestProfile> profile;
+    // 可选发布状态存储；为空时使用默认文件实现（state_file）。
+    // 判重语义留在 Updater，store 只负责存取。
+    std::shared_ptr<ReleaseStateStore> state_store;
 };
 
 using DownloadResult = std::expected<std::filesystem::path, UpdateError>;
@@ -77,26 +74,32 @@ struct AsyncDownload {
 };
 
 // 手动触发的更新检查与下载；不包含自动轮询，也不执行安装器。
+// 对外只暴露流程（check / download / apply）；哈希与大小校验是 download 编排的内部步骤，
+// 不能脱离编排单独使用（脱离编排无法保证「先验签、后解析、再校验、原子落盘」的顺序）。
 class Updater {
    public:
     // http 为空时使用系统网络实现（测试可注入 Fake）。
     explicit Updater(UpdateConfig config, std::unique_ptr<HttpClient> http = nullptr);
 
-    // 拉取并验签清单，依次执行防重放/防降级判定，必要时持久化状态。
+    // 拉取 → 验签 → profile 解析 → 渠道过滤 → 防重放/防降级判定 → 必要时提交状态。
+    // 验签与判定始终在编排层完成，不因注入自定义 profile 而改变。
     std::expected<UpdateInfo, UpdateError> check_now();
 
     // 下载并校验安装包，原子写入 dest；不执行安装器。
+    // 大小与 SHA-256 校验是内部步骤，不提供可单独调用的公共 API。
     std::expected<std::filesystem::path, UpdateError> download_now(
         const UpdateInfo& info, const std::filesystem::path& dest);
 
     // 非阻塞下载：立即返回句柄，网络与校验在后台线程执行。
     // 支持进度回调、取消与按 max_attempts 重试；info.size 为 0 时跳过大小校验。
+    // 校验同样属于编排内部步骤，不单独暴露。
     AsyncDownload download_async(UpdateInfo info, std::filesystem::path dest,
                                  DownloadOptions options = {});
 
    private:
     UpdateConfig config_;
     std::shared_ptr<HttpClient> http_;
+    std::shared_ptr<ReleaseStateStore> state_store_;
 };
 
 }  // namespace fns::updater

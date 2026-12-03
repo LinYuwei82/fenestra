@@ -12,6 +12,14 @@
 #include "fns/updater/apply.h"
 #include "fns/updater/error.h"
 
+// 本文件专门覆盖已弃用的平台自动分发重载；生产代码不得调用，
+// 由 scripts/check_deprecated_apply.py 在 CI 中做静态闸门。
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(_MSC_VER)
+#pragma warning(disable : 4996)
+#endif
+
 namespace {
 
 using namespace fns::updater;

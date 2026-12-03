@@ -3,8 +3,10 @@
 #include <charconv>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <system_error>
+#include <utility>
 
 #include "json.h"
 
@@ -125,6 +127,39 @@ std::expected<void, UpdateError> write_file_atomic(const std::filesystem::path& 
         return std::unexpected(UpdateError::IoError);
     }
     return {};
+}
+
+namespace {
+
+// 默认文件 store：只是 load_state/save_state 的存取包装，不做任何判重。
+class FileReleaseStateStore final : public ReleaseStateStore {
+   public:
+    explicit FileReleaseStateStore(std::filesystem::path path) : path_(std::move(path)) {}
+
+    std::expected<ReleaseCursor, UpdateError> last_seen_seq(
+        std::string_view /*product*/, ReleaseChannel /*channel*/) const override {
+        auto state = load_state(path_);
+        if (!state) {
+            return std::unexpected(state.error());
+        }
+        return ReleaseCursor{state->last_seq, state->last_version};
+    }
+
+    std::expected<void, UpdateError> commit_seq(std::string_view /*product*/,
+                                                ReleaseChannel /*channel*/,
+                                                const ReleaseCursor& cursor) override {
+        return save_state(path_, UpdateState{cursor.seq, cursor.version});
+    }
+
+   private:
+    std::filesystem::path path_;
+};
+
+}  // namespace
+
+std::shared_ptr<ReleaseStateStore> make_file_release_state_store(
+    std::filesystem::path path) {
+    return std::make_shared<FileReleaseStateStore>(std::move(path));
 }
 
 }  // namespace fns::updater

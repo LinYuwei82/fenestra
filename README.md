@@ -568,6 +568,8 @@ auto result = task.wait();  // std::expected<std::filesystem::path, UpdateError>
 
 清单 `size` 为 0（缺省）时跳过大小校验，SHA-256 仍必须匹配；已知总大小时最后一次进度只会出现在哈希校验与落盘成功之后，不会出现「100% 但失败」；取消返回 `Cancelled`，不留下半成品文件。
 
+哈希与大小校验是 `download_now / download_async / apply_update` 编排的内部步骤，不作为可单独调用的公共 API；校验不能脱离编排单独使用（否则无法保证「先验签、后解析、再校验、原子落盘」的顺序）。
+
 #### 多密钥 keyring
 
 清单签名密钥与应用内 appcast 密钥按「用途 + key_id」隔离，各自独立验签：
@@ -584,6 +586,33 @@ auto ok = fns::updater::verify_envelope(ring, fns::updater::KeyPurpose::Appcast,
 
 `keyring` 为空时完全沿用原有单一 `public_key_hex` 行为。
 
+#### 清单 profile 与状态存储
+
+`ManifestProfile` 只负责认领与解析：`supports(schema, product)` 决定是否处理该清单，`parse()` 产出统一的 `UpdateInfo`（版本、build/`release_seq`、产物、可选字段）。profile 不验签、不比较版本、不做渠道/灰度/强制判定；这些语义始终留在编排层，因此注入 v2 profile 仍复用同一套 `Keyring` 验签与多密钥隔离。
+
+```cpp
+class V2Profile final : public fns::updater::ManifestProfile {
+   public:
+    bool supports(int schema, std::string_view product) const override {
+        return schema == 2 && product == "my-app";
+    }
+    std::expected<fns::updater::UpdateInfo, fns::updater::UpdateError> parse(
+        std::string_view payload_json) const override {
+        // 只解析 v2 字段并填充统一的 UpdateInfo。
+    }
+};
+
+cfg.profile = std::make_shared<V2Profile>();
+```
+
+未注入时使用内置 `SchemaV1Profile`（行为与既有 `schema == 1` 一致）；注入 profile 不认领时回退到内置 v1，内置也不认领则返回 `UnsupportedSchema`。
+
+发布状态通过 `ReleaseStateStore::last_seen_seq(product, channel)` / `commit_seq(product, channel, cursor)` 存取，判重（序号回退、同序号换版本）留在 `Updater`。默认实现 `make_file_release_state_store(state_file)` 保持既有单记录文件格式；需要多产品/多渠道隔离时注入自定义 store：
+
+```cpp
+cfg.state_store = make_my_state_store();
+```
+
 #### 可插拔应用策略
 
 `apply_update(package, strategy)` 由调用方决定更新包如何落地；内置策略包括 Windows NSIS 静默安装、绿色包整树替换、Linux AppImage 与 macOS .app 交换，也可自行实现 `ApplyStrategy` 接入 Sparkle 等外部安装方式：
@@ -596,15 +625,15 @@ if (auto installed = fns::updater::apply_update(*path, *strategy)) {
 }
 ```
 
-不传策略的 `apply_update(package)` 保持平台自动选择，Windows 仍返回 `ApplyUnsupported`。
+单参 `apply_update(package)` 已标记 `[[deprecated("use ApplyStrategy")]]`：默认分发仅为兼容旧调用方，新代码必须显式传策略；CI 会静态检查生产代码不再调用该重载。
 
 ### 安装与平台边界（apply 层）
 
-`apply_update(package_path)` 安装 `download_now()` 下载并验签后的包：
+`apply_update(package_path, strategy)` 安装 `download_now()` 下载并验签后的包。内置策略覆盖：
 
 - **Linux AppImage**：原地替换——经 `APPIMAGE` 环境变量定位自身，包复制为同目录 `<name>.new` 后 rename 交换，旧文件保留为 `<name>.old`，可执行位继承。
 - **macOS .app**：包为含 `.app` bundle 的 zip（ditto 解包，保留元数据与代码签名资源），按当前可执行文件向上定位 bundle 后目录交换，旧目录保留为 `<name>.old`。
-- **Windows**：无统一安装布局，由调用方指定策略——`make_nsis_strategy()` 静默执行安装器，`make_green_tree_strategy(root)` 整树替换便携目录；未指定策略的旧接口仍返回 `ApplyUnsupported`。
+- **Windows**：无统一安装布局，由调用方指定策略——`make_nsis_strategy()` 静默执行安装器，`make_green_tree_strategy(root)` 整树替换便携目录。
 - **DEB / RPM**：明确走系统包管理器，框架不负责。
 
 `relaunch(executable)` 以新可执行文件重启应用（POSIX `execv` 替换当前进程）；macOS 传 bundle 内 `Contents/MacOS` 下的可执行文件。
@@ -613,7 +642,8 @@ if (auto installed = fns::updater::apply_update(*path, *strategy)) {
 #include "fns/updater/apply.h"
 
 if (auto path = updater.download_now(*info, "downloads/update.zip")) {
-    if (auto installed = fns::updater::apply_update(*path)) {
+    auto strategy = fns::updater::make_app_bundle_strategy();  // 或 NSIS / 绿色包 / 自定义策略
+    if (auto installed = fns::updater::apply_update(*path, *strategy)) {
         fns::updater::relaunch(*installed);  // 成功不返回
     }
 }

@@ -1554,7 +1554,7 @@ document.body.textContent = reply;
         <li><strong>签名清单</strong>：服务端返回 <code>{"payload":"&lt;base64&gt;","signature":"&lt;base64&gt;"}</code>；客户端先对 payload <strong>原始字节</strong>做 Ed25519 验签，再解析 JSON，避免“先解析后被篡改”的漏洞。</li>
         <li><strong>全量安装包</strong>：v1 只做全量更新；下载后校验 <code>size</code> 与 SHA-256，原子写入目标文件，不自动执行安装器。</li>
         <li><strong>渠道</strong>：清单可选 <code>channel</code>（<code>stable</code> / <code>beta</code>，缺省 <code>stable</code>）；订阅 stable 时拒绝 beta 清单（<code>ChannelNotAllowed</code>），订阅 beta 时同时接收两者。</li>
-        <li><strong>安装（apply 层）</strong>：<code>apply_update()</code> 在 Linux 就地替换 AppImage、在 macOS 交换 <code>.app</code> bundle；Windows 无统一安装布局，返回 <code>ApplyUnsupported</code>；DEB/RPM 明确交给系统包管理器。成功后可用 <code>relaunch()</code>（POSIX <code>execv</code>）重启。</li>
+        <li><strong>安装（apply 层）</strong>：<code>apply_update(package, strategy)</code> 由调用方显式选择策略——AppImage 就地替换、macOS <code>.app</code> 交换、Windows NSIS / 绿色包；单参 <code>apply_update(package)</code> 仅为兼容旧调用方并已弃用。DEB/RPM 明确交给系统包管理器。成功后可用 <code>relaunch()</code>（POSIX <code>execv</code>）重启。</li>
         <li><strong>防降级</strong>：清单版本低于当前运行版本，返回 <code>DowngradeRejected</code>。</li>
         <li><strong>防重放</strong>：<code>release_seq</code> 小于本地已记录序号返回 <code>ReplayDetected</code>；同序号但版本不一致同样拒绝；等值重复检查幂等通过；仅在序号推进时原子持久化状态。</li>
         <li><strong>网络层</strong>：Windows 用系统 WinHTTP，macOS 用 NSURLSession，Linux 用 libcurl（构建期探测）；缺失时降级为 <code>UnsupportedPlatform</code>。默认跟随重定向（上限 20 跳），连接超时 15 s、整体超时 30 s，框架不携带 TLS 栈。</li>

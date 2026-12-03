@@ -205,7 +205,10 @@ std::expected<std::uint64_t, UpdateError> stream_download_to_file(
 
 Updater::Updater(UpdateConfig config, std::unique_ptr<HttpClient> http)
     : config_(std::move(config)),
-      http_(http ? std::shared_ptr<HttpClient>(std::move(http)) : make_system_http_client()) {}
+      http_(http ? std::shared_ptr<HttpClient>(std::move(http)) : make_system_http_client()),
+      state_store_(config_.state_store
+                       ? config_.state_store
+                       : make_file_release_state_store(config_.state_file)) {}
 
 std::expected<UpdateInfo, UpdateError> Updater::check_now() {
     if (!http_) {
@@ -255,52 +258,62 @@ std::expected<UpdateInfo, UpdateError> Updater::check_now() {
         return std::unexpected(UpdateError::SignatureInvalid);
     }
 
-    auto manifest = parse_manifest(as_text(*payload));
-    if (!manifest) {
-        return std::unexpected(manifest.error());
+    // 第三步：读取通用身份字段（schema/product），认领 profile。
+    // 身份读取不触碰任何 schema 专有字段；未知 schema 由 profile 拒绝。
+    const std::string payload_text = as_text(*payload);
+    auto identity = parse_manifest_identity(payload_text);
+    if (!identity) {
+        return std::unexpected(identity.error());
     }
 
+    std::shared_ptr<const ManifestProfile> profile = config_.profile;
+    if (!profile || !profile->supports(identity->schema, identity->product)) {
+        profile = make_schema_v1_profile();
+    }
+    if (!profile->supports(identity->schema, identity->product)) {
+        return std::unexpected(UpdateError::UnsupportedSchema);
+    }
+
+    // 第四步：profile 只解析为统一结构；验签与所有判定仍留在本层。
+    auto parsed = profile->parse(payload_text);
+    if (!parsed) {
+        return std::unexpected(parsed.error());
+    }
+    const UpdateInfo& info = *parsed;
+
     // 渠道过滤先于状态判定：被渠道挡住发布不应污染防重放状态。
-    if (!channel_accepts(config_.channel, manifest->channel)) {
+    if (!channel_accepts(config_.channel, info.channel)) {
         return std::unexpected(UpdateError::ChannelNotAllowed);
     }
 
-    // 第三步：防重放/防降级判定。
-    auto state = load_state(config_.state_file);
-    if (!state) {
-        return std::unexpected(state.error());
+    // 第五步：防重放/防降级判定；store 只提供 last_seen 游标，不做判断。
+    auto cursor = state_store_->last_seen_seq(identity->product, info.channel);
+    if (!cursor) {
+        return std::unexpected(cursor.error());
     }
 
-    if (manifest->release_seq < state->last_seq) {
+    if (info.release_seq < cursor->seq) {
         return std::unexpected(UpdateError::ReplayDetected);
     }
-    if (manifest->version < config_.current_version) {
+    if (info.version < config_.current_version) {
         return std::unexpected(UpdateError::DowngradeRejected);
     }
-    if (manifest->release_seq == state->last_seq && !state->last_version.empty() &&
-        state->last_version != format(manifest->version)) {
+    if (info.release_seq == cursor->seq && !cursor->version.empty() &&
+        cursor->version != format(info.version)) {
         return std::unexpected(UpdateError::ReplayDetected);
     }
 
-    // 第四步：仅在新序号推进时持久化；写入失败视为 IoError。
-    if (manifest->release_seq > state->last_seq) {
-        UpdateState next;
-        next.last_seq = manifest->release_seq;
-        next.last_version = format(manifest->version);
-        auto saved = save_state(config_.state_file, next);
-        if (!saved) {
-            return std::unexpected(saved.error());
+    // 第六步：仅在新序号推进时提交；写入失败视为 IoError，不得视为通过。
+    if (info.release_seq > cursor->seq) {
+        ReleaseCursor next;
+        next.seq = info.release_seq;
+        next.version = format(info.version);
+        auto committed = state_store_->commit_seq(identity->product, info.channel, next);
+        if (!committed) {
+            return std::unexpected(committed.error());
         }
     }
 
-    UpdateInfo info;
-    info.version = manifest->version;
-    info.release_seq = manifest->release_seq;
-    info.url = manifest->url;
-    info.sha256_hex = lower_hex(manifest->sha256_hex);
-    info.size = manifest->size;
-    info.notes = manifest->notes;
-    info.channel = manifest->channel;
     return info;
 }
 

@@ -49,6 +49,8 @@ std::expected<std::filesystem::path, UpdateError> apply_update(
     const std::filesystem::path& package_path, ApplyStrategy& strategy);
 
 // 兼容旧接口：按平台自动选择（Linux AppImage / macOS .app / Windows ApplyUnsupported）。
+// 默认分发仅为兼容旧调用方；新代码必须显式传入 ApplyStrategy。
+[[deprecated("use ApplyStrategy: apply_update(package, strategy)")]]
 std::expected<std::filesystem::path, UpdateError> apply_update(
     const std::filesystem::path& package_path);
 

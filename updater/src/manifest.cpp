@@ -1,6 +1,7 @@
 #include "fns/updater/manifest.h"
 
 #include <charconv>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -78,7 +79,9 @@ std::expected<SignedEnvelope, UpdateError> parse_envelope(std::string_view body)
     return envelope;
 }
 
-std::expected<Manifest, UpdateError> parse_manifest(std::string_view payload_json) {
+namespace {
+
+std::expected<Manifest, UpdateError> parse_v1_manifest(std::string_view payload_json) {
     auto root = json::parse(payload_json);
     if (!root || root->type != Value::Type::Object) {
         return fail(UpdateError::InvalidManifest);
@@ -164,6 +167,71 @@ std::expected<Manifest, UpdateError> parse_manifest(std::string_view payload_jso
     manifest.notes = std::move(notes);
     manifest.channel = channel;
     return manifest;
+}
+
+}  // namespace
+
+std::expected<ManifestIdentity, UpdateError> parse_manifest_identity(
+    std::string_view payload_json) {
+    auto root = json::parse(payload_json);
+    if (!root || root->type != Value::Type::Object) {
+        return fail(UpdateError::InvalidManifest);
+    }
+
+    const auto schema = as_int(root->find("schema"));
+    if (!schema) {
+        return fail(UpdateError::InvalidManifest);
+    }
+
+    ManifestIdentity identity;
+    identity.schema = *schema;
+    if (const Value* product_value = root->find("product")) {
+        auto product = as_string(product_value);
+        if (!product) {
+            return fail(UpdateError::InvalidManifest);
+        }
+        identity.product = std::move(*product);
+    }
+    return identity;
+}
+
+std::expected<Manifest, UpdateError> parse_manifest(std::string_view payload_json) {
+    return parse_v1_manifest(payload_json);
+}
+
+namespace {
+
+// v1 profile：只负责认领与解析，不验签、不比较版本、不做渠道判定。
+class SchemaV1Profile final : public ManifestProfile {
+   public:
+    bool supports(int schema, std::string_view /*product*/) const override {
+        return schema == 1;
+    }
+
+    std::expected<UpdateInfo, UpdateError> parse(
+        std::string_view payload_json) const override {
+        auto manifest = parse_v1_manifest(payload_json);
+        if (!manifest) {
+            return fail(manifest.error());
+        }
+
+        UpdateInfo info;
+        info.version = manifest->version;
+        info.release_seq = manifest->release_seq;
+        info.url = std::move(manifest->url);
+        info.sha256_hex = std::move(manifest->sha256_hex);
+        info.size = manifest->size;
+        info.notes = std::move(manifest->notes);
+        info.channel = manifest->channel;
+        return info;
+    }
+};
+
+}  // namespace
+
+std::shared_ptr<const ManifestProfile> make_schema_v1_profile() {
+    static const auto profile = std::make_shared<const SchemaV1Profile>();
+    return profile;
 }
 
 }  // namespace fns::updater

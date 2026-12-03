@@ -1,5 +1,6 @@
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -9,9 +10,11 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "base64.h"
@@ -62,7 +65,41 @@ constexpr std::string_view kPublicKeyHex =
 constexpr std::string_view kTestSha256 =
     "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
+// RFC 8032 §7.1 第 1 组私钥（seed || public_key），用于动态构造非 v1 清单。
+constexpr std::string_view kSigningSecretHex =
+    "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"
+    "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+
 // ---------- 测试辅助 ----------
+
+std::vector<std::byte> bytes_of(std::string_view text) {
+    std::vector<std::byte> out(text.size());
+    if (!text.empty()) {
+        std::memcpy(out.data(), text.data(), text.size());
+    }
+    return out;
+}
+
+std::span<const std::byte> span_of(const std::vector<std::byte>& bytes) {
+    return {bytes.data(), bytes.size()};
+}
+
+// 为任意 payload 生成签名信封，并回传对应公钥。
+std::string sign_envelope_for(std::string_view payload, std::string& public_key_hex) {
+    const auto secret = decode_hex(kSigningSecretHex);
+    if (!secret) {
+        return {};
+    }
+    const auto signature =
+        sign_ed25519({reinterpret_cast<const std::byte*>(payload.data()), payload.size()},
+                     std::span<const std::byte>(*secret));
+    if (!signature) {
+        return {};
+    }
+    public_key_hex = encode_hex(std::span<const std::byte>(*secret).subspan(32));
+    return R"({"payload":")" + base64_encode(span_of(bytes_of(payload))) +
+           R"(","signature":")" + base64_encode(span_of(*signature)) + R"("})";
+}
 
 class FakeHttpClient final : public HttpClient {
    public:
@@ -198,18 +235,6 @@ HttpResponse ok_response(std::string body) { return HttpResponse{200, std::move(
 std::string read_file(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-}
-
-std::vector<std::byte> bytes_of(std::string_view text) {
-    std::vector<std::byte> out(text.size());
-    if (!text.empty()) {
-        std::memcpy(out.data(), text.data(), text.size());
-    }
-    return out;
-}
-
-std::span<const std::byte> span_of(const std::vector<std::byte>& bytes) {
-    return {bytes.data(), bytes.size()};
 }
 
 // ---------- 1) 版本解析与比较 ----------
@@ -834,6 +859,310 @@ void test_check_keyring() {
     CHECK(unknown_result.error() == UpdateError::KeyNotFound);
 }
 
+// ---------- 19) 内置 v1 profile 与身份读取 ----------
+
+void test_schema_v1_profile() {
+    auto profile = make_schema_v1_profile();
+    CHECK(profile != nullptr);
+    CHECK(profile->supports(1, ""));
+    CHECK(profile->supports(1, "fenestra"));  // v1 不按 product 区分
+    CHECK(!profile->supports(2, ""));
+
+    auto info = profile->parse(kPayloadJson);
+    CHECK(info.has_value());
+    if (info) {
+        CHECK((info->version == Version{1, 4, 2}));
+        CHECK(info->release_seq == 42u);
+        CHECK(info->url == "https://example.com/setup.exe");
+        CHECK(info->sha256_hex == kTestSha256);
+        CHECK(info->size == 4u);
+        CHECK(info->notes == "test build");
+        CHECK(info->channel == ReleaseChannel::Stable);
+    }
+
+    auto unsupported = profile->parse(
+        R"({"schema":2,"version":"1.0.0","release_seq":1,"url":"u",)"
+        R"("sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","size":4})");
+    CHECK(!unsupported.has_value());
+    CHECK(unsupported.error() == UpdateError::UnsupportedSchema);
+
+    auto identity = parse_manifest_identity(kPayloadJson);
+    CHECK(identity.has_value());
+    if (identity) {
+        CHECK(identity->schema == 1);
+        CHECK(identity->product.empty());
+    }
+    auto with_product = parse_manifest_identity(R"({"schema":2,"product":"fenestra"})");
+    CHECK(with_product.has_value());
+    if (with_product) {
+        CHECK(with_product->schema == 2);
+        CHECK(with_product->product == "fenestra");
+    }
+    CHECK(!parse_manifest_identity("{}").has_value());
+}
+
+// ---------- 20) 自定义 profile：认领/解析，但不夺走验签与版本判定 ----------
+
+class StubProfile final : public ManifestProfile {
+   public:
+    StubProfile(int schema, UpdateInfo info, UpdateError parse_error = UpdateError::None)
+        : schema_(schema), info_(std::move(info)), parse_error_(parse_error) {}
+
+    bool supports(int schema, std::string_view product) const override {
+        ++supports_calls;
+        last_product = std::string(product);
+        return schema == schema_;
+    }
+
+    std::expected<UpdateInfo, UpdateError> parse(std::string_view) const override {
+        ++parse_calls;
+        if (parse_error_ != UpdateError::None) {
+            return std::unexpected(parse_error_);
+        }
+        return info_;
+    }
+
+    mutable int supports_calls = 0;
+    mutable int parse_calls = 0;
+    mutable std::string last_product;
+
+   private:
+    int schema_;
+    UpdateInfo info_;
+    UpdateError parse_error_;
+};
+
+UpdateInfo custom_info(const Version& version = Version{2, 0, 0}) {
+    UpdateInfo info;
+    info.version = version;
+    info.release_seq = 7;
+    info.url = "https://example.com/custom.bin";
+    info.sha256_hex = kTestSha256;
+    info.size = 4;
+    info.notes = "custom-profile";
+    info.channel = ReleaseChannel::Stable;
+    return info;
+}
+
+std::string tamper_envelope(std::string_view body) {
+    auto envelope = parse_envelope(body);
+    if (!envelope) {
+        return {};
+    }
+    auto signature = base64_decode(envelope->signature_b64);
+    if (!signature || signature->empty()) {
+        return {};
+    }
+    (*signature)[0] =
+        static_cast<std::byte>(static_cast<std::uint8_t>((*signature)[0]) ^ 0x01u);
+    return R"({"payload":")" + envelope->payload_b64 + R"(","signature":")" +
+           base64_encode(span_of(*signature)) + R"("})";
+}
+
+UpdateConfig make_config_with_key(const std::string& state_name, const std::string& public_key,
+                                  const Version& current) {
+    return UpdateConfig{"https://example.com/manifest.json", public_key, current,
+                        g_temp / state_name};
+}
+
+void test_custom_profile_injection() {
+    const std::string payload =
+        R"({"schema":2,"product":"fenestra","version":"2.0.0","release_seq":7})";
+    std::string public_key;
+    const std::string body = sign_envelope_for(payload, public_key);
+    CHECK(!body.empty());
+
+    auto config = make_config_with_key("state_profile_inject.json", public_key, Version{1, 0, 0});
+    auto profile = std::make_shared<StubProfile>(2, custom_info());
+    config.profile = profile;
+
+    auto fixture = make_fixture(config);
+    fixture.fake->response = ok_response(body);
+    auto info = fixture.updater.check_now();
+    // 编排层使用 profile 返回的 UpdateInfo，而不是 v1 字段结构。
+    CHECK(info.has_value());
+    if (info) {
+        CHECK((info->version == Version{2, 0, 0}));
+        CHECK(info->release_seq == 7u);
+        CHECK(info->notes == "custom-profile");
+        CHECK(info->url == "https://example.com/custom.bin");
+    }
+    CHECK(profile->parse_calls == 1);
+    CHECK(profile->last_product == "fenestra");
+
+    // 关键用例：profile 能解析，但签名不合法时编排层必须拒绝，且不调用 profile。
+    auto tampered_config = config;
+    tampered_config.state_file = g_temp / "state_profile_tampered.json";
+    auto tampered_fixture = make_fixture(tampered_config);
+    tampered_fixture.fake->response = ok_response(tamper_envelope(body));
+    auto tampered_result = tampered_fixture.updater.check_now();
+    CHECK(!tampered_result.has_value());
+    CHECK(tampered_result.error() == UpdateError::SignatureInvalid);
+    CHECK(profile->parse_calls == 1);  // 未被额外调用
+
+    // 版本判定仍由编排层读取 profile 返回的 version。
+    auto downgrade_profile = std::make_shared<StubProfile>(2, custom_info(Version{0, 5, 0}));
+    auto downgrade_config = config;
+    downgrade_config.profile = downgrade_profile;
+    downgrade_config.state_file = g_temp / "state_profile_downgrade.json";
+    auto downgrade_fixture = make_fixture(downgrade_config);
+    downgrade_fixture.fake->response = ok_response(body);
+    auto downgrade_result = downgrade_fixture.updater.check_now();
+    CHECK(!downgrade_result.has_value());
+    CHECK(downgrade_result.error() == UpdateError::DowngradeRejected);
+    CHECK(downgrade_profile->parse_calls == 1);
+
+    // profile 返回不支持：编排层直接拒绝，不崩溃也不静默跳过。
+    auto unsupported_profile =
+        std::make_shared<StubProfile>(2, UpdateInfo{}, UpdateError::UnsupportedSchema);
+    auto unsupported_config = config;
+    unsupported_config.profile = unsupported_profile;
+    unsupported_config.state_file = g_temp / "state_profile_unsupported.json";
+    auto unsupported_fixture = make_fixture(unsupported_config);
+    unsupported_fixture.fake->response = ok_response(body);
+    auto unsupported_result = unsupported_fixture.updater.check_now();
+    CHECK(!unsupported_result.has_value());
+    CHECK(unsupported_result.error() == UpdateError::UnsupportedSchema);
+
+    // 没有 profile 认领 schema 2：内置 v1 也不认领，明确拒绝。
+    auto no_profile_config =
+        make_config_with_key("state_profile_none.json", public_key, Version{1, 0, 0});
+    auto no_profile_fixture = make_fixture(no_profile_config);
+    no_profile_fixture.fake->response = ok_response(body);
+    auto no_profile_result = no_profile_fixture.updater.check_now();
+    CHECK(!no_profile_result.has_value());
+    CHECK(no_profile_result.error() == UpdateError::UnsupportedSchema);
+}
+
+// ---------- 21) ReleaseStateStore：只存取，判重留在编排层 ----------
+
+class MemoryStateStore final : public ReleaseStateStore {
+   public:
+    std::expected<ReleaseCursor, UpdateError> last_seen_seq(
+        std::string_view product, ReleaseChannel channel) const override {
+        last_product = std::string(product);
+        last_channel = channel;
+        ++reads;
+        if (read_error != UpdateError::None) {
+            return std::unexpected(read_error);
+        }
+        return cursor;
+    }
+
+    std::expected<void, UpdateError> commit_seq(std::string_view product,
+                                                ReleaseChannel channel,
+                                                const ReleaseCursor& value) override {
+        last_product = std::string(product);
+        last_channel = channel;
+        ++commits;
+        if (commit_error != UpdateError::None) {
+            return std::unexpected(commit_error);
+        }
+        cursor = value;
+        return {};
+    }
+
+    mutable ReleaseCursor cursor{};
+    mutable std::string last_product;
+    mutable ReleaseChannel last_channel = ReleaseChannel::Stable;
+    mutable int reads = 0;
+    int commits = 0;
+    UpdateError read_error = UpdateError::None;
+    UpdateError commit_error = UpdateError::None;
+};
+
+struct CheckOutcome {
+    bool accepted = false;
+    UpdateError error = UpdateError::None;
+};
+
+CheckOutcome outcome_of(const std::expected<UpdateInfo, UpdateError>& result) {
+    return result ? CheckOutcome{true, UpdateError::None}
+                  : CheckOutcome{false, result.error()};
+}
+
+void test_state_store_equivalence() {
+    const std::vector<ReleaseCursor> cursors = {
+        {0, ""}, {41, "1.4.2"}, {42, "1.4.2"}, {42, "1.0.0"}, {43, "9.0.0"}};
+
+    int index = 0;
+    for (const auto& cursor : cursors) {
+        const std::string suffix = std::to_string(index);
+        const auto default_config =
+            make_config("state_store_default_" + suffix + ".json", Version{1, 0, 0});
+        if (cursor.seq != 0 || !cursor.version.empty()) {
+            CHECK(save_state(default_config.state_file,
+                             UpdateState{cursor.seq, cursor.version})
+                      .has_value());
+        }
+        auto default_fixture = make_fixture(default_config);
+        default_fixture.fake->response = ok_response(envelope_body());
+        const auto default_outcome = outcome_of(default_fixture.updater.check_now());
+
+        auto memory_config =
+            make_config("state_store_memory_" + suffix + ".json", Version{1, 0, 0});
+        auto store = std::make_shared<MemoryStateStore>();
+        store->cursor = cursor;
+        memory_config.state_store = store;
+        auto memory_fixture = make_fixture(memory_config);
+        memory_fixture.fake->response = ok_response(envelope_body());
+        const auto memory_outcome = outcome_of(memory_fixture.updater.check_now());
+
+        // 默认文件 store 与注入 store 对同一 release_seq 序列给出相同判重结果。
+        CHECK(default_outcome.accepted == memory_outcome.accepted);
+        CHECK(default_outcome.error == memory_outcome.error);
+        ++index;
+    }
+}
+
+void test_state_store_orchestration_boundaries() {
+    auto config = make_config("state_store_boundaries.json", Version{1, 0, 0});
+    auto store = std::make_shared<MemoryStateStore>();
+    config.state_store = store;
+
+    // mock 返回更大的 last_seen：编排层仍按 seq 比较拒绝，证明 store 没有偷走判重。
+    store->cursor = {100, ""};
+    auto high = make_fixture(config);
+    high.fake->response = ok_response(envelope_body());
+    auto high_result = high.updater.check_now();
+    CHECK(!high_result.has_value());
+    CHECK(high_result.error() == UpdateError::ReplayDetected);
+    CHECK(store->commits == 0);
+
+    // commit 失败必须原样上抛，不能被当成判重通过。
+    store->cursor = {0, ""};
+    store->commit_error = UpdateError::IoError;
+    auto failed_commit = make_fixture(config);
+    failed_commit.fake->response = ok_response(envelope_body());
+    auto failed_result = failed_commit.updater.check_now();
+    CHECK(!failed_result.has_value());
+    CHECK(failed_result.error() == UpdateError::IoError);
+    CHECK(store->commits == 1);
+    CHECK(store->cursor.seq == 0u);  // 未推进
+
+    // last_seen 读取失败同样上抛。
+    store->commit_error = UpdateError::None;
+    store->read_error = UpdateError::IoError;
+    auto failed_read = make_fixture(config);
+    failed_read.fake->response = ok_response(envelope_body());
+    auto read_result = failed_read.updater.check_now();
+    CHECK(!read_result.has_value());
+    CHECK(read_result.error() == UpdateError::IoError);
+
+    // 正常路径：编排层提交游标，并传入通用身份（v1 product 为空，channel 为 stable）。
+    store->read_error = UpdateError::None;
+    store->commits = 0;
+    auto accepted = make_fixture(config);
+    accepted.fake->response = ok_response(envelope_body());
+    auto accepted_result = accepted.updater.check_now();
+    CHECK(accepted_result.has_value());
+    CHECK(store->commits == 1);
+    CHECK(store->cursor.seq == 42u);
+    CHECK(store->cursor.version == "1.4.2");
+    CHECK(store->last_product.empty());
+    CHECK(store->last_channel == ReleaseChannel::Stable);
+}
+
 }  // namespace
 
 int main() {
@@ -861,6 +1190,10 @@ int main() {
     test_async_download_retry_exhausted();
     test_async_download_size_zero();
     test_check_keyring();
+    test_schema_v1_profile();
+    test_custom_profile_injection();
+    test_state_store_equivalence();
+    test_state_store_orchestration_boundaries();
 
     std::filesystem::remove_all(g_temp, ec);
 

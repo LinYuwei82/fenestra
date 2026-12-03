@@ -120,9 +120,13 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 文件打开：`enable_file_open_events()` 在 macOS 注册 `kAEOpenDocuments` 处理器，Finder 双击、拖到 Dock 图标或 `open -a <App> file.md` 都以 `file.opened` 发布（payload 为路径 JSON 数组），同时激活主窗口。系统投递可能早于页面脚本注册监听，事件会先进入待处理队列；前端就绪后调用命令层封装的 `take_pending_documents()` 补齐，之后只消费 `file.opened`。Windows/Linux 无运行期推送（返回 `NotSupported`）：文档路径随第二次启动的 `startup_args` 经单实例转发，应用从 `instance.forwarded` 或 `startup_args` 自行提取。macOS 应用需在 `Info.plist` 的 `CFBundleDocumentTypes` 声明接受的扩展名，否则 Launch Services 不会投递。
 
-窗口关闭拦截：`Window::set_close_request_handler(handler)` armed 后，用户发起的原生关闭（macOS 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4）被悬置，Runtime 发布 `window.close_requested`（payload 为 `{"index":N}`，UI 线程触发）；前端确认后调用内置命令 `window.close`（payload 可省略或 `{"index":N}`，capability 同名，需 `security().allow("window.close")`）放行关闭，不调用即视为取消，窗口保持打开。未设置 handler 时关闭行为完全不变。程序化关闭（`Window::close()` / `close_window(index)`）始终绕过拦截。注意 macOS Cmd+Q 走应用终止流程，不经窗口关闭拦截——需要拦截应用终止时用下面的 `intercept_app_quit`。
+窗口关闭拦截：`Window::set_close_request_handler(handler)` armed 后，用户发起的原生关闭（macOS 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4）被悬置，Runtime 发布 `window.close_requested`（payload 为 `{"index":N}`，UI 线程触发）；前端确认后调用内置命令 `window.close`（payload 可省略或 `{"index":N}`，capability 同名，需 `security().allow("window.close")`）放行关闭，不调用即视为取消，窗口保持打开。未设置 handler 时关闭行为完全不变。程序化关闭（`Window::close()` / `close_window(index)`）始终绕过拦截。注意 macOS Cmd+Q 走应用终止流程，不经窗口关闭拦截——需要拦截应用终止时用下面的 `quit_guard`（推荐）或兼容模式 `intercept_app_quit`。
 
-应用退出拦截：`RuntimeConfig::intercept_app_quit = true` 时，macOS 的用户退出（Cmd+Q / 菜单「退出」/ Dock 退出）在 `applicationShouldTerminate:` 处悬置，Runtime 发布 `app.quit_requested`（payload 为 `{}`，UI 线程触发）；前端确认后调用内置命令 `app.quit`（capability 同名，需 `security().allow("app.quit")`）放行，不调用即取消，进程继续运行。放行走 `Runtime::quit()`（停止主循环），不会再次进入 `applicationShouldTerminate:`。默认关闭；未接线的应用保持 Cmd+Q 直接退出。最后窗口关闭触发的终止已由窗口关闭拦截确认，内部以 force 标志直接放行，不会二次询问。Windows/Linux 无系统级应用退出手势，该配置不生效。
+应用退出拦截（框架默认流程，推荐）：`RuntimeConfig::quit_guard.enabled = true` 时，框架负责完整流程——遍历当前窗口、找出第一个脏窗口并激活它、弹出确认框；取消则中止退出，确认则置 force 标志并重入终止流程（第二次直接放行）。应用只提供两件事：dirty 判定与文案。dirty 有两种来源，任选其一：`quit_guard.is_dirty(index)` 回调（原生侧自有状态，如 mote 的 `EditorController`），或每窗口推入标记 `Runtime::set_window_dirty(index, dirty)` / 内置命令 `window.set_dirty`（payload `{"index":N,"dirty":true|false}`，capability 同名，需 `security().allow("window.set_dirty")`；前端派生状态适合这条）。回调优先于推入标记。文案字段 `title / message / confirm_label / cancel_label` 均可覆盖，`include_window_name` 控制是否把窗口标题拼进正文。
+
+**平台覆盖（如实）：** 目前只有 macOS 实现应用级退出拦截（`Platform::quit_guard_supported() == true`），覆盖 Cmd+Q、菜单「退出」、Dock 退出三条路径；它们最终都走 `applicationShouldTerminate:`。「关闭最后一个窗口」触发的终止由窗口关闭拦截先完成确认，随后内部 force 放行，不再二次询问。Windows/Linux 没有等价的系统级「退出应用」手势，`quit_guard` 不会 arm（`initialize` 记录 `quit_guard.unsupported` 日志），窗口关闭（`WM_CLOSE` / GTK `delete-event`）仍由上面的窗口关闭拦截覆盖；Windows 的会话结束（`WM_QUERYENDSESSION`）、Linux 的 systemd 登出/关机信号**尚未覆盖**，不要把它当成已支持的退出拦截。
+
+兼容模式：`RuntimeConfig::intercept_app_quit = true` 保留旧行为——macOS 在 `applicationShouldTerminate:` 悬置后只发布 `app.quit_requested`（payload `{}`），由前端确认并调用内置命令 `app.quit` 放行；放行走 `Runtime::quit()`（停止主循环）。两者同时配置时 `quit_guard` 优先。未接线的应用保持 Cmd+Q 直接退出的原有行为。
 
 无障碍：`apply_accessibility` 返回第一个非 `Ok` 的子项状态；`AccessibleRole::Application` 在窗口后端不支持。`forward_accessibility_preferences = true` 时初始化读取系统偏好并以约 1 秒间隔轮询，变化时发布 `accessibility.changed`（payload 为 camelCase JSON），同时把偏好、名称与角色注入 `window.__fnsAccessibility` 与 `documentElement` 的 `data-fns-*` 属性，导航完成后自动重新注入。平台能力按实际机制如实降级：Win32 的 `set_accessible_name` 改写窗口标题（MSAA/UIA 从标题派生名称），`set_accessible_role` 仅接受 `Window`，对话框/警告框角色返回 `NotSupported`，菜单句柄不支持独立名称（`menu_accessible_names = false`，屏幕阅读器读取菜单文本）；macOS 用 `NSAccessibilityLabel` 与 `NSAccessibilitySubrole`（Dialog/SystemDialog）表达；Linux 通过 ATK 设置角色，`Application` 角色不支持。应用应先查询 `accessibility_support()` 再决定降级路径，不要假定所有子项都成功。
 
@@ -569,19 +573,23 @@ forward_accessibility_preferences = true
 | `version.h` | `Version{major, minor, patch}`、`parse_version`、`format` |
 | `channel.h` | `ReleaseChannel{Stable, Beta}`、`parse_channel`、`channel_name`、`channel_accepts`（stable 只收 stable；beta 收两者） |
 | `error.h` | `UpdateError` 与 `to_string`（含 `ChannelNotAllowed`、`ApplyUnsupported`） |
-| `manifest.h` | `SignedEnvelope`（含可选 `key_id`）、`Manifest`（含可选 `channel`；`size` 缺省为 0）、`parse_envelope`、`parse_manifest` |
+| `manifest.h` | `SignedEnvelope`（含可选 `key_id`）、`UpdateInfo`（统一版本/build/产物/可选字段）、`ManifestIdentity`、`ManifestProfile`（`supports` / `parse`）、`make_schema_v1_profile()`、`Manifest`（v1 兼容视图）、`parse_envelope`、`parse_manifest_identity`、`parse_manifest` |
 | `signature.h` | `encode_hex`、`decode_hex`、`verify_ed25519`、`sign_ed25519` |
 | `keyring.h` | `KeyPurpose{Manifest, Appcast}`、`SigningKey{key_id, purpose, public_key_hex}`、`Keyring`（按用途/key_id 选钥与验签）、`verify_envelope` |
-| `state.h` | `UpdateState{last_seq, last_version}`、`load_state`、`save_state` |
+| `state.h` | `UpdateState{last_seq, last_version}`、`ReleaseCursor{seq, version}`、`ReleaseStateStore`（`last_seen_seq` / `commit_seq`）、`make_file_release_state_store()`、`load_state`、`save_state` |
 | `http.h` | `HttpClient` 抽象与 `make_system_http_client()`（Windows WinHTTP、macOS NSURLSession、Linux libcurl，构建期探测，缺失时降级为 `UnsupportedPlatform`） |
-| `updater.h` | `UpdateConfig`（含 `channel` 与可选 `keyring`）、`UpdateInfo`、`Updater::check_now / download_now / download_async` |
-| `apply.h` | `ApplyStrategy` 接口与 `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`；`apply_update(package, strategy)` 与平台自动选择的 `apply_update(package)`；`relaunch`（POSIX `execv`） |
+| `updater.h` | `UpdateConfig`（含 `channel`、可选 `keyring`、可选 `profile`、可选 `state_store`）、`UpdateInfo`、`Updater::check_now / download_now / download_async` |
+| `apply.h` | `ApplyStrategy` 接口与 `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`；`apply_update(package, strategy)`；已弃用的平台自动选择 `apply_update(package)`（仅兼容旧调用方）；`relaunch`（POSIX `execv`） |
 
-`check_now()` 顺序：拉取 → 验签 → 解析 → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 推进 `release_seq`。验签在 `keyring` 非空时按信封 `key_id` 选择 `KeyPurpose::Manifest` 密钥，否则沿用单一 `public_key_hex`；appcast 签名用 `verify_envelope(keyring, KeyPurpose::Appcast, ...)` 独立校验。
+`check_now()` 顺序：拉取 → 验签 → 读取 `schema`/`product` 身份并认领 profile → profile 解析为 `UpdateInfo` → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 提交 `release_seq`。验签在 `keyring` 非空时按信封 `key_id` 选择 `KeyPurpose::Manifest` 密钥，否则沿用单一 `public_key_hex`；appcast 签名用 `verify_envelope(keyring, KeyPurpose::Appcast, ...)` 独立校验。
 
-`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程流式读写并增量计算 SHA-256，`on_progress(downloaded, total)` 按块回调（8–64 KB，框架不节流；`total` 在 `size` 缺省时为 0），`on_complete(result)` 在整个任务结束时触发一次且位于最后一次进度之后；`cancel()` 通过停止令牌返回 `Cancelled` 且不再触发后续进度，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。已知总大小时最后一次进度在哈希与落盘成功后才出现。
+清单 profile 只负责认领与解析：`ManifestProfile::supports(schema, product)` 决定是否认领，`parse()` 产出统一的 `UpdateInfo`。profile 不验签、不比较版本、不做渠道/灰度/强制判定；这些语义始终留在编排层，因此注入 v2 profile 仍复用同一套 `Keyring` 与多密钥隔离。`UpdateConfig::profile` 为空时使用内置 `SchemaV1Profile`；注入 profile 不认领时回退到内置 v1，内置也不认领则返回 `UnsupportedSchema`。
 
-安装由 `apply_update()` 显式完成：传入 `ApplyStrategy` 时由调用方决定落地方式（Windows NSIS 静默安装 / 绿色包整树替换 / AppImage / .app 交换，或应用自实现的 Sparkle 等策略）；不传策略的旧接口保持按平台自动选择，Windows 仍返回 `ApplyUnsupported`。
+发布状态由 `ReleaseStateStore::last_seen_seq(product, channel)` / `commit_seq(product, channel, cursor)` 存取；store 不判断是否应推进，判重（序号回退、同序号换版本）留在 `Updater`。`UpdateConfig::state_store` 为空时使用 `make_file_release_state_store(state_file)`，保持既有单记录文件格式；需要多产品/多渠道隔离时注入自定义 store。
+
+`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。哈希与大小校验是 download/apply 编排的内部步骤，不作为可单独调用的公共 API；校验不能脱离编排单独使用（无法保证「先验签、后解析、再校验、原子落盘」的顺序）。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程流式读写并增量计算 SHA-256，`on_progress(downloaded, total)` 按块回调（8–64 KB，框架不节流；`total` 在 `size` 缺省时为 0），`on_complete(result)` 在整个任务结束时触发一次且位于最后一次进度之后；`cancel()` 通过停止令牌返回 `Cancelled` 且不再触发后续进度，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。已知总大小时最后一次进度在哈希与落盘成功后才出现。
+
+安装由 `apply_update(package, strategy)` 显式完成：由调用方决定落地方式（Windows NSIS 静默安装 / 绿色包整树替换 / AppImage / .app 交换，或应用自实现的 Sparkle 等策略）。单参 `apply_update(package)` 已标记 `[[deprecated("use ApplyStrategy")]]`，默认分发仅为兼容旧调用方；新代码必须显式传策略，CI 会静态检查生产代码不再调用该重载。
 
 ## 12. 版本
 
