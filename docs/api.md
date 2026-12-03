@@ -297,6 +297,7 @@ int register_fs_commands(CommandRegistry&, const FsOptions& = {});
 - 路径边界：相对路径按第一个根解析；canonical（含符号链接展开）后必须落在某个根内，越界返回 `forbidden`（detail 指向 `FsOptions::roots`）；`roots` 为空时 fail-closed。
 - 上限：读/写字节数超限返回 `invalid_argument`（detail 指向 `max_read_bytes` / `max_write_bytes`）；`fs.list` 非递归，超过 `max_list_entries` 截断并置 `truncated: true`。
 - 调度：三条命令均为 `Worker` + `serial = true`，避免并发写同一文件。
+- 路径编码：命令边界约定 UTF-8；Windows 上实现用 `MultiByteToWideChar` / `WideCharToMultiByte` 在原生宽字符与 UTF-8 之间显式转换，绝不把 `path::string()` 的 ACP 窄串直接当 UTF-8。现象、根因与修法见 [上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) 与 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
 
 ### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）
 
@@ -489,6 +490,8 @@ forward_accessibility_preferences = true
 | `database.h` | 可选 SQLite：`Database::available/open`、`execute`、`query`、`last_insert_row_id` |
 
 剪贴板（纯文本 / HTML / PNG 图片）与钥匙串不支持的平台返回 `false` / `nullopt`；`Platform::post` 是把工作线程结果切回 UI 线程的唯一推荐方式。
+
+文件对话框路径编码：`FileDialogOptions::default_path` 是 `std::filesystem::path`；Windows 上预填文件名与父目录直接使用 `native()` 宽字符，不做 `path::string()` 往返；`valid_file_dialog_options` 在 `noexcept` 中按原生字符检查，避免不可表示字符触发 `terminate`。完整说明见 [上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) 与 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
 
 插件约束（`plugin.h`）：
 

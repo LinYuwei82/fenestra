@@ -64,3 +64,75 @@ DragEnter(QueryGetData=S_OK, effect=COPY) → DragLeave → 无 Drop
 - 接受「页面内 HTML5 拖放（文本/图片拖入、`dragover` 高亮）不可用」的代价；需要页面内拖放时不要启用原生文件拖放接管。
 
 相关：[上手教程 · Windows 文件拖放](getting-started.md#windows-file-drop) · [API 参考 · Windows 拖放接管细节](api.md)
+
+<a id="windows-chinese-path"></a>
+## Windows 中文路径打不开或乱码
+
+**关键词**：Windows 中文路径 / 中文文件名乱码 / 打开失败 / 目录定位落空 / 另存为预填乱码 / ACP / GBK / `path::string()` / `fs::path(std::string)` / `native()` / `utf8_to_utf16`
+
+### 症状
+
+- 中文文件名打开失败，或读到/写出的文件名显示为乱码。
+- 中文目录定位落空：期望落在 `D:\资料\项目`，实际找不到或落到别的目录。
+- 另存为对话框预填中文文件名时乱码，或者预填为空。
+- 同一份代码在 macOS / Linux 正常，只在 Windows 出现。
+
+### 错误与日志特征
+
+`fs::path(std::string)` 在 Windows 按 ACP（简中系统通常是 GBK）解码 UTF-8 字节，可能直接抛出：
+
+```text
+No mapping for the Unicode character exists in the target multi-byte code page
+```
+
+执行器捕获后会向前端回一个没有上下文的 `failed`；如果路径碰巧能被 ACP 解码，则不会报错，而是**静默落到另一个文件名/目录**，更难排查。
+
+### 影响范围
+
+- Windows（MSVC + WebView2）路径；macOS / Linux 的 `path::string()` 本身就是 UTF-8，通常不暴露问题。
+- 覆盖位置：内置 `fs_commands`（`fs.read` / `fs.write` / `fs.list`）、`win32_dialog.cpp` 的文件名与父目录预填、`dialog.cpp` 的选项校验。
+
+### 根因
+
+`std::filesystem::path::string()` 在 Windows 返回的是 **ACP 窄串**，而框架对命令行、JSON、IPC 的路径约定是 **UTF-8**。两边直接对接就会错位：
+
+- 出站：`path::string()` 得到 GBK 字节 → 被当作 UTF-8 交给 `utf8_to_utf16` → 中文变乱码；
+- 入站：`fs::path(std::string)` 把 UTF-8 字节按 ACP 解码 → 指向另一个路径，或直接抛异常。
+
+`dialog.cpp` 里还有一处更隐蔽的隐患：`path::string()` 在 `noexcept` 函数中遇到无法表示的字符会抛异常，直接 `std::terminate`，表现为进程无提示退出。
+
+### 修法
+
+全程使用原生宽字符，只在文本边界做显式转换：
+
+1. Windows 内部持有 `std::wstring` / `path::native()`；
+2. 进入 `fs::path` 前，用 `MultiByteToWideChar(CP_UTF8, ...)` 把 UTF-8 转宽字符；
+3. 离开 `fs::path` 后，用 `WideCharToMultiByte(CP_UTF8, ...)` 转回 UTF-8，再写 JSON / IPC / 日志；
+4. 不要用 `filename().string()`、`parent_path().string()` 做「窄串往返」；
+5. `noexcept` 校验函数按原生字符检查控制字符，不要在里面调用 `path::string()`。
+
+`win32_dialog.cpp` 的预填因此改为：
+
+```cpp
+dialog->SetFileName(options.default_path.filename().native().c_str());
+SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(), ...);
+```
+
+### 反直觉点：测试自己也会踩
+
+`fs_commands_test.cpp` 曾用 `fs::path(std::string)` 构造期望路径。测试代码把 UTF-8 字节按 ACP 解码后，**读到了另一个文件**，断言失败。CI 报出来的现象看起来像「实现有 bug」，实际是测试侧构造错误。测试与实现必须用同一套 UTF-8 ↔ 原生宽字符转换，否则中文用例会互相误导。
+
+### 验证
+
+- 用中文文件名与中文目录跑 `fs.write` → `fs.read` → `fs.list`，路径与内容都正确；
+- 另存为对话框能正确预填中文文件名，且默认目录定位到中文父目录；
+- Windows 事件日志/控制台无 `No mapping for the Unicode character...`，进程不因校验函数退出。
+
+### 预防
+
+- 路径在 JSON / IPC / 日志边界统一约定为 UTF-8，进入平台层立即转原生宽字符。
+- 禁止 `path::string()` 与 `utf8_to_utf16` 直接串联，也禁止 `fs::path(std::string)` 直接承接前端传入的 UTF-8。
+- 中文路径用例必须覆盖 Windows CI，并同时校验「构造的期望路径」与「命令返回的路径」。
+
+相关：[上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) · [API 参考 · 文件系统命令集](api.md)
+

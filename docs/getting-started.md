@@ -395,7 +395,48 @@ runtime.set_file_drop_handler([](std::vector<std::string> paths) {
 
 Tauri 在 Windows 上同样由窗口侧原生接管拖放，并关闭 webview 自身的 drop 能力。这属于 WebView2 生态的通行做法，可作为先例参考（本项目不是照抄它的实现）。接口与注册/撤销细节见 [API 参考 · Windows 拖放接管细节](api.md)。
 
-## 11. 常见问题
+<a id="windows-chinese-path"></a>
+## 11. Windows 中文路径
+
+**一句话规则**：路径在 JSON / IPC / 日志边界统一用 UTF-8；进入 Windows 平台层立即转原生宽字符（`path::native()` / `std::wstring`），不要用 `path::string()` 或 `fs::path(std::string)` 直接跨边界。
+
+典型症状是中文文件名打开失败或乱码、中文目录定位落空、另存为预填中文名时乱码或为空。根因相同：Windows 的 `path::string()` 返回 ACP 窄串（简中系统通常是 GBK），却被当作 UTF-8 交给 `utf8_to_utf16`；反向的 `fs::path(std::string)` 又会把 UTF-8 字节按 ACP 解码。
+
+错误写法：
+
+```cpp
+// path::string() 是 ACP 窄串，再当 UTF-8 解就是乱码
+const std::string name = path.filename().string();
+utf8_to_utf16(name);
+
+// 前端传来的 UTF-8 被按 ACP 解码，可能落到另一个文件
+fs::path p("资料/报告.md");
+```
+
+正确做法是全程使用原生宽字符，只在文本边界显式转换：
+
+```cpp
+// 文 → 路径：UTF-8 显式转宽字符
+const std::wstring wide = utf8_to_utf16(utf8_path);
+fs::path p(wide);
+
+// 路径 → 文本：原生宽字符显式转回 UTF-8
+const std::string utf8 = utf16_to_utf8(p.native());
+
+// 对话框预填直接用 native()
+dialog->SetFileName(options.default_path.filename().native().c_str());
+SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(), ...);
+```
+
+### 注意事项
+
+- 不要用 `filename().string()`、`parent_path().string()` 做「窄串往返」；内置 `fs.read` / `fs.write` / `fs.list` 与 `show_file_dialog` 已按 UTF-8 边界 + 原生宽字符实现。
+- `dialog.cpp` 的校验函数是 `noexcept`：在里面调用 `path::string()`，遇到不可表示字符会抛异常并直接 `std::terminate`。校验必须按原生字符进行。
+- 测试也会踩同一个坑：用 `fs::path(std::string)` 构造期望路径会读到另一个文件，CI 报的「实现有 bug」可能其实是测试错。中文用例必须和实现使用同一套显式转换。
+
+完整的事故记录、报错文本与覆盖位置见 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
+
+## 12. 常见问题
 
 | 现象 | 原因与处理 |
 | ---- | ---- |
@@ -407,5 +448,7 @@ Tauri 在 Windows 上同样由窗口侧原生接管拖放，并关闭 webview �
 | 命令返回 `NotFound` | 忘记把 `generated/command_registry.gen.cpp` 加入构建，或在 `initialize()` 之后才注册 |
 | 传入 `--host 0.0.0.0` 直接报错 | 预期行为：开发服务器只允许本机访问 |
 | Windows 拖文件进窗口毫无反应（红色禁止光标） | 多为只在父窗口注册了 `IDropTarget`，被渲染子窗口的 Chromium 目标接管；见 [Windows 文件拖放](#windows-file-drop) |
+| Windows 中文文件名打开失败/乱码 | 路径边界没有显式 UTF-8 ↔ 原生宽字符转换；见 [Windows 中文路径](#windows-chinese-path) |
+| 另存为预填中文名乱码或为空 | 预填用了 `filename().string()`；改用 `filename().native()`；见 [Windows 中文路径](#windows-chinese-path) |
 
 更多接口细节见 [API 参考](api.md)。
