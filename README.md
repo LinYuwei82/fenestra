@@ -21,7 +21,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **二进制 IPC 通路**：内核桥直接收发二进制帧，经 Base64 文本承载于 WebView 消息通道；前端用内置 `window.__fns.invoke/onEvent` 封装。
 - **异步 IPC**：命令默认进入固定大小线程池（`ipc_workers`，0 表示按硬件并发度取 2..8），前端 Promise 支持 `AbortSignal`；`sync_ok = true` 的内存级快命令可留在 IPC/UI 线程同步执行；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行，排队中的串行任务同样受 `timeout_ms` 约束，超时/取消会摘出等待队列并释放串行许可；错误码经 Error 帧完整回传，`cancelled`/`timed_out` 分别映射为 `AbortError`/`TimeoutError`，其余为带 `code` 的 `Error`；能力拒绝等带修复指引的失败以 `{"code","detail"}` JSON 信封回传，`detail` 遵循"发生了什么 + 具体哪个值 + 改哪个配置字段"三要素（`Diagnostic` 统一产出）。
 - **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
-- **类型安全绑定**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；生成的函数直接依赖 npm 包 [`@fenestra-js/client`](https://www.npmjs.com/package/@fenestra-js/client)（纯 JS + 类型声明，无原生绑定）。
+- **绑定生成**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；标量参数可直接生成适配，复杂类型需补齐 `Codec` / `Value::from`，成功响应不自动 JSON 解析。生成的函数依赖 npm 包 [`@fenestra-js/client`](https://www.npmjs.com/package/@fenestra-js/client)（纯 JS + 类型声明，无原生绑定）。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **内置文件系统命令集**：`fs.read` / `fs.write` / `fs.write_atomic` / `fs.stat` / `fs.list` 白名单命令（`FsOptions::roots` 路径边界 + 读写上限），capability 与命令同名接入 `CapabilityPolicy`，默认拒绝。`fs.stat` 仅做单路径存在性/类型/大小/mtime 查询，不具备目录枚举权；`fs.write_atomic` 走临时文件 + rename 原子替换。
@@ -31,14 +31,14 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **开发态热更新**：`fns dev` 默认启动内置 Vite（绑定 127.0.0.1，HMR）；`--no-vite` 回退到 `DevReloader` 资源目录指纹轮询。开发态 CSP 仅对回环地址放宽，`--strict-csp` / `FNS_STRICT_CSP=1` 强制生产策略。
 - **安全加固**：默认 CSP（同源脚本、禁对象嵌入与框架嵌套）自动注入 app:// 的 HTML 资源；外部接口通过 `RuntimeConfig::allowed_connect_origins` 显式放行，默认保持严格；CI 端到端测试固定严格模式。
 - **可观测性与崩溃恢复**：结构化日志（JSON Lines，`install_file_log_sink` 支持按大小滚动、保留历史文件）、进程级指标、开发态指标浮层（`RuntimeConfig::dev_metrics_panel`）与跨平台崩溃报告。诊断事件统一走 `Diagnostic`（三要素：现象 + 值 + 修复字段），事件名与字段约定为 `navigation.intercepted` / `csp.violated` / `asset.miss`，字段 `{url, reason, hint}`，`reason` 用枚举字符串（`external_scheme` / `blocked_by_policy` / `fallback_404` / `not_found` / `renderer_console`）。平台覆盖：`asset.miss` 与 `navigation.intercepted` 三平台可用；`csp.violated` 在 WebView2 与 WKWebView 经文档创建时注入的 `securitypolicyviolation` 监听采集（`reason=blocked_by_policy`，违规指令进入 hint），WebKitGTK < 2.44 走渲染进程安全类 console 消息（按文本过滤，`reason=renderer_console`；2.40 弃用、2.44 已移除该 API），WebKitGTK >= 2.44 无可用钩子，留空不伪造。能力拒绝的 Error 帧带 `{"code","detail"}` 修复指引。`crash_handler_enabled` 默认开启，`crash_dump_dir` 指定报告目录（为空时只写 stderr），`crash_app_id`（默认 `fenestra`，置空禁用）与 `crash_app_version` 写入报告；报告名为 `crash-<app_id>-<pid>.json`，Windows 额外生成 `.dmp` minidump。重启后 `Runtime::last_crash()` 返回最近一条记录并发布 `crash.recovered`。渲染进程崩溃由 `webview.crashed`（窗口索引）上报，`webview_auto_restart` / `webview_max_restarts` 控制自动重建与上限；WebView2 环境改为进程级共享，重建时先摘除事件处理器与 `app://` 资源过滤器再关闭控制器，避免句柄与 `msedgewebview2` 子进程泄漏。
-- **配置 / 状态 / 国际化**：`Fenestra.toml` 声明式配置（窗口、安全、单实例与深链接、崩溃报告、运行时调优、权限、打包、更新、插件、宿主，校验失败给出行号；`apply_runtime_options` 一键应用到 `RuntimeConfig`）、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
+- **配置 / 状态 / 国际化**：`Fenestra.toml` 声明式配置（窗口、安全、单实例与深链接、崩溃报告、运行时调优、权限、打包、更新、插件、宿主，校验失败给出行号；`apply_runtime_options` 只应用窗口/安全/实例/崩溃/运行时及标识、WebView 目录等字段，权限、更新、插件等需另行接线）、原子写入的键值状态、带回退链的翻译表；重型数据可选用 `FENESTRA_ENABLE_SQLITE=ON` 接入 SQLite（`Database` 接口，未启用或缺少 SQLite3 时优雅降级）。
 - **扩展机制**：稳定 C ABI 的动态库插件，加载时校验 ABI 版本并注册命令。
 - **打包与签名**：CPack（ZIP/TGZ，可选 WIX/DMG/DEB）；`fns icon` 从一张源图产出多尺寸 `.ico`/`.icns`/PNG 集；Linux 可选 `FENESTRA_ENABLE_APPIMAGE=ON` 生成 `appimage` 目标（需 linuxdeploy，打包 `fns` CLI 为 `Fenestra-x86_64.AppImage`，无 FUSE 环境可设 `APPIMAGE_EXTRACT_AND_RUN=1`）；`fns-sign` 提供 Ed25519 清单签名/校验。
 - **系统集成**：托盘图标、应用菜单栏、系统通知、剪贴板、打印、文件拖放开关、文件对话框与深链接协议注册（`TrayIcon` / `Runtime::set_menu_bar` / `Runtime::notify` / `set_clipboard_text` / `print_page` / `show_file_dialog` / `WebView::set_file_drop_enabled` / `register_protocol`；文件对话框覆盖打开/多选/保存/选目录，回调在平台 UI 线程恰触发一次；文件关联与协议注册默认 dry-run 生成计划，Windows 写 HKCU，Linux 写 desktop 文件并调用 xdg-mime，macOS 需在 Info.plist 声明）。深链接启动参数由 `deep_link_from_arguments` 解析；macOS 运行期经 AppleEvent 推送（`Runtime::enable_deep_link_events`），Windows/Linux 依赖转发到已运行实例的命令行并如实返回 `NotSupported`。
 - **无障碍**：`AccessibilityOptions` 设置窗口/WebView 可访问名称、角色与 WebView Tab 焦点循环；`forward_accessibility_preferences` 默认开启，约 1 秒轮询屏幕阅读器/高对比度/减少动画偏好，注入 `window.__fnsAccessibility` 与 `data-fns-*`，变化时发布 `accessibility.changed`。能力按平台如实降级：Win32 以窗口标题作为可访问名称，对话框/警告框角色与菜单独立名称不可设置（`menu_accessible_names = false`）；macOS 用 `NSAccessibilitySubrole` 表达对话框/警告框；Linux 通过 ATK 设置角色，`Application` 角色不支持。可用 `accessibility_support()` 查询后再决定降级路径。
 - **系统钥匙串**：`Runtime::set_secret` / `secret` / `delete_secret` 按 service/account 存取凭据；Windows 凭据管理器、macOS Keychain 与 Linux libsecret 原生实现（libsecret 缺失时自动降级为不支持）。
 - **多显示器**：`list_monitors()` 返回显示器几何与主屏标记，Windows / macOS / Linux 均提供原生枚举。
-- **工程约束**：细粒度模块、无上帝对象，单源文件 ≤ 500 行。
+- **工程约束**：细粒度模块、无上帝对象，新增/修改的第一方源文件应满足 ≤ 500 行；当前基线仍有少量历史超限文件，运行 `python scripts/check_line_limit.py` 可查看完整清单。
 
 ## 文档
 
@@ -257,7 +257,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-Windows 的 WebView2 运行时是系统依赖（Windows 10/11 通常已预装）；SDK 头文件与 x64 `WebView2Loader.dll` 已 vendored 在 `third_party/webview2/`，无需额外安装。构建后 loader 会自动复制到可执行文件目录。
+Windows 的 WebView2 运行时是系统依赖（Windows 10/11 通常已预装）；SDK 头文件与 x64 `WebView2Loader.dll` 已 vendored 在 `third_party/webview2/`，无需额外安装。仓库内示例目标会调用 `fns_copy_webview2_loader`，但通过 `add_subdirectory` 接入的外部应用不会因链接 `fns_platform` 自动复制；客户端需自行调用该函数，并建议调用 `fns_make_gui_app` 设置 GUI 子系统，详见[上手教程](docs/getting-started.md#51-把生成物加入构建)。
 
 macOS 使用系统自带的 Cocoa/WKWebView，只需 Xcode Command Line Tools。Linux 需要 GTK3 与 WebKitGTK 开发包；未安装时自动回退到占位后端，仍可构建：
 
@@ -454,7 +454,7 @@ build\Release\fns.exe gen bindings examples\commands.h generated
 build\Release\fns.exe gen bindings examples\commands.h generated --check
 ```
 
-示例输入：
+示例输入（`examples/commands.h` 只作为生成器的文本解析样例，不参与应用编译）：
 
 ```cpp
 struct ReadFileArgs {
@@ -472,7 +472,9 @@ std::expected<std::string, fns::Error> read_file(const ReadFileArgs& args);
 生成结果：
 
 - `generated/command_registry.gen.cpp`：命令适配器与静态注册表。
-- `generated/bindings.gen.ts`：类型化前端调用封装；带 `--ts-out frontend/src/generated` 时改为写入该目录，前端可直接 `import { greet } from "./generated/bindings.gen"`。
+- `generated/bindings.gen.ts`：带 TypeScript 返回声明的前端调用封装；带 `--ts-out frontend/src/generated` 时改为写入该目录，前端可直接 `import { greet } from "./generated/bindings.gen"`。
+
+生成器的类型声明不等于完整的运行时编解码：标量参数直接支持 `std::string / int / bool / double`；`ReadFileArgs` 这类结构体参数需要应用自行特化 `fns::Codec<T>`，复杂返回值还需要匹配的 `fns::Value::from`。成功响应也不会在前端自动 `JSON.parse`，数字、布尔和结构化结果需显式转换。完整边界见 [API 参考](docs/api.md) 的「命令运行时」与「前端客户端」。
 
 ## 帧协议摘要
 

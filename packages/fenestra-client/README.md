@@ -18,12 +18,35 @@ const off = onEvent((topic, payload) => {
 off();
 ```
 
-`fns gen bindings` 生成的 `bindings.gen.ts` 直接依赖本包：每个命令生成一个类型化函数，参数按名字组成 JSON，内部调用 `invoke`。
+`fns gen bindings` 生成的 `bindings.gen.ts` 直接依赖本包：每个命令生成一个带 TypeScript 返回声明的函数，参数按名字组成 JSON，内部调用 `invoke`。
+
+## 返回值不会自动解析
+
+`invoke<T>()` 的泛型只是编译期声明，不做运行时校验或转换。成功时 Promise resolve 的是 **Response 帧原始文本**：
+
+- 对 `fns gen bindings` 生成的命令，C++ 普通字符串已经去掉 JSON 外层引号，可直接当文本使用；
+- 直接注册的原生 `CommandHandler` 不做这层去引号处理，响应就是 handler 返回的原始字符串；
+- 数字、布尔、对象和数组仍保留 JSON 文本，即使声明为 `Promise<number>`、`Promise<boolean>` 或 `Promise<SomeInterface>`，运行时也首先是 `string`；
+- 需要调用方显式 `Number(...)`、`Boolean(...)` 或 `JSON.parse(...)`。普通字符串不要再 `JSON.parse`。
+
+```ts
+const greeting = await invoke<string>("greet", { name: "Fenestra" });
+
+const count = Number(await invoke<string>("counter.value"));
+const enabled = JSON.parse(await invoke<string>("feature.enabled")) as boolean;
+const stat = JSON.parse(
+  await invoke<string>("fs.stat", { path: "README.md" })
+) as { path: string; size: number };
+```
+
+生成器的 TS 类型覆盖范围不等于 C++ 编解码能力：标量参数当前直接支持 `std::string / int / bool / double`；结构体参数需要应用提供 `fns::Codec<T>`，复杂返回值还需要相应的 `fns::Value::from` 支持。详见框架文档「命令运行时」。
+
+错误处理：
 
 - `cancelled` → `AbortError`，`code === "cancelled"`
 - `timed_out` → `TimeoutError`，`code === "timed_out"`
 - `bad_request` / `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`
-  → 普通 `Error`，`code` 为对应错误码
+  → 普通 `Error`，`code` 为对应错误码；错误信封的 `detail` 非空时用作 `Error.message`
 
 ## 对话框
 

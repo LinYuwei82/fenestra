@@ -41,6 +41,11 @@ template <class T> using Result = std::expected<T, Status>;
 | 字段 | 类型 | 说明 |
 | ---- | ---- | ---- |
 | `window` | `WindowOptions` | 主窗口尺寸、标题、是否可缩放 |
+| `exit_on_last_window_closed` | `bool` | 最后一个窗口关闭后是否退出主循环，默认 `true`；托盘常驻类应用可设为 `false` |
+| `intercept_app_quit` | `bool` | 兼容模式：macOS 应用级退出时发布 `app.quit_requested`；默认 `false`，与 `quit_guard` 同时配置时后者优先 |
+| `quit_guard` | `QuitGuardOptions` | 框架默认退出确认流程；`enabled=false` 为默认，当前仅 macOS 的应用级终止手势生效 |
+| `app_id` / `webview_user_data_dir` | `std::string` | 应用标识与 WebView2 用户数据目录覆盖；`app_id` 为空时依次回退 `crash_app_id`、`fenestra` |
+| `about` | `AboutOptions` | 关于页品牌、版本、更新状态、附加字段、链接/动作与自定义页面；未配置也可打开默认关于页 |
 | `start_url` / `start_html` | `std::string` | 首屏目标；HTML 优先于 URL |
 | `asset_root` | `std::filesystem::path` | 目录资源根，非空时装配目录资源提供者 |
 | `asset_provider` | `std::shared_ptr<AssetProvider>` | 自定义资源提供者，优先级高于 `asset_root` |
@@ -84,12 +89,14 @@ template <class T> using Result = std::expected<T, Status>;
 | `commands() / events() / security() / assets() / platform()` | 子系统访问器；`events()` 在 `initialize` 之前即可用于订阅 `crash.recovered` / `deep_link.opened` 等启动事件 |
 | `window() / webview() / ipc()` | 第一个窗口及其附属对象 |
 | `window_count() / window_at(i) / webview_at(i)` | 多窗口访问，越界返回 `nullptr` |
-| `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级 |
+| `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级；Runtime 记录最近聚焦的窗口作为外部打开目标 |
+| `deliver_topic_to_window(i, topic, payload)` | EventBus 仍发布一次，同时只向指定窗口的 IPC 桥发送事件；越界时只发布 EventBus |
 | `close_window(i)` | 关闭指定窗口（绕过 `window.close_requested` 拦截）；越界返回 false |
 | `claim_instance() / instance_state()` | 单实例判定：`Primary` 继续启动，`Secondary` 已转发命令行应直接退出 0，`Disabled` 未配置 |
 | `enable_deep_link_events()` | 安装平台原生深链接入口（macOS AppleEvent，运行期 URL 直达 `deep_link.opened`）；Windows/Linux 返回 `NotSupported` 属设计边界——协议启动会拉起第二个实例，深链接 URL 随命令行经单实例转发解析（`instance.forwarded` → `deep_link.opened`），无需原生监听；前提是已配置 `single_instance_id`，未配置时第二次启动会独立成新进程、URL 丢失 |
 | `enable_file_open_events()` | 安装平台原生文件打开入口（macOS `kAEOpenDocuments`，Finder 双击 / `open -a` 直达 `file.opened`）；Windows/Linux 返回 `NotSupported` 属设计边界——双击文档拉起第二个实例，路径随 `startup_args` 经单实例转发（`instance.forwarded`）；建议在 `initialize()` 之前调用 |
 | `take_pending_documents()` | 取走启动阶段缓冲的打开文档（绝对路径数组）。页面事件监听通常晚于系统投递，前端就绪后调用一次补齐；取走后队列清空，之后新打开的文档只走 `file.opened` |
+| `about()` | 关于页数据与自定义页面服务；配置见 `AboutOptions`，内置命令见下文 |
 | `tray()` | 首次调用按平台创建托盘图标 |
 | `notify() / set_clipboard_text() / clipboard_text()` | 系统通知与纯文本剪贴板 |
 | `set_clipboard_html(html, plain_text = {}) / clipboard_html()` | HTML 剪贴板；`plain_text` 非空时同时写入纯文本 |
@@ -116,13 +123,13 @@ template <class T> using Result = std::expected<T, Status>;
 
 WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”的顺序析构再重建，并重载 `last_url` / `last_html`。Windows 的 WebView2 环境为进程级共享，销毁时先摘除全部 `remove_*` 事件处理器与 `app://` 资源过滤器，再 `Close` 控制器并释放接口，避免反复重建累积句柄与 `msedgewebview2` 子进程。重建后旧的 `webview()` / `ipc()` 指针失效，需要重新获取。
 
-单实例：`single_instance_id` 非空时启用。Windows 用命名互斥体判重并监听命名管道，POSIX（Linux/macOS）用临时目录文件锁并监听 UNIX 域套接字；后续实例把 `startup_args` 转发后应直接退出 0（`initialize` 对 `Secondary` / `Failed` 返回 false 且不创建窗口；未显式调用时 `initialize` 会自动调用一次 `claim_instance`）。主实例在 UI 线程按 `activate_on_forward` 激活主窗口，并发布 `instance.forwarded`（payload 为参数 JSON 数组）与 `deep_link.opened`（payload 为原始 URL）；转发参数会逐个匹配 `deep_link_scheme`。首次启动自带的深链接在 `initialize` 时发布，订阅者应在 `initialize` 之前注册。运行期深链接仅 macOS 通过 `enable_deep_link_events()` 安装 AppleEvent 处理器；Windows/Linux 无运行期推送，返回 `NotSupported`，深链接依赖二次启动命令行转发（协议注册见 `protocol_registration.h`，默认 dry-run）。
+单实例：`single_instance_id` 非空时启用。Windows 用命名互斥体判重并监听命名管道，POSIX（Linux/macOS）用临时目录文件锁并监听 UNIX 域套接字；后续实例把 `startup_args` 转发后应直接退出 0（`initialize` 对 `Secondary` / `Failed` 返回 false 且不创建窗口；未显式调用时 `initialize` 会自动调用一次 `claim_instance`）。主实例在 UI 线程按 `activate_on_forward` 激活最近聚焦的存活窗口（无焦点记录时回退 0 号），并只向该窗口投递 `instance.forwarded`（payload 为参数 JSON 数组）；`deep_link.opened` 仍按原语义广播。转发参数会逐个匹配 `deep_link_scheme`。首次启动自带的深链接在 `initialize` 时发布，订阅者应在 `initialize` 之前注册。运行期深链接仅 macOS 通过 `enable_deep_link_events()` 安装 AppleEvent 处理器；Windows/Linux 无运行期推送，返回 `NotSupported`，深链接依赖二次启动命令行转发（协议注册见 `protocol_registration.h`，默认 dry-run）。
 
-文件打开：`enable_file_open_events()` 在 macOS 注册 `kAEOpenDocuments` 处理器，Finder 双击、拖到 Dock 图标或 `open -a <App> file.md` 都以 `file.opened` 发布（payload 为路径 JSON 数组），同时激活主窗口。系统投递可能早于页面脚本注册监听，事件会先进入待处理队列；前端就绪后调用命令层封装的 `take_pending_documents()` 补齐，之后只消费 `file.opened`。Windows/Linux 无运行期推送（返回 `NotSupported`）：文档路径随第二次启动的 `startup_args` 经单实例转发，应用从 `instance.forwarded` 或 `startup_args` 自行提取。macOS 应用需在 `Info.plist` 的 `CFBundleDocumentTypes` 声明接受的扩展名，否则 Launch Services 不会投递。
+文件打开：`enable_file_open_events()` 在 macOS 注册 `kAEOpenDocuments` 处理器，Finder 双击、拖到 Dock 图标或 `open -a <App> file.md` 都以 `file.opened` 发布（payload 为路径 JSON 数组），同时激活最近聚焦的存活窗口，并只向该窗口的 WebView 回传事件帧（EventBus 订阅者仍会收到一次）。系统投递可能早于页面脚本注册监听，事件会先进入待处理队列；前端就绪后调用命令层封装的 `take_pending_documents()` 补齐，之后只消费 `file.opened`。Windows/Linux 无运行期推送（返回 `NotSupported`）：文档路径随第二次启动的 `startup_args` 经单实例转发，应用从 `instance.forwarded` 或 `startup_args` 自行提取。macOS 应用需在 `Info.plist` 的 `CFBundleDocumentTypes` 声明接受的扩展名，否则 Launch Services 不会投递。
 
-普通窗口关闭拦截：`Window::set_close_request_handler(handler)` armed 后，用户发起的原生关闭（macOS 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4 / `WM_CLOSE`，Linux/GTK 标题栏 X / Alt+F4 / WM 删除协议 `delete-event`）被悬置，Runtime 发布 `window.close_requested`（payload 为 `{"index":N}`，UI 线程触发）；前端确认后调用内置命令 `window.close`（payload 可省略或 `{"index":N}`，capability 同名，需 `security().allow("window.close")`）放行关闭，不调用即视为取消，窗口保持打开。未设置 handler 时关闭行为完全不变。程序化关闭（`Window::close()` / `close_window(index)`）始终绕过拦截。该能力只覆盖普通窗口关闭请求，不覆盖关机、注销等会话结束路径。注意 macOS Cmd+Q 走应用终止流程，不经窗口关闭拦截——需要拦截应用终止时用下面的 `quit_guard`（推荐）或兼容模式 `intercept_app_quit`。
+普通窗口关闭拦截：`Window::set_close_request_handler(handler)` armed 后，用户发起的原生关闭（macOS 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4 / `WM_CLOSE`，Linux/GTK 标题栏 X / Alt+F4 / WM 删除协议 `delete-event`）被悬置，Runtime 只向该窗口发布 `window.close_requested`（payload 为 `{"index":N}`，UI 线程触发；EventBus 仍只发布一次）；前端确认后调用内置命令 `window.close`（payload 可省略或 `{"index":N}`，省略时通过 IPC 调用方窗口上下文定位本窗口；capability 同名，需 `security().allow("window.close")`）放行关闭，不调用即视为取消，窗口保持打开。页面可用免授权的 `window.self_info`（`{}` → `{"index":N}`）取得自己的进程内窗口槽位；该索引在窗口重建后保持稳定，但不是跨重启的持久 ID。命令处理器内可用 `current_command_window_index()` 读取本次调用来源，同步、Worker 与 UI 执行路径均有效；直接通过 `commands().invoke` 的后端调用可用第三参数显式提供。未设置 handler 时关闭行为完全不变。程序化关闭（`Window::close()` / `close_window(index)`）始终绕过拦截。该能力只覆盖普通窗口关闭请求，不覆盖关机、注销等会话结束路径。注意 macOS Cmd+Q 走应用终止流程，不经窗口关闭拦截——需要拦截应用终止时用下面的 `quit_guard`（推荐）或兼容模式 `intercept_app_quit`。
 
-应用退出拦截（框架默认流程，推荐）：`RuntimeConfig::quit_guard.enabled = true` 时，框架负责完整流程——遍历当前窗口、找出第一个脏窗口并激活它、弹出确认框；取消则中止退出，确认则置 force 标志并重入终止流程（第二次直接放行）。应用只提供两件事：dirty 判定与文案。dirty 有两种来源，任选其一：`quit_guard.is_dirty(index)` 回调（原生侧自有状态，如 mote 的 `EditorController`），或每窗口推入标记 `Runtime::set_window_dirty(index, dirty)` / 内置命令 `window.set_dirty`（payload `{"index":N,"dirty":true|false}`，capability 同名，需 `security().allow("window.set_dirty")`；前端派生状态适合这条）。回调优先于推入标记。文案字段 `title / message / confirm_label / cancel_label` 均可覆盖，`include_window_name` 控制是否把窗口标题拼进正文。
+应用退出拦截（框架默认流程，推荐）：`RuntimeConfig::quit_guard.enabled = true` 时，框架负责完整流程——遍历当前窗口、找出第一个脏窗口并激活它、弹出确认框；取消则中止退出，确认则置 force 标志并重入终止流程（第二次直接放行）。应用只提供两件事：dirty 判定与文案。dirty 有两种来源，任选其一：`quit_guard.is_dirty(index)` 回调（原生侧自有状态，如 mote 的 `EditorController`），或每窗口推入标记 `Runtime::set_window_dirty(index, dirty)` / 内置命令 `window.set_dirty`（payload `{"index":N,"dirty":true|false}`，省略 index 时使用 IPC 调用方窗口，capability 同名，需 `security().allow("window.set_dirty")`；前端派生状态适合这条）。回调优先于推入标记。文案字段 `title / message / confirm_label / cancel_label` 均可覆盖，`include_window_name` 控制是否把窗口标题拼进正文。
 
 **平台覆盖（如实）：** 目前只有 macOS 实现应用级退出拦截（`Platform::quit_guard_supported() == true`），覆盖 Cmd+Q、菜单「退出」、Dock 退出三条路径；它们最终都走 `applicationShouldTerminate:`。普通窗口关闭（包括关闭最后一个窗口）不经过 `quit_guard`：窗口关闭流程归应用，应用可通过 `window.close_requested` 或自行接管原生窗口关闭回调完成确认（例如 mote 在关窗时问「保存 / 不保存 / 取消」）；最后一个窗口关闭触发的终止由框架 force 放行，不再二次询问。因此 Cmd+Q／Dock 退出与关最后一个窗口的确认形态可以不同，这是有意的流程分工，不是状态不一致；需要统一体验的应用应自行对齐两处文案与选项。Windows/Linux 没有等价的系统级「退出应用」手势，`quit_guard` 不会 arm（`initialize` 记录 `quit_guard.unsupported` 日志），窗口关闭（`WM_CLOSE` / GTK `delete-event`）仍由上面的窗口关闭拦截覆盖；Windows 的会话结束（`WM_QUERYENDSESSION`，关机/注销）、Linux 的 systemd 登出/关机信号**尚未覆盖**，不要把它当成已支持的退出拦截；因此这些场景下未保存内容仍可能丢失。这里的「未覆盖」特指应用级终止/会话结束，不表示窗口右上角关闭（`WM_CLOSE` / GTK `delete-event`）没有拦截。
 
@@ -130,7 +137,7 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 无障碍：`apply_accessibility` 返回第一个非 `Ok` 的子项状态；`AccessibleRole::Application` 在窗口后端不支持。`forward_accessibility_preferences = true` 时初始化读取系统偏好并以约 1 秒间隔轮询，变化时发布 `accessibility.changed`（payload 为 camelCase JSON），同时把偏好、名称与角色注入 `window.__fnsAccessibility` 与 `documentElement` 的 `data-fns-*` 属性，导航完成后自动重新注入。平台能力按实际机制如实降级：Win32 的 `set_accessible_name` 改写窗口标题（MSAA/UIA 从标题派生名称），`set_accessible_role` 仅接受 `Window`，对话框/警告框角色返回 `NotSupported`，菜单句柄不支持独立名称（`menu_accessible_names = false`，屏幕阅读器读取菜单文本）；macOS 用 `NSAccessibilityLabel` 与 `NSAccessibilitySubrole`（Dialog/SystemDialog）表达；Linux 通过 ATK 设置角色，`Application` 角色不支持。应用应先查询 `accessibility_support()` 再决定降级路径，不要假定所有子项都成功。
 
-`App` 仅转发 `initialize / run / commands / events / security / assets / claim_instance / instance_state / enable_deep_link_events / enable_file_open_events / take_pending_documents`。
+`App` 转发 `initialize / run / claim_instance / instance_state / enable_deep_link_events / enable_file_open_events / take_pending_documents / commands / events / security / assets / about`，以及 `accessibility_support / accessibility_preferences / apply_accessibility / focus_webview / refresh_accessibility`。其余窗口、对话框、剪贴板等能力直接使用 `Runtime`。
 
 ## 4. 窗口、WebView 与平台
 
@@ -149,6 +156,7 @@ class Window {
     virtual Extent client_size() const;
     virtual void focus();
     virtual void set_close_request_handler(std::function<void()> handler);  // armed 后用户关闭被悬置
+    virtual void set_focus_handler(std::function<void()> handler);  // 窗口成为关键/前台窗口
     virtual bool set_parent(Window* parent);   // 传 nullptr 解除
     virtual bool set_modal(bool modal);
     virtual Status set_accessible_name(std::string_view);  // 不支持返回 NotSupported
@@ -268,11 +276,13 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 默认异步：`CommandDescriptor::exec_on` 默认 `ExecOn::Worker`，命令经 `CommandExecutor` 的固定大小线程池执行（`RuntimeConfig::ipc_workers`，0 表示按硬件并发度取 2..8）；结果由平台消息循环切回 UI 线程回包，不阻塞界面。
 
 - 同步快路径：`sync_ok` 仅对 `ExecOn::Worker` 命令生效；为真时桥接层跳过线程池，在 IPC/UI 线程直接调用处理器，适合 `get_window_size` 这类内存级读取，处理器不得阻塞。必须触碰 UI 的命令仍应显式标 `exec_on = ExecOn::Main`。
-- 同名串行：`CommandDescriptor::serial = true` 时同一命令名不会并发执行，适合写同一资源。
+- 同名串行：`CommandDescriptor::serial = true` 时**同一命令名**不会并发执行，适合串行化同一入口的操作；不同命令名各自持有独立许可，不会互相阻塞。若多个命令共同读写同一资源，需要在处理器内部使用应用级锁，或合并为同一个串行命令。当前 `fns gen bindings` 的 `FNS_COMMAND_ARGS(...)` 尚未实现 `serial` 属性：写入 `serial = true` 会作为未知键被忽略，不会生效；需要在注册后直接设置描述符。
 - 状态机：`Pending -> Running -> Responded / Failed / Cancelled / TimedOut`；`Pending` 或 `Running` 阶段都可能进入 `Cancelled` / `TimedOut`，之后到达的结果一律丢弃。
 - 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。排队中的同名串行任务同样受超时约束，队首长期占用串行许可不会让后续任务免于超时；超时/取消会从等待队列摘除并释放串行许可。
 - 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`；排队中与运行中的任务都可取消，取消不会抢占已开始的工作线程，只是丢弃其结果。
 - 错误传播：所有 Error 帧 payload 统一为 `{"code":"..."}` 错误信封，处理器给出 detail 时升级为 `{"code":"...","detail":"..."}`（`Status` 完整映射为 `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`，异常统一为 `failed`）；非法 Base64 或非法帧回 `bad_request` 信封。命令处理器可通过 `fns::kernel::CommandError` 携带 detail。
+
+  **信封决策（2026-12-03，依据 `788561b` 与当前代码）**：内核同步/异步、生成适配器和插件宿主边界不再各用裸 code、`Forbidden` 专属结构或丢弃错误消息；`make_error_envelope` 是 Error 帧信封的唯一构造点，`detail` 非空时才出现并统一转义。`code` 是稳定的机器可读状态，`detail` 是可选诊断文本，不承诺可用于程序分支；不要把 `hint` 加进命令错误 schema。`hint` 只属于 `diagnostic::Event` 的 `{url, reason, hint?}` 字段，用于导航/CSP/资源等诊断事件。Response 帧仍只承载成功结果；前端在兼容窗口内可解析旧裸 code，但新代码必须发送信封。此决策针对 IPC 错误帧，与更新清单的 `manifest.sig` 签名信封不是同一协议。
 - 诊断：`CommandExecutor::pending_count()` 返回请求表中尚未回收的任务数，全部终态后应回到 0，可用于排查超时/取消后的记录泄漏。
 - `Main` 命令仍在 UI 线程同步执行（不能在其执行期间接收 Cancel），阻塞型工作请使用默认的 Worker 调度。
 
@@ -308,7 +318,7 @@ int register_fs_commands(CommandRegistry&, const FsOptions& = {});
 - 原子写：`fs.write_atomic` 先在同目录写临时文件并落盘（`fsync` / `FlushFileBuffers`），再用 `rename` / `MoveFileEx` 替换目标；任一步失败都清理临时文件、目标文件保持原字节，不会留下截断的半成品。
 - 路径边界：相对路径按第一个根解析；canonical（含符号链接展开）后必须落在某个根内，越界返回 `forbidden`（detail 指向 `FsOptions::roots`）；`roots` 为空时 fail-closed。
 - 上限：读/写字节数超限返回 `invalid_argument`（detail 指向 `max_read_bytes` / `max_write_bytes`）；`fs.list` 非递归，超过 `max_list_entries` 截断并置 `truncated: true`。
-- 调度：五条命令均为 `Worker` + `serial = true`，避免并发写同一文件。
+- 调度：五条命令均为 `Worker` + `serial = true`，但串行许可按命令名隔离，因此它只能避免**同一命令**并发执行，不能让 `fs.read`、`fs.write`、`fs.write_atomic`、`fs.stat`、`fs.list` 彼此串行，也不构成跨命令的文件事务或锁。
 - 路径编码：命令边界约定 UTF-8；Windows 上实现用 `MultiByteToWideChar` / `WideCharToMultiByte` 在原生宽字符与 UTF-8 之间显式转换，绝不把 `path::string()` 的 ACP 窄串直接当 UTF-8。现象、根因与修法见 [上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) 与 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
 
 ### 关于页（`fns/kernel/about.h`）
@@ -371,9 +381,21 @@ std::unique_ptr<AboutPage> make_default_about_page();
 
 ### 前端客户端（`fns/frontend/ipc_client.h`）
 
-注入 `kIpcClientJs` 后页面获得 `window.__fns.invoke(method, payload, options)` 与 `window.__fns.onEvent(handler)`；帧构造与解析均在 JS 侧完成。
+注入 `kIpcClientJs` 后页面获得 `window.__fns.invoke(method, payload, options)` 与 `window.__fns.onEvent(handler)`；帧构造与解析均在 JS 侧完成。请求的对象 payload 会由客户端 `JSON.stringify`，字符串 payload 原样发送；事件回调的 `payload` 同样是原始文本。
 
-`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。
+**成功响应不做自动 JSON 解析。** 对 `fns gen bindings` 生成的命令，字符串返回值经 `Value::to_json()` 去掉 JSON 引号后直接 resolve，数字、布尔、对象/数组等保留其 JSON 文本；直接注册的原生 `CommandHandler` 则原样返回其 `CommandResult::value`，框架不会再去引号或序列化。因此即使 TypeScript 声明为 `Promise<number>`、`Promise<boolean>` 或 `Promise<T>`，运行时首先得到的仍是 `string`，泛型只是编译期声明。需要类型化值时由调用方按自己的返回编码显式转换：
+
+```ts
+const reply = await window.__fns.invoke("greet", { name: "Fenestra" }); // 已是普通文本
+const count = Number(await window.__fns.invoke("count"));                // "3" -> 3
+const enabled = JSON.parse(await window.__fns.invoke("is_enabled"));      // "true" -> true
+// fs.stat 需已注册、授权，且 path 位于 FsOptions::roots 内。
+const info = JSON.parse(await window.__fns.invoke("fs.stat", { path }));   // JSON 文本 -> 对象
+```
+
+不要对 `greet` 这类普通字符串再调用 `JSON.parse`；它没有外层引号。若希望生成绑定直接返回解析后的对象，需要在绑定层增加统一的响应转换，并同步修正类型契约，当前版本没有这层自动转换。
+
+`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。错误信封中的 `detail` 非空时用作异常消息；不要依赖它做程序分支。
 
 ```js
 const controller = new AbortController();
@@ -435,9 +457,9 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 ## 8. 配置、状态与国际化
 
 - `parse_app_config`（`config.h`）/ `load_app_config`（`config_binding.h`）：解析 `Fenestra.toml` 子集，返回 `AppConfig`。错误为带行号的 `ConfigError`（`kind + line + message`，`to_string()` 输出 `line N: ...`）。
-- `apply_runtime_options`（`config_binding.h`）：把声明的 window/security/instance/crash/runtime 字段应用到 `RuntimeConfig`（entry 拼接为 `app://localhost/<entry>`；未声明的字符串字段保留默认值）。permissions/package/update/plugins 属于安全与打包域，由应用代码另行接线。
+- `apply_runtime_options`（`config_binding.h`）：把声明的 window/security/instance/crash/runtime，以及 `[app].identifier`、`[webview].user_data_dir` 应用到 `RuntimeConfig`（entry 拼接为 `app://localhost/<entry>`；未声明的字符串字段保留默认值）。**它不负责应用 `[permissions]`、`[about]`、`quit_guard` / `exit_on_last_window_closed`、`[update]`、`[plugins]` 或 `[host]`**：当前配置结构没有 `[about]` 和退出守卫字段，其余已解析配置也需要应用代码分别接线。尤其不要误以为写了 `[permissions] allow` 就会自动授权，或写了 `[plugins]` 就会自动启动宿主。
 
-完整的声明式配置覆盖四块：
+当前解析器接受的完整配置示例如下（**可解析不等于会自动应用**，边界见上一条）：
 
 ```toml
 [app]
@@ -512,6 +534,9 @@ webview_auto_restart = true
 webview_max_restarts = 3
 ipc_workers = 0                    # 0 = 按硬件并发度取 2..8
 forward_accessibility_preferences = true
+
+[webview]
+user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平台当前不使用该覆盖
 ```
 
 校验规则：
@@ -572,12 +597,15 @@ forward_accessibility_preferences = true
 
 ## 10. 命令运行时（`fns/command_runtime.h`）
 
-供 `fns gen` 生成物使用：
+供 `fns gen bindings` 生成物使用：
 
-- `fns::Error{message}`：生成物 `std::expected<T, fns::Error>` 的错误类型。
+- `fns::Error{message}`：生成物 `std::expected<T, fns::Error>` 的错误类型；错误消息进入 Error 帧的 `detail`，错误码为 `failed`。若需要指定其他 `StatusCode` 或携带 detail，可直接注册返回 `CommandResult` 的命令并使用 `CommandError`。
 - `fns::Value`：JSON 参数载体，`parse / from / error / is_error / to_json / view`。
-- `Value::View::require<T>(key)` 支持 `std::string / int / bool / double`，缺失或类型不符抛异常（由注册表转为 `Failed`）；`at(key)` 返回嵌套视图。
-- `CommandEntry` 字段顺序与生成物初始化列表一致；`Codec<T>` 为结构体参数编解码入口。
+- `Value::View::require<T>(key)` 当前仅直接支持 `std::string / int / bool / double`，缺失或类型不符抛异常（由注册表转为 `failed`）；`at(key)` 返回嵌套视图。这里的 `int` 不是所有整数类型的统称，`int64_t`、`uint32_t`、`std::size_t`、`std::optional<T>`、`std::vector<T>`、`std::map<K,V>` 等没有通用 `require` 实现。
+- 对生成器判定为结构体的参数，适配器调用 `Codec<T>::from(args.at("参数名"))`；`Codec<T>` 只有模板声明，应用必须为自己的结构体提供特化，否则生成文件能产出但不能编译。`from` 负责从 JSON 视图构造参数。
+- 返回值适配器当前直接调用 `Value::from(expr)`，并不会调用 `Codec<T>::to`。`Value::from` 已覆盖字符串、布尔、double（float 可转换）及其他整型；结构体、容器、`optional` 等没有通用重载。即使为结构体实现了 `Codec<T>`，也不能据此让这些返回值自动可编译，需要补充匹配的 `Value::from` 重载或修改生成模板/运行时。TS 类型映射中出现 `vector / map / optional / 64 位整数 / Uint8Array` 只说明生成器能生成声明，不代表 C++ 参数与返回值的运行时编解码已经齐全。
+- 生成器是词法/语法解析器，不是完整 C++ 编译器：函数声明需能被其识别，复杂宏、模板和重载不能按 libclang 的语义推断；未识别的注解键目前被忽略。修改输入后应重新生成、编译并运行 `--check`。
+- `CommandEntry` 字段顺序与生成物初始化列表一致；`one_way` 当前由生成器固定写为 `false`，帧标志中的单向/分片/压缩/二进制位也尚未形成完整传输实现。
 
 ## 11. 自动更新（可选，`fns/updater/*`）
 
@@ -602,7 +630,7 @@ forward_accessibility_preferences = true
 
 **调用顺序约束（有意为之，不是实现细节）**：profile 在验签之后被调用，签名信封不进入 profile；签名被篡改时 profile 不会被调用。不要为了省一次解码把解析提前到验签之前——这会让被篡改字段先进入解析器。
 
-发布状态由 `ReleaseStateStore::last_seen_seq(product, channel)` / `commit_seq(product, channel, cursor)` 存取；store 不判断是否应推进，判重（序号回退、同序号换版本）留在 `Updater`。同序号只有「版本证据也一致」才允许幂等通过；store 若只返回 `seq`、不返回 `version`，编排层无法证明是同一发布，会按重放拒绝。`UpdateConfig::state_store` 为空时使用 `make_file_release_state_store(state_file)`，保持既有单记录文件格式；需要多产品/多渠道隔离时注入自定义 store。
+发布状态由 `ReleaseStateStore::last_seen_seq(product, channel)` / `commit_seq(product, channel, cursor)` 存取；store 不判断是否应推进，判重（序号回退、同序号换版本）留在 `Updater`。同序号只有「版本证据也一致」才允许幂等通过；store 若只返回 `seq`、不返回 `version`，检查仍 fail-closed，但返回独立的 `CursorVersionMissing`，其 `error_detail()` 明确提示需在 `commit_seq` 时持久化 `cursor.version`。只有同序号且 `version` 与清单不一致才返回 `ReplayDetected`。`UpdateConfig::state_store` 为空时使用 `make_file_release_state_store(state_file)`，保持既有单记录文件格式；需要多产品/多渠道隔离时注入自定义 store。
 
 `download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。哈希与大小校验是 download/apply 编排的内部步骤，不作为可单独调用的公共 API；校验不能脱离编排单独使用（无法保证「先验签、后解析、再校验、原子落盘」的顺序）。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程流式读写并增量计算 SHA-256，`on_progress(downloaded, total)` 按块回调（8–64 KB，框架不节流；`total` 在 `size` 缺省时为 0），`on_complete(result)` 在整个任务结束时触发一次且位于最后一次进度之后；`cancel()` 通过停止令牌返回 `Cancelled` 且不再触发后续进度，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。已知总大小时最后一次进度在哈希与落盘成功后才出现。
 
