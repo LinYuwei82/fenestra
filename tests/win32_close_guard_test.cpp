@@ -139,6 +139,55 @@ void check_disarm_restores_direct_close() {
     CHECK(!window.is_open());
 }
 
+// 槽位失效对齐（cocoa 7cd9c01 的 Windows 侧）：真实销毁恰回调一次；
+// 拦截悬置期间不得回调；析构路径静默。
+void check_closed_handler_lifecycle() {
+    fns::kernel::win32_detail::Win32Window native;
+    make_window(native, "closed_handler_native");
+    int native_fired = 0;
+    native.set_closed_handler([&native_fired] { ++native_fired; });
+    send_close(native.hwnd());
+    CHECK(native_fired == 1);
+    CHECK(!native.is_open());
+
+    // 已销毁后再走 close()/析构不得重复回调。
+    native.close();
+    CHECK(native_fired == 1);
+}
+
+void check_closed_handler_respects_suspend() {
+    fns::kernel::win32_detail::Win32Window window;
+    make_window(window, "closed_handler_suspend");
+    const HWND hwnd = window.hwnd();
+
+    int requests = 0;
+    int closed = 0;
+    window.set_close_request_handler([&requests] { ++requests; });
+    window.set_closed_handler([&closed] { ++closed; });
+
+    // 悬置：窗口存活，closed 不触发。
+    send_close(hwnd);
+    CHECK(requests == 1);
+    CHECK(closed == 0);
+    CHECK(window.is_open());
+
+    // 程序化放行：真实销毁，closed 恰一次。
+    window.close();
+    CHECK(closed == 1);
+    CHECK(!window.is_open());
+}
+
+void check_closed_handler_silent_in_destructor() {
+    int closed = 0;
+    {
+        fns::kernel::win32_detail::Win32Window window;
+        make_window(window, "closed_handler_dtor");
+        window.set_closed_handler([&closed] { ++closed; });
+        // 不调用 close()：析构内 DestroyWindow 走 WM_DESTROY 也不得回调。
+    }
+    CHECK(closed == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -149,6 +198,9 @@ int main() {
     check_query_end_session_and_final_close();
     check_end_session_cancel_does_not_force_close();
     check_disarm_restores_direct_close();
+    check_closed_handler_lifecycle();
+    check_closed_handler_respects_suspend();
+    check_closed_handler_silent_in_destructor();
 
     std::printf("win32_close_guard_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

@@ -28,6 +28,8 @@ class Win32Window final : public Window {
    public:
     Win32Window() = default;
     ~Win32Window() override {
+        // 析构路径不触发 closed 回调（Runtime 正在拆槽位），与 cocoa 一致。
+        closed_handler_ = nullptr;
         if (hwnd_ != nullptr) {
             DestroyWindow(hwnd_);
             hwnd_ = nullptr;
@@ -74,6 +76,12 @@ class Win32Window final : public Window {
     // handler 为空表示解除拦截。
     void set_close_request_handler(std::function<void()> handler) override {
         close_request_ = std::move(handler);
+    }
+
+    // 真实销毁通知（槽位失效）：WM_DESTROY 恰回调一次；程序化 close 与
+    // 用户点 X 都经 DestroyWindow 到达这里，拦截被悬置时不会触发。
+    void set_closed_handler(std::function<void()> handler) override {
+        closed_handler_ = std::move(handler);
     }
 
     void set_focus_handler(std::function<void()> handler) override {
@@ -233,6 +241,13 @@ class Win32Window final : public Window {
             case WM_DESTROY:
                 if (self != nullptr) {
                     self->open_ = false;
+                    // 先摘再调，保证恰回调一次；Runtime 侧只做同步墓碑，
+                    // 资源拆除经 post 延后，不嵌在销毁栈内。
+                    std::function<void()> handler;
+                    handler.swap(self->closed_handler_);
+                    if (handler) {
+                        handler();
+                    }
                 }
                 PostQuitMessage(0);
                 return 0;
@@ -257,6 +272,7 @@ class Win32Window final : public Window {
     bool open_ = false;
     bool closing_ = false;
     std::function<void()> close_request_;
+    std::function<void()> closed_handler_;
     std::function<void()> focus_handler_;
     SessionEndHandler session_end_request_;
     std::function<void(UINT)> menu_command_;

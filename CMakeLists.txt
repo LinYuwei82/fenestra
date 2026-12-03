@@ -899,6 +899,17 @@ if(UNIX AND NOT APPLE AND TARGET fns_platform_x11 AND WEBKITGTK_FOUND AND FNS_WE
     target_link_libraries(linux_session_removed_test PRIVATE fns_platform_x11)
     fns_apply_warnings(linux_session_removed_test)
     add_test(NAME linux_session_removed COMMAND linux_session_removed_test)
+
+    # GTK 槽位失效回归（对齐 cocoa windowWillClose / win32 WM_DESTROY）：
+    # 真实销毁恰回调一次、悬置期间不回调、析构静默。无 X 显示返回 77 跳过。
+    add_executable(gtk_window_lifetime_test tests/gtk_window_lifetime_test.cpp)
+    target_include_directories(gtk_window_lifetime_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/linux
+        ${CMAKE_BINARY_DIR}/generated ${WEBKITGTK_INCLUDE_DIRS})
+    target_link_libraries(gtk_window_lifetime_test PRIVATE fns_platform_x11)
+    fns_apply_warnings(gtk_window_lifetime_test)
+    add_test(NAME gtk_window_lifetime COMMAND gtk_window_lifetime_test)
+    set_tests_properties(gtk_window_lifetime PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
 
 if(APPLE)
