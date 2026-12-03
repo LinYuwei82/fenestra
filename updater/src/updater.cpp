@@ -1,9 +1,11 @@
 #include "fns/updater/updater.h"
 
+#include <fstream>
 #include <future>
 #include <memory>
 #include <stop_token>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -15,6 +17,8 @@
 
 namespace fns::updater {
 namespace {
+
+namespace fs = std::filesystem;
 
 std::span<const std::byte> as_bytes(std::string_view text) {
     return {reinterpret_cast<const std::byte*>(text.data()), text.size()};
@@ -39,11 +43,10 @@ constexpr bool is_retryable(UpdateError error) noexcept {
     return error == UpdateError::Network || error == UpdateError::HttpStatus;
 }
 
-// 下载 → 校验（大小/哈希）→ 原子写入；返回写入字节数。
-// stop 在请求返回后、写入前各检查一次，使取消不留下半成品文件。
+// 同步下载：完整取回后校验（大小/哈希）再原子写入。
 std::expected<std::uint64_t, UpdateError> download_and_write(HttpClient& http,
                                                              const UpdateInfo& info,
-                                                             const std::filesystem::path& dest,
+                                                             const fs::path& dest,
                                                              std::stop_token stop) {
     if (stop.stop_requested()) {
         return std::unexpected(UpdateError::Cancelled);
@@ -79,6 +82,123 @@ std::expected<std::uint64_t, UpdateError> download_and_write(HttpClient& http,
         return std::unexpected(written.error());
     }
     return static_cast<std::uint64_t>(body.size());
+}
+
+// 流式下载：边读边写、边更新哈希，每块触发一次进度。
+// 已知总大小时，最后一块的 100% 进度延后到哈希校验与落盘成功之后，
+// 避免出现「进度 100% 但实际失败」。
+std::expected<std::uint64_t, UpdateError> stream_download_to_file(
+    HttpClient& http, const UpdateInfo& info, const fs::path& dest, std::stop_token stop,
+    const DownloadProgressCallback& on_progress) {
+    if (stop.stop_requested()) {
+        return std::unexpected(UpdateError::Cancelled);
+    }
+
+    std::error_code ec;
+    if (!dest.parent_path().empty()) {
+        fs::create_directories(dest.parent_path(), ec);
+        if (ec) {
+            return std::unexpected(UpdateError::IoError);
+        }
+    }
+    fs::path temp = dest;
+    temp += ".tmp";
+
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        return std::unexpected(UpdateError::IoError);
+    }
+
+    Sha256Stream hasher;
+    std::uint64_t downloaded = 0;
+    bool final_deferred = false;
+    UpdateError abort_error = UpdateError::None;
+
+    const auto discard = [&]() {
+        out.close();
+        std::error_code ignored;
+        fs::remove(temp, ignored);
+    };
+
+    auto sink = [&](std::span<const std::byte> chunk) -> bool {
+        // 取消检查先于进度回调：已取消就不再通知调用方。
+        if (stop.stop_requested()) {
+            abort_error = UpdateError::Cancelled;
+            return false;
+        }
+        if (!chunk.empty()) {
+            out.write(reinterpret_cast<const char*>(chunk.data()),
+                      static_cast<std::streamsize>(chunk.size()));
+            if (!out) {
+                abort_error = UpdateError::IoError;
+                return false;
+            }
+            hasher.update(chunk);
+            downloaded += chunk.size();
+        }
+        if (info.size != 0 && downloaded > info.size) {
+            abort_error = UpdateError::SizeMismatch;
+            return false;
+        }
+        // 达到声明大小时暂缓最终进度，待哈希与落盘成功后再报 100%。
+        if (info.size != 0 && downloaded == info.size) {
+            final_deferred = true;
+            return true;
+        }
+        if (on_progress) {
+            on_progress(downloaded, info.size);
+        }
+        return true;
+    };
+
+    auto streamed = http.get_stream(info.url, sink, stop);
+    if (abort_error != UpdateError::None) {
+        discard();
+        return std::unexpected(abort_error);
+    }
+    if (!streamed) {
+        discard();
+        return std::unexpected(streamed.error());
+    }
+    if (stop.stop_requested()) {
+        discard();
+        return std::unexpected(UpdateError::Cancelled);
+    }
+
+    out.flush();
+    if (!out) {
+        discard();
+        return std::unexpected(UpdateError::IoError);
+    }
+    out.close();
+    if (!out) {
+        discard();
+        return std::unexpected(UpdateError::IoError);
+    }
+
+    if (info.size != 0 && downloaded != info.size) {
+        std::error_code ignored;
+        fs::remove(temp, ignored);
+        return std::unexpected(UpdateError::SizeMismatch);
+    }
+    if (hasher.hex_digest() != lower_hex(info.sha256_hex)) {
+        std::error_code ignored;
+        fs::remove(temp, ignored);
+        return std::unexpected(UpdateError::HashMismatch);
+    }
+
+    fs::rename(temp, dest, ec);
+    if (ec) {
+        std::error_code ignored;
+        fs::remove(temp, ignored);
+        return std::unexpected(UpdateError::IoError);
+    }
+
+    // 最终进度只有在哈希与落盘都成功后才会出现。
+    if (final_deferred && on_progress) {
+        on_progress(downloaded, info.size);
+    }
+    return downloaded;
 }
 
 }  // namespace
@@ -201,8 +321,12 @@ AsyncDownload Updater::download_async(UpdateInfo info, std::filesystem::path des
                                       DownloadOptions options) {
     AsyncDownload task;
     if (!http_) {
-        std::promise<std::expected<std::filesystem::path, UpdateError>> ready;
-        ready.set_value(std::unexpected(UpdateError::UnsupportedPlatform));
+        const DownloadResult result = std::unexpected(UpdateError::UnsupportedPlatform);
+        if (options.on_complete) {
+            options.on_complete(result);
+        }
+        std::promise<DownloadResult> ready;
+        ready.set_value(result);
         task.future = ready.get_future();
         return task;
     }
@@ -210,38 +334,38 @@ AsyncDownload Updater::download_async(UpdateInfo info, std::filesystem::path des
     const int attempts = options.max_attempts < 1 ? 1 : options.max_attempts;
     auto http = http_;
     std::stop_token stop = task.stop_source.get_token();
-    task.future = std::async(
-        std::launch::async,
-        [http, info = std::move(info), dest = std::move(dest), options = std::move(options), stop,
-         attempts]() -> std::expected<std::filesystem::path, UpdateError> {
-            UpdateError last = UpdateError::Network;
-            for (int attempt = 1; attempt <= attempts; ++attempt) {
-                if (stop.stop_requested()) {
-                    return std::unexpected(UpdateError::Cancelled);
-                }
-                if (options.on_progress) {
-                    options.on_progress(DownloadProgress{0, info.size, attempt});
-                }
+    task.future = std::async(std::launch::async,
+                             [http, info = std::move(info), dest = std::move(dest),
+                              options = std::move(options), stop, attempts]() -> DownloadResult {
+                                 DownloadResult result = std::unexpected(UpdateError::Network);
+                                 for (int attempt = 1; attempt <= attempts; ++attempt) {
+                                     if (stop.stop_requested()) {
+                                         result = std::unexpected(UpdateError::Cancelled);
+                                         break;
+                                     }
 
-                auto result = download_and_write(*http, info, dest, stop);
-                if (result) {
-                    if (options.on_progress) {
-                        options.on_progress(DownloadProgress{
-                            *result, info.size != 0 ? info.size : *result, attempt});
-                    }
-                    return dest;
-                }
+                                     auto streamed = stream_download_to_file(
+                                         *http, info, dest, stop, options.on_progress);
+                                     if (streamed) {
+                                         result = dest;
+                                         break;
+                                     }
 
-                last = result.error();
-                if (stop.stop_requested()) {
-                    return std::unexpected(UpdateError::Cancelled);
-                }
-                if (!is_retryable(last) || attempt == attempts) {
-                    return std::unexpected(last);
-                }
-            }
-            return std::unexpected(last);
-        });
+                                     result = std::unexpected(streamed.error());
+                                     if (stop.stop_requested()) {
+                                         result = std::unexpected(UpdateError::Cancelled);
+                                         break;
+                                     }
+                                     if (!is_retryable(result.error()) || attempt == attempts) {
+                                         break;
+                                     }
+                                 }
+
+                                 if (options.on_complete) {
+                                     options.on_complete(result);
+                                 }
+                                 return result;
+                             });
     return task;
 }
 

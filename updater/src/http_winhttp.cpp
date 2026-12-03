@@ -12,6 +12,8 @@
 
 #include <winhttp.h>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -19,9 +21,12 @@
 namespace fns::updater {
 namespace {
 
+// 与 WinHTTP 默认内部缓冲对齐的读取块；不额外调优。
+constexpr DWORD kReadBufferSize = 64 * 1024;
+
 // RAII 包装 WinHTTP 句柄，异常安全的关闭顺序保证。
 class InternetHandle {
-public:
+   public:
     explicit InternetHandle(HINTERNET handle = nullptr) noexcept : handle_(handle) {}
 
     ~InternetHandle() {
@@ -51,7 +56,7 @@ public:
     HINTERNET get() const noexcept { return handle_; }
     explicit operator bool() const noexcept { return handle_ != nullptr; }
 
-private:
+   private:
     HINTERNET handle_;
 };
 
@@ -73,8 +78,38 @@ std::expected<std::wstring, UpdateError> to_wide(std::string_view text) {
 }
 
 class WinHttpClient final : public HttpClient {
-public:
+   public:
     std::expected<HttpResponse, UpdateError> get(std::string_view url) override {
+        HttpResponse response;
+        auto sink = [&response](std::span<const std::byte> chunk) {
+            response.body.append(reinterpret_cast<const char*>(chunk.data()), chunk.size());
+            return true;
+        };
+        int status = 0;
+        auto performed = perform(url, sink, std::stop_token{}, status);
+        if (!performed) {
+            return std::unexpected(performed.error());
+        }
+        response.status = status;
+        return response;
+    }
+
+    std::expected<void, UpdateError> get_stream(std::string_view url, const HttpChunkSink& sink,
+                                                std::stop_token stop) override {
+        int status = 0;
+        auto performed = perform(url, sink, stop, status);
+        if (!performed) {
+            return std::unexpected(performed.error());
+        }
+        if (status != 200) {
+            return std::unexpected(UpdateError::HttpStatus);
+        }
+        return {};
+    }
+
+   private:
+    std::expected<void, UpdateError> perform(std::string_view url, const HttpChunkSink& sink,
+                                             std::stop_token stop, int& status) {
         auto wide_url = to_wide(url);
         if (!wide_url) {
             return std::unexpected(wide_url.error());
@@ -93,8 +128,8 @@ public:
         }
 
         InternetHandle session(WinHttpOpen(L"fenestra-updater/1.0",
-                                           WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-                                           WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+                                           WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+                                           WINHTTP_NO_PROXY_BYPASS, 0));
         if (!session) {
             return std::unexpected(UpdateError::Network);
         }
@@ -102,8 +137,7 @@ public:
         WinHttpSetTimeouts(session.get(), 15000, 15000, 15000, 30000);
 
         const std::wstring host(components.lpszHostName, components.dwHostNameLength);
-        InternetHandle connection(
-            WinHttpConnect(session.get(), host.c_str(), components.nPort, 0));
+        InternetHandle connection(WinHttpConnect(session.get(), host.c_str(), components.nPort, 0));
         if (!connection) {
             return std::unexpected(UpdateError::Network);
         }
@@ -113,11 +147,10 @@ public:
             target.append(components.lpszExtraInfo, components.dwExtraInfoLength);
         }
 
-        const DWORD flags =
-            (components.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
-        InternetHandle request(WinHttpOpenRequest(connection.get(), L"GET", target.c_str(),
-                                                  nullptr, WINHTTP_NO_REFERER,
-                                                  WINHTTP_DEFAULT_ACCEPT_TYPES, flags));
+        const DWORD flags = (components.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
+        InternetHandle request(WinHttpOpenRequest(connection.get(), L"GET", target.c_str(), nullptr,
+                                                  WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                                  flags));
         if (!request) {
             return std::unexpected(UpdateError::Network);
         }
@@ -130,19 +163,20 @@ public:
             return std::unexpected(UpdateError::Network);
         }
 
-        DWORD status = 0;
-        DWORD status_size = sizeof(status);
-        if (!WinHttpQueryHeaders(request.get(),
-                                 WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                                 WINHTTP_HEADER_NAME_BY_INDEX, &status, &status_size,
-                                 WINHTTP_NO_HEADER_INDEX)) {
+        DWORD code = 0;
+        DWORD code_size = sizeof(code);
+        if (!WinHttpQueryHeaders(
+                request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                WINHTTP_HEADER_NAME_BY_INDEX, &code, &code_size, WINHTTP_NO_HEADER_INDEX)) {
             return std::unexpected(UpdateError::Network);
         }
+        status = static_cast<int>(code);
 
-        HttpResponse response;
-        response.status = static_cast<int>(status);
-
+        std::array<char, kReadBufferSize> buffer{};
         while (true) {
+            if (stop.stop_requested()) {
+                return std::unexpected(UpdateError::Cancelled);
+            }
             DWORD available = 0;
             if (!WinHttpQueryDataAvailable(request.get(), &available)) {
                 return std::unexpected(UpdateError::Network);
@@ -151,25 +185,27 @@ public:
                 break;
             }
 
-            std::string chunk(available, '\0');
+            const DWORD to_read = std::min<DWORD>(available, kReadBufferSize);
             DWORD read = 0;
-            if (!WinHttpReadData(request.get(), chunk.data(), available, &read)) {
+            if (!WinHttpReadData(request.get(), buffer.data(), to_read, &read)) {
                 return std::unexpected(UpdateError::Network);
             }
             if (read == 0) {
                 break;
             }
-            response.body.append(chunk.data(), read);
+            const std::span<const std::byte> chunk(
+                reinterpret_cast<const std::byte*>(buffer.data()), read);
+            if (!sink(chunk)) {
+                return std::unexpected(UpdateError::Cancelled);
+            }
         }
-        return response;
+        return {};
     }
 };
 
 }  // namespace
 
-std::unique_ptr<HttpClient> make_system_http_client() {
-    return std::make_unique<WinHttpClient>();
-}
+std::unique_ptr<HttpClient> make_system_http_client() { return std::make_unique<WinHttpClient>(); }
 
 }  // namespace fns::updater
 

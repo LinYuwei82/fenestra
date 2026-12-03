@@ -81,22 +81,41 @@ class FakeHttpClient final : public HttpClient {
     std::string requested_url;
 };
 
-// 可控阻塞的 HTTP：用于验证「进度回调先于完成」与取消语义。
-class GatedHttpClient final : public HttpClient {
+// 可控分块流：按 chunks 依次交付；pause_at 指定在交付该块前阻塞，便于测试时序。
+class StreamingHttpClient final : public HttpClient {
    public:
-    explicit GatedHttpClient(std::string body) : body_(std::move(body)) {}
+    StreamingHttpClient(std::vector<std::string> chunks, int pause_at = -1)
+        : chunks_(std::move(chunks)), pause_at_(pause_at) {}
 
     std::expected<HttpResponse, UpdateError> get(std::string_view) override {
-        std::unique_lock<std::mutex> lock(mutex_);
-        in_flight_ = true;
-        cv_.notify_all();
-        cv_.wait(lock, [this] { return released_; });
-        return HttpResponse{200, body_};
+        return std::unexpected(UpdateError::Network);
     }
 
-    void wait_in_flight() {
+    std::expected<void, UpdateError> get_stream(std::string_view, const HttpChunkSink& sink,
+                                                std::stop_token stop) override {
+        for (std::size_t i = 0; i < chunks_.size(); ++i) {
+            if (static_cast<int>(i) == pause_at_) {
+                std::unique_lock<std::mutex> lock(mutex_);
+                paused_ = true;
+                cv_.notify_all();
+                cv_.wait(lock, [this] { return released_; });
+            }
+            if (stop.stop_requested()) {
+                return std::unexpected(UpdateError::Cancelled);
+            }
+            const std::string& piece = chunks_[i];
+            const std::span<const std::byte> chunk(reinterpret_cast<const std::byte*>(piece.data()),
+                                                   piece.size());
+            if (!sink(chunk)) {
+                return std::unexpected(UpdateError::Cancelled);
+            }
+        }
+        return {};
+    }
+
+    void wait_paused() {
         std::unique_lock<std::mutex> lock(mutex_);
-        cv_.wait(lock, [this] { return in_flight_; });
+        cv_.wait(lock, [this] { return paused_; });
     }
 
     void release() {
@@ -108,10 +127,11 @@ class GatedHttpClient final : public HttpClient {
     }
 
    private:
-    std::string body_;
+    std::vector<std::string> chunks_;
+    int pause_at_ = -1;
     std::mutex mutex_;
     std::condition_variable cv_;
-    bool in_flight_ = false;
+    bool paused_ = false;
     bool released_ = false;
 };
 
@@ -516,85 +536,169 @@ void test_download_size_zero() {
     CHECK(tampered_result.error() == UpdateError::HashMismatch);
 }
 
-// ---------- 14) 异步下载：进度先于完成 ----------
+// ---------- 14) 异步下载：分块进度递增且先于完成 ----------
 
 void test_async_download_progress() {
     const auto config = make_config("state_async_progress.json", Version{1, 0, 0});
-    auto client = std::make_unique<GatedHttpClient>("test");
-    GatedHttpClient* gate = client.get();
+    auto client =
+        std::make_unique<StreamingHttpClient>(std::vector<std::string>{"te", "s", "t"}, 1);
+    StreamingHttpClient* stream_client = client.get();
     Updater updater(config, std::move(client));
 
     std::mutex events_mutex;
-    std::vector<DownloadProgress> events;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> events;
+    std::vector<std::string> order;
     std::promise<void> first_progress;
     auto first = first_progress.get_future();
     DownloadOptions options;
-    options.on_progress = [&](const DownloadProgress& progress) {
+    options.on_progress = [&](std::uint64_t downloaded, std::uint64_t total) {
         std::lock_guard<std::mutex> lock(events_mutex);
-        events.push_back(progress);
+        events.emplace_back(downloaded, total);
+        order.push_back("progress");
         if (events.size() == 1) {
             first_progress.set_value();
         }
+    };
+    options.on_complete = [&](const DownloadResult& result) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        order.push_back(result ? "complete:ok" : "complete:fail");
     };
 
     const auto dest = g_temp / "async_progress.bin";
     auto task = updater.download_async(test_info(), dest, std::move(options));
 
-    // 首次进度回调（0 字节）应在网络请求阻塞期间到达。
+    // 首块进度（2/4）应在流被阻塞期间到达，证明它不是完成时才补发。
     CHECK(first.wait_for(std::chrono::seconds(2)) == std::future_status::ready);
-    gate->wait_in_flight();
+    stream_client->wait_paused();
     CHECK(task.future.wait_for(std::chrono::milliseconds(0)) == std::future_status::timeout);
 
-    gate->release();
+    stream_client->release();
     auto result = task.wait();
     CHECK(result.has_value());
     CHECK(read_file(dest) == "test");
 
     std::lock_guard<std::mutex> lock(events_mutex);
-    CHECK(events.size() >= 2);
-    if (events.size() >= 2) {
-        CHECK(events.front().downloaded == 0u);
-        CHECK(events.front().total == 4u);
-        CHECK(events.front().attempt == 1);
-        CHECK(events.back().downloaded == 4u);
-        CHECK(events.back().total == 4u);
-        CHECK(events.back().attempt == 1);
-        for (std::size_t i = 1; i < events.size(); ++i) {
-            CHECK(events[i].downloaded >= events[i - 1].downloaded);
-        }
+    CHECK(events.size() == 3u);
+    if (events.size() == 3u) {
+        CHECK(events[0] == std::make_pair(std::uint64_t{2}, std::uint64_t{4}));
+        CHECK(events[1] == std::make_pair(std::uint64_t{3}, std::uint64_t{4}));
+        CHECK(events[2] == std::make_pair(std::uint64_t{4}, std::uint64_t{4}));
+    }
+    // 完成事件在最后一次进度之后。
+    CHECK(order.size() == 4u);
+    if (order.size() == 4u) {
+        CHECK(order[3] == "complete:ok");
     }
 }
 
-// ---------- 15) 异步下载：取消 ----------
+// ---------- 15) 异步下载：取消后不再回调 ----------
 
 void test_async_download_cancel() {
     const auto config = make_config("state_async_cancel.json", Version{1, 0, 0});
-    auto client = std::make_unique<GatedHttpClient>("test");
-    GatedHttpClient* gate = client.get();
+    auto client = std::make_unique<StreamingHttpClient>(std::vector<std::string>{"te", "st"}, 1);
+    StreamingHttpClient* stream_client = client.get();
     Updater updater(config, std::move(client));
 
-    std::promise<void> first_progress;
-    auto first = first_progress.get_future();
+    std::mutex events_mutex;
+    int progress_count = 0;
+    int complete_count = 0;
+    UpdateError complete_error = UpdateError::None;
     DownloadOptions options;
-    std::once_flag once;
-    options.on_progress = [&](const DownloadProgress&) {
-        std::call_once(once, [&] { first_progress.set_value(); });
+    options.on_progress = [&](std::uint64_t, std::uint64_t) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        ++progress_count;
+    };
+    options.on_complete = [&](const DownloadResult& result) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        ++complete_count;
+        complete_error = result ? UpdateError::None : result.error();
     };
 
     const auto dest = g_temp / "async_cancel.bin";
     auto task = updater.download_async(test_info(), dest, std::move(options));
-    CHECK(first.wait_for(std::chrono::seconds(2)) == std::future_status::ready);
-    gate->wait_in_flight();
+    stream_client->wait_paused();
 
     task.cancel();
-    gate->release();
+    stream_client->release();
     auto result = task.wait();
     CHECK(!result.has_value());
     CHECK(result.error() == UpdateError::Cancelled);
+
+    std::lock_guard<std::mutex> lock(events_mutex);
+    CHECK(progress_count == 1);  // 仅取消前的首块
+    CHECK(complete_count == 1);
+    CHECK(complete_error == UpdateError::Cancelled);
     CHECK(!std::filesystem::exists(dest));
 }
 
-// ---------- 16) 异步下载：重试 ----------
+void test_async_download_cancel_before_callback() {
+    const auto config = make_config("state_async_cancel_early.json", Version{1, 0, 0});
+    auto client = std::make_unique<StreamingHttpClient>(std::vector<std::string>{"test"}, 0);
+    StreamingHttpClient* stream_client = client.get();
+    Updater updater(config, std::move(client));
+
+    std::mutex events_mutex;
+    int progress_count = 0;
+    DownloadOptions options;
+    options.on_progress = [&](std::uint64_t, std::uint64_t) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        ++progress_count;
+    };
+
+    const auto dest = g_temp / "async_cancel_early.bin";
+    auto task = updater.download_async(test_info(), dest, std::move(options));
+    stream_client->wait_paused();
+    task.cancel();
+    stream_client->release();
+
+    auto result = task.wait();
+    CHECK(!result.has_value());
+    CHECK(result.error() == UpdateError::Cancelled);
+
+    std::lock_guard<std::mutex> lock(events_mutex);
+    CHECK(progress_count == 0);  // 取消后不触发任何进度回调
+    CHECK(!std::filesystem::exists(dest));
+}
+
+// ---------- 16) 异步下载：失败时不出现 100% 进度 ----------
+
+void test_async_download_no_full_progress_on_failure() {
+    const auto config = make_config("state_async_failure.json", Version{1, 0, 0});
+    auto client = std::make_unique<StreamingHttpClient>(std::vector<std::string>{"te", "ss"});
+    Updater updater(config, std::move(client));
+
+    std::mutex events_mutex;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> events;
+    int complete_count = 0;
+    UpdateError complete_error = UpdateError::None;
+    DownloadOptions options;
+    options.on_progress = [&](std::uint64_t downloaded, std::uint64_t total) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        events.emplace_back(downloaded, total);
+    };
+    options.on_complete = [&](const DownloadResult& result) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        ++complete_count;
+        complete_error = result ? UpdateError::None : result.error();
+    };
+
+    const auto dest = g_temp / "async_failure.bin";
+    // "tess" 的 SHA-256 与清单中的 "test" 不一致。
+    auto result = updater.download_async(test_info(), dest, std::move(options)).wait();
+    CHECK(!result.has_value());
+    CHECK(result.error() == UpdateError::HashMismatch);
+
+    std::lock_guard<std::mutex> lock(events_mutex);
+    CHECK(events.size() == 1u);  // 只有首块 2/4；满 4 的进度被延后并因失败未触发
+    if (!events.empty()) {
+        CHECK(events.back() == std::make_pair(std::uint64_t{2}, std::uint64_t{4}));
+    }
+    CHECK(complete_count == 1);
+    CHECK(complete_error == UpdateError::HashMismatch);
+    CHECK(!std::filesystem::exists(dest));
+}
+
+// ---------- 17) 异步下载：重试 ----------
 
 void test_async_download_retry() {
     const auto config = make_config("state_async_retry.json", Version{1, 0, 0});
@@ -603,12 +707,17 @@ void test_async_download_retry() {
     Updater updater(config, std::move(client));
 
     std::mutex events_mutex;
-    std::vector<DownloadProgress> events;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> events;
+    int complete_count = 0;
     DownloadOptions options;
     options.max_attempts = 3;
-    options.on_progress = [&](const DownloadProgress& progress) {
+    options.on_progress = [&](std::uint64_t downloaded, std::uint64_t total) {
         std::lock_guard<std::mutex> lock(events_mutex);
-        events.push_back(progress);
+        events.emplace_back(downloaded, total);
+    };
+    options.on_complete = [&](const DownloadResult&) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        ++complete_count;
     };
 
     const auto dest = g_temp / "async_retry.bin";
@@ -618,16 +727,11 @@ void test_async_download_retry() {
     CHECK(read_file(dest) == "test");
 
     std::lock_guard<std::mutex> lock(events_mutex);
-    // 第 1 次尝试只有起始进度（失败无完成态），第 2 次尝试起始 + 完成。
-    CHECK(events.size() == 3u);
-    if (events.size() == 3u) {
-        CHECK(events[0].attempt == 1);
-        CHECK(events[0].downloaded == 0u);
-        CHECK(events[1].attempt == 2);
-        CHECK(events[1].downloaded == 0u);
-        CHECK(events[2].attempt == 2);
-        CHECK(events[2].downloaded == 4u);
+    CHECK(events.size() == 1u);  // 成功尝试的最终进度
+    if (!events.empty()) {
+        CHECK(events.back() == std::make_pair(std::uint64_t{4}, std::uint64_t{4}));
     }
+    CHECK(complete_count == 1);  // 重试中间失败不触发完成事件
 }
 
 void test_async_download_retry_exhausted() {
@@ -636,29 +740,65 @@ void test_async_download_retry_exhausted() {
     SequenceHttpClient* sequence = client.get();
     Updater updater(config, std::move(client));
 
+    std::mutex events_mutex;
+    int complete_count = 0;
     DownloadOptions options;
     options.max_attempts = 2;
+    options.on_complete = [&](const DownloadResult&) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        ++complete_count;
+    };
     const auto dest = g_temp / "async_exhausted.bin";
     auto result = updater.download_async(test_info(), dest, std::move(options)).wait();
     CHECK(!result.has_value());
     CHECK(result.error() == UpdateError::Network);
     CHECK(sequence->calls() == 2);
     CHECK(!std::filesystem::exists(dest));
+
+    std::lock_guard<std::mutex> lock(events_mutex);
+    CHECK(complete_count == 1);
 }
 
-// ---------- 17) 异步下载：size 未知仍可完成 ----------
+// ---------- 18) 异步下载：size 未知时 total 恒为 0 ----------
 
 void test_async_download_size_zero() {
     const auto config = make_config("state_async_size_zero.json", Version{1, 0, 0});
-    auto fixture = make_fixture(config);
-    fixture.fake->response = ok_response("test");
+    auto client = std::make_unique<StreamingHttpClient>(std::vector<std::string>{"te", "st"});
+    Updater updater(config, std::move(client));
+
+    std::mutex events_mutex;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> events;
+    int complete_count = 0;
+    UpdateError complete_error = UpdateError::Network;
+    DownloadOptions options;
+    options.on_progress = [&](std::uint64_t downloaded, std::uint64_t total) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        events.emplace_back(downloaded, total);
+    };
+    options.on_complete = [&](const DownloadResult& result) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        ++complete_count;
+        complete_error = result ? UpdateError::None : result.error();
+    };
 
     auto info = test_info();
     info.size = 0;
     const auto dest = g_temp / "async_size_zero.bin";
-    auto result = fixture.updater.download_async(info, dest).wait();
+    auto result = updater.download_async(info, dest, std::move(options)).wait();
     CHECK(result.has_value());
     CHECK(read_file(dest) == "test");
+
+    std::lock_guard<std::mutex> lock(events_mutex);
+    CHECK(events.size() == 2u);
+    for (const auto& event : events) {
+        CHECK(event.second == 0u);  // total 未知恒为 0
+    }
+    if (events.size() == 2u) {
+        CHECK(events[0].first == 2u);
+        CHECK(events[1].first == 4u);
+    }
+    CHECK(complete_count == 1);
+    CHECK(complete_error == UpdateError::None);
 }
 
 // ---------- 18) keyring 集成：按 key_id 选钥，用途隔离 ----------
@@ -715,6 +855,8 @@ int main() {
     test_download_size_zero();
     test_async_download_progress();
     test_async_download_cancel();
+    test_async_download_cancel_before_callback();
+    test_async_download_no_full_progress_on_failure();
     test_async_download_retry();
     test_async_download_retry_exhausted();
     test_async_download_size_zero();

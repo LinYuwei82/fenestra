@@ -40,25 +40,30 @@ struct UpdateInfo {
     ReleaseChannel channel = ReleaseChannel::Stable;
 };
 
-// 异步下载进度：downloaded 为已完成字节，total 为清单声明大小（0 表示未知）。
-struct DownloadProgress {
-    std::uint64_t downloaded = 0;
-    std::uint64_t total = 0;
-    int attempt = 1;  // 从 1 开始的尝试序号
-};
+using DownloadResult = std::expected<std::filesystem::path, UpdateError>;
+
+// 进度回调：downloaded 为已完成字节；total 为清单声明大小，清单缺省（size=0）时为 0。
+// 回调频率约为每块一次（沿用网络库 8–64 KB 缓冲区，框架不节流）；
+// 需要限制 UI 更新频率请调用方自行节流。
+using DownloadProgressCallback = std::function<void(std::uint64_t downloaded, std::uint64_t total)>;
+
+// 完成回调：在最后一次进度回调之后触发一次，携带成功/失败/取消结果。
+using DownloadCompleteCallback = std::function<void(const DownloadResult& result)>;
 
 struct DownloadOptions {
     // 总尝试次数（>=1）；>1 时仅对 Network / HttpStatus 重试。
     int max_attempts = 1;
-    // 进度回调在后台线程触发；初始 0 与完成态各一次，重试时每次尝试重新从 0 开始。
-    std::function<void(const DownloadProgress&)> on_progress;
+    // 在后台线程按块触发。
+    DownloadProgressCallback on_progress;
+    // 追加在末尾：整个异步任务结束时触发一次（重试中间失败不触发）。
+    DownloadCompleteCallback on_complete;
 };
 
 // 异步下载句柄：future 取结果；cancel() 置位停止令牌，后台在检查点退出并返回 Cancelled。
 // 句柄析构会请求取消；future 析构仍会等待后台线程收尾（网络请求本身不可中断）。
 struct AsyncDownload {
     std::stop_source stop_source;
-    std::future<std::expected<std::filesystem::path, UpdateError>> future;
+    std::future<DownloadResult> future;
 
     AsyncDownload() = default;
     AsyncDownload(AsyncDownload&&) noexcept = default;
@@ -68,7 +73,7 @@ struct AsyncDownload {
     void cancel() noexcept { stop_source.request_stop(); }
     bool valid() const { return future.valid(); }
     // 阻塞等待结果；只能调用一次。
-    std::expected<std::filesystem::path, UpdateError> wait() { return future.get(); }
+    DownloadResult wait() { return future.get(); }
 };
 
 // 手动触发的更新检查与下载；不包含自动轮询，也不执行安装器。

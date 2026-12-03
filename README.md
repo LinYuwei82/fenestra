@@ -517,21 +517,25 @@ if (auto info = updater.check_now()) {
 
 #### 异步下载
 
-`download_async()` 立即返回句柄，网络与校验在后台线程执行；进度回调、取消与重试均为通用能力：
+`download_async()` 立即返回句柄，网络与校验在后台线程执行；流式读写、进度回调、取消与重试均为通用能力：
 
 ```cpp
 fns::updater::DownloadOptions options;
 options.max_attempts = 3;  // >1 时仅对 Network / HttpStatus 重试
-options.on_progress = [](const fns::updater::DownloadProgress& p) {
-    // 后台线程回调：p.downloaded / p.total（0 表示未知）/ p.attempt
+options.on_progress = [](std::uint64_t downloaded, std::uint64_t total) {
+    // 后台线程按块回调（沿用网络库 8–64 KB 缓冲区）；
+    // total 为 0 表示清单未提供 size。需要限制 UI 更新频率请自行节流。
+};
+options.on_complete = [](const fns::updater::DownloadResult& result) {
+    // 整个任务结束时触发一次：成功 / 失败 / 取消，且在最后一次进度之后。
 };
 
 auto task = updater.download_async(*info, "downloads/setup.exe", std::move(options));
-// ... 需要时 task.cancel();
+// ... 需要时 task.cancel()；取消后不再触发进度回调
 auto result = task.wait();  // std::expected<std::filesystem::path, UpdateError>
 ```
 
-清单 `size` 为 0（缺省）时跳过大小校验，SHA-256 仍必须匹配；取消返回 `Cancelled`，不留下半成品文件。
+清单 `size` 为 0（缺省）时跳过大小校验，SHA-256 仍必须匹配；已知总大小时最后一次进度只会出现在哈希校验与落盘成功之后，不会出现「100% 但失败」；取消返回 `Cancelled`，不留下半成品文件。
 
 #### 多密钥 keyring
 

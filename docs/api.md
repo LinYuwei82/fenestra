@@ -541,7 +541,7 @@ forward_accessibility_preferences = true
 
 `check_now()` 顺序：拉取 → 验签 → 解析 → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 推进 `release_seq`。验签在 `keyring` 非空时按信封 `key_id` 选择 `KeyPurpose::Manifest` 密钥，否则沿用单一 `public_key_hex`；appcast 签名用 `verify_envelope(keyring, KeyPurpose::Appcast, ...)` 独立校验。
 
-`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程执行相同校验，`on_progress` 报告 `DownloadProgress{downloaded, total, attempt}`，`cancel()` 通过停止令牌在检查点返回 `Cancelled`，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。
+`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程流式读写并增量计算 SHA-256，`on_progress(downloaded, total)` 按块回调（8–64 KB，框架不节流；`total` 在 `size` 缺省时为 0），`on_complete(result)` 在整个任务结束时触发一次且位于最后一次进度之后；`cancel()` 通过停止令牌返回 `Cancelled` 且不再触发后续进度，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。已知总大小时最后一次进度在哈希与落盘成功后才出现。
 
 安装由 `apply_update()` 显式完成：传入 `ApplyStrategy` 时由调用方决定落地方式（Windows NSIS 静默安装 / 绿色包整树替换 / AppImage / .app 交换，或应用自实现的 Sparkle 等策略）；不传策略的旧接口保持按平台自动选择，Windows 仍返回 `ApplyUnsupported`。
 

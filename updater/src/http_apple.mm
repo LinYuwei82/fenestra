@@ -8,8 +8,78 @@
 #include <dispatch/dispatch.h>
 
 #include <memory>
+#include <span>
+#include <stop_token>
 #include <string>
 #include <utility>
+
+// 流式读取上下文：由 get_stream 栈上持有，等待完成期间地址稳定。
+// ObjC 类必须在全局作用域，因此上下文定义也放在全局作用域。
+struct StreamState {
+    const fns::updater::HttpChunkSink* sink = nullptr;
+    std::stop_token stop;
+    bool cancelled = false;
+    bool failed = false;
+    int status = 0;
+};
+
+// ObjC 声明必须在全局作用域——clang 禁止 namespace 内出现 @interface/@implementation。
+@interface FnsStreamDelegate : NSObject <NSURLSessionDataDelegate>
+@property(nonatomic, assign) StreamState* state;
+// done 由 get_stream 的栈变量保活，委托只持非拥有引用。
+@property(nonatomic, assign) dispatch_semaphore_t done;
+@end
+
+@implementation FnsStreamDelegate
+
+- (void)URLSession:(NSURLSession*)session
+              dataTask:(NSURLSessionDataTask*)dataTask
+    didReceiveResponse:(NSURLResponse*)response
+     completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
+    (void)session;
+    (void)dataTask;
+    if (self.state != nullptr && [response isKindOfClass:[NSHTTPURLResponse class]]) {
+        self.state->status = static_cast<int>(((NSHTTPURLResponse*)response).statusCode);
+    }
+    completionHandler(NSURLSessionResponseAllow);
+}
+
+- (void)URLSession:(NSURLSession*)session
+          dataTask:(NSURLSessionDataTask*)dataTask
+    didReceiveData:(NSData*)data {
+    (void)session;
+    StreamState* state = self.state;
+    if (state == nullptr) {
+        return;
+    }
+    if (state->stop.stop_requested()) {
+        state->cancelled = true;
+        [dataTask cancel];
+        return;
+    }
+    if (data.length == 0) {
+        return;
+    }
+    const std::span<const std::byte> chunk(reinterpret_cast<const std::byte*>(data.bytes),
+                                           data.length);
+    if (!(*state->sink)(chunk)) {
+        state->cancelled = true;
+        [dataTask cancel];
+    }
+}
+
+- (void)URLSession:(NSURLSession*)session
+                    task:(NSURLSessionTask*)task
+    didCompleteWithError:(NSError*)error {
+    (void)session;
+    (void)task;
+    if (error != nil && self.state != nullptr && !self.state->cancelled) {
+        self.state->failed = true;
+    }
+    dispatch_semaphore_signal(self.done);
+}
+
+@end
 
 namespace fns::updater {
 namespace {
@@ -79,6 +149,58 @@ class AppleHttpClient final : public HttpClient {
             [session invalidateAndCancel];
 
             return *result;
+        }
+    }
+
+    // 流式 GET：NSURLSessionDataDelegate 每收到一块数据即回调 sink。
+    std::expected<void, UpdateError> get_stream(std::string_view url, const HttpChunkSink& sink,
+                                                std::stop_token stop) override {
+        @autoreleasepool {
+            NSURL* target = [NSURL URLWithString:to_ns_string(url)];
+            if (target == nil) {
+                return std::unexpected(UpdateError::Network);
+            }
+
+            StreamState state;
+            state.sink = &sink;
+            state.stop = stop;
+
+            dispatch_semaphore_t done = dispatch_semaphore_create(0);
+            FnsStreamDelegate* delegate = [[FnsStreamDelegate alloc] init];
+            delegate.state = &state;
+            delegate.done = done;
+
+            NSURLSessionConfiguration* config =
+                [NSURLSessionConfiguration defaultSessionConfiguration];
+            config.timeoutIntervalForRequest = 15;
+            config.timeoutIntervalForResource = 30;
+            NSOperationQueue* queue = [[NSOperationQueue alloc] init];
+            queue.maxConcurrentOperationCount = 1;
+            NSURLSession* session = [NSURLSession sessionWithConfiguration:config
+                                                                  delegate:delegate
+                                                             delegateQueue:queue];
+
+            NSMutableURLRequest* request =
+                [NSMutableURLRequest requestWithURL:target
+                                        cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                    timeoutInterval:15];
+            request.HTTPMethod = @"GET";
+            NSURLSessionDataTask* task = [session dataTaskWithRequest:request];
+            [task resume];
+            dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+            [session finishTasksAndInvalidate];
+            delegate.state = nullptr;
+
+            if (state.cancelled || stop.stop_requested()) {
+                return std::unexpected(UpdateError::Cancelled);
+            }
+            if (state.failed) {
+                return std::unexpected(UpdateError::Network);
+            }
+            if (state.status != 200) {
+                return std::unexpected(UpdateError::HttpStatus);
+            }
+            return {};
         }
     }
 };
