@@ -28,7 +28,12 @@ class HttpClient {
     virtual std::expected<HttpResponse, UpdateError> get(std::string_view url) = 0;
 
     // 流式 GET：每读到一块（沿用网络库缓冲区，约 8–64 KB）调用一次 sink。
-    // stop 在块之间检查；默认实现退回 get()，将完整响应体作为单块交付。
+    // 契约（各平台实现与默认退回同一口径，由 http_stream_test 钉住）：
+    //   • sink 只在确认 200 后被调用；非 200 不交付任何块，直接返回 HttpStatus；
+    //   • stop 只在块之间检查：sink 返回 false 或块间命中 stop 即以 Cancelled
+    //     结束，取消之后不得再调用 sink；
+    //   • 服务端截断（连接掐断、body 不足）必须报错，禁止"已交付块够用"当成功。
+    // 默认实现退回 get()，将完整响应体作为单块交付。
     virtual std::expected<void, UpdateError> get_stream(std::string_view url,
                                                         const HttpChunkSink& sink,
                                                         std::stop_token stop = {}) {

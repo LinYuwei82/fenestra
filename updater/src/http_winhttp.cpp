@@ -97,7 +97,8 @@ class WinHttpClient final : public HttpClient {
     std::expected<void, UpdateError> get_stream(std::string_view url, const HttpChunkSink& sink,
                                                 std::stop_token stop) override {
         int status = 0;
-        auto performed = perform(url, sink, stop, status);
+        // 流式路径非 200 零交付（契约见 http.h），status 交由 get_stream 映射。
+        auto performed = perform(url, sink, stop, status, true);
         if (!performed) {
             return std::unexpected(performed.error());
         }
@@ -109,7 +110,8 @@ class WinHttpClient final : public HttpClient {
 
    private:
     std::expected<void, UpdateError> perform(std::string_view url, const HttpChunkSink& sink,
-                                             std::stop_token stop, int& status) {
+                                             std::stop_token stop, int& status,
+                                             bool zero_deliver_on_non_200 = false) {
         auto wide_url = to_wide(url);
         if (!wide_url) {
             return std::unexpected(wide_url.error());
@@ -171,6 +173,10 @@ class WinHttpClient final : public HttpClient {
             return std::unexpected(UpdateError::Network);
         }
         status = static_cast<int>(code);
+        if (zero_deliver_on_non_200 && status != 200) {
+            // 流式契约：错误页 body 一个字节都不进 sink。
+            return {};
+        }
 
         std::array<char, kReadBufferSize> buffer{};
         while (true) {

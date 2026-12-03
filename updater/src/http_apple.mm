@@ -20,6 +20,8 @@ struct StreamState {
     std::stop_token stop;
     bool cancelled = false;
     bool failed = false;
+    // 流式契约闸门：非 200 在 didReceiveResponse 即 Cancel，块一个不进 sink（见 http.h）。
+    bool rejected = false;
     int status = 0;
 };
 
@@ -40,6 +42,12 @@ struct StreamState {
     (void)dataTask;
     if (self.state != nullptr && [response isKindOfClass:[NSHTTPURLResponse class]]) {
         self.state->status = static_cast<int>(((NSHTTPURLResponse*)response).statusCode);
+        if (self.state->status != 200) {
+            // 流式契约：非 200 一个块都不交付，Cancel 后 didReceiveData 不再回调。
+            self.state->rejected = true;
+            completionHandler(NSURLSessionResponseCancel);
+            return;
+        }
     }
     completionHandler(NSURLSessionResponseAllow);
 }
@@ -193,6 +201,11 @@ class AppleHttpClient final : public HttpClient {
 
             if (state.cancelled || stop.stop_requested()) {
                 return std::unexpected(UpdateError::Cancelled);
+            }
+            if (state.rejected) {
+                // Cancel 闸门会在 didCompleteWithError 里带 NSURLErrorCancelled，
+                // 先于 failed 判定，非 200 才稳定映射 HttpStatus 而非 Network。
+                return std::unexpected(UpdateError::HttpStatus);
             }
             if (state.failed) {
                 return std::unexpected(UpdateError::Network);

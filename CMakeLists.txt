@@ -215,7 +215,10 @@ if(FENESTRA_ENABLE_UPDATER)
     add_test(NAME http COMMAND http_test)
 
     # 回归：完整响应体在 Worker 线程读取（本地回环服务，不依赖外网）。
-    add_executable(http_body_test updater/tests/http_body_test.cpp)
+    add_executable(http_body_test
+        updater/tests/http_body_test.cpp
+        updater/tests/local_http_server.cpp)
+    target_include_directories(http_body_test PRIVATE updater/tests)
     target_link_libraries(http_body_test PRIVATE fns_updater)
     if(WIN32)
         # 本地 HTTP 服务使用 Winsock。
@@ -224,6 +227,19 @@ if(FENESTRA_ENABLE_UPDATER)
     fns_apply_warnings(http_body_test)
     add_test(NAME http_body COMMAND http_body_test)
     set_tests_properties(http_body PROPERTIES TIMEOUT 60)
+
+    # get_stream 流式契约回归（issue #13）：非 200 零交付 / 块间取消 / 截断报错 / chunked。
+    add_executable(http_stream_test
+        updater/tests/http_stream_test.cpp
+        updater/tests/local_http_server.cpp)
+    target_include_directories(http_stream_test PRIVATE updater/tests)
+    target_link_libraries(http_stream_test PRIVATE fns_updater)
+    if(WIN32)
+        target_link_libraries(http_stream_test PRIVATE ws2_32)
+    endif()
+    fns_apply_warnings(http_stream_test)
+    add_test(NAME http_stream COMMAND http_stream_test)
+    set_tests_properties(http_stream PROPERTIES TIMEOUT 60)
 
     add_executable(sign_test updater/tests/sign_test.cpp)
     target_link_libraries(sign_test PRIVATE fns_updater)
