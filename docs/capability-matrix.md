@@ -382,3 +382,31 @@ macOS 默认主菜单 `9d88cb5`。
 - 自研关于：`shell/win/main.cpp:1198`、`shell/mac/webview.mm:978`
 - 自研日志：`shell/win/shell_log.cpp`
 - 自研菜单：`shell/mac/webview.mm:972`
+
+## 7. 挂账与追赶项索引（非证据，仅指针）
+
+> 本节不是能力证据，是 GitHub issue 索引（[LinYuwei82/fenestra/issues](https://github.com/LinYuwei82/fenestra/issues)）。
+> 判据写在各 issue 内；issue 关闭或状态变化时以线上为准更新本节，不以本节反推实现状态。
+
+**狗粮挂账（2026-12-16 复盘前冻结，来源 mdpad `DOGFOODING.md`）**
+
+| Issue | 工作组 | 吸收卡点 |
+| --- | --- | --- |
+| [#3](https://github.com/LinYuwei82/fenestra/issues/3) | WP1 · init 应用名校验与模板切换清理 | 狗粮 #2 / #4 / #3 |
+| [#4](https://github.com/LinYuwei82/fenestra/issues/4) | WP2 · bindings 生成期报错 + import 路径闭环 | 狗粮 #7 / #8 |
+| [#5](https://github.com/LinYuwei82/fenestra/issues/5) | WP3 · 命令上下文 / 线程诊断 / interactive 超时 | 狗粮 #9 / #10 / #11 |
+| [#6](https://github.com/LinYuwei82/fenestra/issues/6) | WP4 · 运行期外部事件统一入口 | 狗粮 #14 剩余（Win/Linux 运行期）/ #15 / #16 |
+| [#7](https://github.com/LinYuwei82/fenestra/issues/7) | WP5 · fs capability 粒度 + 逐文件临时 scope | 路线图第 8 项 / #17 结论 |
+
+**追赶项（对标 Tauri 的能力缺口，2026-12-03 建账）**
+
+| Issue | 内容 |
+| --- | --- |
+| [#8](https://github.com/LinYuwei82/fenestra/issues/8) | 全局快捷键 / 开机自启 / window-state / 无边框拖拽+透明 |
+| [#9](https://github.com/LinYuwei82/fenestra/issues/9) | 受 capability 管控的 shell/sidecar 与 http 命令 |
+| [#10](https://github.com/LinYuwei82/fenestra/issues/10) | `fns release` 发布一条龙 |
+| [#11](https://github.com/LinYuwei82/fenestra/issues/11) | 英文文档 + 2~3 个真实 showcase 应用 |
+| [#12](https://github.com/LinYuwei82/fenestra/issues/12) | 帧编解码 fuzz + macOS/Linux 真机验收 + 长跑 soak 证据 |
+
+与第 4/5 节的关系：追赶项 #8 落地后须按第 1 节状态口径回写第 2 节总览矩阵与各能力条目，不得以"已建 issue"充当任何验证层级。
+
