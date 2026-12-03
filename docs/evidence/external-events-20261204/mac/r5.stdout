@@ -1,0 +1,6 @@
+ee_harness[11999] artifact.deep_link_events ok
+ee_harness[11999] artifact.file_open_events ok
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+ee_harness[11999] artifact.instance_state primary
+{"level":"info","message":"instance.command","fields":{"args":0}}
+ee_harness[11999] artifact.quit page-timeout

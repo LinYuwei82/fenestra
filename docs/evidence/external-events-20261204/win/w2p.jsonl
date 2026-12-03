@@ -1,0 +1,6 @@
+{"t":1796321751264,"pid":15708,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796321751264,"pid":15708,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796321751275,"pid":15708,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796321756285,"pid":15708,"topic":"instance.forwarded","payload":"[\"fenestra-ee://fwd?b=2\",\"D:\\\\ee-round\\\\p2.fnsa\"]"}
+{"t":1796321756338,"pid":15708,"topic":"deep_link.opened","payload":"fenestra-ee://fwd?b=2"}
+{"t":1796321756342,"pid":15708,"topic":"file.opened","payload":"[\"D:\\\\ee-round\\\\p2.fnsa\"]"}

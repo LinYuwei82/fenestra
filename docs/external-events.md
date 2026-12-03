@@ -1,7 +1,7 @@
 # 外部事件统一入口设计（深链接 / 文件打开 / 二次实例参数）
 
 > 对应 fenestra issue **#6**（WP4，吸收 DOGFOODING #14 剩余 / #15 / #16 与路线图第 9 项）。
-> 状态：**已评审定稿（2026-12-04，证据逐条对照 main `1bb913b` 复核通过，见 §11），未实施**。实施前本文档为口径依据；能力矩阵在对应阶段落地前保持现有"Windows/Linux 运行期依赖二次启动转发"的真实表述，不得提前写"已支持"。
+> 状态：**Phase A 已实施（2026-12-04，§3–§5 统一模型/管线/pending/classify；验证分档见 §12）；Phase B/C 未实施**。能力矩阵在对应阶段真机验收落地前保持真实表述，不得提前写"已支持"。
 > 勘查基线：main `8799f2c`（2026-12-04），所有 file:line 证据按此版本。
 
 ## 1. 目标与边界
@@ -176,3 +176,30 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
    - 新增**双开防线**（§5 下游迁移项 + §9.2 真机"双击不双开"断言）：classify 接通后 `file.opened` 与 mdpad `instance.forwarded` 自解析 heuristic 会对同一文件双路径触发，验收前必须摘除 heuristic。
    - §4 明确 pending **重复窗口口径**（监听注册后至 take 前事件既实时送达又重放，应用按 payload 幂等）并新增 §9.1 钉桩用例；补 `take(nullopt)` 含 `ArgvForward`、无人 take 的 kind 到限仅告警不阻投递。
 2. §10.1–10.4 四问裁决维持原判，未因定稿评审改动。**下一步：按明示发话开工 Phase A（§8 内部顺序）。**
+
+## 12. Phase A 实施记录（2026-12-04）
+
+落地清单（与 §3–§5 一一对应）：
+
+- `include/fns/kernel/external_event.h` + `src/kernel/external_event.cpp`：`ExternalEvent` 模型、`normalize_extension`、`ExternalEventPending`（每 kind 独立 deque + drained + mutex，上限 32 溢出丢最旧）。
+- `Runtime::publish_external_event`（instance_runtime.cpp）：统一目标选择（`external_open_target_window`）、激活受 `activate_on_forward` 约束（原生深链接 `focus_window(0)` 硬编码与 file.opened 恒激活两处不一致就此终结）、pending 入缓冲、`deliver_topic_to_window` 定向投递；topic/payload 前端契约不变。
+- `Runtime::classify_instance_forward`：深链接逐参数命中 scheme；绝对路径×扩展名合并清单（`registered_file_extensions()` 派生 ∪ `RuntimeConfig.openable_extensions`）识别 FileOpen；清单皆空不识别（不猜）。扩展名切分手工按分隔符处理，不经 `std::filesystem` 窄字符构造（#25 中文路径坑）。
+- `file_association`：进程内登记清单（`registered_file_extensions()`，register 成功/dry_run 计划入表、unregister 移除，mutex 保护）。
+- 冷启动 `initialize` 自带参数改走 `publish_startup_external_events()`（同管线，无 `instance.forwarded`）。macOS 加 `__APPLE__` 闸门：该来源的 `FileOpen` 不发布（AppKit 会把捆绑应用 argv 逐项合成 `application:openFile:`，冷启动文档以 odoc 原生链路为准，§5"现状保留"；真机 M1 证实双份投递后收口）。深链接与 `InstanceChannel` 转发来源不受闸门影响。
+- `take_pending_documents()` 收为实现 `FileOpen` 单项的兼容薄壳；新增 `take_pending_external_events(kind?)`。
+
+验证分档（规则：已自动验证/真机验证/未验证如实分档）：
+
+| 判据 | 层级 | 证据 |
+| --- | --- | --- |
+| 单测：定向/classify/pending/上限/兼容壳/登记表 | 已自动验证 | `event_forwarding_test`（新增 A-2/A-3/A-4 场景）+ `file_association_test::check_registry` + `runtime_test` pending 段，macOS 全量 ctest 73/73 |
+| 变异验证：广播回退/classify 闸门/上限删除 | 已自动验证（红→还原绿） | 三组变异分别致 A-2 / B 场景 / 上限用例变红，均还原复绿 |
+| 跨线程 pending 竞争 | 已自动验证（ASan/TSan 手跑） | 400 事件生产 × 50 轮 take 并发用例，ASan/TSan 均零报告 |
+| macOS 真机三链路（裸二进制 + 捆绑包；冷 argv / 二次转发 / 运行期 URL / 运行期 odoc / LS 冷 URL / LS 冷文档 / 登记表派生） | 真机验证 | `docs/evidence/external-events-20261204/mac/`（r1–r8/m56/m7url/m7doc.jsonl，判据：事件恰一次、二次实例记 `secondary` 即退、procs 恒 1） |
+| Windows H255 真机（schtasks 桌面会话；冷 argv / 二次混合批 / `--apply-association` 注册后 start 双击等价 / 协议 URL） | 真机验证 | `docs/evidence/external-events-20261204/win/`（round.log + w1–w5.jsonl；双击不双开=procs 恒 1 且 fo/fwd 恰一次；注销复原 assoc_left=no）；套件 67/67 见 win-test.log |
+| Debian13 真机（xvfb+dbus；带参冷启动 / 二次混合批 / `gio open` 真实 MIME 关联） | 真机验证 | `docs/evidence/external-events-20261204/deb/`（d1/d2p/d2s/d3d.jsonl）；套件 64/64 见 ee-test.log |
+
+载体观察项（详见归档 README"观察项"节）：① macOS AppKit 会把捆绑应用任意 argv 项合成 `openFile:`
+投递，`file.opened` 可含 URL/旗标串（r1/r8p 实证），原生路径存在性过滤列为后续评估；② EventBus
+回调栈内直接 `quit()` 在 AppKit 触发 run 期断言，应用侧退出必须走主线程命令；③ Windows 驱动脚本
+若含中文注释需带 BOM 保存（PS5.1 按 ANSI 解码无 BOM UTF-8 会吞行，真机轮曾因此两轮假阴性）。

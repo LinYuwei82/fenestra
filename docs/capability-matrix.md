@@ -229,7 +229,12 @@ macOS 默认主菜单 `9d88cb5`。
 `take_pending_documents` / `enable_deep_link_events`（`docs/api.md:90-91`、`:119-121`）；
 测试 `tests/file_association_test.cpp`、`tests/protocol_registration_test.cpp`；
 提交 `cb644bb`、`0f68829`、`2056f83`、`cc9a938`；Windows 真机报告 TC-SI-02
-（`deep_link.opened` 经单实例转发，构建 `568eafc`）。
+（`deep_link.opened` 经单实例转发，构建 `568eafc`）。#6 Phase A（统一管线/classify/定向）
+三平台真机轮为**载体级验证**（ee_harness，非真实应用）：
+`docs/evidence/external-events-20261204/`（macOS M1–M8、Windows W1–W4+注销、Debian
+D1–D3d，判据"恰一次/定向/双击不双开"全绿）；§6 矩阵各格层级见
+`docs/external-events.md` §12。应用级验收仍归 mdpad 迁移（删除 `instance.forwarded`
+自解析 heuristic）后进行。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
