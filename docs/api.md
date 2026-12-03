@@ -307,6 +307,40 @@ int register_fs_commands(CommandRegistry&, const FsOptions& = {});
 - 调度：五条命令均为 `Worker` + `serial = true`，避免并发写同一文件。
 - 路径编码：命令边界约定 UTF-8；Windows 上实现用 `MultiByteToWideChar` / `WideCharToMultiByte` 在原生宽字符与 UTF-8 之间显式转换，绝不把 `path::string()` 的 ACP 窄串直接当 UTF-8。现象、根因与修法见 [上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) 与 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
 
+### 关于页（`fns/kernel/about.h`）
+
+```cpp
+struct AboutBrand { std::string product_name, icon_url, copyright; };
+struct AboutUpdateStatus {
+    std::string current_version;
+    bool has_update = false;
+    std::string available_version;
+    UpdateCheckResult last_result = UpdateCheckResult::NotChecked;
+    std::string last_checked_at;  // ISO-8601 UTC
+    std::string last_error;
+};
+struct AboutInfo {
+    std::string app_version, build_number, framework_version, diagnostics_path;
+    AboutUpdateStatus update;
+};
+struct AboutOptions {
+    std::string app_version, build_number;
+    std::filesystem::path diagnostics_path;
+    AboutBrand brand;
+    std::shared_ptr<AboutPage> page;                  // 空 = 默认页
+    std::function<AboutUpdateStatus()> update_status; // 空 = 未检查
+};
+class AboutPage { virtual std::string render(const AboutInfo&, const AboutBrand&) const = 0; };
+std::unique_ptr<AboutPage> make_default_about_page();
+```
+
+- 数据 API：`Runtime::about().info()` / `info_json()`；对应内置命令 `about.info`（capability 同名，默认拒绝），应用可自行渲染。
+- 默认页面：`make_default_about_page()` 产出完整 HTML，展示应用版本、构建号、框架版本、当前版本、更新状态、最近检查与诊断路径，并提供「复制诊断信息」。页面经内置路由 `app://localhost/__fenestra/about.html` 提供，同时提供 `__fenestra/about.css` / `about.js`。品牌区为空时整块省略。
+- 可插拔：`AboutOptions::page` 或 `Runtime::about().set_page(...)` 可整体替换默认页面；置空恢复默认实现，与 `ApplyStrategy` 的注入方式一致。
+- 打开页面：`Runtime::show_about_window()` 或内置命令 `about.open`（Main 线程，capability 同名）。窗口不经过 `window.close_requested` 拦截。
+- 更新状态：`update_status` 由应用桥接现有 updater 的最近一次检查结果；框架只展示，不改变渠道、强制或验签语义。
+- 品牌与诊断路径属于应用配置：`app_version` / `build_number` / `diagnostics_path` 为空时页面如实显示「未提供」「未配置」。
+
 ### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）
 
 - 20 字节定长头：magic `"FNS1"`、version 1、type、flags、id、method 长度、payload 长度，全部小端。

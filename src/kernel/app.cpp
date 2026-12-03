@@ -30,6 +30,8 @@ CapabilityPolicy& App::security() noexcept { return runtime_.security(); }
 
 AssetProvider& App::assets() noexcept { return runtime_.assets(); }
 
+AboutService& App::about() noexcept { return runtime_.about(); }
+
 AccessibilitySupport App::accessibility_support() const noexcept {
     return runtime_.accessibility_support();
 }

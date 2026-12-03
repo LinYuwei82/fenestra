@@ -34,6 +34,7 @@ class App {
     EventBus& events() noexcept;
     CapabilityPolicy& security() noexcept;
     AssetProvider& assets() noexcept;
+    AboutService& about() noexcept;
 
     // 无障碍：可访问名称/角色、WebView 焦点与系统偏好转发。
     AccessibilitySupport accessibility_support() const noexcept;

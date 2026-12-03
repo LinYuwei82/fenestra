@@ -84,6 +84,7 @@ Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
       platform_(std::move(platform)),
       ui_thread_id_(std::this_thread::get_id()),
       executor_(std::make_unique<CommandExecutor>(config_.ipc_workers)),
+      about_(config_.about),
       assets_(std::make_shared<NullAssetProvider>()) {}
 
 Runtime::~Runtime() {
@@ -147,11 +148,15 @@ bool Runtime::initialize() {
         append_connect_origins(config_.content_security_policy, config_.allowed_connect_origins);
 
     // 默认对 app:// 的 HTML 资源注入 CSP；置空策略即关闭。
+    // 关于页内置路由先于 CSP 包装接入，因此默认页同样受 CSP 约束。
+    assets_ = make_about_asset_provider(assets_, about_);
     assets_ = make_csp_asset_provider(assets_, config_.content_security_policy);
 
     // 内置关窗命令（狗粮 #19）：前端收到 window.close_requested 确认后经此
     // 放行关闭。必须先于窗口创建注册，页面首帧即可调用。
     register_window_commands();
+    // 内置关于页命令：about.info 取数据，about.open 打开默认/自定义页面。
+    register_about_commands();
 
     // 最后窗口关闭即退出（狗粮实测：macOS 默认驻留 Dock 违背普通用户预期；
     // 托盘常驻类应用经 RuntimeConfig 关闭此语义）。
@@ -345,6 +350,8 @@ CapabilityPolicy& Runtime::security() noexcept { return security_; }
 
 // 构造时即创建空资源提供者，因此 initialize 之前调用也安全。
 AssetProvider& Runtime::assets() noexcept { return *assets_; }
+
+AboutService& Runtime::about() noexcept { return about_; }
 
 Platform& Runtime::platform() noexcept { return *platform_; }
 

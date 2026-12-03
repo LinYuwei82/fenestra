@@ -1,5 +1,6 @@
 // 头文件自包含检查：仅包含 kernel 对外接口，不实例化任何实现。
 #include "fns/kernel/app.h"
+#include "fns/kernel/about.h"
 #include "fns/kernel/asset.h"
 #include "fns/kernel/asset_bundle.h"
 #include "fns/kernel/clipboard.h"

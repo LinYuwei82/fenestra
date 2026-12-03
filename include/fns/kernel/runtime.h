@@ -8,6 +8,7 @@
 #include <thread>
 #include <vector>
 
+#include "fns/kernel/about.h"
 #include "fns/kernel/accessibility.h"
 #include "fns/kernel/asset.h"
 #include "fns/kernel/command.h"
@@ -97,6 +98,9 @@ struct RuntimeConfig {
     std::string crash_app_id = "fenestra";
     // 崩溃报告中的应用版本；为空时使用内核版本 kVersionString。
     std::string crash_app_version;
+    // 关于页：版本、构建号、更新状态与诊断路径，以及品牌与自定义页面。
+    // 未配置时仍可打开默认关于页（框架级信息 + 空品牌区）。
+    AboutOptions about;
     // 应用标识（如 com.example.demo）：用于派生 WebView2 用户数据目录。
     // 为空时回退 crash_app_id，再为空回退 "fenestra"；派生时做路径合法化。
     std::string app_id;
@@ -136,6 +140,13 @@ class Runtime {
     CapabilityPolicy& security() noexcept;
     AssetProvider& assets() noexcept;
     Platform& platform() noexcept;
+
+    // 关于页能力：数据聚合、品牌注入与页面渲染。
+    AboutService& about() noexcept;
+
+    // 打开关于页窗口（使用 AboutService 当前页面与品牌）。
+    // 窗口关闭不经过 window.close_requested 拦截；失败返回 false。
+    bool show_about_window();
 
     // 第一个窗口及其附属对象；initialize 之前为 nullptr。
     Window* window() noexcept;
@@ -299,6 +310,8 @@ class Runtime {
     void on_app_quit_requested();
     // 注册内置 window.close / app.quit 命令（runtime_window.cpp）。
     void register_window_commands();
+    // 注册内置 about.info / about.open 命令（runtime_about.cpp）。
+    void register_about_commands();
     // 从参数中提取并发布深链接事件（scheme 为空时跳过）。
     void publish_deep_links(const std::vector<std::string>& args);
     // 平台文件打开回调：缓冲启动期路径、激活主窗口并发布 file.opened。
@@ -310,6 +323,9 @@ class Runtime {
     std::thread::id ui_thread_id_;
     // Worker 命令线程池：必须先于窗口槽位停止，避免回调落到已销毁的 IPC 桥。
     std::unique_ptr<CommandExecutor> executor_;
+    // 关于页能力必须先于 assets_ 构造、晚于 assets_ 析构：
+    // 资源包装器持有它的引用。
+    AboutService about_;
     // assets_ 必须先于窗口槽位声明：槽位析构时 WebView 仍可安全读取资源。
     std::shared_ptr<AssetProvider> assets_;
     std::vector<WindowSlot> windows_;

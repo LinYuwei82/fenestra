@@ -258,11 +258,13 @@ add_library(fns_kernel STATIC
     src/kernel/runtime_capabilities.cpp
     src/kernel/runtime_menu.cpp
     src/kernel/runtime_window.cpp
+    src/kernel/runtime_about.cpp
     src/kernel/runtime_accessibility.cpp
     src/kernel/accessibility.cpp
     src/kernel/instance_runtime.cpp
     src/kernel/asset.cpp
     src/kernel/asset_bundle.cpp
+    src/kernel/about.cpp
     src/kernel/command.cpp
     src/kernel/command_executor.cpp
     src/kernel/command_runtime.cpp
@@ -624,6 +626,12 @@ add_executable(fs_commands_test tests/fs_commands_test.cpp)
 target_link_libraries(fs_commands_test PRIVATE fns_kernel)
 fns_apply_warnings(fs_commands_test)
 add_test(NAME fs_commands COMMAND fs_commands_test)
+
+# 关于页：数据 JSON、默认页渲染、品牌注入与页面整体替换。
+add_executable(about_test tests/about_test.cpp)
+target_link_libraries(about_test PRIVATE fns_kernel)
+fns_apply_warnings(about_test)
+add_test(NAME about COMMAND about_test)
 
 # 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
 add_executable(asset_bundle_test tests/asset_bundle_test.cpp)
