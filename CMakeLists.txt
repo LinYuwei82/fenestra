@@ -68,6 +68,7 @@ add_library(fns_cmdgen STATIC
     tools/cmdgen/src/lexer.cpp
     tools/cmdgen/src/parser.cpp
     tools/cmdgen/src/type_map.cpp
+    tools/cmdgen/src/validator.cpp
     tools/cmdgen/src/visitor.cpp
     tools/cmdgen/src/emitter.cpp
     tools/cmdgen/src/generator.cpp

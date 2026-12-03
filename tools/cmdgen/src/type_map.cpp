@@ -125,6 +125,15 @@ std::string expected_value_type(const std::string& cpp_type) {
     return args.empty() ? base : args.front();
 }
 
+std::string expected_error_type(const std::string& cpp_type) {
+    const std::string base = strip_cv_ref(cpp_type);
+    if (!starts_with(base, "std::expected<")) {
+        return {};
+    }
+    const auto args = split_top_level(template_inner(base));
+    return args.size() >= 2 ? args[1] : std::string();
+}
+
 std::optional<std::string> to_ts_type(const std::string& cpp_type) {
     const std::string type = strip_cv_ref(cpp_type);
 

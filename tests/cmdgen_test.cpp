@@ -1,13 +1,19 @@
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "cmdgen/emitter.h"
+#include "cmdgen/generator.h"
 #include "cmdgen/parser.h"
+#include "cmdgen/validator.h"
 
 namespace {
 
 using fns::cmdgen::Emitter;
+using fns::cmdgen::generate;
 using fns::cmdgen::parse_module;
+using fns::cmdgen::validate_module;
 
 int g_failures = 0;
 
@@ -120,12 +126,130 @@ void test_parse_error() {
     CHECK(!module.has_value());
 }
 
+bool has_issue(const std::vector<fns::cmdgen::TypeIssue>& issues, std::string_view location,
+               std::string_view type) {
+    for (const auto& issue : issues) {
+        if (issue.location.find(location) != std::string::npos && issue.type.find(type) !=
+                                                                      std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void test_validate_accepts_supported() {
+    auto module = parse_module(kSource);
+    CHECK(module.has_value());
+    if (!module) {
+        return;
+    }
+    const auto issues = validate_module(*module);
+    for (const auto& issue : issues) {
+        std::fprintf(stderr, "unexpected issue: %s `%s`: %s\n", issue.location.c_str(),
+                     issue.type.c_str(), issue.message.c_str());
+    }
+    CHECK(issues.empty());
+}
+
+constexpr const char* kUnsupported = R"SRC(
+#pragma once
+#include <string>
+
+struct FileResult {
+    std::string content;
+};
+
+FNS_COMMAND
+void fire();
+
+FNS_COMMAND
+FileResult load();
+
+FNS_COMMAND
+std::vector<int> list();
+
+FNS_COMMAND
+std::optional<std::string> maybe();
+
+FNS_COMMAND
+std::string take(std::string_view s);
+
+FNS_COMMAND
+std::int64_t big();
+
+FNS_COMMAND
+std::string wide(std::int64_t n);
+
+FNS_COMMAND
+std::expected<std::string, std::string> wrong_err();
+
+FNS_COMMAND
+std::string unknown_struct(Untagged s);
+)SRC";
+
+void test_validate_rejects_unsupported() {
+    auto module = parse_module(kUnsupported);
+    CHECK(module.has_value());
+    if (!module) {
+        return;
+    }
+    const auto issues = validate_module(*module);
+    CHECK(has_issue(issues, "命令 'fire'", "void"));
+    CHECK(has_issue(issues, "命令 'load'", "FileResult"));
+    CHECK(has_issue(issues, "命令 'list'", "std::vector<int>"));
+    CHECK(has_issue(issues, "命令 'maybe'", "std::optional<std::string>"));
+    CHECK(has_issue(issues, "参数 's'", "std::string_view"));
+    CHECK(has_issue(issues, "命令 'big'", "std::int64_t"));
+    CHECK(has_issue(issues, "参数 'n'", "std::int64_t"));
+    CHECK(has_issue(issues, "命令 'wrong_err'", "std::string"));
+    CHECK(has_issue(issues, "参数 's'", "Untagged"));
+    // 每条诊断都必须带修法，且 9 处违规各报一次。
+    CHECK(issues.size() == 9);
+    for (const auto& issue : issues) {
+        CHECK(!issue.message.empty());
+    }
+}
+
+void test_generate_rejects_without_artifacts() {
+    const auto dir = std::filesystem::temp_directory_path() / "fns-cmdgen-validate-test";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const auto input = dir / "commands.h";
+    {
+        std::ofstream out(input);
+        out << kUnsupported;
+    }
+    const auto outdir = dir / "generated";
+
+    const int rc = generate(input, outdir, false);
+    CHECK(rc == 1);
+    // 校验发生在建目录/写文件之前：无产物落盘。
+    CHECK(!std::filesystem::exists(outdir / "command_registry.gen.cpp"));
+    CHECK(!std::filesystem::exists(outdir / "bindings.gen.ts"));
+    CHECK(!std::filesystem::exists(outdir));
+
+    // 合法头文件应正常产出。
+    const auto good = dir / "good.h";
+    {
+        std::ofstream out(good);
+        out << kSource;
+    }
+    CHECK(generate(good, outdir, false) == 0);
+    CHECK(std::filesystem::exists(outdir / "command_registry.gen.cpp"));
+    CHECK(std::filesystem::exists(outdir / "bindings.gen.ts"));
+
+    std::filesystem::remove_all(dir);
+}
+
 }  // namespace
 
 int main() {
     test_parse();
     test_emit();
     test_parse_error();
+    test_validate_accepts_supported();
+    test_validate_rejects_unsupported();
+    test_generate_rejects_without_artifacts();
 
     if (g_failures == 0) {
         std::printf("cmdgen_test: ALL PASS\n");

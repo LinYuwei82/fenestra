@@ -9,6 +9,7 @@
 
 #include "cmdgen/emitter.h"
 #include "cmdgen/parser.h"
+#include "cmdgen/validator.h"
 
 namespace fns::cmdgen {
 namespace {
@@ -71,6 +72,18 @@ int generate(const std::filesystem::path& input, const std::filesystem::path& ou
     if (!module) {
         std::cerr << input.string() << ":" << module.error().offset << ": "
                   << module.error().message << "\n";
+        return 1;
+    }
+
+    // 生成期先按运行时支持面校验，拒绝的签名不落盘任何产物。
+    const auto issues = validate_module(*module);
+    if (!issues.empty()) {
+        std::cerr << "fns-gen: " << input.string() << ": " << issues.size()
+                  << " unsupported type(s), no files generated\n";
+        for (const auto& issue : issues) {
+            std::cerr << "  " << input.string() << ": " << issue.location << " `"
+                      << issue.type << "`: " << issue.message << "\n";
+        }
         return 1;
     }
 

@@ -18,6 +18,9 @@ bool is_expected(const std::string& cpp_type);
 // 取 std::expected<T, E> 中的 T；非 expected 时返回原类型。
 std::string expected_value_type(const std::string& cpp_type);
 
+// 取 std::expected<T, E> 中的 E；非 expected 或参数不足时返回空串。
+std::string expected_error_type(const std::string& cpp_type);
+
 // snake_case -> camelCase。
 std::string to_camel(std::string_view name);
 
