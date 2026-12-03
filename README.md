@@ -642,15 +642,17 @@ if (auto installed = fns::updater::apply_update(*path, *strategy)) {
 - **Windows**：无统一安装布局，由调用方指定策略——`make_nsis_strategy()` 静默执行安装器，`make_green_tree_strategy(root)` 整树替换便携目录。
 - **DEB / RPM**：明确走系统包管理器，框架不负责。
 
-`relaunch(executable)` 以新可执行文件重启应用（POSIX `execv` 替换当前进程）；macOS 传 bundle 内 `Contents/MacOS` 下的可执行文件。
+`relaunch(exe, argv)` 以新可执行文件 + 完整命令行重启应用（§13.1）：POSIX `execv` 替换当前进程；Windows `CreateProcessW` 拉起新进程后 `ExitProcess(0)` 终止当前进程——成功一律不返回，返回即失败。macOS 传 bundle 内 `Contents/MacOS` 下的可执行文件。relaunch 前必须先 `Runtime::release_single_instance()` 让位（Windows 新进程会撞存活互斥体被误判为 Secondary；POSIX 有 `FD_CLOEXEC` 天然释放，统一口径仍先放）。单参 `relaunch(executable)` 已标记 `[[deprecated]]`（丢失重启后 argv）。
 
 ```cpp
 #include "fns/updater/apply.h"
 
 if (auto path = updater.download_now(*info, "downloads/update.zip")) {
     auto strategy = fns::updater::make_app_bundle_strategy();  // 或 NSIS / 绿色包 / 自定义策略
+    // ApplyStrategy::pre_apply 在交换前执行可取消的确认/保存，返回 false → Cancelled（§13.2）。
     if (auto installed = fns::updater::apply_update(*path, *strategy)) {
-        fns::updater::relaunch(*installed);  // 成功不返回
+        runtime.release_single_instance();  // §13.1：先让位，再拉起
+        fns::updater::relaunch(*installed, {document_path});  // 成功不返回
     }
 }
 ```

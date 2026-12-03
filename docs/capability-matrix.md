@@ -174,6 +174,17 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 提交 `2d4dc65`、`20b8e1b`、`6fec351`、`4f935e8`；README「自动更新」章节
 （`README.md:503-621`）。
 
+> **2026-12-04 Phase B 补记（fenestra#6 §13/§14，工作树，未入提交）**：新增
+> `relaunch(exe, argv)`（POSIX execv argv 往返=已自动验证 `apply_test::test_relaunch_argv`；
+> Windows `CreateProcessW`+`ExitProcess` = 已自动验证 H255 `relaunch_win_test` ALL PASS：
+> S1 不返回+argv、S2 让位后 Primary+argv、S3 holder 竞态 Secondary；
+> `docs/evidence/relaunch-20261204/win/`）；`ApplyStrategy::pre_apply`
+> 否决→`Cancelled`（已自动验证）；`SingleInstance::release()` / `Runtime::release_single_instance()`
+> 让位 API（已自动验证 `single_instance_test`）；`deliver_topic_to_window` 提为公开。
+> mdpad `update_apply` 迁移为显式策略 + pre_apply 保存回执编排 + 让位 relaunch，
+> 旧 deprecated 站点摘除（`check_deprecated_apply.py` 双仓 0 站点）。真机端到端补记指针：mdpad
+> macOS 应用级更新全链路仍待验证。
+
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
 | `xiaotu-inventory` | 未用 | 非 Fenestra 应用；自研更新链：`core/{include,src}/*update*`（`update.h` / `update_engine.*` / `update_signature.*`）、`shell/win/updater_win.cpp`、`shell/win/shell_relayup.cpp`、`shell/mac/updater.mm`（Sparkle），见 `README.md` 与 `shell/win/README.md`「自动更新桥」 |

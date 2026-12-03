@@ -93,9 +93,10 @@ template <class T> using Result = std::expected<T, Status>;
 | `window_count() / window_at(i) / webview_at(i)` | 多窗口访问，越界返回 `nullptr` |
 | `set_window_title(i, title)` | 同步更新平台窗口标题与 Runtime 缓存；`quit_guard` 的窗口名和崩溃诊断使用后者，越界返回 false |
 | `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级；Runtime 记录最近聚焦的窗口作为外部打开目标 |
-| `deliver_topic_to_window(i, topic, payload)` | EventBus 仍发布一次，同时只向指定窗口的 IPC 桥发送事件；越界时只发布 EventBus |
+| `deliver_topic_to_window(i, topic, payload)` | EventBus 仍发布一次，同时只向指定窗口的 IPC 桥发送事件；越界时只发布 EventBus。须在平台 UI 线程调用（Worker 命令经 `platform().post` 转投）；应用层 flush（如更新保存确认）与内核外部事件共用此入口 |
 | `close_window(i)` | 关闭指定窗口（绕过 `window.close_requested` 拦截）；越界返回 false |
 | `claim_instance() / instance_state()` | 单实例判定：`Primary` 继续启动，`Secondary` 已转发命令行应直接退出 0，`Disabled` 未配置 |
+| `release_single_instance()` | relaunch 前让位（`external-events.md` §13.1）：停监听 + 放锁，幂等，随后 `claim_instance()` 可重新竞取。Windows 的 `CreateProcessW` 必须先让位（新进程会撞存活互斥体被误判 Secondary）；POSIX 靠 execv + `FD_CLOEXEC` 天然释放，统一口径仍先放。让位后若不 relaunch 而继续运行，单实例保护缺失且监听不自动恢复 |
 | `enable_deep_link_events()` | 安装平台原生深链接入口（macOS AppleEvent，运行期 URL 直达 `deep_link.opened`）；Windows/Linux 返回 `NotSupported` 属设计边界——协议启动会拉起第二个实例，深链接 URL 随命令行经单实例转发解析（`instance.forwarded` → `deep_link.opened`），无需原生监听；前提是已配置 `single_instance_id`，未配置时第二次启动会独立成新进程、URL 丢失 |
 | `enable_file_open_events()` | 安装平台原生文件打开入口（macOS `kAEOpenDocuments`，Finder 双击 / `open -a` 直达 `file.opened`）；Windows/Linux 返回 `NotSupported` 属设计边界——双击文档拉起第二个实例，路径随 `startup_args` 经单实例转发，命中 `openable_extensions` / 已登记文件关联的绝对路径由框架 classify 后定向发布 `file.opened`（扩展名清单皆空时不识别，只发 `instance.forwarded` 由应用自解析）；建议在 `initialize()` 之前调用 |
 | `take_pending_documents()` | 取走启动阶段缓冲的打开文档（绝对路径数组）——`take_pending_external_events(FileOpen)` 的兼容薄壳。页面事件监听通常晚于系统投递，前端就绪后调用一次补齐；取走后该类别停止缓冲，之后新文档只走 `file.opened` |
@@ -649,7 +650,7 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 | `diagnostic.h` | `Diagnostic::forbidden(capability)` / `navigation_intercepted(url, reason)` / `csp_violation(url, directive)` / `asset_miss(path)`：统一 detail 文案（三要素：现象 + 值 + 修复字段）；`log_event(event, url, reason, hint)` 输出 `{url, reason, hint}` 结构化日志，事件名 `navigation.intercepted` / `csp.violated` / `asset.miss`；`report(sink, ...)` 在落日志的同时把同一事件经 sink 转发给前端（`WebView::on_diagnostic` 注册，载荷 `{url, reason, hint?}`，是否展示由应用层决定）；`csp.violated` 在 WebView2 / WKWebView 经文档创建时注入的 `securitypolicyviolation` 监听上报（`reason=blocked_by_policy`）；WebKitGTK < 2.44 经渲染进程 console 消息可观测（`reason=renderer_console`，2.44 起该 API 被移除，留空不伪造） |
 | `dialog.h` | `FileDialogOptions{title, default_path, filters, multi_select, directory, save, default_extension}`、`FileDialogResult{confirmed, paths}`、`valid_file_dialog_options`；弹出经 `Runtime::show_file_dialog` |
 | `secret_store.h` | `Secret{service, account, secret}`、`validate_secret`；读写经 `Runtime` / `Platform` |
-| `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed / Disabled`，`is_primary()`、`listen(handler)`、`forward(args)` |
+| `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed / Disabled`，`is_primary()`、`listen(handler)`、`forward(args)`、`release()`（让位：停监听 + 放锁，幂等，§13.1） |
 | `file_association.h` | `validate_file_association`、`plan_file_association`、`register/unregister_file_association(..., dry_run = true)` |
 | `protocol_registration.h` | `validate_protocol_registration`、`plan_protocol_registration`、`register/unregister_protocol(..., dry_run = true)`；默认 dry-run，macOS 注册需安装包 Info.plist |
 | `system.h` | 另含 `deep_link_from_arguments(args, scheme)`：从命令行提取深链接 URL（Windows/Linux 协议启动方式） |
@@ -707,7 +708,7 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 | `state.h` | `UpdateState{last_seq, last_version}`、`ReleaseCursor{seq, version}`、`ReleaseStateStore`（`last_seen_seq` / `commit_seq`）、`make_file_release_state_store()`、`load_state`、`save_state` |
 | `http.h` | `HttpClient` 抽象与 `make_system_http_client()`（Windows WinHTTP、macOS NSURLSession、Linux libcurl，构建期探测，缺失时降级为 `UnsupportedPlatform`） |
 | `updater.h` | `UpdateConfig`（含 `channel`、可选 `keyring`、可选 `profile`、可选 `state_store`）、`UpdateInfo`、`Updater::check_now / download_now / download_async` |
-| `apply.h` | `ApplyStrategy` 接口与 `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`；`apply_update(package, strategy)`；已弃用的平台自动选择 `apply_update(package)`（仅兼容旧调用方）；`relaunch`（POSIX `execv`） |
+| `apply.h` | `ApplyStrategy` 接口（`pre_apply` 否决 → `Cancelled`，§13.2）与 `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`；`apply_update(package, strategy)`；已弃用的平台自动选择 `apply_update(package)` 与单参 `relaunch(exe)`（仅兼容旧调用方，CI 静态闸门 `scripts/check_deprecated_apply.py` 可传仓库根目录扫消费方）；`relaunch(exe, argv)`：POSIX `execv`、Windows `CreateProcessW` + `ExitProcess`，成功不返回（§13.1），调用前须先 `release_single_instance()` |
 
 `check_now()` 顺序：拉取 → 验签 → 读取 `schema`/`product` 身份并认领 profile → profile 解析为 `UpdateInfo` → 渠道过滤（`ChannelNotAllowed`）→ 防重放与游标完整性检查（`ReplayDetected` / `CursorVersionMissing`）→ 防降级（`DowngradeRejected`）→ 提交 `release_seq`。验签在 `keyring` 非空时按信封 `key_id` 选择 `KeyPurpose::Manifest` 密钥，否则沿用单一 `public_key_hex`；appcast 签名用 `verify_envelope(keyring, KeyPurpose::Appcast, ...)` 独立校验。
 

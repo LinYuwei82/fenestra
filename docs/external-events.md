@@ -1,7 +1,7 @@
 # 外部事件统一入口设计（深链接 / 文件打开 / 二次实例参数）
 
 > 对应 fenestra issue **#6**（WP4，吸收 DOGFOODING #14 剩余 / #15 / #16 与路线图第 9 项）。
-> 状态：**Phase A 已实施（2026-12-04，§3–§5 统一模型/管线/pending/classify；验证分档见 §12）；Phase B/C 未实施**。能力矩阵在对应阶段真机验收落地前保持真实表述，不得提前写"已支持"。
+> 状态：**Phase A 已实施（2026-12-04，§3–§5 统一模型/管线/pending/classify；验证分档见 §12）；Phase B 已实施（§13 设计→§14 落地，POSIX+Windows 框架级已自动验证，mdpad macOS 应用级待手动验证）；Phase C 未实施**。能力矩阵在对应阶段真机验收落地前保持真实表述，不得提前写"已支持"。
 > 勘查基线：main `8799f2c`（2026-12-04），所有 file:line 证据按此版本。
 
 ## 1. 目标与边界
@@ -203,3 +203,103 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
 投递，`file.opened` 可含 URL/旗标串（r1/r8p 实证），原生路径存在性过滤列为后续评估；② EventBus
 回调栈内直接 `quit()` 在 AppKit 触发 run 期断言，应用侧退出必须走主线程命令；③ Windows 驱动脚本
 若含中文注释需带 BOM 保存（PS5.1 按 ANSI 解码无 BOM UTF-8 会吞行，真机轮曾因此两轮假阴性）。
+
+## 13. Phase B 设计增量（2026-12-04 定稿，补 §7.1"细节 Phase B 设计稿补充"）
+
+**13.1 `relaunch(exe, argv)` 重载与 Windows 真实现**
+
+- 新增 `bool relaunch(const fs::path& executable, const std::vector<std::string>& argv)`；
+  旧单参重载 `[[deprecated]]`，语义 = `relaunch(exe, {})`。POSIX 用 `execv` 传
+  `{exe, argv...}` 完整数组（argv[0]=exe）；成功不返回，失败返回 false。
+  `FD_CLOEXEC` 纪律原样保留（锁/监听 fd 不跨 exec，回归用例守）。
+- Windows：`CreateProcessW`（命令行 = exe + argv，按 MSVCRT 引号规则转义；
+  `bInheritHandles=FALSE`，内核对象不继承）成功后**由 relaunch 自身 `ExitProcess(0)`**——
+  与 POSIX"成功不返回"语义对齐；保存/确认必须在 pre_apply 之前完成（§7.2 口径）。
+  创建失败返回 false，调用方继续。
+- **单实例让位（kernel 侧配套，解 Windows 竞态）**：新增 `SingleInstance::release()`
+  与 `Runtime::release_single_instance()`（停监听+放锁，幂等）。Windows 上 relaunch 前
+  必须先让位，否则新进程撞存活互斥体 → 误判 Secondary → 把参数转发给垂死父进程后
+  退出（应用消失）。POSIX 靠 execv+CLOEXEC 天然释放，但统一口径：**relaunch 前一律
+  先 release**。让位后 `claim_instance()` 可重新竞取（relaunch 失败时的重试路径）；
+  监听不自动重启——让位后继续运行则单实例保护缺失，应用侧须知悉（如实入文档，不假装可回滚）。
+
+**13.2 `ApplyStrategy::pre_apply` 回调点**
+
+- `ApplyStrategy` 新增虚方法 `bool pre_apply(const fs::path& package_path)`，默认返回
+  true（存量策略零改动）；`apply_update(package, strategy)` 在包存在性校验之后、
+  `strategy.apply()` 之前同步调用，返回 false → `unexpected(UpdateError::Cancelled)`。
+- updater 与 kernel 解耦不破：回调内容由应用注入，框架不感知窗口/dirty。
+- 时序口径（§7.2 原文收紧）：**可取消的确认与保存全部发生在 pre_apply；进入 apply
+  之后只能收尾**。Windows 替换失败/拒绝 UAC 时进程可能即刻终止——该路径不保证
+  保存完成，能力矩阵不得写"保证保存"。
+
+**13.3 mdpad `update_apply` 迁移（消费方编排）**
+
+- 命令标 `interactive=true`（注册期豁免超时，#5 能力）；显式策略：macOS
+  `make_app_bundle_strategy` / Windows `make_nsis_strategy` / Linux `make_appimage_strategy`。
+- pre_apply = `save_dirty_windows()`：框架 `window_dirty(index)` 判定脏窗 →
+  `deliver_topic_to_window` 下发 `app.save_request{index}` → 前端回执 `update.save_ack{index,
+  ok, path?}`：**有真实 `currentPath` 的脏窗**走 `fs.write` 回写原路径（保存经既有
+  `serialize()` 队列，天然与用户操作互斥）；**无真实路径的脏窗无法静默保存**（mdpad
+  无草稿/自动保存，"另存为"对话框属交互中断）→ 直接回执 `ok=false`，整批中止。
+  native 在 Worker 线程等齐回执（池 ≥2，UI 线程不阻塞，无死锁；超时 15s 任一未达 →
+  false → `Cancelled`，前端提示"存在无法自动保存的未保存内容/回执超时，已中止更新"）。
+  不得声称保存成功（quit_guard 同款纪律）。
+- relaunch 参数 = 保存回执中携带的真实文档路径（首个；单文档恢复为判据，多窗口多文档
+  恢复列为残差）；`release_single_instance()` 后调 `relaunch(exe, argv)`。重启后文档恢复
+  链路即 §5/§6：Windows classify、Linux openable_extensions、macOS odoc/startup path。
+- **平台现状口径（2026-12-04 勘查）**：mdpad 更新包仅 macOS app-bundle zip
+  （Windows/Linux 无打包脚本，`release-signing.md:54`/`README.md:176`）——Phase B 的
+  mdpad 迁移 macOS 全链路真机验收；Windows 侧框架 `relaunch` 真实现以独立子进程证据
+  验收（CreateProcessW 拉起 + argv 断言 + 父进程终止），mdpad Windows 更新端到端随
+  打包脚本另议，不假装已验。
+- §7.3 收口：deprecated 单参 `apply_update` 站点摘除；`check_deprecated_apply.py` 接受
+  根目录参数，迁移后扫到 mdpad 站点（防线不撤）。
+
+**13.4 判据（Phase B）**
+
+- 单测：POSIX fork 子进程 execv 后 argv 断言（仿 apply_test "下载→404 终止" 模式）；
+  `release()` 后再 `acquire()` 回 Primary、二次 `release()` 幂等；pre_apply 否决 →
+  `Cancelled` 且不落盘；默认实现放行。
+- 真机三平台（mdpad 应用级，顺带补 heuristic 摘除轮欠的验收）：运行期双击文档
+  不双开；update_apply 重启后文档恢复、有路径 dirty 经回写不丢（无路径 dirty →
+  中止不假装）；Windows 框架 relaunch 走 H255 schtasks 桌面会话独立证据；
+  证据先归档 `docs/evidence/relaunch-<date>/` 再清理（规则 13；`.log` 需 `git add -f`，Phase A 轮教训）。
+
+## 14. Phase B 实施记录（2026-12-04）
+
+落地清单（与 §13 一一对应）：
+
+- `updater/include/fns/updater/apply.h` + `src/apply.cpp`：`relaunch(exe, argv)` 重载——
+  POSIX `execv{exe, argv...}` 成功不返回；Windows `CreateProcessW`（MSVCRT 引号规则在
+  宽字符域内处理，规避 #25 ANSI 码页损伤）+ `bInheritHandles=FALSE`（内核对象不继承）
+  成功后 `ExitProcess(0)`，与"成功不返回"口径对齐；创建失败返回 false 由调用方继续。
+  单参 `relaunch(executable)` 标 `[[deprecated]]`，兼容壳转调双参。
+- `ApplyStrategy::pre_apply(package_path)`：默认 true（存量策略零改动）；
+  `apply_update(package, strategy)` 在包存在性校验后、apply 前同步调用，false →
+  `unexpected(UpdateError::Cancelled)`，不进 apply、不落盘。
+- 单实例让位：`InstanceChannel::release()`（POSIX 停监听+关锁 fd；Windows 停监听+
+  CloseHandle 互斥体）→ `SingleInstance::release()` → `Runtime::release_single_instance()`
+  （复位 role/attempted，`claim_instance()` 可重竞取；监听不自动重启，如实入 api.md）。
+- `Runtime::deliver_topic_to_window` 由内部提为公开（api.md 承诺行本已存在）：应用层
+  flush 定向下发与内核外部事件共用同一入口；线程约定（平台 UI 线程）写入头文件与 api.md。
+- 闸门扩展：`scripts/check_deprecated_apply.py` 接受根目录参数（消费方仓库同扫）并纳入
+  单参 `relaunch(executable)` 调用；fenestra 与 mdpad 双仓现均为 0 站点。
+- mdpad 迁移（§13.3，mdpad 仓）：`update_apply` 改显式平台策略 + `interactive=true`
+  豁免超时 + ctx 取 Runtime；`SaveFlushStrategy::pre_apply` 编排脏窗保存回执
+  （`app.save_request` 定向下发 → 前端 `update_save_ack{index,ok,path}` → 15s 等齐，
+  任一否决/超时/无真实路径 → Cancelled，前端提示"已中止更新"）；relaunch 前先
+  `release_single_instance()`；argv=首个保存成功文档路径；新增 capability
+  `update.save_ack`（Main 线程，仅记回执）。
+
+验证分档（已自动验证/真机验证/未验证如实分档）：
+
+| 判据 | 层级 | 证据 |
+| --- | --- | --- |
+| POSIX relaunch argv 完整往返（含空格/UTF-8，fork+execv 探针落盘断言）；不存在二进制返回 false | 已自动验证 | `apply_test::test_relaunch_argv`，macOS build（UPDATER=ON） |
+| pre_apply 否决→`Cancelled` 且不进 apply；默认实现放行；缺包短路不调 pre_apply | 已自动验证 | `apply_test::test_pre_apply` |
+| 让位语义：release 幂等、Secondary 让位同样安全、让位后新实例接管、同对象重竞取 | 已自动验证 | `single_instance_test` release 段 |
+| 本机全量回归 | 已自动验证 | fenestra ctest 73/73（build-phaseB，UPDATER=ON）+ mdpad ctest 74/74 + tsc 零错误；`check_deprecated_apply.py` 双仓 OK |
+| Windows `CreateProcessW`+`ExitProcess` 真机（拉起新进程 + argv 断言 + 父进程终止 + 互斥体让位交接） | 已自动验证 | H255 `relaunch_win_test` ALL PASS：S1 不让位 relaunch 不返回+argv 往返、S2 让位后 child Primary+argv 往返、S3 holder 存活期 child Secondary（竞态实证）；`docs/evidence/relaunch-20261204/win/`；apply/single_instance 同机 Passed |
+| mdpad 应用级 macOS 更新全链路（有路径 dirty 回写不丢、无路径 dirty 中止不假装、重启后文档恢复；顺带补双击不双开验收） | 待手动验证 | 需 GUI 交互（dirty 文档 + 按钮点击），无自动化 harness；代码路径已经 ctest 74/74 + tsc + gate 覆盖 |
+| mdpad Windows/Linux 更新端到端 | 未验证 | 无打包脚本（§13.3 平台现状口径），不假装已验 |
