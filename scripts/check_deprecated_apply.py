@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""质量闸门：生产代码不得调用已弃用的单参 apply_update(package)。
+"""质量闸门：除专门的兼容性测试外，不得调用已弃用的单参 apply_update(package)。
 
-默认分发重载打上 [[deprecated]] 后，构建告警会在 -Werror 下拦住新调用；
-测试与示例需要覆盖兼容路径，因此这里额外做一次静态扫描，避免告警被局部关闭后漏网。
+默认分发重载打上 [[deprecated]] 后，构建告警会拦住新调用；静态扫描再补一层防线，
+避免告警被局部关闭后漏网。旧重载只在 apply_test.cpp 中验证，其他测试和示例也不能扩散。
 """
 
 from pathlib import Path
@@ -11,11 +11,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSIONS = {".h", ".hpp", ".c", ".cc", ".cpp", ".mm"}
+EXEMPT_FILES = {
+    # 唯一允许调用旧重载的测试文件：它必须继续验证兼容分发行为。
+    "updater/tests/apply_test.cpp",
+}
 EXEMPT_PREFIXES = (
-    "tests/",
-    "updater/tests/",
-    "examples/",
-    "updater/src/apply.cpp",  # 弃用重载的定义本身
     "third_party/",
     "updater/third_party/",
     "generated/",
@@ -23,9 +23,16 @@ EXEMPT_PREFIXES = (
 
 # 只匹配「单参数」调用：括号内没有逗号。注释行跳过。
 CALL = re.compile(r"\bapply_update\s*\(([^()]*)\)")
+# apply.cpp 中弃用重载的定义不是调用；其余位于该文件的调用仍须接受检查。
+DEFINITION = re.compile(
+    r"^\s*std::expected<\s*(?:fs::path|std::filesystem::path),\s*UpdateError\s*>"
+    r"\s+apply_update\s*\("
+)
 
 
 def is_exempt(relative: str) -> bool:
+    if relative in EXEMPT_FILES:
+        return True
     if any(relative.startswith(prefix) for prefix in EXEMPT_PREFIXES):
         return True
     return any(
@@ -48,6 +55,8 @@ def main() -> int:
             stripped = line.strip()
             if stripped.startswith("//") or stripped.startswith("*"):
                 continue
+            if DEFINITION.match(line):
+                continue
             for match in CALL.finditer(line):
                 args = match.group(1).strip()
                 if args and "," not in args:
@@ -57,11 +66,11 @@ def main() -> int:
         print(f"{relative}:{number}: deprecated apply_update(package) call")
     if violations:
         print(
-            f"FAIL: {len(violations)} production call(s) use apply_update(package); "
-            "pass ApplyStrategy explicitly"
+            f"FAIL: {len(violations)} call(s) use deprecated apply_update(package); "
+            "pass ApplyStrategy explicitly (only apply_test.cpp may test the legacy overload)"
         )
         return 1
-    print("OK: no production code calls deprecated apply_update(package)")
+    print("OK: deprecated apply_update(package) is confined to its definition and compatibility test")
     return 0
 
 

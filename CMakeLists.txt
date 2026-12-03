@@ -188,8 +188,16 @@ if(FENESTRA_ENABLE_UPDATER)
         target_link_libraries(fns_updater PUBLIC PkgConfig::CURL)
     endif()
 
-    add_executable(updater_test updater/tests/updater_test.cpp)
-    target_include_directories(updater_test PRIVATE updater/src)
+    add_executable(updater_test
+        updater/tests/updater_test.cpp
+        updater/tests/updater_test_support.cpp
+        updater/tests/updater_test_codec.cpp
+        updater/tests/updater_test_check.cpp
+        updater/tests/updater_test_download.cpp
+        updater/tests/updater_test_profile.cpp
+        updater/tests/updater_test_state.cpp
+    )
+    target_include_directories(updater_test PRIVATE updater/src updater/tests)
     target_link_libraries(updater_test PRIVATE fns_updater)
     add_test(NAME updater COMMAND updater_test)
 
