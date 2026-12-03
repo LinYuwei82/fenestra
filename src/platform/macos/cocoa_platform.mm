@@ -12,12 +12,46 @@
 #include <string_view>
 #include <utility>
 
+#include "cocoa_app_terminate.h"
 #include "cocoa_deeplink.h"
 #include "cocoa_dialog.h"
 #include "cocoa_system.h"
 #include "cocoa_text.h"
 #include "cocoa_webview.h"
 #include "fns/kernel/platform.h"
+
+namespace fns::kernel::cocoa_detail {
+namespace {
+
+// 退出拦截状态与具体 NSApplicationDelegate 实例解耦：文件打开事件会把
+// NSApp.delegate 换成 FnsApplicationDelegate（cocoa_deeplink.mm），挂在
+// FnsAppDelegate 实例上的状态会随之失效。块有意常驻（进程生命周期）。
+bool g_quit_armed = false;
+void (^g_quit_handler)(void) = nil;
+bool g_allow_next_terminate = false;
+
+}  // namespace
+
+void set_quit_request_handler(bool armed, void (^handler)(void)) {
+    g_quit_armed = armed;
+    g_quit_handler = handler != nil ? [handler copy] : nil;
+}
+
+void allow_next_terminate() { g_allow_next_terminate = true; }
+
+BOOL should_terminate_app() {
+    if (g_allow_next_terminate) {
+        g_allow_next_terminate = false;
+        return YES;
+    }
+    if (g_quit_armed && g_quit_handler != nil) {
+        g_quit_handler();
+        return NO;
+    }
+    return YES;
+}
+
+}  // namespace fns::kernel::cocoa_detail
 
 // 窗口关闭拦截（狗粮 #19）：armed 时 windowShouldClose 悬置关闭并回调一次；
 // force_close 放行程序化 close()，避免二次进入拦截造成无限悬置。
@@ -64,7 +98,19 @@
     (void)sender;
     // 兜底路径：无输入法辅助窗口干扰时 NSApp 会走这里。主路径是下面的
     // 显式检查；两者语义一致，先到先得（terminate 幂等）。
-    return self.exit_on_last_window_closed ? YES : NO;
+    if (!self.exit_on_last_window_closed) {
+        return NO;
+    }
+    // 窗口关闭拦截已在 windowShouldClose 里完成确认，这里的终止不再重复
+    // 询问；放行一次。
+    fns::kernel::cocoa_detail::allow_next_terminate();
+    return YES;
+}
+
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
+    (void)sender;
+    return fns::kernel::cocoa_detail::should_terminate_app() ? NSTerminateNow
+                                                             : NSTerminateCancel;
 }
 
 // 可见且非输入法辅助窗口（TUINSWindow 前缀；Apple 私有注入类，无公开 API
@@ -100,6 +146,9 @@ static BOOL fns_has_real_visible_window(NSApplication* app) {
                         if (fns_has_real_visible_window([NSApplication sharedApplication])) {
                             return;
                         }
+                        // 最后窗口已关闭：窗口关闭拦截已完成确认，这里直接放行
+                        // 终止，不能再走一次应用退出确认（此时也没有页面可询问）。
+                        fns::kernel::cocoa_detail::allow_next_terminate();
                         [[NSApplication sharedApplication] terminate:nil];
                       });
                     }];
@@ -281,6 +330,20 @@ class CocoaPlatform final : public Platform {
     // 最后一个窗口关闭后是否退出应用；见 platform.h 文档。
     void set_exit_on_last_window_closed(bool exit) override {
         app_delegate_.exit_on_last_window_closed = exit ? YES : NO;
+    }
+
+    // 应用退出拦截：armed 时 Cmd+Q / 菜单退出经 applicationShouldTerminate
+    // 悬置并回调；handler 为空解除拦截，恢复系统默认退出行为。
+    // 状态放在 cocoa_detail 的进程级变量里：文件打开事件会替换 NSApp.delegate，
+    // 挂在 delegate 实例上的状态会失效（见 cocoa_app_terminate.h）。
+    void set_quit_request_handler(std::function<void()> handler) override {
+        if (handler) {
+            cocoa_detail::set_quit_request_handler(true, ^{
+              handler();
+            });
+        } else {
+            cocoa_detail::set_quit_request_handler(false, nil);
+        }
     }
 
     ~CocoaPlatform() override {

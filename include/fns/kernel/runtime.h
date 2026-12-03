@@ -84,6 +84,11 @@ struct RuntimeConfig {
     // 最后一个窗口关闭后是否退出应用：默认开启（macOS 原生 NSApplication
     // 默认驻留 Dock，普通用户点关闭按钮预期即退出）；托盘常驻类应用可关闭。
     bool exit_on_last_window_closed = true;
+    // 应用退出拦截：为真时安装平台退出拦截，用户 Cmd+Q / 菜单退出被悬置，
+    // Runtime 发布 app.quit_requested；前端确认后调用内置命令 app.quit
+    // （capability 同名）放行。默认关闭——未接线的应用会表现为「退不掉」，
+    // 必须由应用显式开启并处理事件。
+    bool intercept_app_quit = false;
     // 崩溃恢复：启用后安装全局处理器，捕获未处理异常与致命信号。
     bool crash_handler_enabled = true;
     // 崩溃报告目录；为空时只写 stderr，不落文件。
@@ -290,7 +295,9 @@ class Runtime {
     void deliver_topic(const std::string& topic, const std::string& payload);
     // 关闭拦截回调：发布 window.close_requested（payload 为 {"index":N}）。
     void on_close_requested(std::size_t index);
-    // 注册内置关窗命令 window.close（runtime_window.cpp）。
+    // 应用退出拦截回调：发布 app.quit_requested（空对象 payload）。
+    void on_app_quit_requested();
+    // 注册内置 window.close / app.quit 命令（runtime_window.cpp）。
     void register_window_commands();
     // 从参数中提取并发布深链接事件（scheme 为空时跳过）。
     void publish_deep_links(const std::vector<std::string>& args);

@@ -20,7 +20,13 @@ bool Runtime::set_menu_bar(Menu menu) {
 const Menu& Runtime::menu_bar() const noexcept { return menu_bar_; }
 
 void Runtime::apply_menu_bar(WindowSlot& slot) {
-    if (!platform_ || !slot.window || menu_bar_.empty()) {
+    if (!platform_ || !slot.window) {
+        return;
+    }
+    // 空菜单也要安装：macOS 的 Cmd+Q 依赖主菜单里的应用菜单提供
+    // terminate: 的 key equivalent，否则系统级退出手势完全无响应。
+    // Windows/Linux 没有这个约定，空菜单保持不装（避免多出一条空菜单栏）。
+    if (menu_bar_.empty() && platform_->info().name != "cocoa") {
         return;
     }
     // 回调可能在 WebView 重建后触发，因此捕获槽位索引而不是裸指针。

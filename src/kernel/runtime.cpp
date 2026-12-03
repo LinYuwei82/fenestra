@@ -157,6 +157,12 @@ bool Runtime::initialize() {
     // 托盘常驻类应用经 RuntimeConfig 关闭此语义）。
     platform_->set_exit_on_last_window_closed(config_.exit_on_last_window_closed);
 
+    // 应用退出拦截（B 方案止血）：仅显式开启时 arm，未接线的应用保持
+    // Cmd+Q 直接退出的原有行为。
+    if (config_.intercept_app_quit) {
+        platform_->set_quit_request_handler([this] { on_app_quit_requested(); });
+    }
+
     // WebView2 用户数据目录：必须在任何窗口/WebView 创建之前完成配置。
     // 应用标识优先 [app].identifier，其次 [crash].app_id（再空由后端回退）。
     platform_->configure_webview_user_data(

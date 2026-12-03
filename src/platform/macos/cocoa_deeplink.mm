@@ -5,6 +5,8 @@
 
 #import <Cocoa/Cocoa.h>
 
+#import "cocoa_app_terminate.h"
+
 #include <functional>
 #include <string>
 #include <string_view>
@@ -90,6 +92,15 @@ void collect_open_paths(NSArray<NSString*>* filenames, std::vector<std::string>&
 @end
 
 @implementation FnsApplicationDelegate
+
+// 本 delegate 会替换 NSApp.delegate（见 install_file_open_target），因此应用
+// 退出拦截必须走进程级共享状态，不能依赖 CocoaPlatform 的 FnsAppDelegate。
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
+    (void)sender;
+    return fns::kernel::cocoa_detail::should_terminate_app() ? NSTerminateNow
+                                                             : NSTerminateCancel;
+}
+
 - (void)application:(NSApplication*)sender openFiles:(NSArray<NSString*>*)filenames {
     (void)sender;
     std::vector<std::string> paths;

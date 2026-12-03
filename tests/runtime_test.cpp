@@ -120,11 +120,25 @@ class CloseGuardPlatform final : public fns::kernel::Platform {
         return inner_->create_webview(window);
     }
     int run() override { return inner_->run(); }
-    void quit() override { inner_->quit(); }
+    void quit() override { ++quit_calls_; }
     void post(std::function<void()> task) override { inner_->post(std::move(task)); }
+    void set_quit_request_handler(std::function<void()> handler) override {
+        quit_handler_ = std::move(handler);
+    }
+
+    // 模拟用户 Cmd+Q / 菜单退出：平台把悬置意图交给 Runtime。
+    void user_quit() {
+        if (quit_handler_) {
+            quit_handler_();
+        }
+    }
+    bool has_quit_handler() const { return static_cast<bool>(quit_handler_); }
+    int quit_calls() const { return quit_calls_; }
 
    private:
     std::unique_ptr<fns::kernel::Platform> inner_;
+    std::function<void()> quit_handler_;
+    int quit_calls_ = 0;
 };
 
 }  // namespace
@@ -433,6 +447,45 @@ int main() {
         const auto bad = app.commands().invoke("window.close", "{\"index\":9}");
         CHECK(!bad.has_value());
         CHECK(bad.error().code == fns::kernel::Status::InvalidArgument);
+        app.events().unsubscribe(sub);
+    }
+
+    // 应用退出拦截：默认不 arm（保持 Cmd+Q 直接退出）；显式开启后发布
+    // app.quit_requested 并悬置，确认经内置命令 app.quit 放行。
+    {
+        auto platform = std::make_unique<CloseGuardPlatform>(make_null_platform());
+        auto* raw = platform.get();
+        Runtime app(make_config(), std::move(platform));
+        CHECK(app.initialize());
+        CHECK(!raw->has_quit_handler());
+    }
+    {
+        auto platform = std::make_unique<CloseGuardPlatform>(make_null_platform());
+        auto* raw = platform.get();
+        fns::kernel::RuntimeConfig config = make_config();
+        config.intercept_app_quit = true;
+        Runtime app(config, std::move(platform));
+
+        int requests = 0;
+        const auto sub = app.events().subscribe("app.quit_requested",
+                                                [&](std::string_view received) {
+                                                    ++requests;
+                                                    CHECK(received == "{}");
+                                                });
+
+        CHECK(app.initialize());
+        CHECK(raw->has_quit_handler());
+
+        // 用户退出：事件发布且进程未退出（悬置等待确认）。
+        raw->user_quit();
+        CHECK(requests == 1);
+        CHECK(raw->quit_calls() == 0);
+
+        // 确认放行：内置命令 app.quit 走 Runtime::quit -> Platform::quit。
+        CHECK(!app.security().is_allowed("app.quit"));
+        const auto allowed = app.commands().invoke("app.quit", "{}");
+        CHECK(allowed.has_value());
+        CHECK(raw->quit_calls() == 1);
         app.events().unsubscribe(sub);
     }
 

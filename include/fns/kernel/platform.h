@@ -54,6 +54,13 @@ class Platform {
     // 可置 false。默认实现忽略（无头/占位后端无此概念）。
     virtual void set_exit_on_last_window_closed(bool exit) { (void)exit; }
 
+    // 应用退出拦截（与窗口关闭拦截互补）：armed 后用户发起的应用终止
+    // （macOS Cmd+Q / 菜单「退出」）被悬置并回调一次；前端确认后调用内置
+    // 命令 app.quit 放行，不调用即取消，进程继续运行。handler 为空表示
+    // 解除拦截（默认，行为不变）。目前仅 macOS 实现——Windows/Linux 没有
+    // 系统级「退出应用」手势，窗口关闭已由 close 拦截覆盖。
+    virtual void set_quit_request_handler(std::function<void()> handler) { (void)handler; }
+
     // 从任意线程投递任务到平台主线程执行。
     // 无头/占位后端可直接执行或丢弃，调用方不应依赖其调度语义。
     virtual void post(std::function<void()> task) = 0;
