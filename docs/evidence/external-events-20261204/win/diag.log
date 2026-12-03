@@ -1,0 +1,35 @@
+start 2026-12-04T02:05:40.5977567+08:00 user=i5-12600k\pc
+exe=True size=755712
+webview2loader=True
+procs_before=0
+msedge=19
+exit=0 secs=5
+da_exists=True
+{"t":1796321140656,"pid":4784,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796321140656,"pid":4784,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796321140676,"pid":4784,"topic":"deep_link.opened","payload":"fenestra-ee://diag?x=1"}
+{"t":1796321140676,"pid":4784,"topic":"file.opened","payload":"[\"D:\\\\ee-round\\\\da.fnsa\"]"}
+{"t":1796321140676,"pid":4784,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796321144956,"pid":4784,"topic":"artifact.quit","payload":"page-timeout"}
+ee_harness[4784] artifact.deep_link_events not_supported_or_failed
+ee_harness[4784] artifact.file_open_events not_supported_or_failed
+ee_harness[4784] deep_link.opened fenestra-ee://diag?x=1
+ee_harness[4784] file.opened ["D:\\ee-round\\da.fnsa"]
+ee_harness[4784] artifact.instance_state primary
+ee_harness[4784] artifact.quit page-timeout
+STDERR:
+ee_harness.exe : {"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+ËùÔÚÎ»ÖÃ D:\Projects\ee-harness\diag_win.ps1:16 ×Ö·û: 1
++ & $exe "fenestra-ee://diag?x=1" "$dir\da.fnsa" "--result" "$dir\da.js ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ({"level":"info"...:{"windows":1}}:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+B cl=["D:\Projects\ee-harness\build\Release\ee_harness.exe" --result D:\ee-round\db.jsonl --openable fnsa --lifetime 6000 ]
+B alive=True
+{"t":1796321145944,"pid":2948,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796321145944,"pid":2948,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796321145953,"pid":2948,"topic":"artifact.instance_state","payload":"primary"}
+procs_mid=1
+msedge_after=25
+done 2026-12-04T02:05:48.9938125+08:00
