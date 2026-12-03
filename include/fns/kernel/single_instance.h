@@ -45,6 +45,11 @@ class SingleInstance {
     // 主实例监听尚未就绪时会在超时内重试。
     bool forward(const InstanceCommandLine& args) const;
 
+    // 主动让出主实例资格并停止监听（relaunch 交接用），幂等。之后可再次
+    // acquire() 重新竞取（新进程/重启场景）；让位期间到达的转发会失败降级。
+    // Windows 上 updater::relaunch 前必须让位，否则新进程会误判 Secondary。
+    void release();
+
    private:
     class Impl;
     std::unique_ptr<Impl> impl_;

@@ -96,6 +96,13 @@ class SingleInstance::Impl {
 
     bool forward(const InstanceCommandLine& args) const { return channel_->forward(args); }
 
+    void release() {
+        channel_->release();
+        attempted_ = false;
+        listener_started_ = false;
+        state_ = InstanceState::Disabled;
+    }
+
    private:
     bool enabled_ = false;
     bool attempted_ = false;
@@ -117,5 +124,7 @@ bool SingleInstance::listen(std::function<void(InstanceCommandLine)> handler) {
 }
 
 bool SingleInstance::forward(const InstanceCommandLine& args) const { return impl_->forward(args); }
+
+void SingleInstance::release() { impl_->release(); }
 
 }  // namespace fns::kernel

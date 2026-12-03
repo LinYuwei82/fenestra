@@ -214,6 +214,15 @@ if(FENESTRA_ENABLE_UPDATER)
     fns_apply_warnings(apply_test)
     add_test(NAME apply COMMAND apply_test)
 
+    # §13.1 Windows relaunch 真实现（三进程：CreateProcessW+ExitProcess、argv
+    # 往返、单实例让位竞态）。POSIX 语义在 apply_test 的 fork+execv 用例内覆盖。
+    if(WIN32)
+        add_executable(relaunch_win_test updater/tests/relaunch_win_test.cpp)
+        target_link_libraries(relaunch_win_test PRIVATE fns_updater fns_kernel)
+        fns_apply_warnings(relaunch_win_test)
+        add_test(NAME relaunch_win COMMAND relaunch_win_test)
+    endif()
+
     # 网络层工厂冒烟：不依赖外网，仅校验实现存在与错误映射。
     add_executable(http_test updater/tests/http_test.cpp)
     target_link_libraries(http_test PRIVATE fns_updater)

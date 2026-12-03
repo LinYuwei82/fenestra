@@ -7,6 +7,12 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
+
+#if !defined(_WIN32)
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 #include "apply_detail.h"
 #include "fns/updater/apply.h"
@@ -27,6 +33,7 @@ namespace fs = std::filesystem;
 
 int g_failures = 0;
 fs::path g_temp;
+[[maybe_unused]] fs::path g_self;
 
 #define CHECK(cond)                                                              \
     do {                                                                         \
@@ -291,9 +298,140 @@ void test_platform_strategy_unsupported() {
 #endif
 }
 
+// ---------- §13.2 pre_apply 回调点 ----------
+
+class PreApplyStrategy final : public ApplyStrategy {
+   public:
+    explicit PreApplyStrategy(bool allow) : allow_(allow) {}
+
+    bool pre_apply(const fs::path& package) override {
+        ++pre_calls;
+        pre_package = package;
+        return allow_;
+    }
+
+    std::expected<fs::path, UpdateError> apply(const fs::path& package) override {
+        ++apply_calls;
+        applied_package = package;
+        return package;
+    }
+
+    int pre_calls = 0;
+    int apply_calls = 0;
+    fs::path pre_package;
+    fs::path applied_package;
+    bool allow_ = true;
+};
+
+void test_pre_apply() {
+    const fs::path package = g_temp / "pre-apply.pkg";
+    write_file(package, "data");
+
+    PreApplyStrategy veto(false);
+    auto cancelled = apply_update(package, veto);
+    CHECK(!cancelled.has_value());
+    CHECK(cancelled.error() == UpdateError::Cancelled);
+    CHECK(veto.pre_calls == 1);
+    CHECK(veto.pre_package == package);
+    CHECK(veto.apply_calls == 0);  // 否决即中止，不得进入 apply。
+
+    PreApplyStrategy allow(true);
+    auto done = apply_update(package, allow);
+    CHECK(done.has_value());
+    CHECK(allow.pre_calls == 1);
+    CHECK(allow.apply_calls == 1);
+
+    // 默认实现放行：存量策略零改动。
+    FakeStrategy legacy(fs::path("/installed"));
+    auto legacy_result = apply_update(package, legacy);
+    CHECK(legacy_result.has_value());
+
+    // 包不存在先短路 IoError，pre_apply 不被调用。
+    PreApplyStrategy untouched(true);
+    auto missing = apply_update(g_temp / "missing-pre.pkg", untouched);
+    CHECK(!missing.has_value());
+    CHECK(missing.error() == UpdateError::IoError);
+    CHECK(untouched.pre_calls == 0);
+}
+
+#if !defined(_WIN32)
+// ---------- §13.1 relaunch(argv)：execv 后 argv 完整往返 ----------
+
+// --relaunched 探针：被 relaunch 的新映像把收到的 argv（含 argv[0]）NUL 分隔
+// 写入标记文件后立即退出。
+bool handle_relaunch_probe(int argc, char** argv) {
+    if (argc < 3 || std::string(argv[1]) != "--relaunched") {
+        return false;
+    }
+    std::string body = argv[0];
+    body.push_back('\0');
+    for (int i = 3; i < argc; ++i) {
+        body += argv[i];
+        body.push_back('\0');
+    }
+    write_file(argv[2], body);
+    _exit(0);
+    return true;
+}
+
+std::vector<std::string> split_nul(std::string_view raw) {
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    for (std::size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] == '\0') {
+            out.emplace_back(raw.substr(start, i - start));
+            start = i + 1;
+        }
+    }
+    return out;
+}
+
+void test_relaunch_argv() {
+    const fs::path marker = g_temp / "relaunch-argv.bin";
+    const std::vector<std::string> args = {"--relaunched", marker.string(), "has space",
+                                           "中文-名.md", "--flag=1"};
+    const pid_t child = ::fork();
+    CHECK(child >= 0);
+    if (child == 0) {
+        fns::updater::relaunch(g_self, args);
+        _exit(127);  // 仅 relaunch 失败时可达。
+    }
+    int status = -1;
+    ::waitpid(child, &status, 0);
+    CHECK(WIFEXITED(status));
+    CHECK(WEXITSTATUS(status) == 0);
+    const auto got = split_nul(read_file(marker));
+    // 落盘 = argv[0]（框架补的 exe）+ 探针业务参数（--relaunched 与 marker 路径被消耗）。
+    CHECK(got.size() == args.size() - 1);
+    if (got.size() == args.size() - 1) {
+        CHECK(got[0] == g_self.string());
+        for (std::size_t i = 1; i < got.size(); ++i) {
+            CHECK(got[i] == args[i + 1]);
+        }
+    }
+
+    // 不存在的二进制：relaunch 返回 false，调用方继续。
+    CHECK(!fns::updater::relaunch(g_self.parent_path() / "no-such-binary-fns", {}));
+}
+#endif  // !defined(_WIN32)
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+#if defined(_WIN32)
+    (void)argc;
+    (void)argv;  // argv 消费路径（relaunch 探针/自身路径）仅存在于 POSIX 分支。
+#else
+    // relaunch 探针模式：execv 后的新映像走这里，只落 argv 快照。
+    if (handle_relaunch_probe(argc, argv)) {
+        return 0;
+    }
+    std::error_code self_ec;
+    g_self = fs::canonical(argv[0], self_ec);
+    if (self_ec) {
+        g_self = fs::path(argv[0]);
+    }
+#endif
     g_temp = fs::temp_directory_path() / "fns_apply_test";
     std::error_code ec;
     fs::remove_all(g_temp, ec);
@@ -318,6 +456,10 @@ int main() {
     test_green_tree_strategy();
     test_nsis_strategy();
     test_platform_strategy_unsupported();
+    test_pre_apply();
+#if !defined(_WIN32)
+    test_relaunch_argv();
+#endif
 
     fs::remove_all(g_temp, ec);
 

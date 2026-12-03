@@ -183,6 +183,28 @@ int main(int argc, char** argv) {
         CHECK(!orphan.forward({"fenestra://open"}));
     }
 
+    // 让位（§13.1，relaunch 交接）：release 停监听+放锁，幂等；新实例竞取成功，
+    // 同对象 release 后可重新 acquire。
+    {
+        const std::string id = unique_id("release");
+        SingleInstance yielding(id);
+        CHECK(yielding.acquire() == InstanceState::Primary);
+        CHECK(yielding.listen([](InstanceCommandLine) {}));
+
+        yielding.release();
+        yielding.release();  // 幂等，不崩不阻塞。
+        CHECK(!yielding.is_primary());
+
+        // release 复位记忆（attempted）后可重竞取：promoted 占锁时为 Secondary。
+        SingleInstance promoted(id);
+        CHECK(promoted.acquire() == InstanceState::Primary);
+        CHECK(yielding.acquire() == InstanceState::Secondary);
+        yielding.release();  // 让位对 Secondary 同样幂等。
+        promoted.release();
+        CHECK(yielding.acquire() == InstanceState::Primary);
+        yielding.release();
+    }
+
     std::printf("single_instance_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
 }

@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "fns/updater/error.h"
 
@@ -15,6 +16,13 @@ namespace fns::updater {
 class ApplyStrategy {
    public:
     virtual ~ApplyStrategy() = default;
+    // 进入 apply 前的同步回调（external-events.md §13.2）：返回 false 中止本次
+    // apply（UpdateError::Cancelled）。可取消的用户确认与 dirty 保存必须在此
+    // 完成——进入 apply 之后只能收尾。默认放行，存量策略零改动。
+    virtual bool pre_apply(const std::filesystem::path& package_path) {
+        (void)package_path;
+        return true;
+    }
     virtual std::expected<std::filesystem::path, UpdateError> apply(
         const std::filesystem::path& package_path) = 0;
 };
@@ -54,8 +62,16 @@ std::expected<std::filesystem::path, UpdateError> apply_update(
 std::expected<std::filesystem::path, UpdateError> apply_update(
     const std::filesystem::path& package_path);
 
-// 以可执行文件路径重启应用（POSIX 上 execv 替换当前进程，成功时不返回；
-// macOS 传 bundle 内 Contents/MacOS 下的可执行文件）。失败返回 false。
+// 以可执行文件路径重启应用，并保留启动参数（external-events.md §13.1）。
+// argv 不含 argv[0]，框架补 exe；POSIX 用 execv 替换当前进程映像（成功不返回，
+// macOS 传 bundle 内 Contents/MacOS 下的可执行文件），Windows 用 CreateProcessW
+// 拉起新进程后 ExitProcess 终止本进程（成功同样不返回）。失败返回 false，
+// 调用方继续。调用前应用应先 Runtime::release_single_instance() 让位
+// （Windows 必须，否则新进程撞存活互斥体误判 Secondary；POSIX 统一口径）。
+bool relaunch(const std::filesystem::path& executable, const std::vector<std::string>& argv);
+
+// 兼容旧接口：丢重启参数（execv 空 argv）。新代码必须用带 argv 重载。
+[[deprecated("use relaunch(executable, argv): the single-arg form drops restart argv")]]
 bool relaunch(const std::filesystem::path& executable);
 
 }  // namespace fns::updater

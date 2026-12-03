@@ -97,6 +97,18 @@ InstanceState Runtime::claim_instance() {
 
 InstanceState Runtime::instance_state() const noexcept { return instance_state_; }
 
+void Runtime::release_single_instance() {
+    if (!single_instance_) {
+        return;
+    }
+    single_instance_->release();
+    // 让位后角色归零，claim_instance() 可重新竞取（instance_attempted_ 同步复位）。
+    single_instance_.reset();
+    instance_state_ = InstanceState::Disabled;
+    instance_attempted_ = false;
+    log_info("instance.released", "\"for\":\"relaunch\"");
+}
+
 Status Runtime::enable_deep_link_events() {
     if (!platform_) {
         return Status::Failed;

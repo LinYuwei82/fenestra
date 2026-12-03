@@ -140,6 +140,14 @@ class Win32InstanceChannel final : public InstanceChannel {
         return false;
     }
 
+    void release() override {
+        stop_listener();
+        if (mutex_ != nullptr) {
+            CloseHandle(mutex_);
+            mutex_ = nullptr;
+        }
+    }
+
    private:
     std::wstring pipe_name() const { return L"\\\\.\\pipe\\Fenestra." + utf8_to_wide(app_id_); }
 

@@ -31,6 +31,10 @@ class InstanceChannel {
     virtual InstanceState acquire() = 0;
     virtual bool listen(std::function<void(InstanceCommandLine)> handler) = 0;
     virtual bool forward(const InstanceCommandLine& args) const = 0;
+    // 让位（relaunch 交接）：停止监听并释放主导权，幂等。POSIX 的锁本就不跨
+    // exec（FD_CLOEXEC），供统一编排；Windows 必须在 CreateProcessW 前调用，
+    // 否则新进程会撞上仍存活的互斥体被误判为 Secondary。
+    virtual void release() = 0;
 };
 
 std::unique_ptr<InstanceChannel> make_instance_channel(std::string_view app_id);

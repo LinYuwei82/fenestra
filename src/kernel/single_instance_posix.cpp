@@ -196,6 +196,14 @@ class PosixInstanceChannel final : public InstanceChannel {
         return false;
     }
 
+    void release() override {
+        stop_listener();
+        if (lock_fd_ >= 0) {
+            ::close(lock_fd_);
+            lock_fd_ = -1;
+        }
+    }
+
    private:
     static bool valid_socket_path(const std::string& path) {
         return !path.empty() && path.size() < sizeof(sockaddr_un::sun_path);

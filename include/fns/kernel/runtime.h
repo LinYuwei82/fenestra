@@ -235,6 +235,11 @@ class Runtime {
     void set_window_dirty(std::size_t index, bool dirty);
     bool window_dirty(std::size_t index) const;
 
+    // 定向事件投递：EventBus publish 恰一次 + 仅目标窗口回传事件帧（越界只 publish）。
+    // 须在平台 UI 线程调用（Worker 命令经 platform().post 转投）。
+    void deliver_topic_to_window(std::size_t index, const std::string& topic,
+                                 const std::string& payload);
+
     // 单实例：initialize 之前调用（initialize 会按需自动调用）。
     // Disabled 表示未配置；Primary 取得主导权；Secondary 表示已把 startup_args
     // 转发给首个实例，调用方应直接退出 0；Failed 表示系统调用失败。
@@ -242,6 +247,12 @@ class Runtime {
 
     // 当前单实例角色；未配置时为 Disabled。
     InstanceState instance_state() const noexcept;
+
+    // 让位（§7.1 relaunch 交接）：释放单实例主导权并停止监听，幂等，随后
+    // claim_instance() 可重新竞取。updater::relaunch 前必须调用——POSIX 靠
+    // execv + FD_CLOEXEC 天然释放，Windows 的 CreateProcessW 则存在新进程
+    // 撞上存活互斥体被误判 Secondary 的竞态，必须先让位再拉起。
+    void release_single_instance();
 
     // 安装平台原生深链接入口（macOS AppleEvent）；Windows/Linux 运行期无推送，
     // 返回 NotSupported。收到的 URL 在平台主线程发布 deep_link.opened 并激活主窗口。
@@ -392,9 +403,6 @@ class Runtime {
     void on_forwarded_command(const InstanceCommandLine& args);
     // 内核主题投递：EventBus publish 一次 + 各窗口 IPC 桥回传事件帧。
     void deliver_topic(const std::string& topic, const std::string& payload);
-    // 只向指定窗口回传事件帧；EventBus 仍只 publish 一次。越界时仅 publish。
-    void deliver_topic_to_window(std::size_t index, const std::string& topic,
-                                 const std::string& payload);
     // 外部文件/argv 的目标：优先活动且仍打开的窗口，其次最近创建的打开窗口。
     std::size_t external_open_target_window() const;
     // 关闭拦截回调：发布 window.close_requested（payload 为 {"index":N}）。

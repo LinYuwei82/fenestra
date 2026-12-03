@@ -6,10 +6,16 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <unistd.h>
 #endif
 #if defined(__APPLE__)
@@ -346,6 +352,10 @@ std::expected<fs::path, UpdateError> apply_update(const fs::path& package_path,
     if (!fs::exists(package_path, ec)) {
         return std::unexpected(UpdateError::IoError);
     }
+    // §13.2：可取消的确认/保存在 pre_apply 完成；返回 false 即中止，未进入 apply。
+    if (!strategy.pre_apply(package_path)) {
+        return std::unexpected(UpdateError::Cancelled);
+    }
     return strategy.apply(package_path);
 }
 
@@ -378,14 +388,97 @@ std::expected<fs::path, UpdateError> apply_update(const fs::path& package_path) 
 #endif
 }
 
-bool relaunch(const fs::path& executable) {
 #if defined(_WIN32)
-    (void)executable;
-    return false;
+std::wstring utf8_to_wide(const std::string& text) {
+    if (text.empty()) {
+        return {};
+    }
+    const int size =
+        ::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+    std::wstring wide(static_cast<std::size_t>(size), L'\0');
+    ::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(),
+                          size);
+    return wide;
+}
+
+// MSVCRT 命令行引号规则（宽字符域内处理，避免 ANSI 码页损伤中文路径，#25 教训）：
+// 含空格/制表/引号（或空串）时包裹引号；引号前的连续反斜杠加倍，内嵌引号前置反斜杠转义。
+std::wstring quote_windows_arg(std::wstring_view arg) {
+    const bool bare = !arg.empty() && arg.find_first_of(L" \t\"") == std::wstring_view::npos;
+    if (bare) {
+        return std::wstring(arg);
+    }
+    std::wstring out = L"\"";
+    std::size_t backslashes = 0;
+    for (const wchar_t c : arg) {
+        if (c == L'\\') {
+            ++backslashes;
+            continue;
+        }
+        if (c == L'"') {
+            out.append(backslashes * 2 + 1, L'\\');
+            out.push_back(L'"');
+        } else {
+            out.append(backslashes, L'\\');
+            out.push_back(c);
+        }
+        backslashes = 0;
+    }
+    out.append(backslashes * 2, L'\\');
+    out.push_back(L'"');
+    return out;
+}
+#endif
+
+bool relaunch(const fs::path& executable, const std::vector<std::string>& argv) {
+#if defined(_WIN32)
+    // §13.1：CreateProcessW 拉起新进程后由本函数 ExitProcess 终止当前进程，
+    // 与 POSIX execv"成功不返回"语义对齐；bInheritHandles=FALSE 确保单实例
+    // 互斥体/管道等内核对象不被继承。调用前应用须已让位（release_single_instance）。
+    std::wstring command_line = quote_windows_arg(executable.native());
+    for (const std::string& arg : argv) {
+        command_line += L' ';
+        command_line += quote_windows_arg(utf8_to_wide(arg));
+    }
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    const BOOL spawned = ::CreateProcessW(executable.c_str(), command_line.data(), nullptr, nullptr,
+                                          FALSE, DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+                                          nullptr, nullptr, &startup, &process);
+    if (spawned == FALSE) {
+        return false;
+    }
+    ::CloseHandle(process.hThread);
+    ::CloseHandle(process.hProcess);
+    ::ExitProcess(0);
+    return true;  // 不可达：ExitProcess 不返回。
 #else
+    std::vector<const char*> args;
+    args.reserve(argv.size() + 2);
+    const std::string exe = executable.native();
+    args.push_back(exe.c_str());
+    for (const std::string& arg : argv) {
+        args.push_back(arg.c_str());
+    }
+    args.push_back(nullptr);
     // execv 成功不返回；仅在启动失败时回到调用方。
-    return ::execl(executable.c_str(), executable.c_str(), static_cast<char*>(nullptr)) == 0;
+    return ::execv(exe.c_str(), const_cast<char* const*>(args.data())) == 0;
 #endif
 }
+
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#endif
+bool relaunch(const fs::path& executable) { return relaunch(executable, {}); }
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#elif defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 }  // namespace fns::updater
