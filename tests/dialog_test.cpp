@@ -81,6 +81,16 @@ void check_validation() {
     FileDialogOptions bad_title;
     bad_title.title = "Op\ren";
     CHECK(!fns::kernel::valid_file_dialog_options(bad_title));
+
+    // 默认扩展名不含点；带点或含控制字符一律拒绝。
+    FileDialogOptions extension;
+    extension.save = true;
+    extension.default_extension = "png";
+    CHECK(fns::kernel::valid_file_dialog_options(extension));
+    extension.default_extension = ".png";
+    CHECK(!fns::kernel::valid_file_dialog_options(extension));
+    extension.default_extension = "p\ng";
+    CHECK(!fns::kernel::valid_file_dialog_options(extension));
 }
 
 // 记录调用的假平台：验证 Runtime → 平台的转发与回调触发。

@@ -101,6 +101,8 @@ void run_save_panel(NSWindow* parent, const FileDialogOptions& options,
     if (types.count > 0) {
         panel.allowedContentTypes = types;
     }
+    // NSSavePanel 会按 allowedContentTypes 自动补扩展名；这里不再手动追加
+    // default_extension，避免出现 "a.png.png"。
     void (^completion)(NSModalResponse) = ^(NSModalResponse response) {
       if (response == NSModalResponseOK && panel.URL != nil) {
           finish_with_urls(@[panel.URL], callback);

@@ -3,6 +3,7 @@
 
 #include <gtk/gtk.h>
 
+#include <filesystem>
 #include <string>
 #include <utility>
 
@@ -13,7 +14,22 @@ namespace {
 struct DialogContext {
     GtkFileChooserNative* native = nullptr;
     FileDialogCallback callback;
+    bool save = false;
+    std::string default_extension;
 };
+
+// GTK 保存框不像 Windows 的 SetDefaultExtension 那样自动补扩展名：
+// 用户输入的名字没有扩展名时补上，保证三平台返回的文件名一致。
+void append_default_extension(const std::string& extension, FileDialogResult& result) {
+    if (extension.empty()) {
+        return;
+    }
+    for (std::filesystem::path& path : result.paths) {
+        if (!path.has_extension()) {
+            path += "." + extension;
+        }
+    }
+}
 
 // 收集当前选择；路径无法本地化（如远端 URI）时跳过该项。
 // GTK3 的 gtk_file_chooser_get_files 返回 GSList*（GListModel 是 GTK4
@@ -41,6 +57,9 @@ void on_response(GtkNativeDialog* dialog, int response, gpointer user_data) {
     FileDialogResult result;
     if (response == GTK_RESPONSE_ACCEPT) {
         collect_paths(context->native, result);
+        if (context->save) {
+            append_default_extension(context->default_extension, result);
+        }
         result.confirmed = !result.paths.empty();
     }
     auto callback = std::move(context->callback);
@@ -77,8 +96,12 @@ bool SystemIntegration::show_file_dialog(GtkWidget* parent, const FileDialogOpti
     }
     if (options.save) {
         if (options.default_path.has_filename()) {
-            gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(native),
-                                              options.default_path.filename().string().c_str());
+            // 预填名同样带上默认扩展名（已有扩展名则保持原样）。
+            std::string name = options.default_path.filename().string();
+            if (!options.default_extension.empty() && !options.default_path.has_extension()) {
+                name += "." + options.default_extension;
+            }
+            gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(native), name.c_str());
         }
     } else if (!options.directory) {
         for (const FileDialogFilter& filter : options.filters) {
@@ -90,7 +113,8 @@ bool SystemIntegration::show_file_dialog(GtkWidget* parent, const FileDialogOpti
             gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(native), native_filter);
         }
     }
-    auto* context = new DialogContext{native, std::move(callback)};
+    auto* context =
+        new DialogContext{native, std::move(callback), options.save, options.default_extension};
     g_signal_connect(native, "response", G_CALLBACK(on_response), context);
     gtk_native_dialog_show(GTK_NATIVE_DIALOG(native));
     return true;

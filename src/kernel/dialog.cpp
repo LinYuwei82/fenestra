@@ -1,13 +1,14 @@
 #include "fns/kernel/dialog.h"
 
-#include <string_view>
-
 namespace fns::kernel {
 namespace {
 
-bool has_control_character(std::string_view text) noexcept {
-    for (const char c : text) {
-        if (static_cast<unsigned char>(c) < 0x20) {
+// 按原生字符检查控制字符：Windows 上 path::string() 会按 ACP 窄化，
+// 中文路径可能无法表示而抛异常（本函数是 noexcept，会直接 terminate）。
+template <typename CharT>
+bool has_control_character(const std::basic_string<CharT>& text) noexcept {
+    for (const CharT c : text) {
+        if (c < static_cast<CharT>(0x20)) {
             return true;
         }
     }
@@ -28,7 +29,12 @@ bool valid_file_dialog_options(const FileDialogOptions& options) noexcept {
     if (has_control_character(options.title)) {
         return false;
     }
-    if (!options.default_path.empty() && has_control_character(options.default_path.string())) {
+    if (!options.default_path.empty() && has_control_character(options.default_path.native())) {
+        return false;
+    }
+    // default_extension 约定不含点：带点会被拼成 "..png"。
+    if (!options.default_extension.empty() && (options.default_extension.front() == '.' ||
+                                               has_control_character(options.default_extension))) {
         return false;
     }
     // 目录选择不使用扩展名过滤；其余模式允许空过滤器，但给出的过滤器必须合法。

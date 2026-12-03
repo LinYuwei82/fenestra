@@ -112,13 +112,14 @@ bool SystemIntegration::show_file_dialog(HWND parent, const FileDialogOptions& o
     if (!options.default_path.empty()) {
         if (options.save) {
             // 保存框预填文件名；目录部分交给默认文件夹。
-            (void)dialog->SetFileName(
-                utf8_to_utf16(options.default_path.filename().string()).c_str());
+            // 必须用 native()（Windows 上是 wstring）：path::string() 按 ACP
+            // 窄化，中文名再被 utf8_to_utf16 当 UTF-8 解码会变成乱码。
+            (void)dialog->SetFileName(options.default_path.filename().native().c_str());
         }
         ComPtr<IShellItem> folder;
-        if (SUCCEEDED(SHCreateItemFromParsingName(
-                utf8_to_utf16(options.default_path.parent_path().string()).c_str(), nullptr,
-                IID_PPV_ARGS(folder.GetAddressOf())))) {
+        if (SUCCEEDED(
+                SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(),
+                                            nullptr, IID_PPV_ARGS(folder.GetAddressOf())))) {
             (void)dialog->SetFolder(folder.Get());
         }
     }
@@ -129,6 +130,10 @@ bool SystemIntegration::show_file_dialog(HWND parent, const FileDialogOptions& o
             (void)dialog->SetFileTypes(static_cast<UINT>(table.entries.size()),
                                        table.entries.data());
         }
+    }
+    if (!options.default_extension.empty()) {
+        // 用户没输入扩展名时由对话框补上（约定不含点）。
+        (void)dialog->SetDefaultExtension(utf8_to_utf16(options.default_extension).c_str());
     }
 
     // Show 进入模态消息循环：阻塞调用线程但持续泵消息，界面不冻结。

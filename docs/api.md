@@ -469,7 +469,7 @@ forward_accessibility_preferences = true
 | `clipboard.h` | `make_cf_html(html, source_url = {})`、`parse_cf_html(data)`：Windows `HTML Format`（CF_HTML）载荷的构造与片段解析，偏移按 UTF-8 字节计算 |
 | `notification.h` | `Notification{title, body, silent}`、`valid_notification` |
 | `diagnostic.h` | `Diagnostic::forbidden(capability)` / `navigation_intercepted(url, reason)` / `csp_violation(url, directive)` / `asset_miss(path)`：统一 detail 文案（三要素：现象 + 值 + 修复字段）；`log_event(event, url, reason, hint)` 输出 `{url, reason, hint}` 结构化日志，事件名 `navigation.intercepted` / `csp.violated` / `asset.miss`；`report(sink, ...)` 在落日志的同时把同一事件经 sink 转发给前端（`WebView::on_diagnostic` 注册，载荷 `{url, reason, hint?}`，是否展示由应用层决定）；`csp.violated` 在 WebView2 / WKWebView 经文档创建时注入的 `securitypolicyviolation` 监听上报（`reason=blocked_by_policy`）；WebKitGTK < 2.44 经渲染进程 console 消息可观测（`reason=renderer_console`，2.44 起该 API 被移除，留空不伪造） |
-| `dialog.h` | `FileDialogOptions{title, default_path, filters, multi_select, directory, save}`、`FileDialogResult{confirmed, paths}`、`valid_file_dialog_options`；弹出经 `Runtime::show_file_dialog` |
+| `dialog.h` | `FileDialogOptions{title, default_path, filters, multi_select, directory, save, default_extension}`、`FileDialogResult{confirmed, paths}`、`valid_file_dialog_options`；弹出经 `Runtime::show_file_dialog` |
 | `secret_store.h` | `Secret{service, account, secret}`、`validate_secret`；读写经 `Runtime` / `Platform` |
 | `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed / Disabled`，`is_primary()`、`listen(handler)`、`forward(args)` |
 | `file_association.h` | `validate_file_association`、`plan_file_association`、`register/unregister_file_association(..., dry_run = true)` |
