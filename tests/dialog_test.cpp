@@ -82,6 +82,11 @@ void check_validation() {
     bad_title.title = "Op\ren";
     CHECK(!fns::kernel::valid_file_dialog_options(bad_title));
 
+    // 非 ASCII 文本（UTF-8 多字节）不得被当成控制字符。
+    FileDialogOptions unicode_title;
+    unicode_title.title = "保存文件";
+    CHECK(fns::kernel::valid_file_dialog_options(unicode_title));
+
     // 默认扩展名不含点；带点或含控制字符一律拒绝。
     FileDialogOptions extension;
     extension.save = true;

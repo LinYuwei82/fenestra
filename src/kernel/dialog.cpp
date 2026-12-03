@@ -1,14 +1,18 @@
 #include "fns/kernel/dialog.h"
 
+#include <type_traits>
+
 namespace fns::kernel {
 namespace {
 
 // 按原生字符检查控制字符：Windows 上 path::string() 会按 ACP 窄化，
 // 中文路径可能无法表示而抛异常（本函数是 noexcept，会直接 terminate）。
+// 先转无符号再比较：char 有符号时 UTF-8 高位字节（如 0xE4）会被误判成控制字符。
 template <typename CharT>
 bool has_control_character(const std::basic_string<CharT>& text) noexcept {
+    using UnsignedCharT = std::make_unsigned_t<CharT>;
     for (const CharT c : text) {
-        if (c < static_cast<CharT>(0x20)) {
+        if (static_cast<UnsignedCharT>(c) < 0x20) {
             return true;
         }
     }
