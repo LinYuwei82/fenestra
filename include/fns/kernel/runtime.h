@@ -17,6 +17,7 @@
 #include "fns/kernel/crash.h"
 #include "fns/kernel/csp.h"
 #include "fns/kernel/event.h"
+#include "fns/kernel/external_event.h"
 #include "fns/kernel/ipc.h"
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
@@ -111,6 +112,11 @@ struct RuntimeConfig {
     std::vector<std::string> startup_args;
     // 深链接 scheme（如 "fenestra"）；非空时解析启动与转发参数并发布 deep_link.opened。
     std::string deep_link_scheme;
+    // 可打开文件扩展名（如 "md" / ".md"，大小写不敏感）：Windows/Linux 二次启动转发
+    // 与冷启动 startup_args 里的绝对路径命中此清单时派生 file.opened（§10.2 的显式回退
+    // 源；主源为进程内 register_file_association 登记清单）。两者皆空时不识别文件打开
+    // （不猜），仅发 instance.forwarded 由应用自解析。
+    std::vector<std::string> openable_extensions;
     // 收到转发命令行后是否激活主窗口，默认开启。
     bool activate_on_forward = true;
     // 最后一个窗口关闭后是否退出应用：默认开启（macOS 原生 NSApplication
@@ -242,7 +248,13 @@ class Runtime {
 
     // 取走启动阶段收到的待处理文档（绝对路径）。前端就绪后调用一次即可补齐
     // 页面尚未注册事件监听时丢失的打开请求；取走后队列清空，之后只走 file.opened。
+    // 兼容薄壳：等价于 take_pending_external_events(FileOpen) 展平路径，并置 FileOpen drained。
     std::vector<std::string> take_pending_documents();
+
+    // 取走冷启动期间缓冲的外部事件（页面就绪补齐）。kind 为 nullopt 时取全部类别，
+    // 否则只取该类别；两者都会把对应 kind 置为 drained（此后不再入缓冲）。
+    std::vector<ExternalEvent> take_pending_external_events(
+        std::optional<ExternalEventKind> kind = std::nullopt);
 
     // 托盘图标：首次调用时按平台创建；无头后端 supported() 为 false。
     TrayIcon& tray() noexcept;
@@ -406,9 +418,19 @@ class Runtime {
     void register_window_commands();
     // 注册内置 about.info / about.open 命令（runtime_about.cpp）。
     void register_about_commands();
-    // 从参数中提取并发布深链接事件（scheme 为空时跳过）。
-    void publish_deep_links(const std::vector<std::string>& args);
-    // 平台文件打开回调：缓冲启动期路径、激活主窗口并发布 file.opened。
+    // 统一外部事件发布管线（instance_runtime.cpp）：目标选择（external_open_target_window）
+    // → activate_on_forward 激活 → 定向投递既有主题 → pending 缓冲（drained 前）。
+    // topic/payload 形状保持前端契约不变（deep_link.opened 裸串、file.opened/instance.forwarded
+    // JSON 数组）。每个归一化事件 EventBus 恰 publish 一次。
+    void publish_external_event(const ExternalEvent& event);
+    // 从参数批识别意图：深链接 scheme 命中 → DeepLink；绝对路径且扩展名 ∈
+    // 合并清单（register_file_association 派生 ∪ RuntimeConfig.openable_extensions）
+    // → FileOpen（一批）。清单皆空时不识别文件（不猜）。返回不含 ArgvForward 原始批。
+    std::vector<ExternalEvent> classify_instance_forward(const std::vector<std::string>& args,
+                                                         ExternalEventSource source) const;
+    // 冷启动首实例自带的深链接/文档：经 classify 发布（首实例无 instance.forwarded 原始批）。
+    void publish_startup_external_events();
+    // 平台文件打开回调：缓冲启动期路径、激活目标窗口并发布 file.opened。
     void on_files_opened(std::vector<std::string> paths);
 
     RuntimeConfig config_;
@@ -424,8 +446,8 @@ class Runtime {
     std::shared_ptr<AssetProvider> assets_;
     std::vector<WindowSlot> windows_;
     // 析构令牌：主线程排队的槽位拆除块在 Runtime 析构后不得再触碰 this。
-    std::shared_ptr<std::atomic<bool>> window_teardown_alive_{std::make_shared<std::atomic<bool>>(
-        true)};
+    std::shared_ptr<std::atomic<bool>> window_teardown_alive_{
+        std::make_shared<std::atomic<bool>>(true)};
     // 退出确认已通过、等待重入终止：第二次 applicationShouldTerminate 直接放行。
     bool quit_guard_force_ = false;
     // 开发态热更新器：析构时先于窗口槽位停止轮询线程。
@@ -445,9 +467,9 @@ class Runtime {
     unsigned about_refresh_sequence_ = 0;
     // 最近获得焦点的窗口槽位；仅用于外部打开路由，不是持久窗口身份。
     std::size_t active_window_index_ = 0;
-    // 启动阶段收到的打开文档，供前端就绪后补齐；取走后不再缓冲。
-    std::vector<std::string> pending_documents_;
-    bool documents_drained_ = false;
+    // 启动阶段收到的外部事件（深链接/文档/转发批），供前端就绪后补齐；取走后不再缓冲。
+    // 取代原 pending_documents_ + documents_drained_（无锁、无界、只覆盖文档）。见 §4。
+    ExternalEventPending pending_external_;
     // 上次启动的崩溃记录；仅用于向应用暴露，不参与生命周期管理。
     std::optional<CrashRecord> last_crash_;
     // 系统偏好快照与变化监听；最后声明，析构早于窗口与平台。

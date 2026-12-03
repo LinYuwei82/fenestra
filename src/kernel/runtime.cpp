@@ -217,10 +217,9 @@ bool Runtime::initialize() {
         }
     }
 
-    // 首次启动自带的深链接同样发布事件；订阅者应在 initialize 之前注册。
-    if (!config_.deep_link_scheme.empty() && !config_.startup_args.empty()) {
-        publish_deep_links(config_.startup_args);
-    }
+    // 首次启动自带的深链接/文档同样经统一管线发布（冷启动补齐进 pending）；订阅者应在
+    // initialize 之前注册。深链接从广播收敛为定向最近聚焦（§3 行为变更）。
+    publish_startup_external_events();
 
     // 开发态热更新：仅在有可重载目标时启用，回调经平台主线程重载全部窗口。
     if (!dev_root.empty() && (config_.dev_reload || env_flag("FNS_DEV_RELOAD")) &&
@@ -310,11 +309,12 @@ bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_vi
 
     // IPC 桥必须先于页面加载建立，否则页面首帧的调用会丢失。
     // Worker 命令结果经平台消息循环切回 UI 线程再回包。
-    slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view, executor_.get(),
-                                      [platform = platform_.get()](std::function<void()> task) {
-                                          platform->post(std::move(task));
-                                      },
-                                      index, this);
+    slot.ipc = make_kernel_ipc_bridge(
+        commands_, security_, events_, view, executor_.get(),
+        [platform = platform_.get()](std::function<void()> task) {
+            platform->post(std::move(task));
+        },
+        index, this);
 
     // 开发态指标面板：随窗口创建，析构早于 WebView。
     if (config_.dev_metrics_panel) {

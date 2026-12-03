@@ -11,9 +11,9 @@
 #include <vector>
 
 #include "async_ipc_test_util.h"
-#include "frame_test_util.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
+#include "frame_test_util.h"
 
 namespace {
 
@@ -131,6 +131,18 @@ std::string unique_instance_id() {
     return "fns-events-" + std::to_string(stamp);
 }
 
+// 收集页面收到的指定主题事件帧 payload（前端 onEvent 的实际内容）。
+std::vector<std::string> event_payloads(fns::test::FakeWebView& view, std::string_view topic) {
+    std::vector<std::string> out;
+    for (const std::string& text : view.frames()) {
+        auto decoded = fns::test::decode_text(text);
+        if (decoded && decoded->type == fns::ipc::FrameType::Event && decoded->method == topic) {
+            out.push_back(decoded->payload);
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 int main() {
@@ -185,6 +197,14 @@ int main() {
     CHECK(view1->focus_count() > before1);
     CHECK(view0->focus_count() == before0);
 
+    // A-2 行为变更：运行期深链接由"广播 + focus_window(0)"改为"定向最近聚焦一份"。
+    // 此刻 active=window1，深链接只到 view1，view0 不再收到（原广播会两份都到）。
+    const auto dl_before0 = event_count(*view0, "deep_link.opened");
+    const auto dl_before1 = event_count(*view1, "deep_link.opened");
+    raw_platform->fire_deep_link("fenestra://targeted-only");
+    CHECK(wait_for_events(*view1, "deep_link.opened", dl_before1 + 1));
+    CHECK(event_count(*view0, "deep_link.opened") == dl_before0);
+
     // self_info 是公开只读命令，无需授权；另外两个窗口命令需要显式 allow。
     primary.security().allow("window.set_dirty");
     primary.security().allow("window.close");
@@ -227,6 +247,156 @@ int main() {
     CHECK(close1 && close1->type == fns::ipc::FrameType::Response);
     CHECK(!second_window->is_open());
     CHECK(primary.window()->is_open());
+
+    // A-4 / A-3：classify 意图识别 + pending 泛化（独立主实例，openable_extensions 含 md）。
+    {
+        const std::string id_b = unique_instance_id();
+        auto platform_b = std::make_unique<FakePlatform>();
+        FakePlatform* raw_b = platform_b.get();
+        RuntimeConfig config_b;
+        config_b.start_url = "app://localhost/index.html";
+        config_b.single_instance_id = id_b;
+        config_b.deep_link_scheme = "fenestra";
+        config_b.openable_extensions = {"md", ".MD"};  // 大小写/点归一后去重
+        fns::kernel::Runtime primary_b(std::move(config_b), std::move(platform_b));
+        CHECK(primary_b.initialize());
+        auto* view_b = raw_b->webview();
+        CHECK(view_b != nullptr);
+
+        // 二次实例转发混合参数：深链接 + 绝对 md + 非匹配扩展名 txt + 相对 md。
+        {
+            auto p2 = std::make_unique<FakePlatform>();
+            RuntimeConfig c2;
+            c2.start_url = "app://localhost/index.html";
+            c2.single_instance_id = id_b;
+            c2.deep_link_scheme = "fenestra";
+            c2.openable_extensions = {"md"};
+            c2.startup_args = {"fenestra://doc/x", "/docs/a.md", "/docs/notes.txt", "relative.md"};
+            fns::kernel::Runtime secondary_b(std::move(c2), std::move(p2));
+            CHECK(!secondary_b.initialize());
+            CHECK(secondary_b.instance_state() == fns::kernel::InstanceState::Secondary);
+        }
+        // instance.forwarded：原始批仍恰一次，含全部四参数（相对/非匹配也保留）。
+        CHECK(wait_for_events(*view_b, "instance.forwarded", 1));
+        const auto forwarded = event_payloads(*view_b, "instance.forwarded");
+        CHECK(forwarded.size() == 1 && forwarded[0].find("relative.md") != std::string::npos);
+        // deep_link.opened：scheme 命中，定向一份，payload 为原始 URL 裸串。
+        const auto dl = event_payloads(*view_b, "deep_link.opened");
+        CHECK(dl.size() == 1 && dl[0] == "fenestra://doc/x");
+        // file.opened：仅绝对路径 a.md 被识别；notes.txt（扩展名不符）与
+        // relative.md（非绝对）不含。
+        const auto fo = event_payloads(*view_b, "file.opened");
+        CHECK(fo.size() == 1 && fo[0].find("a.md") != std::string::npos &&
+              fo[0].find("notes.txt") == std::string::npos &&
+              fo[0].find("relative.md") == std::string::npos);
+
+        // A-3：页面就绪前，三类事件都已入缓冲；take 后各自置 drained。
+        auto pending = primary_b.take_pending_external_events();
+        int n_dl = 0, n_fo = 0, n_fwd = 0;
+        for (const auto& ev : pending) {
+            if (ev.kind == fns::kernel::ExternalEventKind::DeepLink) {
+                ++n_dl;
+            } else if (ev.kind == fns::kernel::ExternalEventKind::FileOpen) {
+                ++n_fo;
+            } else if (ev.kind == fns::kernel::ExternalEventKind::ArgvForward) {
+                ++n_fwd;
+            }
+        }
+        CHECK(n_dl == 1 && n_fo == 1 && n_fwd == 1);
+
+        // drained 后同类别：再转发 → file.opened 帧仍实时到达，但 pending 不再缓冲（读后即清）。
+        {
+            auto p3 = std::make_unique<FakePlatform>();
+            RuntimeConfig c3;
+            c3.start_url = "app://localhost/index.html";
+            c3.single_instance_id = id_b;
+            c3.deep_link_scheme = "fenestra";
+            c3.openable_extensions = {"md"};
+            c3.startup_args = {"/docs/c.md"};
+            fns::kernel::Runtime secondary_c(std::move(c3), std::move(p3));
+            CHECK(!secondary_c.initialize());
+        }
+        CHECK(wait_for_events(*view_b, "file.opened", 2));
+        auto pending_after =
+            primary_b.take_pending_external_events(fns::kernel::ExternalEventKind::FileOpen);
+        CHECK(pending_after.empty());
+    }
+
+    // A-3：pending 每 kind 上限 32，溢出丢最旧且告警（独立实例，从不 take 直到断言）。
+    {
+        const std::string id_c = unique_instance_id();
+        auto platform_c = std::make_unique<FakePlatform>();
+        FakePlatform* raw_c = platform_c.get();
+        RuntimeConfig config_c;
+        config_c.start_url = "app://localhost/index.html";
+        config_c.single_instance_id = id_c;
+        config_c.deep_link_scheme = "fenestra";
+        fns::kernel::Runtime primary_c(std::move(config_c), std::move(platform_c));
+        CHECK(primary_c.initialize());
+        CHECK(primary_c.enable_deep_link_events() == Status::Ok);
+        for (std::size_t i = 0; i < fns::kernel::kExternalPendingCapPerKind + 3; ++i) {
+            raw_c->fire_deep_link("fenestra://cap/" + std::to_string(i));
+        }
+        auto capped =
+            primary_c.take_pending_external_events(fns::kernel::ExternalEventKind::DeepLink);
+        CHECK(capped.size() == fns::kernel::kExternalPendingCapPerKind);
+        // 保留最后 32 条：最旧 0/1/2 被丢，队首为 cap/3，队尾为 cap/34。
+        CHECK(!capped.empty() && capped.front().payload.size() == 1 &&
+              capped.front().payload[0] == "fenestra://cap/3");
+        CHECK(!capped.empty() && !capped.back().payload.empty() &&
+              capped.back().payload[0] == "fenestra://cap/34");
+    }
+
+    // A-3 跨线程：模拟 native 回调线程持续投递与主线程 take 并发——
+    // 无撕裂（payload 完整）、无超记账；本文件另跑 ASan/TSan 手一轮（惯例同 updater 流式测试）。
+    {
+        const std::string id_d = unique_instance_id();
+        auto platform_d = std::make_unique<FakePlatform>();
+        FakePlatform* raw_d = platform_d.get();
+        RuntimeConfig config_d;
+        config_d.start_url = "app://localhost/index.html";
+        config_d.single_instance_id = id_d;
+        config_d.deep_link_scheme = "fenestra";
+        config_d.activate_on_forward = false;  // 回调线程不抢焦点，聚焦缓冲本身。
+        fns::kernel::Runtime primary_d(std::move(config_d), std::move(platform_d));
+        CHECK(primary_d.initialize());
+        CHECK(primary_d.enable_deep_link_events() == Status::Ok);
+
+        std::size_t taken = 0;
+        std::vector<std::string> seen;
+        std::thread producer([&] {
+            for (std::size_t i = 0; i < 400; ++i) {
+                raw_d->fire_deep_link("fenestra://race/" + std::to_string(i));
+            }
+        });
+        for (int round = 0; round < 50; ++round) {
+            for (auto& event :
+                 primary_d.take_pending_external_events(fns::kernel::ExternalEventKind::DeepLink)) {
+                ++taken;
+                for (std::string& url : event.payload) {
+                    seen.push_back(std::move(url));
+                }
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        producer.join();
+        for (auto& event :
+             primary_d.take_pending_external_events(fns::kernel::ExternalEventKind::DeepLink)) {
+            ++taken;
+            for (std::string& url : event.payload) {
+                seen.push_back(std::move(url));
+            }
+        }
+        CHECK(taken <= 400);
+        CHECK(!seen.empty());
+        bool intact = true;
+        for (const std::string& url : seen) {
+            if (url.rfind("fenestra://race/", 0) != 0) {
+                intact = false;
+            }
+        }
+        CHECK(intact);
+    }
 
     if (g_failures != 0) {
         std::fprintf(stderr, "event_forwarding_test: %d failure(s)\n", g_failures);

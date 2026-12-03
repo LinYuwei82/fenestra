@@ -52,4 +52,10 @@ Result<AssociationResult> register_file_association(const FileAssociation& assoc
 Result<AssociationResult> unregister_file_association(const FileAssociation& association,
                                                       bool dry_run = true);
 
+// 本进程内已声明注册（含 dry_run 计划）的文件关联扩展名清单，带前导点（如 ".md"），
+// 去重、按注册先后稳定序。供 Runtime 深链接/文件打开意图识别派生"可打开扩展名"（§10.2）：
+// register_file_association 成功登记、unregister_file_association 成功移除会同步更新此清单。
+// 单进程单实例作用域——与文件关联的进程生命周期一致。
+std::vector<std::string> registered_file_extensions();
+
 }  // namespace fns::kernel

@@ -287,6 +287,7 @@ add_library(fns_kernel STATIC
     src/kernel/runtime_accessibility.cpp
     src/kernel/accessibility.cpp
     src/kernel/instance_runtime.cpp
+    src/kernel/external_event.cpp
     src/kernel/asset.cpp
     src/kernel/asset_bundle.cpp
     src/kernel/about.cpp

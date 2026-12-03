@@ -2,6 +2,8 @@
 
 #include "fns/kernel/platform.h"
 
+#include <algorithm>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -113,6 +115,24 @@ Status delete_registry_tree(const std::string& subkey) {
 }
 #endif
 
+// 进程内已声明注册的文件关联扩展名登记表（带前导点、注册先后稳定序）。
+// 单进程单实例作用域，供 Runtime 派生"可打开扩展名"（§10.2）。
+std::mutex g_ext_mutex;
+std::vector<std::string> g_registered_extensions;
+
+void note_registered(std::string extension) {
+    std::lock_guard<std::mutex> lock(g_ext_mutex);
+    if (std::find(g_registered_extensions.begin(), g_registered_extensions.end(), extension) ==
+        g_registered_extensions.end()) {
+        g_registered_extensions.push_back(std::move(extension));
+    }
+}
+
+void note_unregistered(const std::string& extension) {
+    std::lock_guard<std::mutex> lock(g_ext_mutex);
+    std::erase(g_registered_extensions, extension);
+}
+
 }  // namespace
 
 Status validate_file_association(const FileAssociation& association) noexcept {
@@ -177,6 +197,7 @@ Result<AssociationResult> register_file_association(const FileAssociation& assoc
     AssociationResult result;
     result.writes = plan_file_association(association);
     if (dry_run) {
+        note_registered(association.extension);
         return result;
     }
 
@@ -187,6 +208,7 @@ Result<AssociationResult> register_file_association(const FileAssociation& assoc
         }
     }
     result.applied = true;
+    note_registered(association.extension);
     return result;
 #else
     // 非 Windows 平台暂不执行真实关联；调用方可用 dry_run 获取计划。
@@ -203,6 +225,7 @@ Result<AssociationResult> unregister_file_association(const FileAssociation& ass
     AssociationResult result;
     result.removals = plan_unregister_file_association(association);
     if (dry_run) {
+        note_unregistered(association.extension);
         return result;
     }
 
@@ -213,10 +236,16 @@ Result<AssociationResult> unregister_file_association(const FileAssociation& ass
         }
     }
     result.applied = true;
+    note_unregistered(association.extension);
     return result;
 #else
     return std::unexpected(Status::NotSupported);
 #endif
+}
+
+std::vector<std::string> registered_file_extensions() {
+    std::lock_guard<std::mutex> lock(g_ext_mutex);
+    return g_registered_extensions;
 }
 
 std::vector<std::string> platform_command_line_args(int argc, char** argv) {

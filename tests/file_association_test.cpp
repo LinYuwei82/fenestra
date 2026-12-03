@@ -1,4 +1,5 @@
 // 文件关联：纯校验、注册表计划与 dry-run 默认行为。绝不触碰真实系统状态。
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -118,12 +119,44 @@ void check_dry_run() {
     // Windows 上不执行 dry_run=false 的测试，避免改动本机关联。
 }
 
+// 进程内登记清单（供 Runtime 派生"可打开扩展名"，§10.2）：注册即入表、去重、注销移除。
+void check_registry() {
+    FileAssociation a = sample();
+    a.extension = ".reg1";
+    a.prog_id = "Fenestra.Reg1";
+    const auto before = fns::kernel::registered_file_extensions();
+    CHECK(std::find(before.begin(), before.end(), ".reg1") == before.end());
+
+    CHECK(fns::kernel::register_file_association(a, true).has_value());
+    auto after = fns::kernel::registered_file_extensions();
+    CHECK(std::find(after.begin(), after.end(), ".reg1") != after.end());
+
+    // 重复注册不产生第二份（去重）。
+    CHECK(fns::kernel::register_file_association(a, true).has_value());
+    auto dup = fns::kernel::registered_file_extensions();
+    CHECK(std::count(dup.begin(), dup.end(), ".reg1") == 1);
+
+    // 非法扩展名被拒，不入表。
+    FileAssociation bad = a;
+    bad.extension = "reg-bad";  // 无前导点，validate 拒绝。
+    CHECK(!fns::kernel::register_file_association(bad, true).has_value());
+    const auto rejected_list = fns::kernel::registered_file_extensions();
+    CHECK(std::find(rejected_list.begin(), rejected_list.end(), "reg-bad") == rejected_list.end());
+    CHECK(std::find(rejected_list.begin(), rejected_list.end(), ".reg-bad") == rejected_list.end());
+
+    // 注销移除。
+    CHECK(fns::kernel::unregister_file_association(a, true).has_value());
+    auto gone = fns::kernel::registered_file_extensions();
+    CHECK(std::find(gone.begin(), gone.end(), ".reg1") == gone.end());
+}
+
 }  // namespace
 
 int main() {
     check_validation();
     check_plan();
     check_dry_run();
+    check_registry();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "file_association_test: %d failure(s)\n", g_failures);
