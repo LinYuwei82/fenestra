@@ -20,7 +20,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-// 默认压缩内嵌资源；--no-compress 可关闭（未链接 zstd 时自动退化为原样存储）。
+// 默认压缩内嵌资源；压缩策略由 CLI 显式解析（--compress=zstd|none / --no-compress）。
 bool g_compress_assets = true;
 
 struct FileEntry {
@@ -188,7 +188,7 @@ std::string generate_embedded_source(const std::vector<FileEntry>& entries) {
     if (compressed_count > 0) {
         out << "#if !defined(FENESTRA_HAS_ZSTD)\n"
                "#error \"嵌入资产含 zstd 压缩条目，但本构建未启用 zstd（运行时会全部 404）。"
-               "重新生成请用 fns build --no-compress，或为目标构建环境安装 zstd。\"\n"
+               "修复：为目标构建环境安装 zstd；仅本地调试可显式用 fns build --compress=none。\"\n"
                "#endif\n\n";
     }
     out << "}  // namespace\n\n"
@@ -207,7 +207,23 @@ std::string generate_embedded_source(const std::vector<FileEntry>& entries) {
 
 void set_compress_assets(bool enabled) { g_compress_assets = enabled; }
 
+bool zstd_available() {
+#if defined(FENESTRA_HAS_ZSTD)
+    return true;
+#else
+    return false;
+#endif
+}
+
 int command_embed(const fs::path& frontend, const fs::path& output) {
+    // 默认 zstd 是发布路径：本构建缺 zstd 时必须显式报错，而不是静默生成
+    // 未压缩清单（否则跨机器构建会悄悄产出发布门禁不合格的 assets.gen.cpp）。
+    if (g_compress_assets && !zstd_available()) {
+        fail(
+            "默认 --compress=zstd 但本构建未链接 zstd。修复：安装 zstd 后重新构建 fns；"
+            "或显式传 --compress=none / --no-compress（仅本地调试，发布与 CI 禁用）。");
+        return 1;
+    }
     const auto entries = collect_assets(frontend);
     if (entries.empty()) {
         fail("no assets found in " + frontend.string());

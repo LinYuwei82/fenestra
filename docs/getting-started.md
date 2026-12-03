@@ -323,8 +323,8 @@ tar -czf hello-fns-linux.tar.gz -C hello-fns/build hello-fns
 需要更细的控制时：
 
 ```powershell
-fns embed frontend generated\assets.gen.cpp      # 只生成资源表
-fns embed frontend generated\assets.gen.cpp --no-compress
+fns embed frontend generated\assets.gen.cpp      # 只生成资源表（默认 zstd）
+fns embed frontend generated\assets.gen.cpp --compress=none   # 仅本地调试：不压缩
 ```
 
 ## 9. 单实例、文件打开与深链接

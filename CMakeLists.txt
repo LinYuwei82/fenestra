@@ -341,7 +341,8 @@ if(WIN32)
 endif()
 fns_apply_warnings(fns_plugin_host)
 
-# 可选 zstd 资源压缩：找到系统 zstd 时启用；缺失时嵌入器退化为原样存储。
+# 可选 zstd 资源压缩：找到系统 zstd 时启用。fns embed/build 默认 --compress=zstd，
+# 缺少 zstd 时默认路径会报错（不再静默退化）；仅本地调试可显式 --compress=none。
 option(FENESTRA_ENABLE_ZSTD "Compress embedded assets with zstd when available" ON)
 set(FNS_ZSTD_FOUND FALSE)
 if(FENESTRA_ENABLE_ZSTD)
@@ -354,10 +355,13 @@ if(FENESTRA_ENABLE_ZSTD)
         target_link_libraries(fns_zstd INTERFACE ${FNS_ZSTD_LIBRARY})
         target_compile_definitions(fns_zstd INTERFACE FENESTRA_HAS_ZSTD=1)
         target_link_libraries(fns_kernel PRIVATE fns_zstd)
+        # 生成的 assets.gen.cpp 由应用目标编译，也需要该宏才能通过 #error 检查；
+        # 用 PUBLIC 把“本构建启用了 zstd”传播给 fns_kernel 的消费者。
+        target_compile_definitions(fns_kernel PUBLIC FENESTRA_HAS_ZSTD=1)
         target_link_libraries(fns_cli PRIVATE fns_zstd)
         message(STATUS "zstd asset compression enabled")
     else()
-        message(STATUS "zstd not found; embedded assets stay uncompressed")
+        message(STATUS "zstd not found; fns embed/build default --compress=zstd will fail (use --compress=none for local-only builds)")
     endif()
 endif()
 

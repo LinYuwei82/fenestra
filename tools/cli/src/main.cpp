@@ -330,8 +330,9 @@ void print_usage() {
         << "usage: fns <command> [options]\n"
            "  fns init <dir> [--template NAME]     创建工程脚手架\n"
            "      模板: plain | vue | react | vanilla-ts | vue-ts | react-ts | svelte | solid\n"
-           "  fns embed <frontend> <out.cpp>       嵌入为 C++ 资源表（zstd 压缩 + 清单）\n"
-           "  --no-compress                        嵌入/构建时关闭 zstd 压缩\n"
+           "  fns embed <frontend> <out.cpp>       嵌入为 C++ 资源表（默认 zstd + 清单）\n"
+           "  --compress=zstd|none                 资源压缩策略（默认 zstd；none 仅本地调试）\n"
+           "  --no-compress                        等价于 --compress=none（显式，仅本地调试）\n"
            "  fns gen bindings <input.h> [outdir] [--ts-out <dir>] [--check]\n"
            "                                       生成命令注册表与前端绑定（--ts-out 指定 TS "
            "输出目录）\n"
@@ -350,10 +351,34 @@ int main(int argc, char** argv) {
     }
 
     const std::string command = argv[1];
-    for (int i = 2; i < argc; ++i) {
-        if (std::string_view(argv[i]) == "--no-compress") {
-            fns::cli::set_compress_assets(false);
+    // 压缩策略只对会嵌入资源的命令生效（embed/build/dev）。默认 zstd；
+    // --no-compress 保留为显式别名，但默认路径不会因为“忘了传”而退化成不压缩。
+    const bool embeds_assets = command == "embed" || command == "build" || command == "dev";
+    if (embeds_assets) {
+        bool compress = true;
+        for (int i = 2; i < argc; ++i) {
+            const std::string_view arg = argv[i];
+            if (arg == "--no-compress") {
+                compress = false;
+            } else if (arg.rfind("--compress=", 0) == 0) {
+                const std::string_view value = arg.substr(std::string_view("--compress=").size());
+                if (value == "zstd") {
+                    compress = true;
+                } else if (value == "none") {
+                    compress = false;
+                } else {
+                    fail("--compress 只接受 zstd 或 none：" + std::string(arg));
+                    return 2;
+                }
+            }
         }
+        if (compress && !fns::cli::zstd_available()) {
+            fail(
+                "默认压缩 zstd 但本构建未链接 zstd。修复：安装 zstd 后重新构建 fns；"
+                "或显式传 --compress=none / --no-compress（仅本地调试，发布与 CI 禁用）。");
+            return 1;
+        }
+        fns::cli::set_compress_assets(compress);
     }
     if (command == "init" && argc >= 3) {
         std::string template_name = "plain";

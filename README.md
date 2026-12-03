@@ -157,7 +157,8 @@ build\Release\fns.exe dev   --dir my-app    # 启动内置 Vite（127.0.0.1:5173
 - **CSP**：生产与 `app://` 资源默认使用严格策略；开发态仅当页面来自回环地址时改用 `kDevLoopbackCsp`（放行本机 HMR 的模块与 WebSocket）。`--strict-csp`（或环境变量 `FNS_STRICT_CSP=1`）强制始终使用生产策略；CI 的全部端到端测试固定设置该变量。需要访问受信任外部接口时，通过 `config.allowed_connect_origins` 显式加入精确 origin（如 `https://api.example.com`），只追加到 `connect-src`，非法项被忽略。
 
 - **单文件构建**：`embed` 把 `frontend/` 下所有文件生成 C++ 资源表与清单（逻辑路径、原始/存储大小、压缩方式），
-  默认用 zstd 压缩（构建期找到 zstd 时，`--no-compress` 可关闭；压缩反而变大时自动回退原样），应用通过
+  默认用 zstd 压缩（发布/CI 固定走默认路径；仅本地调试可显式 `--compress=none` 或
+  `--no-compress`；压缩反而变大时自动回退原样），应用通过
   `config.asset_provider = fns::gen::make_embedded_assets()` 内置加载，无需随附资源目录。
 - **开发态**：设置环境变量 `FNS_DEV_ASSETS=<frontend 目录>` 后，运行时改用目录资源，前端改动无需重新嵌入。
 

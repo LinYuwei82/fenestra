@@ -1,5 +1,8 @@
 # 验证 fns build 失败时透出编译器错误上下文，而不是只报 "build failed"。
 # 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录> -P test_cli_build_errors.cmake
+#
+# 显式 --compress=none：本用例只验证编译器错误透出，不能让“CI 机器缺 zstd”
+# 影响默认 zstd 路径（缺 zstd 时应由独立的压缩策略用例覆盖）。
 
 file(REMOVE_RECURSE "${OUT}")
 file(MAKE_DIRECTORY "${OUT}/src")
@@ -12,7 +15,7 @@ file(WRITE "${OUT}/CMakeLists.txt"
 file(WRITE "${OUT}/src/main.cpp" "int main() { return missing_compile_symbol; }\n")
 
 execute_process(
-    COMMAND "${CLI}" build --dir "${OUT}"
+    COMMAND "${CLI}" build --dir "${OUT}" --compress=none
     RESULT_VARIABLE result
     OUTPUT_VARIABLE output
     ERROR_VARIABLE error)
