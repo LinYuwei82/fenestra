@@ -347,7 +347,8 @@ option(FENESTRA_ENABLE_ZSTD "Compress embedded assets with zstd when available" 
 set(FNS_ZSTD_FOUND FALSE)
 if(FENESTRA_ENABLE_ZSTD)
     find_path(FNS_ZSTD_INCLUDE_DIR zstd.h)
-    find_library(FNS_ZSTD_LIBRARY NAMES zstd)
+    # zstd_static：zstd 官方 cmake --install 在 Windows 上的静态库名。
+    find_library(FNS_ZSTD_LIBRARY NAMES zstd zstd_static)
     if(FNS_ZSTD_INCLUDE_DIR AND FNS_ZSTD_LIBRARY)
         set(FNS_ZSTD_FOUND TRUE)
         add_library(fns_zstd INTERFACE)
