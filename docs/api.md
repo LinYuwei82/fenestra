@@ -199,7 +199,7 @@ class Platform {
 | `eval_with_result` | 支持；同步值与 Promise 均经消息通道回传 | 支持；`callAsyncJavaScript` 等待 Promise（macOS 11+，旧系统退化为同步求值） | 支持；WebKitGTK 2.40+ 等待 Promise，更早版本退化为同步求值 | `false` |
 | HTML 剪贴板 | 支持；`CF_UNICODETEXT` + `HTML Format`（CF_HTML） | 支持；`NSPasteboardTypeHTML` + `NSPasteboardTypeString` | 支持；`text/html` + `UTF8_STRING` | `false` / `nullopt` |
 | 图片剪贴板 | 支持；注册 `PNG` 格式（只读取 PNG，不转换 CF_DIB） | 支持；`NSPasteboardTypePNG`，读取时可由 TIFF 转 PNG | 支持；`image/png`，读取时可从其他图像格式转 PNG | `false` / `nullopt` |
-| 拖放路径回调 | 支持（按需接管）：调用 `set_file_drop_handler` 后关闭 WebView2 外部拖放并注册自己的 `IDropTarget`，只接受 `CF_HDROP` | 支持；WKWebView 子类读取拖放 pasteboard 的文件 URL | 支持；读取 `text/uri-list`，页面拖放行为不变 | `NotSupported` |
+| 拖放路径回调 | 支持（按需接管）：调用 `set_file_drop_handler` 后关闭 WebView2 外部拖放，并在渲染子窗口（失败回退父窗口）注册自己的 `IDropTarget`，只接受 `CF_HDROP` | 支持；WKWebView 子类读取拖放 pasteboard 的文件 URL | 支持；读取 `text/uri-list`，页面拖放行为不变 | `NotSupported` |
 | PDF 落盘 | 支持；`ICoreWebView2_7::PrintToPdf` | 支持；`createPDFWithConfiguration`（macOS 11+） | 支持；`WebKitPrintOperation` 设置导出文件名 | `false` |
 | 标准编辑菜单 | 支持；映射为 WebView 内的 `document.execCommand` | 支持；菜单项直接走 `cut:` / `copy:` / `paste:` / `selectAll:` 等响应链 | 支持；`webkit_web_view_execute_editing_command` | 不适用 |
 
@@ -209,7 +209,11 @@ class Platform {
 
 - 只有调用 `WebView::set_file_drop_handler`（或 `Runtime::set_file_drop_handler`）才会启用；未调用时保持 WebView2 原生拖放行为不变。
 - 需要在 WebView2 控制器就绪后调用（例如导航完成回调里）；过早调用会返回 `Failed`。
-- 启用时先把 `ICoreWebView2Controller4::AllowExternalDrop` 设为 `FALSE`，再在控制器父窗口上 `RegisterDragDrop` 一个只接受 `CF_HDROP` 的 `IDropTarget`。
+- 启用时先把 `ICoreWebView2Controller4::AllowExternalDrop` 设为 `FALSE`，再注册一个只接受 `CF_HDROP` 的 `IDropTarget`。
+- 注册窗口按“离指针最近”优先：`Chrome_RenderWidgetHostHWND` → `Chrome_WidgetWin_1` → `Chrome_WidgetWin_0` → 控制器父窗口，第一个成功即停止。
+  - `AllowExternalDrop(FALSE)` 只能阻止 Chromium 新建拖放目标，拦不住它已经注册在渲染子窗口上的目标；只在父窗口注册时，指针一进入正文区就被子窗口的目标接管并返回 `DROPEFFECT_NONE`（表现为红色禁止光标、`DragEnter` 后立刻 `DragLeave`、永远收不到 `Drop`）。
+  - 因此子窗口注册返回 `DRAGDROP_E_ALREADYREGISTERED` 时先 `RevokeDragDrop` 再注册；跨进程窗口（如 `Chrome_WidgetWin_1`）注册失败则继续向上一层退回，最终回退到父窗口。
+  - 撤销发生在 `set_file_drop_handler({})`、析构与 WebView 销毁路径，撤销的是实际注册成功的那个窗口，不会留下悬空 target。
 - 落点由 `DragQueryFile` 取出真实路径；页面会收到 `PostWebMessageAsJson` 消息：
   ```json
   {"type":"file_drop","paths":["C:\\data\\a.txt","C:\\data\\b.txt"]}
