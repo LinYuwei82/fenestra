@@ -207,6 +207,8 @@ class Platform {
 
 #### Windows 拖放接管细节
 
+> 面向使用者的接入方式、注意事项与踩坑记录见 [上手教程 · Windows 文件拖放](getting-started.md#windows-file-drop)。
+
 - 只有调用 `WebView::set_file_drop_handler`（或 `Runtime::set_file_drop_handler`）才会启用；未调用时保持 WebView2 原生拖放行为不变。
 - 需要在 WebView2 控制器就绪后调用（例如导航完成回调里）；过早调用会返回 `Failed`。
 - 启用时先把 `ICoreWebView2Controller4::AllowExternalDrop` 设为 `FALSE`，再注册一个只接受 `CF_HDROP` 的 `IDropTarget`。

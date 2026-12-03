@@ -356,7 +356,46 @@ if (!runtime.initialize()) {
 - macOS 还需要在 `Info.plist` 的 `CFBundleDocumentTypes` 里声明接受的扩展名，否则 Launch Services 不会投递。
 - 深链接同理：`deep_link_scheme` 非空时解析启动/转发参数；运行期深链接仅 macOS 需额外调用 `enable_deep_link_events()`。
 
-## 10. 常见问题
+<a id="windows-file-drop"></a>
+## 10. Windows 文件拖放
+
+**一句话承诺**：在 Windows 上调用 `Runtime::set_file_drop_handler` 后，把文件拖进窗口就能正常触发回调并拿到真实绝对路径。框架已经把 `IDropTarget` 注册到 WebView2 的渲染子窗口（`Chrome_RenderWidgetHostHWND` 优先，逐级回退到 `Chrome_WidgetWin_1`、`Chrome_WidgetWin_0`、控制器父窗口），并会撤销 Chromium 已注册的拖放目标。
+
+```cpp
+#include <vector>
+
+runtime.set_file_drop_handler([](std::vector<std::string> paths) {
+    for (const std::string& path : paths) {
+        // path 是拖入文件的真实绝对路径（UTF-8）
+    }
+});
+```
+
+- 需要在 WebView2 控制器就绪后调用（例如导航完成回调里）；过早调用返回 `Failed`。
+- 子窗口已被 Chromium 占用时（`DRAGDROP_E_ALREADYREGISTERED`），框架先 `RevokeDragDrop` 再注册自己的目标；跨进程窗口注册失败会继续向上一层回退，最终落到控制器父窗口。
+- 落点由 `DragQueryFile` 取出真实路径，C++ 回调之外，页面也会收到 `{"type":"file_drop","paths":[...]}` 的 JSON 消息。
+- 传入空回调 `set_file_drop_handler({})` 会撤销 `IDropTarget` 并恢复 WebView2 原生拖放。
+
+### 注意事项与代价
+
+- **页面内 HTML5 拖放会失效**：启用后拖入文本/图片、`dragover` 高亮、页面自己的 `drop` 事件都不再按浏览器默认行为工作。指针事件被窗口侧的原生 `IDropTarget` 接管，这是接管 OLE 拖放的必然结果。
+- **不要再调用 `set_file_drop_enabled(true)`**：那会把 `AllowExternalDrop` 改回 `TRUE`，WebView2 重新抢走拖放，回调随之失效。需要关闭时用 `set_file_drop_handler({})`，而不是重新打开外部拖放。
+- 只接受文件（`CF_HDROP`）；拖入纯文本、HTML 或位图不会触发路径回调。
+- 其他平台的拖放行为与限制见 [API 参考的能力矩阵](api.md)，调用方应按返回值选择降级路径。
+
+### 踩坑记录：拖进来毫无反应
+
+> 可检索关键词：**Windows 拖放无反应 / 红色禁止光标 / `DragEnter` 后立刻 `DragLeave` / `DROPEFFECT_NONE`**
+
+`AllowExternalDrop(FALSE)` 只能阻止 Chromium **新建**拖放目标，拦不住它已经注册在渲染子窗口上的目标。如果只在控制器父窗口注册 `IDropTarget`，指针一进入正文区就会被渲染子窗口的目标接管，对方返回 `DROPEFFECT_NONE`——表现就是红色禁止光标、`DragEnter` 后立刻 `DragLeave`、永远收不到 `Drop`。
+
+**mdpad 和 mote 两个狗粮应用都撞过同一个问题**，用户侧症状都是「把文件拖进来毫无反应」。修复方式就是上面的注册顺序：优先渲染子窗口，遇到已注册目标先撤销再换成本进程实现，失败再逐级回退。
+
+### 旁证：Tauri 的做法
+
+Tauri 在 Windows 上同样由窗口侧原生接管拖放，并关闭 webview 自身的 drop 能力。这属于 WebView2 生态的通行做法，可作为先例参考（本项目不是照抄它的实现）。接口与注册/撤销细节见 [API 参考 · Windows 拖放接管细节](api.md)。
+
+## 11. 常见问题
 
 | 现象 | 原因与处理 |
 | ---- | ---- |
@@ -367,5 +406,6 @@ if (!runtime.initialize()) {
 | 命令返回 `Forbidden` | 未调用 `runtime.security().allow("app.greet")`，或能力名与生成物不一致 |
 | 命令返回 `NotFound` | 忘记把 `generated/command_registry.gen.cpp` 加入构建，或在 `initialize()` 之后才注册 |
 | 传入 `--host 0.0.0.0` 直接报错 | 预期行为：开发服务器只允许本机访问 |
+| Windows 拖文件进窗口毫无反应（红色禁止光标） | 多为只在父窗口注册了 `IDropTarget`，被渲染子窗口的 Chromium 目标接管；见 [Windows 文件拖放](#windows-file-drop) |
 
 更多接口细节见 [API 参考](api.md)。
