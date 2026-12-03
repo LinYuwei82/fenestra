@@ -52,7 +52,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 
 ## 五分钟上手
 
-前置：CMake ≥ 3.28 与支持 C++23 的编译器（Windows: VS 2022；macOS: Xcode Command Line Tools；Linux: GCC 13 / Clang）。
+前置：CMake ≥ 3.28 与支持 C++23 的编译器（Windows: VS 2022；macOS: Xcode Command Line Tools；Linux: GCC 13 / Clang）。构建应用时 `fns embed` / `fns build` 默认用 zstd 压缩内嵌资源，需安装 zstd 并让 CMake 找到它（见下文“zstd（默认资源压缩）”）。
 
 macOS / Linux：
 
@@ -81,6 +81,37 @@ $env:FENESTRA_ROOT = "$PWD"
 ```
 
 `fns init` 生成的应用自带一个开箱可调用的 C++ 命令（`src/commands.cpp` 的 `greet`，前端经 `window.__fns.invoke("greet", ...)` 调用，窗口里显示 C++ 返回的问候）。`fns dev` 对带前端工程的模板自动启动 Vite 热更新（127.0.0.1:5173）；`plain` 模板直接内嵌资源运行。命令的增改、绑定生成与打包的完整流程见 [上手教程](docs/getting-started.md)。
+
+### zstd（默认资源压缩）
+
+构建应用默认走 zstd 压缩路径，需要 zstd 头文件与静态库。CMake 用 `find_path(zstd.h)` + `find_library(NAMES zstd zstd_static)` 探测，可用 `CMAKE_PREFIX_PATH` 指向安装前缀；找不到时 configure 会打印 `zstd not found; fns embed/build default --compress=zstd will fail...`。
+
+缺少 zstd 时默认路径会**直接失败**，不会静默生成未压缩资源：
+
+```text
+fns: 默认 --compress=zstd 但本构建未链接 zstd。修复：安装 zstd 后重新构建 fns；或显式传 --compress=none / --no-compress（仅本地调试，发布与 CI 禁用）。
+error: 嵌入资产含 zstd 压缩条目，但本构建未启用 zstd（运行时会全部 404）...
+```
+
+安装方式：macOS `brew install zstd`；Debian/Ubuntu `sudo apt install libzstd-dev`。Windows 用官方源码或发行包安装后，把安装前缀加入 `CMAKE_PREFIX_PATH`（需含 `include/zstd.h`、`lib/zstd_static.lib`），并把 `bin` 加入 `PATH`。H255（VS 2022）实测步骤：
+
+```powershell
+# 源码构建并安装到固定前缀（也可直接用官方 Windows zip）
+# H255 前置：call vcvars64.bat；zstd 源码目录为 zstd-1.5.6
+cmake -S zstd-1.5.6 -B zstd-build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DZSTD_BUILD_PROGRAMS=ON -DZSTD_BUILD_STATIC=ON -DZSTD_BUILD_SHARED=OFF
+cmake --build zstd-build --parallel
+cmake --install zstd-build --prefix C:\Users\lin\Projects\zstd-install
+
+[Environment]::SetEnvironmentVariable('CMAKE_PREFIX_PATH', 'C:\Users\lin\Projects\zstd-install', 'User')
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+[Environment]::SetEnvironmentVariable('Path', "$userPath;C:\Users\lin\Projects\zstd-install\bin", 'User')
+
+# 新开终端验证
+zstd --version   # *** Zstandard CLI (64-bit) v1.5.6, by Yann Collet ***
+```
+
+本地临时不想装 zstd 时，可显式 `fns build --dir <app> --compress=none`（或 `fns embed ... --compress=none`）；该产物仅供本地调试，**不要提交**。
 
 ## 目录结构
 

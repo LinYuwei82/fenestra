@@ -11,7 +11,8 @@
 | Windows | WebView2 运行时（系统依赖）；SDK 已 vendored 在 `third_party/webview2/` |
 | macOS | Xcode Command Line Tools（Cocoa/WKWebView 系统自带） |
 | Linux | GTK3 与 WebKitGTK 4.1 开发包（缺失时回退占位后端，仍可构建） |
-| 可选 | zstd（embed 压缩）、SQLite3（`FENESTRA_ENABLE_SQLITE=ON`）、linuxdeploy（AppImage） |
+| 默认 | zstd（`fns embed/build` 默认资源压缩，应用构建必需） |
+| 可选 | SQLite3（`FENESTRA_ENABLE_SQLITE=ON`）、linuxdeploy（AppImage） |
 
 ## 构建与测试
 
