@@ -107,7 +107,8 @@ template <class T> using Result = std::expected<T, Status>;
 | `export_pdf(path, callback = {}, index = 0)` | 页面直接导出 PDF 到指定路径，不弹打印对话框 |
 | `set_file_drop_handler(callback, index = 0)` | 注册拖放文件回调；Windows 启用后接管 OLE 拖放并同时向页面发送 `file_drop` JSON 消息 |
 | `perform_standard_edit(command, index = 0)` | 执行标准编辑命令（撤销/剪切/复制/粘贴/全选等） |
-| `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；**必须在 UI 线程调用**，Worker 线程调用会返回 `false` 并记录 `dialog.wrong_thread`，命令应标注 `FNS_COMMAND_ARGS(thread = "main")`；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false` |
+| `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；**必须在 UI 线程调用**，Worker 线程调用会返回 `false` 并记录 `dialog.wrong_thread`，命令应标注 `FNS_COMMAND_ARGS(thread = "main")`；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false`。诊断需求用下行 |
+| `request_file_dialog(options, callback, index = 0)` | 诊断版对话框入口，返回 `std::expected<void, CommandError>`：线程误用回独立错误码 `wrong_thread`（detail 给出改法），非法选项/空回调 `invalid_argument`、窗口缺失 `not_found`、平台不支持 `not_supported`，各带发生了什么+具体值+改哪里的三要素 detail。Worker 命令等待用户应答配合 `interactive = true` 豁免超时 |
 | `dialog_supported()` | 文件对话框能力是否可用 |
 | `print_page()` | 打印首个窗口页面 |
 | `set_secret() / secret() / delete_secret()` | 系统钥匙串读写，不支持的平台返回 `false` / `nullopt` |
@@ -316,23 +317,27 @@ struct CommandDescriptor {
 bool add(CommandDescriptor);                                  // 重名/空处理器拒绝
 bool remove(std::string_view);                                // 插件卸载前清理
 const CommandDescriptor* find(std::string_view) const;
-CommandResult invoke(std::string_view name, std::string_view payload) const;
+CommandResult invoke(std::string_view name, std::string_view payload,
+                     std::optional<std::size_t> source_window = {},
+                     std::stop_token cancel = {}) const;
+void set_runtime(Runtime*);                       // Runtime 构造时自动挂载
 std::size_t size() const;
 std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 ```
 
-注册表线程安全；`find` 返回的指针在表未变更期间有效，`invoke` 会把处理器异常统一转为 `Status::Failed`。
+注册表线程安全；`find` 返回的指针在表未变更期间有效，`invoke` 会把处理器异常统一转为 `Status::Failed` 并携带异常摘要 `detail`。`invoke` 执行期间为处理器安装 `CommandContext`（见下），`runtime` 取 `set_runtime` 挂载值（未挂载为空指针），`window_index` 按 `source_window` 或线程本地继承，`cancel` 默认不可取消。
 
 ### 异步执行（`fns/kernel/command_executor.h`）
 
 默认异步：`CommandDescriptor::exec_on` 默认 `ExecOn::Worker`，命令经 `CommandExecutor` 的固定大小线程池执行（`RuntimeConfig::ipc_workers`，0 表示按硬件并发度取 2..8）；结果由平台消息循环切回 UI 线程回包，不阻塞界面。
 
 - 同步快路径：`sync_ok` 仅对 `ExecOn::Worker` 命令生效；为真时桥接层跳过线程池，在 IPC/UI 线程直接调用处理器，适合 `get_window_size` 这类内存级读取，处理器不得阻塞。必须触碰 UI 的命令仍应显式标 `exec_on = ExecOn::Main`。
-- 同名串行：`CommandDescriptor::serial = true` 时**同一命令名**不会并发执行，适合串行化同一入口的操作；不同命令名各自持有独立许可，不会互相阻塞。若多个命令共同读写同一资源，需要在处理器内部使用应用级锁，或合并为同一个串行命令。当前 `fns gen bindings` 的 `FNS_COMMAND_ARGS(...)` 尚未实现 `serial` 属性：写入 `serial = true` 会作为未知键被忽略，不会生效；需要在注册后直接设置描述符。
+- 同名串行：`CommandDescriptor::serial = true` 时**同一命令名**不会并发执行，适合串行化同一入口的操作；不同命令名各自持有独立许可，不会互相阻塞。若多个命令共同读写同一资源，需要在处理器内部使用应用级锁，或合并为同一个串行命令。`FNS_COMMAND_ARGS(...)` 支持的属性为 `thread` / `capability` / `timeout_ms` / `sync_ok` / `interactive`；**其余键（含 `serial`）在生成期直接报错**，不再静默忽略——需要 serial 时注册后直接设置描述符。
 - 状态机：`Pending -> Running -> Responded / Failed / Cancelled / TimedOut`；`Pending` 或 `Running` 阶段都可能进入 `Cancelled` / `TimedOut`，之后到达的结果一律丢弃。
-- 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。排队中的同名串行任务同样受超时约束，队首长期占用串行许可不会让后续任务免于超时；超时/取消会从等待队列摘除并释放串行许可。
-- 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`；排队中与运行中的任务都可取消，取消不会抢占已开始的工作线程，只是丢弃其结果。
-- 错误传播：所有 Error 帧 payload 统一为 `{"code":"..."}` 错误信封，处理器给出 detail 时升级为 `{"code":"...","detail":"..."}`（`Status` 完整映射为 `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`，异常统一为 `failed`）；非法 Base64 或非法帧回 `bad_request` 信封。命令处理器可通过 `fns::kernel::CommandError` 携带 detail。
+- 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。`CommandDescriptor::interactive = true`（生成属性 `interactive = true`）表示交互式命令：等待用户应答属正常时长，提交执行器时豁免超时截止，晚到的成功结果仍走统一状态机回包。排队中的同名串行任务同样受超时约束，队首长期占用串行许可不会让后续任务免于超时；超时/取消会从等待队列摘除并释放串行许可。
+- 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`；排队中与运行中的任务都可取消，取消不会抢占已开始的工作线程，只是丢弃其结果。取消与超时同时会对任务置位协作式 `stop_token`（处理器经 `CommandContext::cancel` 感知，可提前退出长等待）；执行器 `stop()` 关停前同样对未终结任务置位取消令牌。
+- 上下文注入：命令处理器执行期间可用 `fns::kernel::current_command_context()` 读取 `CommandContext{runtime, window_index, cancel}`——同步（`sync_ok`）、Main 与 Worker 路径均有效，由 `CommandContextScope` 安装并成对还原。Runtime 不再需要应用侧全局指针（狗粮 #9）；`cmdgen` 支持把 `fns::kernel::CommandContext` 声明为命令**首位参数**（自动注入，不进 payload 与 TS 绑定，声明在非首位生成期报错）。窗口来源读取仍提供 `current_command_window_index()` / `CommandWindowScope`。
+- 错误传播：所有 Error 帧 payload 统一为 `{"code":"..."}` 错误信封，处理器给出 detail 时升级为 `{"code":"...","detail":"..."}`（`Status` 完整映射为 `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `wrong_thread` / `failed`）；注册表 `invoke`、IPC 桥 Worker 任务与执行器三处 catch 点都会把 `std::exception::what()` 或"非标准异常"写入 detail，异常统一为 `failed`；非法 Base64 或非法帧回 `bad_request` 信封。命令处理器可通过 `fns::kernel::CommandError` 携带 detail。
 
   **信封决策（2026-12-03，依据 `788561b` 与当前代码）**：内核同步/异步、生成适配器和插件宿主边界不再各用裸 code、`Forbidden` 专属结构或丢弃错误消息；`make_error_envelope` 是 Error 帧信封的唯一构造点，`detail` 非空时才出现并统一转义。`code` 是稳定的机器可读状态，`detail` 是可选诊断文本，不承诺可用于程序分支；不要把 `hint` 加进命令错误 schema。`hint` 只属于 `diagnostic::Event` 的 `{url, reason, hint?}` 字段，用于导航/CSP/资源等诊断事件。Response 帧仍只承载成功结果；前端在兼容窗口内可解析旧裸 code，但新代码必须发送信封。此决策针对 IPC 错误帧，与更新清单的 `manifest.sig` 签名信封不是同一协议。
 - 诊断：`CommandExecutor::pending_count()` 返回请求表中尚未回收的任务数，全部终态后应回到 0，可用于排查超时/取消后的记录泄漏。
@@ -347,8 +352,12 @@ struct InvokeResponse { bool ok; std::string payload; };
 std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
     CommandRegistry&, CapabilityPolicy&, EventBus&, WebView&,
     CommandExecutor* executor = nullptr,
-    std::function<void(std::function<void()>)> post_to_ui = {});
+    std::function<void(std::function<void()>)> post_to_ui = {},
+    std::optional<std::size_t> window_index = std::nullopt,
+    Runtime* runtime = nullptr);
 ```
+
+`runtime` 为宿主指针（`Runtime` 创建桥时传入 `this`）：Worker 命令处理器执行期间经 `CommandContextScope` 安装上下文，处理器用它取回 Runtime；独立桥/测试可留空，上下文 `runtime` 相应为空。Worker 命令的 `interactive` 描述符在此路径豁免超时。
 
 桥接层把前端消息解码后分发到命令注册表，能力校验由 `CapabilityPolicy` 完成，事件同时投递到 `EventBus` 与页面。`executor` 为空时所有命令在调用线程同步执行，`post_to_ui` 为空时结果直接在调用线程回调——两者都只建议在测试或单线程平台省略。
 
@@ -447,7 +456,7 @@ const info = JSON.parse(await window.__fns.invoke("fs.stat", { path }));   // JS
 
 不要对 `greet` 这类普通字符串再调用 `JSON.parse`；它没有外层引号。若希望生成绑定直接返回解析后的对象，需要在绑定层增加统一的响应转换，并同步修正类型契约，当前版本没有这层自动转换。
 
-`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。错误信封中的 `detail` 非空时用作异常消息；不要依赖它做程序分支。
+`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `wrong_thread` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。错误信封中的 `detail` 非空时用作异常消息；不要依赖它做程序分支。`fns gen bindings` 产出的每个函数都把 `signal?: AbortSignal` 作为末位参数透传给 `invoke`（`invoke<T>(name, payload, { signal })`）。
 
 ```js
 const controller = new AbortController();
@@ -651,12 +660,12 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 
 供 `fns gen bindings` 生成物使用：
 
-- `fns::Error{message}`：生成物 `std::expected<T, fns::Error>` 的错误类型；错误消息进入 Error 帧的 `detail`，错误码为 `failed`。若需要指定其他 `StatusCode` 或携带 detail，可直接注册返回 `CommandResult` 的命令并使用 `CommandError`。
-- `fns::Value`：JSON 参数载体，`parse / from / error / is_error / to_json / view`。
+- `fns::Error{message}`：生成物 `std::expected<T, fns::Error>` 的错误类型；错误消息进入 Error 帧的 `detail`，错误码为 `failed`。若需要指定其他 `StatusCode` 或携带 detail，可直接注册返回 `CommandResult` 的命令并使用 `CommandError`。- `fns::Value`：JSON 参数载体，`parse / from / error / is_error / to_json / view`。
 - `Value::View::require<T>(key)` 当前仅直接支持 `std::string / int / bool / double`，缺失或类型不符抛异常（由注册表转为 `failed`）；`at(key)` 返回嵌套视图。这里的 `int` 不是所有整数类型的统称，`int64_t`、`uint32_t`、`std::size_t`、`std::optional<T>`、`std::vector<T>`、`std::map<K,V>` 等没有通用 `require` 实现。
 - 对生成器判定为结构体的参数，适配器调用 `Codec<T>::from(args.at("参数名"))`；`Codec<T>` 只有模板声明，应用必须为自己的结构体提供特化，否则生成文件能产出但不能编译。`from` 负责从 JSON 视图构造参数。生成期只校验结构体是否在同一头文件声明，无法检查特化是否存在，特化仍由应用编译期兜底。
 - 返回值适配器当前直接调用 `Value::from(expr)`，并不会调用 `Codec<T>::to`。`Value::from` 已覆盖字符串、布尔、double（float 可转换）及其他整型；结构体、容器、`optional` 等没有通用重载。64 位整型返回值会按 JSON number 序列化、绑定却声明 `string`，属于类型撒谎。这些形态（`void`/结构体/容器/`optional`/64 位返回值，未声明结构体与非白名单标量参数，`expected` 错误类型不是 `fns::Error`，无法映射的结构体字段）现在由生成期类型校验（`tools/cmdgen/src/validator.cpp`）逐条报错并以退出码 1 拒绝，**不产出任何文件**；结构体返回值支持属后续阶段（issue #4 备注）。
-- 生成器是词法/语法解析器，不是完整 C++ 编译器：函数声明需能被其识别，复杂宏、模板和重载不能按 libclang 的语义推断；未识别的注解键目前被忽略。修改输入后应重新生成、编译并运行 `--check`。
+- 生成器是词法/语法解析器，不是完整 C++ 编译器：函数声明需能被其识别，复杂宏、模板和重载不能按 libclang 的语义推断；`FNS_COMMAND_ARGS(...)` 的未知注解键现在生成期直接报错（附支持键列表），不再静默忽略。修改输入后应重新生成、编译并运行 `--check`。
+- 上下文与交互式命令：把 `fns::kernel::CommandContext` 声明为**首位参数**时，cmdgen 不把它编入 payload、也不出现在 TS 绑定里，适配器注入 `fns::kernel::current_command_context()`（按值或 `const&` 声明皆可）；出现在非首位或声明多次都会生成期失败。`FNS_COMMAND_ARGS(interactive = true)` 生成 `CommandEntry::interactive`，注册时写入描述符，IPC 桥与插件宿主据此豁免该命令的超时截止；TS 函数照常接受末位 `signal?: AbortSignal`，用户取消经 Cancel 帧送达处理器的 `ctx.cancel`。
 - `CommandEntry` 字段顺序与生成物初始化列表一致；`one_way` 当前由生成器固定写为 `false`，帧标志中的单向/分片/压缩/二进制位也尚未形成完整传输实现。
 
 ## 11. 自动更新（可选，`fns/updater/*`）
@@ -698,3 +707,4 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 2. WebView 回调、托盘回调与菜单回调均在平台 UI 线程触发；工作线程结果请经 `Platform::post` 回到 UI 线程。
 3. `AssetProvider` 必须比绑定它的 WebView 活得久；`Runtime` 内部按此顺序析构。
 4. 崩溃重建会销毁并重建 WebView 与 IPC 桥，持有其裸指针的调用方需要重新获取。
+5. UI 线程亲和的 Runtime API（`show_file_dialog` / `request_file_dialog` 等）在 Worker 线程调用会得到 `false` / `wrong_thread` 错误码而非崩溃或静默失败；命令侧改标 `thread = "main"`，或经 `ctx.runtime` 把请求 post 回 UI 线程。命令处理器一律通过 `CommandContext` 取宿主与来源窗口，不允许再向应用侧全局变量塞 `Runtime*`。

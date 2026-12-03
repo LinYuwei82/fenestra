@@ -182,7 +182,31 @@ const info = JSON.parse(await invoke<string>("fs.stat", { path: "README.md" })) 
 
 当前代码生成器对复杂类型的支持有限，且**生成期就会拒绝**：`Value::View::require<T>` 直接支持的参数只有 `std::string / int / bool / double`（结构体参数需在本头文件声明并自行特化 `fns::Codec<T>`）；返回值只支持 `std::string` / `bool` / 整型（64 位除外）/ `double`（float 可转换）及其 `std::expected<T, fns::Error>` 形态。`void`、结构体、容器、`optional`、64 位整数返回值会连同具体命令、类型和修法逐条报错，且不产出任何文件。第一个命令请使用上述标量类型，复杂命令的细节见 [API 参考](api.md) 的「命令运行时」一节。
 
-需要取消或超时时，直接使用包的 `invoke` 并传 `AbortSignal`：
+### 4.1 命令上下文：不再需要全局 Runtime 指针
+
+把 `fns::kernel::CommandContext` 声明为**首位参数**，cmdgen 会在调用时自动注入——它不进 payload、不出现在 TS 绑定里，`FNS_COMMAND_ARGS` 里也不用声明任何东西：
+
+```cpp
+#include <fns/kernel/command.h>
+
+FNS_COMMAND
+bool set_title(fns::kernel::CommandContext ctx, const std::string& title);
+```
+
+上下文里有三样东西：`ctx.runtime`（宿主 `Runtime*`，创建它的 `Runtime` 构造时已挂载，触碰窗口、对话框等平台能力经它走）、`ctx.window_index`（本次调用的来源窗口，省略时继承外层）与 `ctx.cancel`（协作式取消令牌，前端 `AbortSignal` 中止或超时后 `stop_requested()` 为真，长循环应周期性检查提前退出）。没有上下文需求就别写这个参数——两种签名共存，按需选择。
+
+### 4.2 超时与交互式命令
+
+Worker 命令默认 `timeout_ms = 30000` 后回 `timed_out` 错误。等待用户应答的命令（文件对话框、许可证输入等）用 `interactive` 属性豁免超时——晚到的成功结果照常回包，用户随时取消仍经 Cancel 帧送达 `ctx.cancel`：
+
+```cpp
+FNS_COMMAND_ARGS(interactive = true, thread = "worker")
+std::string pick_export_path(fns::kernel::CommandContext ctx, const std::string& kind);
+```
+
+`FNS_COMMAND_ARGS` 只认 `thread` / `capability` / `timeout_ms` / `sync_ok` / `interactive` 五个键，写错名字会在生成期直接报错而不是静默失效。
+
+需要取消或超时时，直接使用包的 `invoke` 并传 `AbortSignal`（`fns gen bindings` 生成的每个函数也都接受末位 `signal` 参数）：
 
 ```ts
 import { invoke } from "@fenestra-js/client";

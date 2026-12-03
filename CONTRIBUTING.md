@@ -50,6 +50,7 @@ CI 的 `quality` / `perf` / `bench-history` 任务会在 PR 上执行同样的�
    CI 共享 runner 抖动较大，疑似噪声时以多次采样中位数复判，不要为单次尖峰做热路径改动。
 7. **SBOM**：依赖或许可证文件变更后 `python scripts/gen_sbom.py` 重新生成。
 8. **Objective-C++ 生命周期**：第一方 `.mm` 默认按 ARC 编译（`CMakeLists.txt` 的 `-fobjc-arc`，如 `http_apple.mm` / `cocoa_platform.mm`）。确需 MRC 的文件只能把 Objective-C 对象限制在单一线程（通常是主线程），禁止跨线程或跨 block 持有；回调线程要交出数据时，就在回调内就地转成 `std::string` 等 C++ 值，不得依赖 autorelease pool 或 `__block` 变量续命。
+9. **命令异常边界**：命令派发链的处理器调用点（`CommandRegistry::invoke`、IPC 桥 Worker 任务、`CommandExecutor` 任务体）捕获异常时不得吞掉线索：`std::exception` 把 `what()`、其余标注"非标准异常"，一并写入 `CommandError.detail` 随错误信封下发前端（狗粮 #10 复盘，issue #5）。新增处理器调用边界同样遵守；UI 线程亲和 API 的线程误用要给独立错误码（如 `wrong_thread`）与含改法的 detail，不与参数错误混用布尔返回。
 
 ## 行为变更的文档同步
 
