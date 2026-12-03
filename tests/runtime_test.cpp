@@ -415,9 +415,9 @@ int main() {
 
         // 多窗口：payload 与 index 对应，window.close 按索引关闭（窗口 0
         // 已在上一步确认关闭，仅验证索引 1 的悬置与放行）。
-        fns::kernel::WindowOptions extra;
-        extra.title = "runtime_test_second";
-        auto* second = app.create_window(extra);
+        fns::kernel::WindowOptions second_options;
+        second_options.title = "runtime_test_second";
+        auto* second = app.create_window(second_options);
         CHECK(second != nullptr);
         static_cast<CloseGuardWindow*>(app.window_at(1))->user_close();
         CHECK(requests == 2);
