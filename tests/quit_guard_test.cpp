@@ -187,6 +187,92 @@ void check_set_dirty_command() {
     CHECK(!fixture.runtime->window_dirty(99));
 }
 
+using fns::kernel::QuitGuardOptions;
+using fns::kernel::RuntimeConfig;
+using fns::kernel::SessionEndInfo;
+using fns::kernel::SessionEndPhase;
+using fns::kernel::SessionEndReason;
+
+SessionEndInfo query_info(bool critical = false) {
+    SessionEndInfo info;
+    info.phase = SessionEndPhase::Query;
+    info.reason = SessionEndReason::Shutdown;
+    info.source = "wm_queryendsession";
+    info.cancelable = !critical;
+    info.critical = critical;
+    return info;
+}
+
+SessionEndInfo end_info(SessionEndReason reason = SessionEndReason::Shutdown) {
+    SessionEndInfo info;
+    info.phase = SessionEndPhase::End;
+    info.reason = reason;
+    info.source = "wm_endsession";
+    info.proceeding = true;
+    return info;
+}
+
+void check_session_query_clean_and_dirty() {
+    QuitGuardOptions options;
+    options.enabled = true;
+    RuntimeConfig config;
+    config.quit_guard = options;
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    CHECK(fixture.platform->session_end_handler != nullptr);
+
+    CHECK(fixture.platform->session_end_handler(query_info()));
+    CHECK(fixture.platform->confirm_calls == 0);
+
+    fixture.runtime->set_window_dirty(0, true);
+    fixture.platform->confirm_result = false;
+    CHECK(!fixture.platform->session_end_handler(query_info()));
+    CHECK(fixture.platform->confirm_calls == 1);
+    CHECK(fixture.platform->terminate_requests == 0);
+
+    // Query 确认后由系统继续 End，不在 Runtime 内自行重入普通退出。
+    fixture.platform->confirm_result = true;
+    CHECK(fixture.platform->session_end_handler(query_info()));
+    CHECK(fixture.platform->confirm_calls == 2);
+    CHECK(fixture.platform->terminate_requests == 0);
+}
+
+void check_session_end_is_not_vetoable() {
+    QuitGuardOptions options;
+    options.enabled = true;
+    RuntimeConfig config;
+    config.quit_guard = options;
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    fixture.runtime->set_window_dirty(0, true);
+    fixture.platform->confirm_result = false;
+
+    SessionEndInfo ended = end_info(SessionEndReason::Sigterm);
+    ended.source = "sigterm";
+    ended.cancelable = false;
+    CHECK(fixture.platform->session_end_handler(ended));
+    CHECK(fixture.platform->confirm_calls == 0);
+
+    // 强制 CRITICAL 查询也不能否决。
+    CHECK(fixture.platform->session_end_handler(query_info(true)));
+    CHECK(fixture.platform->confirm_calls == 0);
+}
+
+void check_guard_session_end_opt_out() {
+    QuitGuardOptions options;
+    options.enabled = true;
+    RuntimeConfig config;
+    config.quit_guard = options;
+    config.guard_session_end = false;
+    Fixture fixture(config);
+    CHECK(fixture.runtime->initialize());
+    fixture.runtime->set_window_dirty(0, true);
+
+    SessionEndInfo info = query_info();
+    CHECK(fixture.platform->session_end_handler(info));
+    CHECK(fixture.platform->confirm_calls == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -197,6 +283,9 @@ int main() {
     check_is_dirty_callback_wins();
     check_text_overrides_and_window_name();
     check_set_dirty_command();
+    check_session_query_clean_and_dirty();
+    check_session_end_is_not_vetoable();
+    check_guard_session_end_opt_out();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "quit_guard_test: %d failure(s)\n", g_failures);

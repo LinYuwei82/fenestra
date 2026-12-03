@@ -539,6 +539,7 @@ int main() {
 
         add_library(fns_platform_x11 STATIC
             src/platform/linux/x11_platform_gtk.cpp
+            src/platform/linux/x11_session.cpp
             src/platform/linux/x11_webview.cpp
             src/platform/linux/x11_webview_drop.cpp
             src/platform/linux/x11_webview_pdf.cpp
@@ -886,6 +887,14 @@ target_link_libraries(quit_guard_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(quit_guard_test)
 add_test(NAME quit_guard COMMAND quit_guard_test)
 
+if(UNIX AND NOT APPLE AND TARGET fns_platform_x11 AND WEBKITGTK_FOUND AND FNS_WEBKIT_UMBRELLA_HEADER)
+    add_executable(linux_session_removed_test tests/linux_session_removed_test.cpp)
+    target_include_directories(linux_session_removed_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(linux_session_removed_test PRIVATE fns_platform_x11)
+    fns_apply_warnings(linux_session_removed_test)
+    add_test(NAME linux_session_removed COMMAND linux_session_removed_test)
+endif()
+
 if(APPLE)
     # macOS 真机坑回归：空菜单仍装主菜单（Cmd+Q）+ 进程级拦截状态跨 delegate。
     add_executable(cocoa_quit_guard_test tests/cocoa_quit_guard_test.mm)
@@ -975,6 +984,10 @@ add_executable(asset_smoke examples/asset_smoke/main.cpp)
 target_link_libraries(asset_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(asset_smoke)
 
+add_executable(session_end_smoke examples/session_end_smoke/main.cpp)
+target_link_libraries(session_end_smoke PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(session_end_smoke)
+
 add_executable(multi_window_smoke examples/multi_window_smoke/main.cpp)
 target_link_libraries(multi_window_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(multi_window_smoke)
@@ -1002,8 +1015,8 @@ if(FENESTRA_ENABLE_UPDATER)
 endif()
 
 if(WIN32)
-    foreach(target webview_smoke ipc_smoke generated_smoke asset_smoke multi_window_smoke
-                   directory_smoke not_found_smoke async_ipc_smoke)
+    foreach(target webview_smoke ipc_smoke generated_smoke asset_smoke session_end_smoke
+                   multi_window_smoke directory_smoke not_found_smoke async_ipc_smoke)
         fns_copy_webview2_loader(${target})
     endforeach()
     if(FENESTRA_ENABLE_UPDATER)

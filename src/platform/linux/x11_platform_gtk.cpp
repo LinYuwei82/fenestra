@@ -1,15 +1,18 @@
 // X11 后端（GTK3 + WebKitGTK）：窗口与平台组合点。
 #include "webkit_compat.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "fns/kernel/platform.h"
 #include "x11_accessibility_gtk.h"
+#include "x11_session.h"
 #include "x11_system_gtk.h"
 #include "x11_webview.h"
 
@@ -150,7 +153,14 @@ class X11Window final : public Window {
 
 class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
    public:
-    X11Platform() : initialized_(gtk_init_check(nullptr, nullptr) != FALSE) {}
+    X11Platform() : initialized_(gtk_init_check(nullptr, nullptr) != FALSE) {
+        session_.set_quit_callback([this] { quit(); });
+        session_.set_registered_callback([this] {
+            for (GtkWindow* window : windows_) {
+                session_.add_window(window);
+            }
+        });
+    }
 
     PlatformInfo info() const override { return {"x11", "webkitgtk", true}; }
 
@@ -166,6 +176,8 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
         gtk_window_set_default_size(GTK_WINDOW(window), options.width, options.height);
         gtk_window_set_resizable(GTK_WINDOW(window), options.resizable ? TRUE : FALSE);
         g_signal_connect(window, "destroy", G_CALLBACK(on_window_destroy), this);
+        windows_.push_back(GTK_WINDOW(window));
+        session_.add_window(GTK_WINDOW(window));
         return std::make_unique<X11Window>(window);
     }
 
@@ -198,6 +210,10 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
                 },
                 nullptr);
         }
+    }
+
+    void set_session_end_handler(SessionEndHandler handler) override {
+        session_.set_handler(std::move(handler));
     }
 
     // GTK 主循环空闲时执行；用堆上的 std::function 跨越 C 回调边界。
@@ -276,6 +292,26 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
         return system_.set_menu_bar(gtk_window->handle(), menu, std::move(command));
     }
 
+    bool confirm_dialog(Window& window, const ConfirmDialogOptions& options) override {
+        auto* gtk_window = dynamic_cast<X11Window*>(&window);
+        GtkWindow* parent = gtk_window != nullptr ? GTK_WINDOW(gtk_window->handle()) : nullptr;
+        GtkWidget* dialog = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING,
+                                                   GTK_BUTTONS_NONE, "%s", options.title.c_str());
+        if (dialog == nullptr) {
+            return false;
+        }
+        gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s",
+                                                 options.message.c_str());
+        const std::string confirm = options.confirm_label.empty() ? "确定" : options.confirm_label;
+        const std::string cancel = options.cancel_label.empty() ? "取消" : options.cancel_label;
+        gtk_dialog_add_button(GTK_DIALOG(dialog), cancel.c_str(), GTK_RESPONSE_CANCEL);
+        gtk_dialog_add_button(GTK_DIALOG(dialog), confirm.c_str(), GTK_RESPONSE_OK);
+        gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_CANCEL);
+        const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+        gtk_widget_destroy(dialog);
+        return response == GTK_RESPONSE_OK;
+    }
+
     bool dialog_supported() const override { return true; }
     bool show_file_dialog(Window& window, const FileDialogOptions& options,
                           FileDialogCallback callback) override {
@@ -288,10 +324,13 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
 
    private:
     static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
-        (void)widget;
         auto* self = static_cast<X11Platform*>(user_data);
         if (self != nullptr) {
             self->quit_requested_ = true;
+            auto* gtk_window = GTK_WINDOW(widget);
+            self->windows_.erase(
+                std::remove(self->windows_.begin(), self->windows_.end(), gtk_window),
+                self->windows_.end());
         }
         if (gtk_main_level() > 0) {
             gtk_main_quit();
@@ -300,6 +339,8 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
 
     bool initialized_ = false;
     bool quit_requested_ = false;
+    std::vector<GtkWindow*> windows_;
+    gtk_detail::SessionIntegration session_;
     gtk_detail::SystemIntegration system_;
 };
 

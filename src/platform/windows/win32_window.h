@@ -15,6 +15,7 @@
 #include <string_view>
 #include <utility>
 
+#include "fns/kernel/platform.h"
 #include "fns/kernel/window.h"
 #include "win32_util.h"
 
@@ -77,6 +78,12 @@ class Win32Window final : public Window {
 
     void set_focus_handler(std::function<void()> handler) override {
         focus_handler_ = std::move(handler);
+    }
+
+    // 会话结束回调由 Platform 统一安装；每个顶层窗口的 Query 独立交给
+    // Platform，是否去重/合并由 Platform 决定。
+    void set_session_end_handler(SessionEndHandler handler) {
+        session_end_request_ = std::move(handler);
     }
 
     bool is_open() const override { return open_; }
@@ -183,6 +190,39 @@ class Win32Window final : public Window {
                     self->focus_handler_();
                 }
                 break;
+            case WM_QUERYENDSESSION: {
+                if (self == nullptr || !self->session_end_request_) {
+                    return TRUE;
+                }
+                SessionEndInfo info;
+                info.phase = SessionEndPhase::Query;
+                info.source = "wm_queryendsession";
+                info.reason = (lparam & ENDSESSION_LOGOFF) != 0 ? SessionEndReason::Logoff
+                                                                : SessionEndReason::Shutdown;
+                info.cancelable = (lparam & ENDSESSION_CRITICAL) == 0;
+                info.critical = (lparam & ENDSESSION_CRITICAL) != 0;
+                const bool allow = self->session_end_request_(info);
+                // CRITICAL 是强制结束：即使 dirty 确认返回 false 也不能否决。
+                return allow || info.critical ? TRUE : FALSE;
+            }
+            case WM_ENDSESSION: {
+                if (self != nullptr && self->session_end_request_) {
+                    SessionEndInfo info;
+                    info.phase = SessionEndPhase::End;
+                    info.source = "wm_endsession";
+                    info.reason = (lparam & ENDSESSION_LOGOFF) != 0 ? SessionEndReason::Logoff
+                                                                    : SessionEndReason::Shutdown;
+                    info.critical = (lparam & ENDSESSION_CRITICAL) != 0;
+                    info.proceeding = wparam != FALSE;
+                    (void)self->session_end_request_(info);
+                }
+                if (wparam != FALSE && self != nullptr) {
+                    // 最终通知后系统可能仍向窗口发 WM_CLOSE；不能再次弹 dirty
+                    // 确认框或把“已允许结束”变成悬置关闭。
+                    self->closing_ = true;
+                }
+                return 0;
+            }
             case WM_CLOSE:
                 if (self != nullptr && self->close_request_ && !self->closing_) {
                     self->close_request_();
@@ -218,6 +258,7 @@ class Win32Window final : public Window {
     bool closing_ = false;
     std::function<void()> close_request_;
     std::function<void()> focus_handler_;
+    SessionEndHandler session_end_request_;
     std::function<void(UINT)> menu_command_;
 };
 
