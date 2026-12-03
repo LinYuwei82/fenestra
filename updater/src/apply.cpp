@@ -3,8 +3,11 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
+#include <memory>
 #include <string>
 #include <system_error>
+#include <utility>
 
 #if !defined(_WIN32)
 #include <unistd.h>
@@ -114,6 +117,57 @@ std::expected<fs::path, UpdateError> detail::replace_appimage(const fs::path& pa
     return current;
 }
 
+std::expected<fs::path, UpdateError> detail::replace_tree(const fs::path& package,
+                                                          const fs::path& install_root) {
+    std::error_code ec;
+    if (!fs::is_directory(package, ec)) {
+        return std::unexpected(UpdateError::IoError);
+    }
+
+    const fs::path staging = install_root.string() + kNewSuffix;
+    const fs::path backup = install_root.string() + kOldSuffix;
+    remove_quiet(staging);
+    remove_quiet(backup);
+
+    // 复制整树到目标同级目录，保证随后的 rename 不跨卷。
+    const auto parent = install_root.parent_path();
+    if (!parent.empty()) {
+        fs::create_directories(parent, ec);
+        if (ec) {
+            return std::unexpected(UpdateError::IoError);
+        }
+    }
+    fs::copy(package, staging, fs::copy_options::recursive | fs::copy_options::overwrite_existing,
+             ec);
+    if (ec) {
+        remove_quiet(staging);
+        return std::unexpected(UpdateError::IoError);
+    }
+
+    const bool had_root = fs::exists(install_root, ec);
+    if (ec) {
+        remove_quiet(staging);
+        return std::unexpected(UpdateError::IoError);
+    }
+    if (had_root) {
+        fs::rename(install_root, backup, ec);
+        if (ec) {
+            remove_quiet(staging);
+            return std::unexpected(UpdateError::IoError);
+        }
+    }
+    fs::rename(staging, install_root, ec);
+    if (ec) {
+        if (had_root) {
+            std::error_code rollback_ec;
+            fs::rename(backup, install_root, rollback_ec);
+        }
+        remove_quiet(staging);
+        return std::unexpected(UpdateError::IoError);
+    }
+    return install_root;
+}
+
 #if defined(__APPLE__)
 std::expected<fs::path, UpdateError> detail::swap_app_bundle(const fs::path& package,
                                                              const fs::path& current_bundle) {
@@ -172,6 +226,128 @@ std::expected<fs::path, UpdateError> detail::swap_app_bundle(const fs::path& pac
     return current_bundle;
 }
 #endif  // defined(__APPLE__)
+
+namespace {
+
+// 命令行参数加双引号；内嵌双引号转义，避免路径被拆分成多个参数。
+std::string quote_arg(const std::string& arg) {
+    std::string out = "\"";
+    for (char c : arg) {
+        if (c == '"') {
+            out += "\\\"";
+        } else {
+            out += c;
+        }
+    }
+    out += '"';
+    return out;
+}
+
+class GreenTreeStrategy final : public ApplyStrategy {
+   public:
+    explicit GreenTreeStrategy(fs::path install_root) : install_root_(std::move(install_root)) {}
+
+    std::expected<fs::path, UpdateError> apply(const fs::path& package) override {
+        return detail::replace_tree(package, install_root_);
+    }
+
+   private:
+    fs::path install_root_;
+};
+
+class NsisStrategy final : public ApplyStrategy {
+   public:
+    explicit NsisStrategy(NsisOptions options) : options_(std::move(options)) {}
+
+    std::expected<fs::path, UpdateError> apply(const fs::path& package) override {
+        std::error_code ec;
+        if (!fs::is_regular_file(package, ec)) {
+            return std::unexpected(UpdateError::IoError);
+        }
+#if !defined(_WIN32)
+        if (!options_.runner) {
+            return std::unexpected(UpdateError::ApplyUnsupported);
+        }
+#endif
+        std::string command = quote_arg(package.string());
+        if (!options_.silent_args.empty()) {
+            command += " ";
+            command += options_.silent_args;
+        }
+        const int code = options_.runner ? options_.runner(command) : std::system(command.c_str());
+        if (code != 0) {
+            return std::unexpected(UpdateError::IoError);
+        }
+        return options_.installed_path.empty() ? fs::path(package) : options_.installed_path;
+    }
+
+   private:
+    NsisOptions options_;
+};
+
+class AppBundleStrategy final : public ApplyStrategy {
+   public:
+    std::expected<fs::path, UpdateError> apply(const fs::path& package) override {
+#if defined(__APPLE__)
+        std::error_code exe_ec;
+        const fs::path executable = current_executable(exe_ec);
+        if (exe_ec) {
+            return std::unexpected(UpdateError::IoError);
+        }
+        const fs::path bundle = locate_bundle(executable, exe_ec);
+        if (exe_ec) {
+            return std::unexpected(UpdateError::ApplyUnsupported);
+        }
+        return detail::swap_app_bundle(package, bundle);
+#else
+        (void)package;
+        return std::unexpected(UpdateError::ApplyUnsupported);
+#endif
+    }
+};
+
+class AppImageStrategy final : public ApplyStrategy {
+   public:
+    std::expected<fs::path, UpdateError> apply(const fs::path& package) override {
+#if defined(_WIN32) || defined(__APPLE__)
+        (void)package;
+        return std::unexpected(UpdateError::ApplyUnsupported);
+#else
+        const char* self = std::getenv("APPIMAGE");
+        if (self == nullptr || *self == '\0') {
+            return std::unexpected(UpdateError::ApplyUnsupported);
+        }
+        return detail::replace_appimage(package, fs::path(self));
+#endif
+    }
+};
+
+}  // namespace
+
+std::unique_ptr<ApplyStrategy> make_green_tree_strategy(fs::path install_root) {
+    return std::make_unique<GreenTreeStrategy>(std::move(install_root));
+}
+
+std::unique_ptr<ApplyStrategy> make_nsis_strategy(NsisOptions options) {
+    return std::make_unique<NsisStrategy>(std::move(options));
+}
+
+std::unique_ptr<ApplyStrategy> make_app_bundle_strategy() {
+    return std::make_unique<AppBundleStrategy>();
+}
+
+std::unique_ptr<ApplyStrategy> make_appimage_strategy() {
+    return std::make_unique<AppImageStrategy>();
+}
+
+std::expected<fs::path, UpdateError> apply_update(const fs::path& package_path,
+                                                  ApplyStrategy& strategy) {
+    std::error_code ec;
+    if (!fs::exists(package_path, ec)) {
+        return std::unexpected(UpdateError::IoError);
+    }
+    return strategy.apply(package_path);
+}
 
 std::expected<fs::path, UpdateError> apply_update(const fs::path& package_path) {
     std::error_code ec;

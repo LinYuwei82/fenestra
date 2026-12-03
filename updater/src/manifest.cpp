@@ -67,6 +67,14 @@ std::expected<SignedEnvelope, UpdateError> parse_envelope(std::string_view body)
     SignedEnvelope envelope;
     envelope.payload_b64 = payload->text;
     envelope.signature_b64 = signature->text;
+    // key_id 可选；显式提供时必须是字符串。
+    if (const Value* key_id = root->find("key_id")) {
+        auto text = as_string(key_id);
+        if (!text) {
+            return fail(UpdateError::InvalidEnvelope);
+        }
+        envelope.key_id = std::move(*text);
+    }
     return envelope;
 }
 
@@ -94,9 +102,18 @@ std::expected<Manifest, UpdateError> parse_manifest(std::string_view payload_jso
     }
 
     const auto release_seq = as_u64(root->find("release_seq"));
-    const auto size = as_u64(root->find("size"));
-    if (!release_seq || !size) {
+    if (!release_seq) {
         return fail(UpdateError::InvalidManifest);
+    }
+
+    // size 可缺省（视为 0，表示服务端未提供）；显式提供时仍须为无符号整数。
+    std::uint64_t size = 0;
+    if (const Value* size_value = root->find("size")) {
+        auto parsed = as_u64(size_value);
+        if (!parsed) {
+            return fail(UpdateError::InvalidManifest);
+        }
+        size = *parsed;
     }
 
     const auto url = as_string(root->find("url"));
@@ -143,7 +160,7 @@ std::expected<Manifest, UpdateError> parse_manifest(std::string_view payload_jso
     manifest.release_seq = *release_seq;
     manifest.url = std::move(*url);
     manifest.sha256_hex = std::move(*sha256);
-    manifest.size = *size;
+    manifest.size = size;
     manifest.notes = std::move(notes);
     manifest.channel = channel;
     return manifest;

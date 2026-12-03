@@ -169,6 +169,7 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/base64.cpp
         updater/src/sha256.cpp
         updater/src/manifest.cpp
+        updater/src/keyring.cpp
         updater/src/state.cpp
         updater/src/updater.cpp
         updater/src/apply.cpp
@@ -224,6 +225,13 @@ if(FENESTRA_ENABLE_UPDATER)
     target_include_directories(channel_test PRIVATE updater/src)
     target_link_libraries(channel_test PRIVATE fns_updater)
     add_test(NAME channel COMMAND channel_test)
+
+    # 多密钥 keyring：按用途/key_id 选钥与独立验签。
+    add_executable(keyring_test updater/tests/keyring_test.cpp)
+    target_include_directories(keyring_test PRIVATE updater/src)
+    target_link_libraries(keyring_test PRIVATE fns_updater)
+    fns_apply_warnings(keyring_test)
+    add_test(NAME keyring COMMAND keyring_test)
 
     # 发布清单签名工具：签名与校验更新信封（Ed25519）。
     add_executable(fns-sign tools/sign/src/main.cpp)

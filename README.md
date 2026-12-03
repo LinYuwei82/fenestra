@@ -512,7 +512,55 @@ if (auto info = updater.check_now()) {
 }
 ```
 
-清单 payload 字段：`schema`（当前为 1）、`version`、`release_seq`、`url`、`sha256`、`size`、`notes`、`channel`（可选，`stable` / `beta`，缺省 `stable`）。
+清单 payload 字段：`schema`（当前为 1）、`version`、`release_seq`、`url`、`sha256`、`size`（可缺省，视为 0）、`notes`、`channel`（可选，`stable` / `beta`，缺省 `stable`）。
+
+#### 异步下载
+
+`download_async()` 立即返回句柄，网络与校验在后台线程执行；进度回调、取消与重试均为通用能力：
+
+```cpp
+fns::updater::DownloadOptions options;
+options.max_attempts = 3;  // >1 时仅对 Network / HttpStatus 重试
+options.on_progress = [](const fns::updater::DownloadProgress& p) {
+    // 后台线程回调：p.downloaded / p.total（0 表示未知）/ p.attempt
+};
+
+auto task = updater.download_async(*info, "downloads/setup.exe", std::move(options));
+// ... 需要时 task.cancel();
+auto result = task.wait();  // std::expected<std::filesystem::path, UpdateError>
+```
+
+清单 `size` 为 0（缺省）时跳过大小校验，SHA-256 仍必须匹配；取消返回 `Cancelled`，不留下半成品文件。
+
+#### 多密钥 keyring
+
+清单签名密钥与应用内 appcast 密钥按「用途 + key_id」隔离，各自独立验签：
+
+```cpp
+fns::updater::Keyring ring;
+ring.add({"manifest-2026", fns::updater::KeyPurpose::Manifest, "<64 位十六进制公钥>"});
+ring.add({"appcast-2026", fns::updater::KeyPurpose::Appcast, "<64 位十六进制公钥>"});
+cfg.keyring = ring;  // 非空时优先于 cfg.public_key_hex
+
+// 清单信封可带 "key_id"；appcast 签名独立校验：
+auto ok = fns::updater::verify_envelope(ring, fns::updater::KeyPurpose::Appcast, envelope);
+```
+
+`keyring` 为空时完全沿用原有单一 `public_key_hex` 行为。
+
+#### 可插拔应用策略
+
+`apply_update(package, strategy)` 由调用方决定更新包如何落地；内置策略包括 Windows NSIS 静默安装、绿色包整树替换、Linux AppImage 与 macOS .app 交换，也可自行实现 `ApplyStrategy` 接入 Sparkle 等外部安装方式：
+
+```cpp
+auto strategy = fns::updater::make_nsis_strategy();  // 执行 `<package> /S`
+// auto strategy = fns::updater::make_green_tree_strategy(install_root);
+if (auto installed = fns::updater::apply_update(*path, *strategy)) {
+    // ...
+}
+```
+
+不传策略的 `apply_update(package)` 保持平台自动选择，Windows 仍返回 `ApplyUnsupported`。
 
 ### 安装与平台边界（apply 层）
 
@@ -520,7 +568,7 @@ if (auto info = updater.check_now()) {
 
 - **Linux AppImage**：原地替换——经 `APPIMAGE` 环境变量定位自身，包复制为同目录 `<name>.new` 后 rename 交换，旧文件保留为 `<name>.old`，可执行位继承。
 - **macOS .app**：包为含 `.app` bundle 的 zip（ditto 解包，保留元数据与代码签名资源），按当前可执行文件向上定位 bundle 后目录交换，旧目录保留为 `<name>.old`。
-- **Windows**：无统一安装布局（exe 安装器 / zip 便携包并存），暂不支持安装，返回 `ApplyUnsupported`；NSIS/MSI 类安装器可由应用自行调用。
+- **Windows**：无统一安装布局，由调用方指定策略——`make_nsis_strategy()` 静默执行安装器，`make_green_tree_strategy(root)` 整树替换便携目录；未指定策略的旧接口仍返回 `ApplyUnsupported`。
 - **DEB / RPM**：明确走系统包管理器，框架不负责。
 
 `relaunch(executable)` 以新可执行文件重启应用（POSIX `execv` 替换当前进程）；macOS 传 bundle 内 `Contents/MacOS` 下的可执行文件。

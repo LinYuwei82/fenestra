@@ -1,16 +1,22 @@
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "base64.h"
 #include "fns/updater/http.h"
+#include "fns/updater/keyring.h"
 #include "fns/updater/manifest.h"
 #include "fns/updater/signature.h"
 #include "fns/updater/state.h"
@@ -75,6 +81,62 @@ class FakeHttpClient final : public HttpClient {
     std::string requested_url;
 };
 
+// 可控阻塞的 HTTP：用于验证「进度回调先于完成」与取消语义。
+class GatedHttpClient final : public HttpClient {
+   public:
+    explicit GatedHttpClient(std::string body) : body_(std::move(body)) {}
+
+    std::expected<HttpResponse, UpdateError> get(std::string_view) override {
+        std::unique_lock<std::mutex> lock(mutex_);
+        in_flight_ = true;
+        cv_.notify_all();
+        cv_.wait(lock, [this] { return released_; });
+        return HttpResponse{200, body_};
+    }
+
+    void wait_in_flight() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        cv_.wait(lock, [this] { return in_flight_; });
+    }
+
+    void release() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            released_ = true;
+        }
+        cv_.notify_all();
+    }
+
+   private:
+    std::string body_;
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    bool in_flight_ = false;
+    bool released_ = false;
+};
+
+// 前 failures 次返回 Network，之后返回固定响应体。
+class SequenceHttpClient final : public HttpClient {
+   public:
+    SequenceHttpClient(std::string body, int failures)
+        : body_(std::move(body)), failures_(failures) {}
+
+    std::expected<HttpResponse, UpdateError> get(std::string_view) override {
+        ++calls_;
+        if (calls_ <= failures_) {
+            return std::unexpected(UpdateError::Network);
+        }
+        return HttpResponse{200, body_};
+    }
+
+    int calls() const { return calls_; }
+
+   private:
+    std::string body_;
+    int failures_ = 0;
+    int calls_ = 0;
+};
+
 struct Fixture {
     FakeHttpClient* fake = nullptr;
     Updater updater;
@@ -96,6 +158,17 @@ std::string envelope_body(std::string_view signature = kSignatureB64) {
     body += kPayloadB64;
     body += R"(","signature":")";
     body += signature;
+    body += R"("})";
+    return body;
+}
+
+std::string envelope_body_with_key_id(std::string_view key_id) {
+    std::string body = R"({"payload":")";
+    body += kPayloadB64;
+    body += R"(","signature":")";
+    body += kSignatureB64;
+    body += R"(","key_id":")";
+    body += key_id;
     body += R"("})";
     return body;
 }
@@ -197,6 +270,21 @@ void test_manifest_parse() {
         R"("sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",)"
         R"("size":4,"future":true})");
     CHECK(extended.has_value());
+
+    // size 可缺省：视为 0（未知），由下载层跳过大小校验。
+    auto no_size = parse_manifest(
+        R"({"schema":1,"version":"1.4.2","release_seq":42,"url":"u",)"
+        R"("sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"})");
+    CHECK(no_size.has_value());
+    if (no_size) {
+        CHECK(no_size->size == 0u);
+    }
+    // 显式 size 类型非法仍需拒绝。
+    CHECK(!parse_manifest(
+               R"({"schema":1,"version":"1.4.2","release_seq":42,"url":"u",)"
+               R"("sha256":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",)"
+               R"("size":"4"})")
+               .has_value());
 
     auto schema2 = parse_manifest(
         R"({"schema":2,"version":"1.0.0","release_seq":1,"url":"u",)"
@@ -406,6 +494,206 @@ void test_state_persistence() {
     CHECK(!corrupted.has_value());
 }
 
+// ---------- 13) size 缺省为 0 时跳过大小校验 ----------
+
+void test_download_size_zero() {
+    const auto dest = g_temp / "package_size_zero.bin";
+    const auto config = make_config("state_size_zero.json", Version{1, 0, 0});
+    auto info = test_info();
+    info.size = 0;
+
+    auto fixture = make_fixture(config);
+    fixture.fake->response = ok_response("test");
+    auto path = fixture.updater.download_now(info, dest);
+    CHECK(path.has_value());
+    CHECK(read_file(dest) == "test");
+
+    // 大小未知不代表哈希可跳过：内容被篡改仍须拒绝。
+    auto tampered = make_fixture(config);
+    tampered.fake->response = ok_response("tess");
+    auto tampered_result = tampered.updater.download_now(info, dest);
+    CHECK(!tampered_result.has_value());
+    CHECK(tampered_result.error() == UpdateError::HashMismatch);
+}
+
+// ---------- 14) 异步下载：进度先于完成 ----------
+
+void test_async_download_progress() {
+    const auto config = make_config("state_async_progress.json", Version{1, 0, 0});
+    auto client = std::make_unique<GatedHttpClient>("test");
+    GatedHttpClient* gate = client.get();
+    Updater updater(config, std::move(client));
+
+    std::mutex events_mutex;
+    std::vector<DownloadProgress> events;
+    std::promise<void> first_progress;
+    auto first = first_progress.get_future();
+    DownloadOptions options;
+    options.on_progress = [&](const DownloadProgress& progress) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        events.push_back(progress);
+        if (events.size() == 1) {
+            first_progress.set_value();
+        }
+    };
+
+    const auto dest = g_temp / "async_progress.bin";
+    auto task = updater.download_async(test_info(), dest, std::move(options));
+
+    // 首次进度回调（0 字节）应在网络请求阻塞期间到达。
+    CHECK(first.wait_for(std::chrono::seconds(2)) == std::future_status::ready);
+    gate->wait_in_flight();
+    CHECK(task.future.wait_for(std::chrono::milliseconds(0)) == std::future_status::timeout);
+
+    gate->release();
+    auto result = task.wait();
+    CHECK(result.has_value());
+    CHECK(read_file(dest) == "test");
+
+    std::lock_guard<std::mutex> lock(events_mutex);
+    CHECK(events.size() >= 2);
+    if (events.size() >= 2) {
+        CHECK(events.front().downloaded == 0u);
+        CHECK(events.front().total == 4u);
+        CHECK(events.front().attempt == 1);
+        CHECK(events.back().downloaded == 4u);
+        CHECK(events.back().total == 4u);
+        CHECK(events.back().attempt == 1);
+        for (std::size_t i = 1; i < events.size(); ++i) {
+            CHECK(events[i].downloaded >= events[i - 1].downloaded);
+        }
+    }
+}
+
+// ---------- 15) 异步下载：取消 ----------
+
+void test_async_download_cancel() {
+    const auto config = make_config("state_async_cancel.json", Version{1, 0, 0});
+    auto client = std::make_unique<GatedHttpClient>("test");
+    GatedHttpClient* gate = client.get();
+    Updater updater(config, std::move(client));
+
+    std::promise<void> first_progress;
+    auto first = first_progress.get_future();
+    DownloadOptions options;
+    std::once_flag once;
+    options.on_progress = [&](const DownloadProgress&) {
+        std::call_once(once, [&] { first_progress.set_value(); });
+    };
+
+    const auto dest = g_temp / "async_cancel.bin";
+    auto task = updater.download_async(test_info(), dest, std::move(options));
+    CHECK(first.wait_for(std::chrono::seconds(2)) == std::future_status::ready);
+    gate->wait_in_flight();
+
+    task.cancel();
+    gate->release();
+    auto result = task.wait();
+    CHECK(!result.has_value());
+    CHECK(result.error() == UpdateError::Cancelled);
+    CHECK(!std::filesystem::exists(dest));
+}
+
+// ---------- 16) 异步下载：重试 ----------
+
+void test_async_download_retry() {
+    const auto config = make_config("state_async_retry.json", Version{1, 0, 0});
+    auto client = std::make_unique<SequenceHttpClient>("test", 1);
+    SequenceHttpClient* sequence = client.get();
+    Updater updater(config, std::move(client));
+
+    std::mutex events_mutex;
+    std::vector<DownloadProgress> events;
+    DownloadOptions options;
+    options.max_attempts = 3;
+    options.on_progress = [&](const DownloadProgress& progress) {
+        std::lock_guard<std::mutex> lock(events_mutex);
+        events.push_back(progress);
+    };
+
+    const auto dest = g_temp / "async_retry.bin";
+    auto result = updater.download_async(test_info(), dest, std::move(options)).wait();
+    CHECK(result.has_value());
+    CHECK(sequence->calls() == 2);
+    CHECK(read_file(dest) == "test");
+
+    std::lock_guard<std::mutex> lock(events_mutex);
+    // 第 1 次尝试只有起始进度（失败无完成态），第 2 次尝试起始 + 完成。
+    CHECK(events.size() == 3u);
+    if (events.size() == 3u) {
+        CHECK(events[0].attempt == 1);
+        CHECK(events[0].downloaded == 0u);
+        CHECK(events[1].attempt == 2);
+        CHECK(events[1].downloaded == 0u);
+        CHECK(events[2].attempt == 2);
+        CHECK(events[2].downloaded == 4u);
+    }
+}
+
+void test_async_download_retry_exhausted() {
+    const auto config = make_config("state_async_exhausted.json", Version{1, 0, 0});
+    auto client = std::make_unique<SequenceHttpClient>("test", 99);
+    SequenceHttpClient* sequence = client.get();
+    Updater updater(config, std::move(client));
+
+    DownloadOptions options;
+    options.max_attempts = 2;
+    const auto dest = g_temp / "async_exhausted.bin";
+    auto result = updater.download_async(test_info(), dest, std::move(options)).wait();
+    CHECK(!result.has_value());
+    CHECK(result.error() == UpdateError::Network);
+    CHECK(sequence->calls() == 2);
+    CHECK(!std::filesystem::exists(dest));
+}
+
+// ---------- 17) 异步下载：size 未知仍可完成 ----------
+
+void test_async_download_size_zero() {
+    const auto config = make_config("state_async_size_zero.json", Version{1, 0, 0});
+    auto fixture = make_fixture(config);
+    fixture.fake->response = ok_response("test");
+
+    auto info = test_info();
+    info.size = 0;
+    const auto dest = g_temp / "async_size_zero.bin";
+    auto result = fixture.updater.download_async(info, dest).wait();
+    CHECK(result.has_value());
+    CHECK(read_file(dest) == "test");
+}
+
+// ---------- 18) keyring 集成：按 key_id 选钥，用途隔离 ----------
+
+void test_check_keyring() {
+    auto config = make_config("state_keyring.json", Version{1, 0, 0});
+    config.keyring.add(SigningKey{"manifest-1", KeyPurpose::Manifest, std::string(kPublicKeyHex)});
+    // appcast 密钥存在不应影响清单选钥。
+    config.keyring.add(SigningKey{"appcast-1", KeyPurpose::Appcast, std::string(64, '0')});
+
+    // 信封无 key_id：Manifest 用途只有一把密钥，可唯一命中；public_key_hex 被忽略。
+    auto no_id = make_fixture(config);
+    no_id.fake->response = ok_response(envelope_body());
+    CHECK(no_id.updater.check_now().has_value());
+
+    // 信封带正确 key_id。
+    auto with_id = make_fixture(config);
+    with_id.fake->response = ok_response(envelope_body_with_key_id("manifest-1"));
+    CHECK(with_id.updater.check_now().has_value());
+
+    // key_id 属于 appcast 用途 → 清单验签 KeyNotFound。
+    auto wrong_purpose = make_fixture(config);
+    wrong_purpose.fake->response = ok_response(envelope_body_with_key_id("appcast-1"));
+    auto wrong_result = wrong_purpose.updater.check_now();
+    CHECK(!wrong_result.has_value());
+    CHECK(wrong_result.error() == UpdateError::KeyNotFound);
+
+    // 未知 key_id。
+    auto unknown = make_fixture(config);
+    unknown.fake->response = ok_response(envelope_body_with_key_id("missing"));
+    auto unknown_result = unknown.updater.check_now();
+    CHECK(!unknown_result.has_value());
+    CHECK(unknown_result.error() == UpdateError::KeyNotFound);
+}
+
 }  // namespace
 
 int main() {
@@ -424,6 +712,13 @@ int main() {
     test_signature_invalid();
     test_download();
     test_state_persistence();
+    test_download_size_zero();
+    test_async_download_progress();
+    test_async_download_cancel();
+    test_async_download_retry();
+    test_async_download_retry_exhausted();
+    test_async_download_size_zero();
+    test_check_keyring();
 
     std::filesystem::remove_all(g_temp, ec);
 

@@ -2,20 +2,53 @@
 
 #include <expected>
 #include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
 
 #include "fns/updater/error.h"
 
 namespace fns::updater {
 
-// 安装已下载并验签的更新包（download_now 的产物）：
-// - Linux：当前运行形态为 AppImage 时原地替换——通过 APPIMAGE 环境变量定位
-//   自身，包复制为同目录 `<name>.new` 后 rename 交换；旧文件保留为
-//   `<name>.old`，可执行位继承。
-// - macOS：包为包含 .app bundle 的 zip（ditto 解包）。按当前可执行文件向上
-//   定位 bundle 目录并交换；旧目录保留为 `<name>.old`。
-// - Windows：无统一安装布局，暂不支持安装，返回 ApplyUnsupported。
-// DEB/RPM 等系统包明确不在此列：请走系统包管理器，框架不负责。
-// 返回安装后的应用产物路径（AppImage 文件 / .app bundle 目录）。
+// 应用策略：更新包如何「落地」由调用方注入，框架只提供通用实现。
+// 应用可自行实现该接口接入 Sparkle、系统包管理器等外部安装方式。
+class ApplyStrategy {
+   public:
+    virtual ~ApplyStrategy() = default;
+    virtual std::expected<std::filesystem::path, UpdateError> apply(
+        const std::filesystem::path& package_path) = 0;
+};
+
+// 绿色包：package_path 为解包后的目录，整树替换 install_root；
+// 旧目录保留为 `<install_root>.old`，暂存目录为 `<install_root>.new`。
+std::unique_ptr<ApplyStrategy> make_green_tree_strategy(std::filesystem::path install_root);
+
+struct NsisOptions {
+    // 传给安装器的静默参数；默认 NSIS 的 "/S"。
+    std::string silent_args = "/S";
+    // 安装结果路径（可选）；为空时 apply 返回安装包自身路径。
+    std::filesystem::path installed_path;
+    // 命令运行器：返回进程退出码。为空时在 Windows 用 std::system，
+    // 其他平台返回 ApplyUnsupported；测试可注入而不真正执行安装器。
+    std::function<int(const std::string& command)> runner;
+};
+
+// Windows NSIS 静默安装：执行 `<package> /S`。
+std::unique_ptr<ApplyStrategy> make_nsis_strategy(NsisOptions options = {});
+
+// macOS：包为含 .app bundle 的 zip，按当前可执行文件定位 bundle 后交换。
+// 非 macOS 平台调用 apply 返回 ApplyUnsupported。
+std::unique_ptr<ApplyStrategy> make_app_bundle_strategy();
+
+// Linux：经 APPIMAGE 环境变量定位自身并原地替换。
+// 非 Linux AppImage 形态调用 apply 返回 ApplyUnsupported。
+std::unique_ptr<ApplyStrategy> make_appimage_strategy();
+
+// 用调用方指定的策略落地更新包；返回值与错误由策略决定。
+std::expected<std::filesystem::path, UpdateError> apply_update(
+    const std::filesystem::path& package_path, ApplyStrategy& strategy);
+
+// 兼容旧接口：按平台自动选择（Linux AppImage / macOS .app / Windows ApplyUnsupported）。
 std::expected<std::filesystem::path, UpdateError> apply_update(
     const std::filesystem::path& package_path);
 

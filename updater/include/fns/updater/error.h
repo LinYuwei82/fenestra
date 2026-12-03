@@ -25,6 +25,9 @@ enum class UpdateError : std::uint8_t {
     UnsupportedPlatform,  // 当前平台没有可用的网络实现
     ChannelNotAllowed,    // 清单发布渠道不在当前配置渠道的放行范围内
     ApplyUnsupported,     // 当前运行形态不支持安装更新（非 AppImage、无 .app bundle、Windows）
+    Cancelled,            // 异步下载被调用方取消
+    KeyNotFound,          // keyring 中没有匹配用途/key_id 的密钥
+    KeyAmbiguous,         // key_id 缺省且同一用途下存在多把候选密钥
 };
 
 constexpr std::string_view to_string(UpdateError code) noexcept {
@@ -65,6 +68,12 @@ constexpr std::string_view to_string(UpdateError code) noexcept {
             return "channel not allowed";
         case UpdateError::ApplyUnsupported:
             return "apply unsupported";
+        case UpdateError::Cancelled:
+            return "cancelled";
+        case UpdateError::KeyNotFound:
+            return "key not found";
+        case UpdateError::KeyAmbiguous:
+            return "key ambiguous";
     }
     return "unknown";
 }

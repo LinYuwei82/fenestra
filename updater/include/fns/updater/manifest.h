@@ -12,9 +12,11 @@
 namespace fns::updater {
 
 // 服务端外层结构：payload 为清单 JSON 原始字节的 base64，signature 为 64 字节签名。
+// key_id 可选：多密钥 keyring 据此选择对应公钥；缺省时要求该用途下仅有一把密钥。
 struct SignedEnvelope {
     std::string payload_b64;
     std::string signature_b64;
+    std::string key_id;
 };
 
 // 签名并校验后得到的清单内容。

@@ -531,14 +531,19 @@ forward_accessibility_preferences = true
 | `version.h` | `Version{major, minor, patch}`、`parse_version`、`format` |
 | `channel.h` | `ReleaseChannel{Stable, Beta}`、`parse_channel`、`channel_name`、`channel_accepts`（stable 只收 stable；beta 收两者） |
 | `error.h` | `UpdateError` 与 `to_string`（含 `ChannelNotAllowed`、`ApplyUnsupported`） |
-| `manifest.h` | `SignedEnvelope`、`Manifest`（含可选 `channel`）、`parse_envelope`、`parse_manifest` |
+| `manifest.h` | `SignedEnvelope`（含可选 `key_id`）、`Manifest`（含可选 `channel`；`size` 缺省为 0）、`parse_envelope`、`parse_manifest` |
 | `signature.h` | `encode_hex`、`decode_hex`、`verify_ed25519`、`sign_ed25519` |
+| `keyring.h` | `KeyPurpose{Manifest, Appcast}`、`SigningKey{key_id, purpose, public_key_hex}`、`Keyring`（按用途/key_id 选钥与验签）、`verify_envelope` |
 | `state.h` | `UpdateState{last_seq, last_version}`、`load_state`、`save_state` |
 | `http.h` | `HttpClient` 抽象与 `make_system_http_client()`（Windows WinHTTP、macOS NSURLSession、Linux libcurl，构建期探测，缺失时降级为 `UnsupportedPlatform`） |
-| `updater.h` | `UpdateConfig`（含 `channel`）、`UpdateInfo`、`Updater::check_now / download_now` |
-| `apply.h` | `apply_update`（Linux AppImage 原地替换 / macOS .app bundle 交换 / Windows 返回 `ApplyUnsupported`；DEB/RPM 走系统包管理器）、`relaunch`（POSIX `execv`） |
+| `updater.h` | `UpdateConfig`（含 `channel` 与可选 `keyring`）、`UpdateInfo`、`Updater::check_now / download_now / download_async` |
+| `apply.h` | `ApplyStrategy` 接口与 `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`；`apply_update(package, strategy)` 与平台自动选择的 `apply_update(package)`；`relaunch`（POSIX `execv`） |
 
-`check_now()` 顺序：拉取 → 验签 → 解析 → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 推进 `release_seq`。`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；安装由 `apply_update()` 显式完成（平台边界见上表），失败码为 `IoError` / `ApplyUnsupported`。
+`check_now()` 顺序：拉取 → 验签 → 解析 → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 推进 `release_seq`。验签在 `keyring` 非空时按信封 `key_id` 选择 `KeyPurpose::Manifest` 密钥，否则沿用单一 `public_key_hex`；appcast 签名用 `verify_envelope(keyring, KeyPurpose::Appcast, ...)` 独立校验。
+
+`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程执行相同校验，`on_progress` 报告 `DownloadProgress{downloaded, total, attempt}`，`cancel()` 通过停止令牌在检查点返回 `Cancelled`，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。
+
+安装由 `apply_update()` 显式完成：传入 `ApplyStrategy` 时由调用方决定落地方式（Windows NSIS 静默安装 / 绿色包整树替换 / AppImage / .app 交换，或应用自实现的 Sparkle 等策略）；不传策略的旧接口保持按平台自动选择，Windows 仍返回 `ApplyUnsupported`。
 
 ## 12. 版本
 

@@ -2,6 +2,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -152,6 +154,135 @@ void test_windows_unsupported() {
 }
 #endif
 
+// ---------- 可插拔策略 ----------
+
+class FakeStrategy final : public ApplyStrategy {
+   public:
+    explicit FakeStrategy(std::expected<fs::path, UpdateError> result)
+        : result_(std::move(result)) {}
+
+    std::expected<fs::path, UpdateError> apply(const fs::path& package) override {
+        applied_package = package;
+        return result_;
+    }
+
+    fs::path applied_package;
+    std::expected<fs::path, UpdateError> result_;
+};
+
+void test_strategy_dispatch() {
+    const fs::path package = g_temp / "fake-package.bin";
+    write_file(package, "data");
+
+    FakeStrategy ok(fs::path("/custom/installed"));
+    auto applied = apply_update(package, ok);
+    CHECK(applied.has_value());
+    if (applied) {
+        CHECK(*applied == fs::path("/custom/installed"));
+    }
+    CHECK(ok.applied_package == package);
+
+    FakeStrategy failing{std::unexpected(UpdateError::ApplyUnsupported)};
+    auto failed = apply_update(package, failing);
+    CHECK(!failed.has_value());
+    CHECK(failed.error() == UpdateError::ApplyUnsupported);
+
+    // 包不存在时不进入策略。
+    FakeStrategy untouched(fs::path("/nope"));
+    auto missing = apply_update(g_temp / "missing.bin", untouched);
+    CHECK(!missing.has_value());
+    CHECK(missing.error() == UpdateError::IoError);
+    CHECK(untouched.applied_package.empty());
+}
+
+void test_green_tree_strategy() {
+    const fs::path root = g_temp / "green_root";
+    fs::create_directories(root / "sub");
+    write_file(root / "old.txt", "old");
+
+    const fs::path package = g_temp / "green_pkg";
+    fs::create_directories(package / "sub");
+    write_file(package / "new.txt", "new-tree");
+    write_file(package / "sub" / "nested.txt", "nested");
+
+    auto strategy = make_green_tree_strategy(root);
+    auto applied = apply_update(package, *strategy);
+    CHECK(applied.has_value());
+    if (applied) {
+        CHECK(*applied == root);
+    }
+    CHECK(!fs::exists(root / "old.txt"));
+    CHECK(read_file(root / "new.txt") == "new-tree");
+    CHECK(read_file(root / "sub" / "nested.txt") == "nested");
+    CHECK(read_file(fs::path(root.string() + ".old") / "old.txt") == "old");
+    CHECK(!fs::exists(fs::path(root.string() + ".new")));
+
+    // 包必须是目录。
+    const fs::path file_package = g_temp / "green_file.pkg";
+    write_file(file_package, "not-a-dir");
+    auto file_strategy = make_green_tree_strategy(g_temp / "green_root_2");
+    auto rejected = apply_update(file_package, *file_strategy);
+    CHECK(!rejected.has_value());
+    CHECK(rejected.error() == UpdateError::IoError);
+}
+
+void test_nsis_strategy() {
+    const fs::path package = g_temp / "setup with space.exe";
+    write_file(package, "installer");
+
+    std::string captured;
+    NsisOptions options;
+    options.silent_args = "/S /D=C:\\Program Files\\App";
+    options.installed_path = g_temp / "installed";
+    options.runner = [&captured](const std::string& command) {
+        captured = command;
+        return 0;
+    };
+    auto strategy = make_nsis_strategy(options);
+    auto applied = apply_update(package, *strategy);
+    CHECK(applied.has_value());
+    if (applied) {
+        CHECK(*applied == g_temp / "installed");
+    }
+    CHECK(captured.find(package.string()) != std::string::npos);
+    CHECK(captured.find("/S") != std::string::npos);
+    CHECK(captured.find('"') != std::string::npos);
+
+    // 安装器非零退出码 → IoError。
+    NsisOptions failing_options;
+    failing_options.runner = [](const std::string&) { return 7; };
+    auto failing = make_nsis_strategy(failing_options);
+    auto failed = apply_update(package, *failing);
+    CHECK(!failed.has_value());
+    CHECK(failed.error() == UpdateError::IoError);
+
+#if !defined(_WIN32)
+    // 未注入 runner 时，非 Windows 平台不执行安装器。
+    auto default_strategy = make_nsis_strategy();
+    auto unsupported = apply_update(package, *default_strategy);
+    CHECK(!unsupported.has_value());
+    CHECK(unsupported.error() == UpdateError::ApplyUnsupported);
+#endif
+}
+
+void test_platform_strategy_unsupported() {
+    const fs::path package = g_temp / "platform.pkg";
+    write_file(package, "data");
+
+#if !defined(__linux__)
+    auto appimage = make_appimage_strategy();
+    auto image_result = apply_update(package, *appimage);
+    CHECK(!image_result.has_value());
+    CHECK(image_result.error() == UpdateError::ApplyUnsupported);
+#endif
+#if !defined(__APPLE__)
+    auto bundle = make_app_bundle_strategy();
+    auto bundle_result = apply_update(package, *bundle);
+    CHECK(!bundle_result.has_value());
+    CHECK(bundle_result.error() == UpdateError::ApplyUnsupported);
+#endif
+}
+
 }  // namespace
 
 int main() {
@@ -175,6 +306,10 @@ int main() {
 #if defined(_WIN32)
     test_windows_unsupported();
 #endif
+    test_strategy_dispatch();
+    test_green_tree_strategy();
+    test_nsis_strategy();
+    test_platform_strategy_unsupported();
 
     fs::remove_all(g_temp, ec);
 

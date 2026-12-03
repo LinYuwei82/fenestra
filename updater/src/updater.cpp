@@ -1,5 +1,8 @@
 #include "fns/updater/updater.h"
 
+#include <future>
+#include <memory>
+#include <stop_token>
 #include <string>
 #include <utility>
 #include <vector>
@@ -31,10 +34,58 @@ std::string lower_hex(std::string text) {
     return text;
 }
 
+// 仅网络类错误值得重试；验签/哈希/大小不一致重试也不会改变结果。
+constexpr bool is_retryable(UpdateError error) noexcept {
+    return error == UpdateError::Network || error == UpdateError::HttpStatus;
+}
+
+// 下载 → 校验（大小/哈希）→ 原子写入；返回写入字节数。
+// stop 在请求返回后、写入前各检查一次，使取消不留下半成品文件。
+std::expected<std::uint64_t, UpdateError> download_and_write(HttpClient& http,
+                                                             const UpdateInfo& info,
+                                                             const std::filesystem::path& dest,
+                                                             std::stop_token stop) {
+    if (stop.stop_requested()) {
+        return std::unexpected(UpdateError::Cancelled);
+    }
+
+    auto response = http.get(info.url);
+    if (!response) {
+        return std::unexpected(response.error());
+    }
+    if (stop.stop_requested()) {
+        return std::unexpected(UpdateError::Cancelled);
+    }
+    if (response->status != 200) {
+        return std::unexpected(UpdateError::HttpStatus);
+    }
+
+    const auto body = as_bytes(response->body);
+    // size 为 0 表示清单未声明大小，跳过大小校验（哈希仍必须匹配）。
+    if (info.size != 0 && static_cast<std::uint64_t>(body.size()) != info.size) {
+        return std::unexpected(UpdateError::SizeMismatch);
+    }
+
+    if (sha256_hex(response->body) != lower_hex(info.sha256_hex)) {
+        return std::unexpected(UpdateError::HashMismatch);
+    }
+
+    if (stop.stop_requested()) {
+        return std::unexpected(UpdateError::Cancelled);
+    }
+
+    auto written = write_file_atomic(dest, body);
+    if (!written) {
+        return std::unexpected(written.error());
+    }
+    return static_cast<std::uint64_t>(body.size());
+}
+
 }  // namespace
 
 Updater::Updater(UpdateConfig config, std::unique_ptr<HttpClient> http)
-    : config_(std::move(config)), http_(http ? std::move(http) : make_system_http_client()) {}
+    : config_(std::move(config)),
+      http_(http ? std::shared_ptr<HttpClient>(std::move(http)) : make_system_http_client()) {}
 
 std::expected<UpdateInfo, UpdateError> Updater::check_now() {
     if (!http_) {
@@ -63,13 +114,20 @@ std::expected<UpdateInfo, UpdateError> Updater::check_now() {
     if (!signature) {
         return std::unexpected(signature.error());
     }
-    auto public_key = decode_hex(config_.public_key_hex);
-    if (!public_key) {
-        return std::unexpected(UpdateError::InvalidBase64);
-    }
 
     // 第二步：先验签原始 payload 字节，再解析清单，杜绝篡改字段生效。
-    auto verified = verify_ed25519(*payload, *signature, *public_key);
+    // keyring 非空时按用途 + 信封 key_id 选钥；否则沿用单一 public_key_hex。
+    std::expected<bool, UpdateError> verified = std::unexpected(UpdateError::InvalidKey);
+    if (!config_.keyring.empty()) {
+        verified =
+            config_.keyring.verify(KeyPurpose::Manifest, envelope->key_id, *payload, *signature);
+    } else {
+        auto public_key = decode_hex(config_.public_key_hex);
+        if (!public_key) {
+            return std::unexpected(UpdateError::InvalidBase64);
+        }
+        verified = verify_ed25519(*payload, *signature, *public_key);
+    }
     if (!verified) {
         return std::unexpected(verified.error());
     }
@@ -132,28 +190,59 @@ std::expected<std::filesystem::path, UpdateError> Updater::download_now(
         return std::unexpected(UpdateError::UnsupportedPlatform);
     }
 
-    auto response = http_->get(info.url);
-    if (!response) {
-        return std::unexpected(response.error());
-    }
-    if (response->status != 200) {
-        return std::unexpected(UpdateError::HttpStatus);
-    }
-
-    if (static_cast<std::uint64_t>(response->body.size()) != info.size) {
-        return std::unexpected(UpdateError::SizeMismatch);
-    }
-
-    const std::string digest = sha256_hex(response->body);
-    if (digest != lower_hex(info.sha256_hex)) {
-        return std::unexpected(UpdateError::HashMismatch);
-    }
-
-    auto written = write_file_atomic(dest, as_bytes(response->body));
+    auto written = download_and_write(*http_, info, dest, std::stop_token{});
     if (!written) {
         return std::unexpected(written.error());
     }
     return dest;
+}
+
+AsyncDownload Updater::download_async(UpdateInfo info, std::filesystem::path dest,
+                                      DownloadOptions options) {
+    AsyncDownload task;
+    if (!http_) {
+        std::promise<std::expected<std::filesystem::path, UpdateError>> ready;
+        ready.set_value(std::unexpected(UpdateError::UnsupportedPlatform));
+        task.future = ready.get_future();
+        return task;
+    }
+
+    const int attempts = options.max_attempts < 1 ? 1 : options.max_attempts;
+    auto http = http_;
+    std::stop_token stop = task.stop_source.get_token();
+    task.future = std::async(
+        std::launch::async,
+        [http, info = std::move(info), dest = std::move(dest), options = std::move(options), stop,
+         attempts]() -> std::expected<std::filesystem::path, UpdateError> {
+            UpdateError last = UpdateError::Network;
+            for (int attempt = 1; attempt <= attempts; ++attempt) {
+                if (stop.stop_requested()) {
+                    return std::unexpected(UpdateError::Cancelled);
+                }
+                if (options.on_progress) {
+                    options.on_progress(DownloadProgress{0, info.size, attempt});
+                }
+
+                auto result = download_and_write(*http, info, dest, stop);
+                if (result) {
+                    if (options.on_progress) {
+                        options.on_progress(DownloadProgress{
+                            *result, info.size != 0 ? info.size : *result, attempt});
+                    }
+                    return dest;
+                }
+
+                last = result.error();
+                if (stop.stop_requested()) {
+                    return std::unexpected(UpdateError::Cancelled);
+                }
+                if (!is_retryable(last) || attempt == attempts) {
+                    return std::unexpected(last);
+                }
+            }
+            return std::unexpected(last);
+        });
+    return task;
 }
 
 }  // namespace fns::updater
