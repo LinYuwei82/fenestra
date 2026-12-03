@@ -252,12 +252,11 @@ struct CommandExecutor::Impl {
                 result = task->job(task->stop.get_token());
             } catch (const std::exception& e) {
                 result = std::unexpected(CommandError{
-                    Status::Failed,
-                    "command \"" + task->name + "\" job threw: " + e.what()});
+                    Status::Failed, "command \"" + task->name + "\" job threw: " + e.what()});
             } catch (...) {
-                result = std::unexpected(
-                    CommandError{Status::Failed, "command \"" + task->name +
-                                     "\" job threw a non-standard exception"});
+                result = std::unexpected(CommandError{
+                    Status::Failed,
+                    "command \"" + task->name + "\" job threw a non-standard exception"});
             }
             {
                 // 超时/取消后任务已从 active_ 摘除，但处理器可能仍在运行；

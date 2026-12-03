@@ -323,8 +323,7 @@ bool write_temp_synced(const fs::path& temp, std::string_view content, std::stri
         const DWORD chunk =
             static_cast<DWORD>(std::min<std::size_t>(content.size() - offset, 1024 * 1024));
         DWORD written = 0;
-        if (!WriteFile(handle, content.data() + offset, chunk, &written, nullptr) ||
-            written == 0) {
+        if (!WriteFile(handle, content.data() + offset, chunk, &written, nullptr) || written == 0) {
             detail = "写入临时文件 '" + temp_utf8 + "' 失败：Windows 错误 " +
                      std::to_string(GetLastError()) + "。";
             ok = false;
@@ -425,9 +424,8 @@ CommandResult fs_write_atomic(const FsOptions& options, std::string_view payload
     fs::create_directories(path->parent_path(), ec);
     if (ec) {
         return std::unexpected(CommandError{
-            Status::Failed, "无法创建目录 '" + path_to_utf8(path->parent_path()) +
-                                "'：" + ec.message() +
-                                "。目标文件未改动。修复：确认父目录可写。"});
+            Status::Failed, "无法创建目录 '" + path_to_utf8(path->parent_path()) + "'：" +
+                                ec.message() + "。目标文件未改动。修复：确认父目录可写。"});
     }
 
     const fs::path temp = atomic_temp_path(*path);
@@ -440,9 +438,9 @@ CommandResult fs_write_atomic(const FsOptions& options, std::string_view payload
     if (!replace_with_temp(temp, *path, detail)) {
         std::error_code cleanup_ec;
         fs::remove(temp, cleanup_ec);
-        return std::unexpected(CommandError{
-            Status::Failed, detail + "目标文件保持原样；临时文件已清理。"
-                                     "修复：确认目标不是目录且未被其他进程独占。"});
+        return std::unexpected(
+            CommandError{Status::Failed, detail + "目标文件保持原样；临时文件已清理。"
+                                                  "修复：确认目标不是目录且未被其他进程独占。"});
     }
 
     return "{\"path\":\"" + json_escape(path_to_utf8(*path)) +
@@ -489,11 +487,11 @@ CommandResult fs_stat(const FsOptions& options, std::string_view payload) {
         return std::unexpected(invalid_payload("payload 不是合法 JSON"));
     }
     if (const auto extra = first_extra_field(payload)) {
-        return std::unexpected(CommandError{
-            Status::InvalidArgument,
-            "fs.stat 只接受单路径查询：payload 仅允许 {\"path\":\"...\"}，"
-            "不支持附加字段 '" +
-                *extra + "'（目录枚举须使用独立授权的 fs.list）。"});
+        return std::unexpected(
+            CommandError{Status::InvalidArgument,
+                         "fs.stat 只接受单路径查询：payload 仅允许 {\"path\":\"...\"}，"
+                         "不支持附加字段 '" +
+                             *extra + "'（目录枚举须使用独立授权的 fs.list）。"});
     }
 
     const auto path = parse_and_resolve(options, payload);
@@ -504,10 +502,9 @@ CommandResult fs_stat(const FsOptions& options, std::string_view payload) {
     std::error_code ec;
     const bool exists = fs::exists(*path, ec);
     if (ec) {
-        return std::unexpected(
-            CommandError{Status::Failed, "无法查询 '" + path_to_utf8(*path) + "' 是否存在：" +
-                                             ec.message() +
-                                             "。修复：确认进程对该路径及父目录有访问权限。"});
+        return std::unexpected(CommandError{
+            Status::Failed, "无法查询 '" + path_to_utf8(*path) + "' 是否存在：" + ec.message() +
+                                "。修复：确认进程对该路径及父目录有访问权限。"});
     }
 
     std::string type = "none";
@@ -529,10 +526,9 @@ CommandResult fs_stat(const FsOptions& options, std::string_view payload) {
         mtime = file_mtime_ms(*path);
     }
 
-    return "{\"path\":\"" + json_escape(path_to_utf8(*path)) + "\",\"exists\":" +
-           (exists ? "true" : "false") + ",\"type\":\"" + type +
-           "\",\"size\":" + std::to_string(size) +
-           ",\"mtime\":" + std::to_string(mtime) + "}";
+    return "{\"path\":\"" + json_escape(path_to_utf8(*path)) +
+           "\",\"exists\":" + (exists ? "true" : "false") + ",\"type\":\"" + type +
+           "\",\"size\":" + std::to_string(size) + ",\"mtime\":" + std::to_string(mtime) + "}";
 }
 
 CommandResult fs_list(const FsOptions& options, std::string_view payload) {

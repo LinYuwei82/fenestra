@@ -246,8 +246,7 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
             config.cbSize = sizeof(config);
             config.hwndParent = parent;
             config.hInstance = GetModuleHandleW(nullptr);
-            config.dwFlags =
-                TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+            config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
             config.pszWindowTitle = title.c_str();
             config.pszMainIcon = TD_WARNING_ICON;
             config.pszContent = message.c_str();

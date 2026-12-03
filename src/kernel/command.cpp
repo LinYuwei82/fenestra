@@ -20,9 +20,7 @@ thread_local std::optional<CommandContext> tls_command_context;
 
 }  // namespace
 
-std::optional<std::size_t> current_command_window_index() {
-    return tls_command_window_index;
-}
+std::optional<std::size_t> current_command_window_index() { return tls_command_window_index; }
 
 CommandContext current_command_context() {
     if (tls_command_context.has_value()) {
@@ -122,12 +120,11 @@ CommandResult CommandRegistry::invoke(std::string_view name, std::string_view pa
         return handler(payload);
     } catch (const std::exception& e) {
         return std::unexpected(CommandError{
-            Status::Failed,
-            "command \"" + std::string(name) + "\" handler threw: " + e.what()});
+            Status::Failed, "command \"" + std::string(name) + "\" handler threw: " + e.what()});
     } catch (...) {
-        return std::unexpected(
-            CommandError{Status::Failed,
-                         "command \"" + std::string(name) + "\" handler threw a non-standard exception"});
+        return std::unexpected(CommandError{
+            Status::Failed,
+            "command \"" + std::string(name) + "\" handler threw a non-standard exception"});
     }
 }
 

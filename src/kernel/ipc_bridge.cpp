@@ -206,8 +206,8 @@ class KernelIpcBridge final : public IpcBridge {
                         "command \"" + command_name + "\" handler threw: " + e.what()});
                 } catch (...) {
                     return std::unexpected(CommandError{
-                        Status::Failed, "command \"" + command_name +
-                             "\" handler threw a non-standard exception"});
+                        Status::Failed,
+                        "command \"" + command_name + "\" handler threw a non-standard exception"});
                 }
             },
             // interactive 命令豁免超时：等待用户操作属正常时长，取消仍走 Cancel 帧。

@@ -205,9 +205,8 @@ std::string update_state_text(const AboutUpdateStatus& update) {
         case UpdateCheckResult::UpToDate:
             return "已是最新版本";
         case UpdateCheckResult::UpdateAvailable:
-            return update.available_version.empty()
-                       ? std::string("有新版本")
-                       : "有新版本 " + update.available_version;
+            return update.available_version.empty() ? std::string("有新版本")
+                                                    : "有新版本 " + update.available_version;
         case UpdateCheckResult::Failed:
             return update.last_error.empty() ? std::string("检查失败")
                                              : "检查失败：" + update.last_error;
@@ -243,8 +242,7 @@ bool is_safe_link(std::string_view url) {
         }
         return true;
     };
-    return starts_with_ignore_case(url, "https://") ||
-           starts_with_ignore_case(url, "http://") ||
+    return starts_with_ignore_case(url, "https://") || starts_with_ignore_case(url, "http://") ||
            starts_with_ignore_case(url, "mailto:");
 }
 
@@ -467,20 +465,19 @@ void append_json_array(std::string& json, std::string_view name, bool& first) {
 std::string about_info_json(const AboutInfo& info, const AboutExtensions& extensions) {
     std::string json = "{\"appVersion\":\"" + fns::detail::escape_string(info.app_version) + "\"";
     json += ",\"buildNumber\":\"" + fns::detail::escape_string(info.build_number) + "\"";
-    json += ",\"frameworkVersion\":\"" +
-            fns::detail::escape_string(info.framework_version) + "\"";
+    json += ",\"frameworkVersion\":\"" + fns::detail::escape_string(info.framework_version) + "\"";
     json += ",\"diagnosticsPath\":\"" + fns::detail::escape_string(info.diagnostics_path) + "\"";
     json += ",\"update\":{\"currentVersion\":\"" +
             fns::detail::escape_string(info.update.current_version) + "\"";
     json += ",\"hasUpdate\":";
     json += info.update.has_update ? "true" : "false";
-    json += ",\"availableVersion\":\"" +
-            fns::detail::escape_string(info.update.available_version) + "\"";
+    json += ",\"availableVersion\":\"" + fns::detail::escape_string(info.update.available_version) +
+            "\"";
     json += ",\"lastResult\":\"";
     json += update_check_result_name(info.update.last_result);
     json += "\"";
-    json += ",\"lastCheckedAt\":\"" + fns::detail::escape_string(info.update.last_checked_at) +
-            "\"";
+    json +=
+        ",\"lastCheckedAt\":\"" + fns::detail::escape_string(info.update.last_checked_at) + "\"";
     json += ",\"lastError\":\"" + fns::detail::escape_string(info.update.last_error) + "\"}";
 
     bool first = false;

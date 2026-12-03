@@ -30,7 +30,8 @@ namespace fns::kernel {
 //   fs.write       {"path", "content"}             → {"path","size"}（就地截断覆盖）
 //   fs.write_atomic{"path", "content"}             → {"path","size"}（临时文件 + rename）
 //   fs.stat        {"path": "..."}                 → {"path","exists","type","size","mtime"}
-//                                                     （type: file/dir/other/none；mtime 为 Unix 毫秒）
+//                                                     （type: file/dir/other/none；mtime 为 Unix
+//                                                     毫秒）
 //   fs.list        {"path": "..."}                 → {"path","entries":[{"name","type","size"}]}
 // fs.stat 只做单路径查询：payload 出现 path 之外的字段即拒绝，不具备目录枚举权。
 struct FsOptions {

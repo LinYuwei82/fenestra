@@ -129,23 +129,20 @@ bool Runtime::window_dirty(std::size_t index) const {
     return windows_[index].dirty;
 }
 
-bool Runtime::quit_guard_active() const noexcept {
-    return config_.quit_guard.enabled;
-}
+bool Runtime::quit_guard_active() const noexcept { return config_.quit_guard.enabled; }
 
 ConfirmDialogOptions Runtime::quit_guard_dialog_options(std::size_t index) const {
     ConfirmDialogOptions options;
     const bool can_save = static_cast<bool>(config_.quit_guard.save);
     const std::string app_name =
         config_.window.title.empty() ? std::string("应用") : config_.window.title;
-    options.title = config_.quit_guard.title.empty()
-                        ? "退出 " + app_name + "？"
-                        : config_.quit_guard.title;
+    options.title =
+        config_.quit_guard.title.empty() ? "退出 " + app_name + "？" : config_.quit_guard.title;
     if (!config_.quit_guard.message.empty()) {
         options.message = config_.quit_guard.message;
     } else {
-        options.message = can_save ? "有未保存的修改。是否先保存？"
-                                   : "有未保存的修改。退出将丢弃这些修改。";
+        options.message =
+            can_save ? "有未保存的修改。是否先保存？" : "有未保存的修改。退出将丢弃这些修改。";
     }
     // 无保存回调时保持旧的二选一文案；有保存回调时 confirm 按钮表示「不保存」。
     if (!config_.quit_guard.confirm_label.empty()) {

@@ -41,13 +41,11 @@ class X11Window final : public Window {
         // 真实销毁通知（槽位失效）：程序化 close 的 gtk_widget_destroy 与
         // WM 放行后的默认销毁都会发 "destroy"，恰回调一次。Runtime 侧只做
         // 同步墓碑，资源拆除经 post 延后，不嵌在销毁回调栈内。
-        g_signal_connect(
-            window_, "destroy",
-            G_CALLBACK(+[](GtkWidget*, gpointer self) {
-                auto* window = static_cast<X11Window*>(self);
-                window->handle_destroyed();
-            }),
-            this);
+        g_signal_connect(window_, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer self) {
+                             auto* window = static_cast<X11Window*>(self);
+                             window->handle_destroyed();
+                         }),
+                         this);
     }
 
     ~X11Window() override {

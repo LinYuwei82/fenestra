@@ -14,8 +14,8 @@
 #include "x11_accessibility_gtk.h"
 #include "x11_session.h"
 #include "x11_system_gtk.h"
-#include "x11_window.h"
 #include "x11_webview.h"
+#include "x11_window.h"
 
 namespace fns::kernel {
 namespace {
