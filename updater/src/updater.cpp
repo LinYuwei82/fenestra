@@ -299,10 +299,12 @@ std::expected<UpdateInfo, UpdateError> Updater::check_now() {
         return std::unexpected(UpdateError::DowngradeRejected);
     }
     // 同序号只有「版本证据也一致」才允许幂等通过。
-    // store 若只给了 seq、没给 version，编排层无法证明是同一发布，按重放拒绝；
-    // version 的比较始终在本层完成，不能下放给 store。
-    if (info.release_seq == cursor->seq &&
-        (cursor->version.empty() || cursor->version != format(info.version))) {
+    // 缺 version 是 store 未持久化约定字段，单独报告以指引应用升级 store；
+    // 有 version 但与清单不一致才是同一序号对应不同发布，按重放拒绝。
+    if (info.release_seq == cursor->seq && cursor->version.empty()) {
+        return std::unexpected(UpdateError::CursorVersionMissing);
+    }
+    if (info.release_seq == cursor->seq && cursor->version != format(info.version)) {
         return std::unexpected(UpdateError::ReplayDetected);
     }
 

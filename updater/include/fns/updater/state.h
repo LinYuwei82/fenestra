@@ -32,7 +32,8 @@ std::expected<void, UpdateError> write_file_atomic(const std::filesystem::path& 
 
 // 已提交的发布游标。seq 用于单调判重；version 是编排层判断「同序号是否同一版本」
 // 所需的证据，store 只负责原样存取。
-// 若 store 只返回 seq（version 为空），编排层无法证明幂等，会把同序号视为重放。
+// 若 store 只返回 seq（version 为空），同序号检查返回 CursorVersionMissing；
+// 这是 store 未持久化版本证据，不等同于检测到同序号不同版本的重放。
 struct ReleaseCursor {
     std::uint64_t seq = 0;
     std::string version;  // 空字符串表示没有版本证据

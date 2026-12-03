@@ -8,26 +8,27 @@ namespace fns::updater {
 // 自动更新模块的错误码；所有对外接口统一用它表达失败原因。
 enum class UpdateError : std::uint8_t {
     None = 0,
-    Network,              // 系统网络请求失败（连接、发送、读取等）
-    HttpStatus,           // 服务端返回非 200
-    InvalidEnvelope,      // 外层 JSON 结构不合法
-    InvalidManifest,      // 清单字段不合法（版本、哈希、数字等）
-    InvalidBase64,        // payload/signature/公钥编码不合法
-    SignatureInvalid,     // Ed25519 验签失败
-    DowngradeRejected,    // 版本低于当前安装版本
-    ReplayDetected,       // release_seq 回退或同一序号对应不同版本
-    CryptoUnavailable,    // 加密后端不可用（验签实现返回了未知状态）
-    InvalidKey,           // 密钥长度不合法（Ed25519 私钥固定 64 字节）
-    IoError,              // 本地文件读写失败
-    SizeMismatch,         // 下载包大小与清单不符
-    HashMismatch,         // 下载包 SHA-256 与清单不符
-    UnsupportedSchema,    // 清单 schema 版本不支持
-    UnsupportedPlatform,  // 当前平台没有可用的网络实现
-    ChannelNotAllowed,    // 清单发布渠道不在当前配置渠道的放行范围内
-    ApplyUnsupported,     // 当前运行形态不支持安装更新（非 AppImage、无 .app bundle、Windows）
-    Cancelled,            // 异步下载被调用方取消
-    KeyNotFound,          // keyring 中没有匹配用途/key_id 的密钥
-    KeyAmbiguous,         // key_id 缺省且同一用途下存在多把候选密钥
+    Network,               // 系统网络请求失败（连接、发送、读取等）
+    HttpStatus,            // 服务端返回非 200
+    InvalidEnvelope,       // 外层 JSON 结构不合法
+    InvalidManifest,       // 清单字段不合法（版本、哈希、数字等）
+    InvalidBase64,         // payload/signature/公钥编码不合法
+    SignatureInvalid,      // Ed25519 验签失败
+    DowngradeRejected,     // 版本低于当前安装版本
+    ReplayDetected,        // release_seq 回退或同一序号对应不同版本证据
+    CryptoUnavailable,     // 加密后端不可用（验签实现返回了未知状态）
+    InvalidKey,            // 密钥长度不合法（Ed25519 私钥固定 64 字节）
+    IoError,               // 本地文件读写失败
+    SizeMismatch,          // 下载包大小与清单不符
+    HashMismatch,          // 下载包 SHA-256 与清单不符
+    UnsupportedSchema,     // 清单 schema 版本不支持
+    UnsupportedPlatform,   // 当前平台没有可用的网络实现
+    ChannelNotAllowed,     // 清单发布渠道不在当前配置渠道的放行范围内
+    ApplyUnsupported,      // 当前运行形态不支持安装更新（非 AppImage、无 .app bundle、Windows）
+    Cancelled,             // 异步下载被调用方取消
+    KeyNotFound,           // keyring 中没有匹配用途/key_id 的密钥
+    KeyAmbiguous,          // key_id 缺省且同一用途下存在多把候选密钥
+    CursorVersionMissing,  // 同序号游标缺少版本证据，store 实现不完整
 };
 
 constexpr std::string_view to_string(UpdateError code) noexcept {
@@ -74,8 +75,22 @@ constexpr std::string_view to_string(UpdateError code) noexcept {
             return "key not found";
         case UpdateError::KeyAmbiguous:
             return "key ambiguous";
+        case UpdateError::CursorVersionMissing:
+            return "cursor version missing";
     }
     return "unknown";
+}
+
+// 面向排查的稳定诊断说明：补充 to_string(code) 未覆盖的具体值与修复动作。
+// 其他错误码目前没有额外上下文，返回空字符串，调用方仍可使用 to_string。
+constexpr std::string_view error_detail(UpdateError code) noexcept {
+    switch (code) {
+        case UpdateError::CursorVersionMissing:
+            return "存储返回的游标缺少版本证据；需持久化 cursor.version 并在 commit_seq "
+                   "时一并写入。";
+        default:
+            return {};
+    }
 }
 
 }  // namespace fns::updater

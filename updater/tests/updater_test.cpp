@@ -1074,20 +1074,31 @@ class MemoryStateStore final : public ReleaseStateStore {
 struct CheckOutcome {
     bool accepted = false;
     UpdateError error = UpdateError::None;
+    std::string_view detail;
 };
 
 CheckOutcome outcome_of(const std::expected<UpdateInfo, UpdateError>& result) {
-    return result ? CheckOutcome{true, UpdateError::None}
-                  : CheckOutcome{false, result.error()};
+    return result ? CheckOutcome{true, UpdateError::None, {}}
+                  : CheckOutcome{false, result.error(), error_detail(result.error())};
 }
 
 void test_state_store_equivalence() {
-    // {42, ""} 模拟「store 只给 seq、没有 version 证据」：两套 store 都应拒绝。
-    const std::vector<ReleaseCursor> cursors = {
-        {0, ""}, {41, "1.4.2"}, {42, "1.4.2"}, {42, "1.0.0"}, {42, ""}, {43, "9.0.0"}};
+    // 同一组游标同时验证：默认文件 store 与注入 store 的错误码、detail 完全一致。
+    struct Case {
+        ReleaseCursor cursor;
+        UpdateError error;
+    };
+    const std::vector<Case> cases = {
+        {{0, ""}, UpdateError::None},
+        {{41, "1.4.2"}, UpdateError::None},
+        {{42, "1.4.2"}, UpdateError::None},
+        {{42, "1.0.0"}, UpdateError::ReplayDetected},
+        {{42, ""}, UpdateError::CursorVersionMissing},
+        {{43, "9.0.0"}, UpdateError::ReplayDetected},
+    };
 
     int index = 0;
-    for (const auto& cursor : cursors) {
+    for (const auto& [cursor, expected_error] : cases) {
         const std::string suffix = std::to_string(index);
         const auto default_config =
             make_config("state_store_default_" + suffix + ".json", Version{1, 0, 0});
@@ -1109,11 +1120,35 @@ void test_state_store_equivalence() {
         memory_fixture.fake->response = ok_response(envelope_body());
         const auto memory_outcome = outcome_of(memory_fixture.updater.check_now());
 
-        // 默认文件 store 与注入 store 对同一 release_seq 序列给出相同判重结果。
+        // 两套 store 不仅接受/拒绝一致，程序化错误码与给人排查的 detail 也一致。
+        CHECK(default_outcome.accepted == (expected_error == UpdateError::None));
+        CHECK(default_outcome.error == expected_error);
+        CHECK(memory_outcome.error == expected_error);
         CHECK(default_outcome.accepted == memory_outcome.accepted);
         CHECK(default_outcome.error == memory_outcome.error);
+        CHECK(default_outcome.detail == memory_outcome.detail);
+        if (expected_error == UpdateError::CursorVersionMissing) {
+            CHECK(default_outcome.detail.find("需持久化 cursor.version") != std::string_view::npos);
+            CHECK(memory_outcome.detail.find("commit_seq") != std::string_view::npos);
+        }
         ++index;
     }
+
+    // 真实旧状态文件可以完全没有 last_version 字段；等价于内存 store 的空 version。
+    const auto missing_field_config =
+        make_config("state_store_missing_version_field.json", Version{1, 0, 0});
+    {
+        std::ofstream out(missing_field_config.state_file, std::ios::binary | std::ios::trunc);
+        out << R"({"last_seq":42})" << '\n';
+        CHECK(out.good());
+    }
+    auto missing_field_fixture = make_fixture(missing_field_config);
+    missing_field_fixture.fake->response = ok_response(envelope_body());
+    const auto missing_field_result = missing_field_fixture.updater.check_now();
+    CHECK(!missing_field_result.has_value());
+    CHECK(missing_field_result.error() == UpdateError::CursorVersionMissing);
+    CHECK(error_detail(missing_field_result.error()).find("需持久化 cursor.version") !=
+          std::string_view::npos);
 }
 
 void test_state_store_orchestration_boundaries() {
@@ -1130,24 +1165,29 @@ void test_state_store_orchestration_boundaries() {
     CHECK(high_result.error() == UpdateError::ReplayDetected);
     CHECK(store->commits == 0);
 
-    // mock store 只返回 seq、不返回 version 证据：编排层仍按同序号重放拒绝，
-    // 不把「版本是否一致」的判断下放给 store。
+    // mock store 只返回 seq、不返回 version：这是 store 未完成持久化约定，
+    // 不是检测到同序号不同版本的重放；仍 fail-closed，且不得推进游标。
     store->cursor = {42, ""};
     store->commits = 0;
     auto no_version = make_fixture(config);
     no_version.fake->response = ok_response(envelope_body());
     auto no_version_result = no_version.updater.check_now();
     CHECK(!no_version_result.has_value());
-    CHECK(no_version_result.error() == UpdateError::ReplayDetected);
+    CHECK(no_version_result.error() == UpdateError::CursorVersionMissing);
+    const auto missing_detail = error_detail(no_version_result.error());
+    CHECK(missing_detail.find("需持久化 cursor.version") != std::string_view::npos);
+    CHECK(missing_detail.find("commit_seq") != std::string_view::npos);
+    CHECK(error_detail(UpdateError::ReplayDetected).empty());
     CHECK(store->commits == 0);
 
-    // 同序号但 store 给出的版本与清单不一致：同样在编排层拒绝。
+    // 同序号且 store 给出了 version，但与清单不一致：这才是重放证据冲突。
     store->cursor = {42, "1.0.0"};
     auto version_mismatch = make_fixture(config);
     version_mismatch.fake->response = ok_response(envelope_body());
     auto mismatch_result = version_mismatch.updater.check_now();
     CHECK(!mismatch_result.has_value());
     CHECK(mismatch_result.error() == UpdateError::ReplayDetected);
+    CHECK(error_detail(mismatch_result.error()) != error_detail(UpdateError::CursorVersionMissing));
 
     // commit 失败必须原样上抛，不能被当成判重通过。
     store->cursor = {0, ""};
