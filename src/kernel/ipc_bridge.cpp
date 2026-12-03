@@ -37,7 +37,7 @@ class KernelIpcBridge final : public IpcBridge {
 
     KernelIpcBridge(CommandRegistry& commands, CapabilityPolicy& security, EventBus& events,
                     WebView& webview, CommandExecutor* executor, PostToUi post_to_ui,
-                    std::optional<std::size_t> window_index)
+                    std::optional<std::size_t> window_index, Runtime* runtime)
         : commands_(commands),
           security_(security),
           events_(events),
@@ -45,6 +45,7 @@ class KernelIpcBridge final : public IpcBridge {
           executor_(executor),
           post_to_ui_(std::move(post_to_ui)),
           window_index_(window_index),
+          runtime_(runtime),
           alive_(std::make_shared<std::atomic<bool>>(true)) {
         // 回调只捕获 this；桥的声明顺序保证其先于 WebView 销毁。
         webview_.on_message([this](std::string_view raw) { handle(raw); });
@@ -181,25 +182,36 @@ class KernelIpcBridge final : public IpcBridge {
                        std::string_view payload, std::optional<std::size_t> window_index) {
         CommandHandler handler = descriptor.handler;
         std::string body(payload);
+        std::string command_name(name);
         auto alive = alive_;
         auto post = post_to_ui_;
+        Runtime* runtime = runtime_;
         KernelIpcBridge* self = this;
 
         executor_->submit(
             id, std::move(name),
-            [handler = std::move(handler), body = std::move(body), window_index]() -> CommandResult {
+            [handler = std::move(handler), body = std::move(body),
+             command_name = std::move(command_name), window_index,
+             runtime](std::stop_token cancel) -> CommandResult {
                 if (!handler) {
                     return std::unexpected(Status::NotFound);
                 }
                 try {
-                    // Worker 不经过 CommandRegistry::invoke，需在本线程显式恢复来源。
-                    CommandWindowScope scope(window_index);
+                    // Worker 不经过 CommandRegistry::invoke，需在本线程恢复完整来源上下文。
+                    CommandContextScope scope(CommandContext{runtime, window_index, cancel});
                     return handler(body);
+                } catch (const std::exception& e) {
+                    return std::unexpected(CommandError{
+                        Status::Failed,
+                        "command \"" + command_name + "\" handler threw: " + e.what()});
                 } catch (...) {
-                    return std::unexpected(Status::Failed);
+                    return std::unexpected(CommandError{
+                        Status::Failed, "command \"" + command_name +
+                             "\" handler threw a non-standard exception"});
                 }
             },
-            descriptor.timeout_ms, descriptor.serial,
+            // interactive 命令豁免超时：等待用户操作属正常时长，取消仍走 Cancel 帧。
+            descriptor.interactive ? 0 : descriptor.timeout_ms, descriptor.serial,
             [self, alive, post](std::uint32_t request_id, CommandState state,
                                 std::string_view outcome) {
                 if (!alive->load()) {
@@ -284,6 +296,7 @@ class KernelIpcBridge final : public IpcBridge {
     CommandExecutor* executor_ = nullptr;
     PostToUi post_to_ui_;
     std::optional<std::size_t> window_index_;
+    Runtime* runtime_ = nullptr;
     std::shared_ptr<std::atomic<bool>> alive_;
 };
 
@@ -292,9 +305,9 @@ class KernelIpcBridge final : public IpcBridge {
 std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
     CommandRegistry& commands, CapabilityPolicy& security, EventBus& events, WebView& webview,
     CommandExecutor* executor, std::function<void(std::function<void()>)> post_to_ui,
-    std::optional<std::size_t> window_index) {
+    std::optional<std::size_t> window_index, Runtime* runtime) {
     return std::make_unique<KernelIpcBridge>(commands, security, events, webview, executor,
-                                             std::move(post_to_ui), window_index);
+                                             std::move(post_to_ui), window_index, runtime);
 }
 
 }  // namespace fns::kernel

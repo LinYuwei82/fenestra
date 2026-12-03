@@ -71,13 +71,13 @@ void test_request_table_recycling() {
         const std::uint32_t base = i * 3 + 1;
         executor.submit(
             base, "leak.echo",
-            []() -> fns::kernel::Result<std::string> { return std::string("ok"); }, 2000, false,
+            [](std::stop_token) -> fns::kernel::Result<std::string> { return std::string("ok"); }, 2000, false,
             [&delivered](std::uint32_t, fns::kernel::CommandState, std::string_view) {
                 delivered.fetch_add(1);
             });
         executor.submit(
             base + 1, "leak.slow",
-            []() -> fns::kernel::Result<std::string> {
+            [](std::stop_token) -> fns::kernel::Result<std::string> {
                 std::this_thread::sleep_for(5ms);
                 return std::string("late");
             },
@@ -87,7 +87,7 @@ void test_request_table_recycling() {
             });
         executor.submit(
             base + 2, "leak.cancel",
-            []() -> fns::kernel::Result<std::string> {
+            [](std::stop_token) -> fns::kernel::Result<std::string> {
                 std::this_thread::sleep_for(50ms);
                 return std::string("late");
             },
@@ -113,7 +113,7 @@ void test_serial_lane_recycling() {
     std::atomic<bool> head_started{false};
     executor.submit(
         1, "lane.job",
-        [&head_started]() -> fns::kernel::Result<std::string> {
+        [&head_started](std::stop_token) -> fns::kernel::Result<std::string> {
             head_started = true;
             std::this_thread::sleep_for(300ms);
             return std::string("head");
@@ -130,7 +130,7 @@ void test_serial_lane_recycling() {
     for (std::uint32_t i = 0; i < 30; ++i) {
         executor.submit(
             100 + i, "lane.job",
-            []() -> fns::kernel::Result<std::string> { return std::string("queued"); }, 2, true,
+            [](std::stop_token) -> fns::kernel::Result<std::string> { return std::string("queued"); }, 2, true,
             [&delivered](std::uint32_t, fns::kernel::CommandState, std::string_view) {
                 delivered.fetch_add(1);
             });
@@ -145,7 +145,7 @@ void test_serial_lane_recycling() {
     std::atomic<bool> ran{false};
     executor.submit(
         9999, "lane.job",
-        [&ran]() -> fns::kernel::Result<std::string> {
+        [&ran](std::stop_token) -> fns::kernel::Result<std::string> {
             ran = true;
             return std::string("done");
         },

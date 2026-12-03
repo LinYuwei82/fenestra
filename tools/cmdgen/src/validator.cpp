@@ -67,6 +67,9 @@ std::vector<TypeIssue> validate_module(const Module& module) {
     for (const CommandDecl& decl : module.commands) {
         for (const Param& param : decl.params) {
             const std::string base = strip_cv_ref(param.type);
+            if (param.is_context) {
+                continue;  // 上下文参数由内核注入，不走 payload 编解码
+            }
             if (is_supported_param_scalar(base)) {
                 continue;
             }

@@ -185,14 +185,14 @@ bool PluginHostServer::handle_invoke(const detail::OwnedFrame& frame) {
     const std::string name = frame.method;
     std::string payload = frame.payload;
     const std::uint32_t request_id = frame.id;
-    const int timeout_ms = descriptor->timeout_ms;
+    // interactive 命令与内核 IPC 桥同一豁免语义：不设超时截止。
+    const int timeout_ms = descriptor->interactive ? 0 : descriptor->timeout_ms;
     const bool serial = descriptor->serial;
     executor_.submit(
         request_id, name,
-        [this, name, payload = std::move(payload)]() -> CommandResult {
-            return registry_ != nullptr
-                       ? registry_->invoke(name, payload)
-                       : CommandResult(std::unexpected(Status::Failed));
+        [this, name, payload = std::move(payload)](std::stop_token cancel) -> CommandResult {
+            return registry_ != nullptr ? registry_->invoke(name, payload, std::nullopt, cancel)
+                                        : CommandResult(std::unexpected(Status::Failed));
         },
         timeout_ms, serial,
         [this](std::uint32_t id, CommandState state, std::string_view outcome) {

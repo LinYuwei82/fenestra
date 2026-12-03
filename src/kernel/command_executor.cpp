@@ -69,6 +69,8 @@ struct CommandExecutor::Impl {
         Clock::time_point deadline = Clock::time_point::max();
         CommandState state = CommandState::Pending;
         std::string payload;
+        // 协作式取消：cancel / 超时点到达后 request_stop，处理器经 job 参数感知。
+        std::stop_source stop;
     };
     using TaskPtr = std::shared_ptr<Task>;
 
@@ -83,6 +85,7 @@ struct CommandExecutor::Impl {
     ~Impl() { stop(); }
 
     void stop() {
+        std::vector<TaskPtr> running_tasks;
         {
             std::lock_guard lock(mutex_);
             if (stopping_) {
@@ -93,7 +96,17 @@ struct CommandExecutor::Impl {
             queue_.clear();
             serial_lanes_.clear();
             serial_busy_.clear();
+            running_tasks.reserve(active_.size());
+            for (const auto& [id, task] : active_) {
+                (void)id;
+                running_tasks.push_back(task);
+            }
             active_.clear();
+        }
+        // 关停前对表中残留任务请求协作取消（含已终结的，置位无害），
+        // 给等待用户一类的处理器退出机会。
+        for (const TaskPtr& task : running_tasks) {
+            task->stop.request_stop();
         }
         idle_cv_.notify_all();
         work_cv_.notify_all();
@@ -157,6 +170,7 @@ struct CommandExecutor::Impl {
 
     bool cancel(std::uint32_t request_id) {
         Completion completion;
+        TaskPtr cancelled_task;
         {
             std::lock_guard lock(mutex_);
             const auto it = active_.find(request_id);
@@ -166,6 +180,7 @@ struct CommandExecutor::Impl {
             // 必须持有 shared_ptr 副本：erase 会销毁 map 节点，引用随即失效。
             // 排队中的串行任务在摘出 lane 后可能只剩这一个引用。
             const TaskPtr task = it->second;
+            cancelled_task = task;
             if (command_state_is_terminal(task->state)) {
                 return false;
             }
@@ -181,6 +196,8 @@ struct CommandExecutor::Impl {
             completion.payload = "cancelled";
             completion.sink = task->sink;
         }
+        // 锁外通知协作取消：stop_callback 可能在其他线程同步触发，不能持锁调用。
+        cancelled_task->stop.request_stop();
         idle_cv_.notify_all();
         deliver(completion);
         return true;
@@ -232,9 +249,15 @@ struct CommandExecutor::Impl {
 
             CommandResult result = std::unexpected(Status::Failed);
             try {
-                result = task->job();
+                result = task->job(task->stop.get_token());
+            } catch (const std::exception& e) {
+                result = std::unexpected(CommandError{
+                    Status::Failed,
+                    "command \"" + task->name + "\" job threw: " + e.what()});
             } catch (...) {
-                result = std::unexpected(Status::Failed);
+                result = std::unexpected(
+                    CommandError{Status::Failed, "command \"" + task->name +
+                                     "\" job threw a non-standard exception"});
             }
             {
                 // 超时/取消后任务已从 active_ 摘除，但处理器可能仍在运行；
@@ -299,6 +322,8 @@ struct CommandExecutor::Impl {
                 completion.state = CommandState::TimedOut;
                 completion.payload = "timed_out";
                 completion.sink = task->sink;
+                // 超同样触发协作取消，处理器可提前退出长等待。
+                task->stop.request_stop();
                 deliver(completion);
             }
             idle_cv_.notify_all();

@@ -14,6 +14,7 @@ export type FenestraErrorCode =
   | "not_found"
   | "forbidden"
   | "not_supported"
+  | "wrong_thread"
   | "failed"
   | "cancelled"
   | "timed_out";

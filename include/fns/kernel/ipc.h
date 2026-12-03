@@ -16,6 +16,7 @@ class CapabilityPolicy;
 class EventBus;
 class WebView;
 class CommandExecutor;
+class Runtime;
 
 // 一次前端到后端的调用请求。payload 为线格式（v1 为 JSON 文本）。
 struct InvokeRequest {
@@ -54,10 +55,12 @@ class IpcBridge {
 // 命令能力由 security 判定；emit_event 同时投递到 events 并回传页面。
 // executor 非空时 Worker 命令异步执行；post_to_ui 把结果回调切回 UI 线程
 // （为空时直接在当前线程回调，仅建议在测试或单线程平台使用）。
+// runtime 为宿主实例（Runtime 构造时传入），Worker 命令上下文经它取回宿主；
+// 测试等无宿主场景可留空。
 std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
     CommandRegistry& commands, CapabilityPolicy& security, EventBus& events, WebView& webview,
     CommandExecutor* executor = nullptr,
     std::function<void(std::function<void()>)> post_to_ui = {},
-    std::optional<std::size_t> window_index = std::nullopt);
+    std::optional<std::size_t> window_index = std::nullopt, Runtime* runtime = nullptr);
 
 }  // namespace fns::kernel

@@ -59,7 +59,7 @@ void test_worker_error_code_mapping() {
 
     executor.submit(
         41, "err.invalid",
-        []() -> fns::kernel::Result<std::string> {
+        [](std::stop_token) -> fns::kernel::Result<std::string> {
             return std::unexpected(Status::InvalidArgument);
         },
         1000, false, sink);
@@ -71,7 +71,7 @@ void test_worker_error_code_mapping() {
 
     executor.submit(
         42, "err.unsupported",
-        []() -> fns::kernel::Result<std::string> {
+        [](std::stop_token) -> fns::kernel::Result<std::string> {
             return std::unexpected(Status::NotSupported);
         },
         1000, false, sink);
@@ -81,11 +81,23 @@ void test_worker_error_code_mapping() {
 
     executor.submit(
         43, "err.throw",
-        []() -> fns::kernel::Result<std::string> { throw std::runtime_error("boom"); }, 1000,
+        [](std::stop_token) -> fns::kernel::Result<std::string> { throw std::runtime_error("boom"); }, 1000,
         false, sink);
     CHECK(log.wait_for(1, 2000ms));
     outcome = log.take();
-    CHECK(!outcome.empty() && outcome[0].second == "{\"code\":\"failed\"}");
+    // 抛出 std::exception 的处理任务转 Failed 信封并携带异常摘要 detail。
+    CHECK(!outcome.empty() && outcome[0].second ==
+                                  "{\"code\":\"failed\",\"detail\":\"command \\\"err.throw\\\" job "
+                                  "threw: boom\"}");
+    // 非标准异常同样出 detail，保证排查不缺线索。
+    executor.submit(
+        44, "err.throw.opaque",
+        [](std::stop_token) -> fns::kernel::Result<std::string> { throw 42; }, 1000, false, sink);
+    CHECK(log.wait_for(1, 2000ms));
+    outcome = log.take();
+    CHECK(!outcome.empty() && outcome[0].second ==
+                                  "{\"code\":\"failed\",\"detail\":\"command \\\"err.throw.opaque\\\" "
+                                  "job threw a non-standard exception\"}");
     executor.stop();
 }
 
@@ -141,11 +153,12 @@ void test_bridge_error_codes() {
     webview.fire_message(fns::test::invoke_text(54, "sync.invalid", ""));
     CHECK(webview.wait_frames(4, 2000ms));
 
-    for (const auto& [id, code] :
-         std::vector<std::pair<std::uint32_t, std::string>>{{51, "{\"code\":\"invalid_argument\"}"},
-                                                            {52, "{\"code\":\"not_supported\"}"},
-                                                            {53, "{\"code\":\"failed\"}"},
-                                                            {54, "{\"code\":\"invalid_argument\"}"}}) {
+    // 抛异常的处理器升级 Failed+detail 信封；detail 由 catch 点构造并统一转义。
+    for (const auto& [id, code] : std::vector<std::pair<std::uint32_t, std::string>>{
+             {51, "{\"code\":\"invalid_argument\"}"},
+             {52, "{\"code\":\"not_supported\"}"},
+             {53, "{\"code\":\"failed\",\"detail\":\"command \\\"async.throw\\\" handler threw: boom\"}"},
+             {54, "{\"code\":\"invalid_argument\"}"}}) {
         const auto frame = frame_with(webview, id);
         CHECK(frame && frame->type == fns::ipc::FrameType::Error);
         CHECK(frame && frame->payload == code);
@@ -220,7 +233,7 @@ void test_cancel_queued_serial() {
 
     executor.submit(
         71, "serial.file",
-        [&]() -> fns::kernel::Result<std::string> {
+        [&](std::stop_token) -> fns::kernel::Result<std::string> {
             first_started = true;
             std::this_thread::sleep_for(120ms);
             return std::string("first");
@@ -228,7 +241,7 @@ void test_cancel_queued_serial() {
         5000, true, sink);
     executor.submit(
         72, "serial.file",
-        [&]() -> fns::kernel::Result<std::string> {
+        [&](std::stop_token) -> fns::kernel::Result<std::string> {
             second_ran = true;
             return std::string("second");
         },
@@ -257,14 +270,14 @@ void test_timeout_queued_serial() {
 
     executor.submit(
         81, "serial.slow",
-        []() -> fns::kernel::Result<std::string> {
+        [](std::stop_token) -> fns::kernel::Result<std::string> {
             std::this_thread::sleep_for(250ms);
             return std::string("first");
         },
         5000, true, sink);
     executor.submit(
         82, "serial.slow",
-        []() -> fns::kernel::Result<std::string> { return std::string("second"); }, 30, true,
+        [](std::stop_token) -> fns::kernel::Result<std::string> { return std::string("second"); }, 30, true,
         sink);
 
     CHECK(log.wait_for(2, 3000ms));
@@ -273,6 +286,128 @@ void test_timeout_queued_serial() {
     CHECK(!outcomes.empty() && outcomes[0].first == CommandState::TimedOut);
     CHECK(outcomes.size() == 2 && outcomes[1].first == CommandState::Responded);
     executor.stop();
+}
+
+// interactive 豁免超时：跨过 timeout_ms 不回 timed_out；Cancel 帧经执行器把
+// stop_token 送达处理器；未标记 interactive 的同类处理器照旧超时。
+void test_interactive_exempt_and_cancel_token() {
+    using fns::kernel::CommandDescriptor;
+    using fns::kernel::CommandExecutor;
+    using fns::kernel::CommandRegistry;
+    using fns::kernel::ExecOn;
+    using fns::kernel::make_kernel_ipc_bridge;
+
+    CommandRegistry commands;
+    std::atomic<bool> cancel_seen{false};
+    CHECK(commands.add(CommandDescriptor{
+        .name = "inter.wait",
+        .capability = "",
+        .exec_on = ExecOn::Worker,
+        .timeout_ms = 40,
+        .interactive = true,
+        .handler = [&cancel_seen](std::string_view) -> fns::kernel::CommandResult {
+            const auto ctx = fns::kernel::current_command_context();
+            const auto deadline = std::chrono::steady_clock::now() + 2000ms;
+            while (!ctx.cancel.stop_requested() && std::chrono::steady_clock::now() < deadline) {
+                std::this_thread::sleep_for(5ms);
+            }
+            cancel_seen.store(ctx.cancel.stop_requested());
+            return std::string("late");
+        }}));
+    CHECK(commands.add(CommandDescriptor{
+        .name = "plain.wait",
+        .capability = "",
+        .exec_on = ExecOn::Worker,
+        .timeout_ms = 40,
+        .handler = [](std::string_view) -> fns::kernel::CommandResult {
+            std::this_thread::sleep_for(150ms);
+            return std::string("late");
+        }}));
+
+    FakeWebView webview;
+    fns::kernel::CapabilityPolicy security;
+    fns::kernel::EventBus events;
+    CommandExecutor executor(2);
+    const auto bridge = make_kernel_ipc_bridge(commands, security, events, webview, &executor, {});
+
+    webview.fire_message(fns::test::invoke_text(61, "inter.wait", ""));
+    // 远超原 deadline（40ms）仍无回包：interactive 豁免生效。
+    CHECK(!webview.wait_frames(1, 200ms));
+
+    webview.fire_message(fns::test::encode_text(fns::ipc::FrameType::Cancel, 61, "", ""));
+    CHECK(webview.wait_frames(1, 2000ms));
+    const auto cancelled = frame_with(webview, 61);
+    CHECK(cancelled && cancelled->type == fns::ipc::FrameType::Error &&
+          cancelled->payload == "{\"code\":\"cancelled\"}");
+    const auto until = std::chrono::steady_clock::now() + 2000ms;
+    while (!cancel_seen.load() && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(5ms);
+    }
+    CHECK(cancel_seen.load());
+
+    // 对照：未标记 interactive 同样耗时仍回 timed_out。
+    webview.fire_message(fns::test::invoke_text(62, "plain.wait", ""));
+    CHECK(webview.wait_frames(2, 2000ms));
+    const auto timeout_frame = frame_with(webview, 62);
+    CHECK(timeout_frame && timeout_frame->payload == "{\"code\":\"timed_out\"}");
+    executor.stop();
+}
+
+// 上下文注入：registry.invoke 挂载 runtime 与来源窗口；嵌套调用继承外层窗口；
+// 不在上下文时返回空 runtime 快照，窗口沿用线程本地值。
+void test_command_context_injection() {
+    using fns::kernel::CommandDescriptor;
+    using fns::kernel::CommandRegistry;
+    using fns::kernel::ExecOn;
+
+    // 只做指针一致性比较，不解引用：哨兵值足够。
+    auto* const fake_runtime = reinterpret_cast<fns::kernel::Runtime*>(0xF0ED);
+    CommandRegistry commands;
+    commands.set_runtime(fake_runtime);
+
+    std::atomic<bool> inner_ok{false};
+    CHECK(commands.add(CommandDescriptor{
+        .name = "ctx.inner",
+        .capability = "",
+        .exec_on = ExecOn::Main,
+        .handler = [&inner_ok, fake_runtime](std::string_view) -> fns::kernel::CommandResult {
+            const auto ctx = fns::kernel::current_command_context();
+            inner_ok.store(ctx.runtime == fake_runtime && ctx.window_index ==
+                                                               std::optional<std::size_t>(7) &&
+                           !ctx.cancel.stop_requested());
+            return std::string("inner");
+        }}));
+    CHECK(commands.add(CommandDescriptor{
+        .name = "ctx.outer",
+        .capability = "",
+        .exec_on = ExecOn::Main,
+        .handler = [&commands](std::string_view) -> fns::kernel::CommandResult {
+            // 嵌套 invoke 不传来源：继承外层窗口。
+            return commands.invoke("ctx.inner", "");
+        }}));
+
+    const auto outer = commands.invoke("ctx.outer", "", 7);
+    CHECK(outer && *outer == "inner");
+    CHECK(inner_ok.load());
+
+    // 处理器返回后上下文成对还原。
+    const auto outside = fns::kernel::current_command_context();
+    CHECK(outside.runtime == nullptr && !outside.window_index.has_value());
+
+    // 显式传 source_window 时覆盖继承值。
+    std::atomic<bool> direct_ok{false};
+    CHECK(commands.add(CommandDescriptor{
+        .name = "ctx.direct",
+        .capability = "",
+        .exec_on = ExecOn::Main,
+        .handler = [&direct_ok, fake_runtime](std::string_view) -> fns::kernel::CommandResult {
+            const auto ctx = fns::kernel::current_command_context();
+            direct_ok.store(ctx.runtime == fake_runtime &&
+                            ctx.window_index == std::optional<std::size_t>(3));
+            return std::string("ok");
+        }}));
+    CHECK(commands.invoke("ctx.direct", "", 3));
+    CHECK(direct_ok.load());
 }
 
 }  // namespace
@@ -284,6 +419,8 @@ int main() {
     test_sync_ok_inline();
     test_cancel_queued_serial();
     test_timeout_queued_serial();
+    test_interactive_exempt_and_cancel_token();
+    test_command_context_injection();
 
     if (g_failures == 0) {
         std::printf("async_ipc_contract_test: ALL PASS\n");

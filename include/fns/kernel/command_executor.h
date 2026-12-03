@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
 
@@ -27,7 +28,9 @@ enum class CommandState : std::uint8_t {
 std::string_view command_state_name(CommandState state) noexcept;
 bool command_state_is_terminal(CommandState state) noexcept;
 
-using CommandJob = std::function<CommandResult()>;
+// 任务体：cancel 令牌在 Cancel 帧或超时到达后被请求，供处理器协作式退出；
+// 未接入取消的处理器照旧运行，晚到的结果由状态机丢弃。
+using CommandJob = std::function<CommandResult(std::stop_token)>;
 
 // 终态回调：payload 在 Responded 时为结果文本，Failed/Cancelled/TimedOut 时为
 // {"code":...} 错误信封；可能在超时线程或工作线程调用，调用方负责切回 UI 线程。

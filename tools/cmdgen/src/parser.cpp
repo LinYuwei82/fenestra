@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cmdgen/lexer.h"
+#include "cmdgen/type_map.h"
 
 namespace fns::cmdgen {
 namespace {
@@ -136,6 +137,19 @@ private:
                 } else {
                     return std::unexpected(error("sync_ok must be true or false"));
                 }
+            } else if (key == "interactive") {
+                if (value == "true") {
+                    attrs.interactive = true;
+                } else if (value == "false") {
+                    attrs.interactive = false;
+                } else {
+                    return std::unexpected(error("interactive must be true or false"));
+                }
+            } else {
+                // 未知属性多半是拼写错误，静默忽略会让超时/线程语义悄悄失效。
+                return std::unexpected(error(
+                    "unknown attribute \"" + key +
+                    "\"; supported: thread, capability, timeout_ms, sync_ok, interactive"));
             }
             if (is_punct(peek(), ",")) {
                 ++pos_;
@@ -150,6 +164,36 @@ private:
     }
 
     std::expected<CommandDecl, ParseError> parse_command(Attributes attrs) {
+        // 上下文参数按词法形态识别（限定名是 5 个 token，join_type 后含空格，
+        // 不能用规范化类型串比较）。CommandContext 必须恰为首位参数。
+        std::size_t ctx_param_count = 0;
+        for (std::size_t i = pos_; i + 1 < tokens_.size() && !is_punct(tokens_[i], ";") &&
+                                    !is_punct(tokens_[i], "{");
+             ++i) {
+            std::size_t type_end = 0;  // 类型末 token（CommandContext）下标
+            if (is_ident(tokens_[i]) && tokens_[i].text == "CommandContext") {
+                type_end = i;
+            } else if (is_ident(tokens_[i]) && tokens_[i].text == "fns" && i + 4 < tokens_.size() &&
+                       is_punct(tokens_[i + 1], "::") && tokens_[i + 2].text == "kernel" &&
+                       is_punct(tokens_[i + 3], "::") && tokens_[i + 4].text == "CommandContext") {
+                type_end = i + 4;
+            } else {
+                continue;
+            }
+            ++ctx_param_count;
+            // 前置 token 必须是参数表开括号：逗号/其它 token 说明它不是首参。
+            if (!is_punct(tokens_[i - 1], "(")) {
+                return std::unexpected(error(
+                    "command declares CommandContext at a non-leading parameter; it must be the "
+                    "first parameter (or remove it)"));
+            }
+            i = type_end;
+        }
+        if (ctx_param_count > 1) {
+            return std::unexpected(error("command declares CommandContext more than once; "
+                                         "declare it exactly once as the first parameter"));
+        }
+
         std::vector<Token> signature;
         while (!at_end() && !is_punct(peek(), "(") && !is_punct(peek(), ";") &&
                !is_punct(peek(), "{")) {
@@ -255,6 +299,7 @@ private:
             Param param;
             param.name = segment[name_index].text;
             param.type = join_type(std::span<const Token>(segment.data(), name_index));
+            param.is_context = is_command_context_type(strip_cv_ref(param.type));
             params.push_back(std::move(param));
         }
         return params;

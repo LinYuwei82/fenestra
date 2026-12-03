@@ -116,6 +116,19 @@ bool is_expected(const std::string& cpp_type) {
     return starts_with(strip_cv_ref(cpp_type), "std::expected<");
 }
 
+bool is_command_context_type(const std::string& stripped_type) {
+    static const char* const kNames[] = {
+        "CommandContext", "kernel::CommandContext", "fns::kernel::CommandContext",
+        "::fns::kernel::CommandContext", "fns::CommandContext", "::fns::CommandContext",
+    };
+    for (const char* name : kNames) {
+        if (stripped_type == name) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string expected_value_type(const std::string& cpp_type) {
     const std::string base = strip_cv_ref(cpp_type);
     if (!starts_with(base, "std::expected<")) {

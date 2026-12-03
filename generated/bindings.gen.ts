@@ -8,12 +8,12 @@ export interface ReadFileArgs {
 }
 
 /** @capability app.greet */
-export function greet(name: string): Promise<string> {
-  return invoke<string>("greet", { name: name });
+export function greet(name: string, signal?: AbortSignal): Promise<string> {
+  return invoke<string>("greet", { name: name }, { signal });
 }
 
 /** @capability fs.read */
-export function readFile(args: ReadFileArgs): Promise<string> {
-  return invoke<string>("read_file", { args: args });
+export function readFile(args: ReadFileArgs, signal?: AbortSignal): Promise<string> {
+  return invoke<string>("read_file", { args: args }, { signal });
 }
 

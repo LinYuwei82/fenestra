@@ -70,6 +70,7 @@ EmitResult Emitter::run() {
         "        descriptor.timeout_ms = entry.timeout_ms;\n"
         "        descriptor.one_way = entry.one_way;\n"
         "        descriptor.sync_ok = entry.sync_ok;\n"
+        "        descriptor.interactive = entry.interactive;\n"
         "        descriptor.handler = [fn = entry.fn](std::string_view payload)\n"
         "            -> ::fns::kernel::CommandResult {\n"
         "            auto value = ::fns::Value::parse(payload);\n"
@@ -113,8 +114,12 @@ void Emitter::visit_struct(const StructDecl& decl) {
 void Emitter::visit_command(const CommandDecl& decl) {
     std::vector<std::string> ts_params;
     for (const Param& param : decl.params) {
+        if (param.is_context) {
+            continue;  // 上下文由内核注入，不出现在前端参数里
+        }
         ts_params.push_back(param.name + ": " + ts_of(param.type));
     }
+    ts_params.push_back("signal?: AbortSignal");
 
     const std::string ts_return = is_expected(decl.return_type)
                                       ? ts_of(expected_value_type(decl.return_type))
@@ -122,26 +127,50 @@ void Emitter::visit_command(const CommandDecl& decl) {
 
     functions_ += "/** @capability ";
     functions_ += decl.attrs.capability.empty() ? ("app." + decl.name) : decl.attrs.capability;
+    if (decl.attrs.interactive) {
+        functions_ += " · interactive";
+    }
     functions_ += " */\nexport function ";
     functions_ += to_camel(decl.name);
     functions_ += "(" + join(ts_params, ", ") + "): Promise<" + ts_return + "> {\n";
 
     // 函数体直接复用 @fenestra-js/client 的薄封装，参数按名字组成 JSON。
+    // signal 透传给 invoke：中止即发 Cancel 帧，交互式命令靠它收尾。
     std::vector<std::string> payload_pairs;
     for (const Param& param : decl.params) {
+        if (param.is_context) {
+            continue;
+        }
         payload_pairs.push_back(param.name + ": " + param.name);
     }
     functions_ += "  return invoke<" + ts_return + ">(\"" + decl.name + "\"";
     if (!payload_pairs.empty()) {
         functions_ += ", { " + join(payload_pairs, ", ") + " }";
+    } else {
+        functions_ += ", undefined";
     }
-    functions_ += ");\n}\n\n";
+    functions_ += ", { signal });\n}\n\n";
 
     adapters_ += "static fns::Value fn_" + decl.name + "(fns::Value::View args) {\n";
+    bool has_context = false;
+    for (const Param& param : decl.params) {
+        if (param.is_context) {
+            has_context = true;
+            break;
+        }
+    }
+    if (has_context) {
+        // 具名 const 左值：按值与 const& 两种声明都能接。
+        adapters_ += "    const fns::kernel::CommandContext ctx = fns::kernel::current_command_context();\n";
+    }
 
     std::vector<std::string> call_args;
     for (std::size_t i = 0; i < decl.params.size(); ++i) {
         const Param& param = decl.params[i];
+        if (param.is_context) {
+            call_args.push_back("ctx");
+            continue;
+        }
         const std::string var = "arg" + std::to_string(i);
         const std::string base = strip_cv_ref(param.type);
         if (is_struct_like(base)) {
@@ -170,7 +199,8 @@ void Emitter::visit_command(const CommandDecl& decl) {
         decl.attrs.thread == "worker" ? "fns::ExecOn::Worker" : "fns::ExecOn::Main";
     table_ += "    {\"" + decl.name + "\", fn_" + decl.name + ", \"" + capability + "\", " +
               exec_on + ", " + std::to_string(decl.attrs.timeout_ms) + ", false, " +
-              (decl.attrs.sync_ok ? "true" : "false") + "},\n";
+              (decl.attrs.sync_ok ? "true" : "false") + ", " +
+              (decl.attrs.interactive ? "true" : "false") + "},\n";
 }
 
 }  // namespace fns::cmdgen

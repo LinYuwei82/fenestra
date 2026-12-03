@@ -15,11 +15,35 @@ namespace {
 // IPC 桥在 invoke 期间写入；Worker 线程由该次调用自行设置。嵌套命令不传
 // source 时继承当前上下文，普通后端调用没有窗口上下文。
 thread_local std::optional<std::size_t> tls_command_window_index;
+// 命令上下文：CommandContextScope 安装，覆盖窗口来源并追加 runtime / cancel。
+thread_local std::optional<CommandContext> tls_command_context;
 
 }  // namespace
 
 std::optional<std::size_t> current_command_window_index() {
     return tls_command_window_index;
+}
+
+CommandContext current_command_context() {
+    if (tls_command_context.has_value()) {
+        return *tls_command_context;
+    }
+    return CommandContext{nullptr, tls_command_window_index, std::stop_token{}};
+}
+
+CommandContextScope::CommandContextScope(CommandContext context)
+    : previous_(tls_command_context), previous_window_(tls_command_window_index) {
+    // 窗口为空时继承外层上下文，与 CommandWindowScope 的 nullopt 语义一致。
+    if (!context.window_index.has_value()) {
+        context.window_index = tls_command_window_index;
+    }
+    tls_command_context = context;
+    tls_command_window_index = context.window_index;
+}
+
+CommandContextScope::~CommandContextScope() {
+    tls_command_context = previous_;
+    tls_command_window_index = previous_window_;
 }
 
 CommandWindowScope::CommandWindowScope(std::optional<std::size_t> index)
@@ -73,8 +97,10 @@ bool CommandRegistry::remove(std::string_view name) {
 }
 
 CommandResult CommandRegistry::invoke(std::string_view name, std::string_view payload,
-                                       std::optional<std::size_t> source_window) const {
+                                      std::optional<std::size_t> source_window,
+                                      std::stop_token cancel) const {
     CommandHandler handler;
+    Runtime* runtime = nullptr;
     {
         std::shared_lock lock(mutex_);
         const auto it = descriptors_.find(name);
@@ -83,6 +109,7 @@ CommandResult CommandRegistry::invoke(std::string_view name, std::string_view pa
         }
         // 复制处理器后在锁外执行，允许处理器内部再次访问注册表。
         handler = it->second.handler;
+        runtime = runtime_;
     }
 
     if (!handler) {
@@ -91,11 +118,27 @@ CommandResult CommandRegistry::invoke(std::string_view name, std::string_view pa
     try {
         const auto effective_window =
             source_window.has_value() ? source_window : current_command_window_index();
-        CommandWindowScope scope(effective_window);
+        CommandContextScope scope(CommandContext{runtime, effective_window, cancel});
         return handler(payload);
+    } catch (const std::exception& e) {
+        return std::unexpected(CommandError{
+            Status::Failed,
+            "command \"" + std::string(name) + "\" handler threw: " + e.what()});
     } catch (...) {
-        return std::unexpected(Status::Failed);
+        return std::unexpected(
+            CommandError{Status::Failed,
+                         "command \"" + std::string(name) + "\" handler threw a non-standard exception"});
     }
+}
+
+void CommandRegistry::set_runtime(Runtime* runtime) {
+    std::unique_lock lock(mutex_);
+    runtime_ = runtime;
+}
+
+Runtime* CommandRegistry::runtime() const {
+    std::shared_lock lock(mutex_);
+    return runtime_;
 }
 
 std::size_t CommandRegistry::size() const {

@@ -280,6 +280,14 @@ class Runtime {
     bool show_file_dialog(const FileDialogOptions& options, FileDialogCallback callback,
                           std::size_t index = 0);
 
+    // 诊断版对话框入口：失败不靠日志反查，直接回结构化错误。线程误用返回
+    // WrongThread（detail 给出修复指引），其余 InvalidArgument / NotFound /
+    // NotSupported 均带三要素 detail（发生了什么 + 具体值 + 改哪里）。
+    // Worker 命令等待用户应答时应配合 interactive 豁免超时。
+    std::expected<void, CommandError> request_file_dialog(const FileDialogOptions& options,
+                                                          FileDialogCallback callback,
+                                                          std::size_t index = 0);
+
     // 对话框能力是否可用（平台后端是否实现）。
     bool dialog_supported() const noexcept;
 

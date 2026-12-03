@@ -115,7 +115,8 @@ void test_timeout(const char* host_exe, const char* sample) {
     CommandExecutor executor(2);
     OutcomeLog log;
     executor.submit(
-        1, "plugin.slow", [&commands] { return commands.invoke("plugin.slow", ""); }, 30, false,
+        1, "plugin.slow", [&commands](std::stop_token) { return commands.invoke("plugin.slow", ""); }, 30,
+        false,
         [&log](std::uint32_t, CommandState state, std::string_view) { log.push(state); });
     CHECK(log.wait_for(1, 2000ms));
     CHECK(log.last() == CommandState::TimedOut);

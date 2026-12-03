@@ -184,6 +184,10 @@ void check_runtime_forwarding() {
             called = true;
         }));
         CHECK(!called);
+        // 无窗口：NotFound + 指明 index 的 detail。
+        const auto no_window = runtime.request_file_dialog(valid, [](const FileDialogResult&) {});
+        CHECK(!no_window && no_window.error().code == Status::NotFound &&
+              no_window.error().detail.find("index 0") != std::string::npos);
     }
 
     // 有窗口时转发到平台；index 越界拒绝；非法选项拒绝。
@@ -203,6 +207,10 @@ void check_runtime_forwarding() {
             called = true;
         }));
         CHECK(raw->accepted == 0);
+        const auto invalid_checked = runtime.request_file_dialog(invalid, [](const FileDialogResult&) {});
+        CHECK(!invalid_checked && invalid_checked.error().code == Status::InvalidArgument);
+        const auto no_callback = runtime.request_file_dialog(valid, FileDialogCallback{});
+        CHECK(!no_callback && no_callback.error().code == Status::InvalidArgument);
 
         // 平台受理后立即回传"确认并选中路径"。
         raw->simulate_result = std::make_unique<FileDialogResult>();
@@ -219,6 +227,9 @@ void check_runtime_forwarding() {
 
         CHECK(!runtime.show_file_dialog(valid, [](const FileDialogResult&) {}, 9));
         CHECK(raw->accepted == 1);
+        const auto bad_index = runtime.request_file_dialog(valid, [](const FileDialogResult&) {}, 9);
+        CHECK(!bad_index && bad_index.error().code == Status::NotFound &&
+              bad_index.error().detail.find("index 9") != std::string::npos);
     }
 }
 
@@ -240,10 +251,19 @@ void check_worker_thread_rejected() {
 
     bool called = false;
     bool accepted = true;
+    bool checked_wrong_thread = false;
+    std::string checked_detail;
     std::thread worker([&] {
         accepted = runtime.show_file_dialog(FileDialogOptions{}, [&called](const FileDialogResult&) {
             called = true;
         });
+        // checked 版给出独立错误码与三要素 detail，不再只靠日志反查。
+        const auto checked =
+            runtime.request_file_dialog(FileDialogOptions{}, [](const FileDialogResult&) {});
+        checked_wrong_thread = !checked && checked.error().code == fns::kernel::Status::WrongThread;
+        if (!checked) {
+            checked_detail = checked.error().detail;
+        }
     });
     worker.join();
     fns::kernel::set_log_sink({});
@@ -251,6 +271,9 @@ void check_worker_thread_rejected() {
     CHECK(!accepted);
     CHECK(!called);
     CHECK(raw->accepted == 0);
+    CHECK(checked_wrong_thread);
+    CHECK(checked_detail.find("UI thread") != std::string::npos &&
+          checked_detail.find("thread = \"main\"") != std::string::npos);
 
     bool logged = false;
     {

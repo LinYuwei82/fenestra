@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
         OutcomeLog log;
         auto handler = slow->handler;
         executor.submit(
-            7, slow->name, [handler]() -> fns::kernel::CommandResult { return handler(""); },
+            7, slow->name, [handler](std::stop_token) -> fns::kernel::CommandResult { return handler(""); },
             slow->timeout_ms, slow->serial,
             [&](std::uint32_t, CommandState state, std::string_view) { log.push(state); });
         CHECK(log.wait_for(1, 1000ms));

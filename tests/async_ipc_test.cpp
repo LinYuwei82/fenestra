@@ -46,7 +46,7 @@ void test_worker_thread_and_timeout() {
     OutcomeLog log;
     executor.submit(
         1, "work.thread",
-        [&]() -> fns::kernel::Result<std::string> {
+        [&](std::stop_token) -> fns::kernel::Result<std::string> {
             off_caller = std::this_thread::get_id() != caller;
             return std::string("ok");
         },
@@ -65,7 +65,7 @@ void test_worker_thread_and_timeout() {
     OutcomeLog timeout_log;
     executor.submit(
         2, "work.slow",
-        []() -> fns::kernel::Result<std::string> {
+        [](std::stop_token) -> fns::kernel::Result<std::string> {
             std::this_thread::sleep_for(120ms);
             return std::string("late");
         },
@@ -95,7 +95,7 @@ void test_serial_by_name() {
     for (std::uint32_t i = 1; i <= 4; ++i) {
         executor.submit(
             i, "serial.write",
-            [&]() -> fns::kernel::Result<std::string> {
+            [&](std::stop_token) -> fns::kernel::Result<std::string> {
                 const int now = ++running;
                 int seen = max_running.load();
                 while (now > seen && !max_running.compare_exchange_weak(seen, now)) {
@@ -125,7 +125,7 @@ void test_cancel_running() {
     OutcomeLog log;
     executor.submit(
         7, "work.cancel",
-        [&]() -> fns::kernel::Result<std::string> {
+        [&](std::stop_token) -> fns::kernel::Result<std::string> {
             started = true;
             std::this_thread::sleep_for(100ms);
             return std::string("late");

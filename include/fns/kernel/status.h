@@ -5,13 +5,15 @@
 
 namespace fns::kernel {
 
-// 内核统一状态码。平台后端未实现时返回 NotSupported。
+// 内核统一状态码。平台后端未实现时返回 NotSupported；WrongThread 专指
+// UI 线程亲和 API 在错误线程被调用（区别于参数错误，指引改调用方式）。
 enum class Status {
     Ok,
     NotSupported,
     InvalidArgument,
     NotFound,
     Forbidden,
+    WrongThread,
     Failed,
 };
 
@@ -28,6 +30,8 @@ constexpr std::string_view status_name(Status status) noexcept {
             return "not_found";
         case Status::Forbidden:
             return "forbidden";
+        case Status::WrongThread:
+            return "wrong_thread";
         case Status::Failed:
             return "failed";
     }

@@ -85,7 +85,10 @@ Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
       ui_thread_id_(std::this_thread::get_id()),
       executor_(std::make_unique<CommandExecutor>(config_.ipc_workers)),
       about_(config_.about),
-      assets_(std::make_shared<NullAssetProvider>()) {}
+      assets_(std::make_shared<NullAssetProvider>()) {
+    // 命令上下文经注册表取宿主：经 invoke 执行的命令不再依赖应用侧全局指针。
+    commands_.set_runtime(this);
+}
 
 Runtime::~Runtime() {
     // 先关闭析构令牌，再停各类回调源：主线程队列里尚未执行的
@@ -311,7 +314,7 @@ bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_vi
                                       [platform = platform_.get()](std::function<void()> task) {
                                           platform->post(std::move(task));
                                       },
-                                      index);
+                                      index, this);
 
     // 开发态指标面板：随窗口创建，析构早于 WebView。
     if (config_.dev_metrics_panel) {

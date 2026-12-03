@@ -102,23 +102,96 @@ void test_emit() {
     CHECK(result.registry_cpp.find("\"fs.read\"") != std::string::npos);
     CHECK(result.registry_cpp.find("fns::ExecOn::Worker") != std::string::npos);
     CHECK(result.registry_cpp.find("descriptor.sync_ok = entry.sync_ok;") != std::string::npos);
-    CHECK(result.registry_cpp.find(", true},") != std::string::npos);
+    CHECK(result.registry_cpp.find(", true, false},") != std::string::npos);
     CHECK(result.registry_cpp.find("fns::Codec<ReadFileArgs>::from") != std::string::npos);
 
     CHECK(result.bindings_ts.find("export interface ReadFileArgs") != std::string::npos);
     CHECK(result.bindings_ts.find("import { invoke } from \"@fenestra-js/client\";") !=
           std::string::npos);
-    CHECK(result.bindings_ts.find("export function greet(name: string): Promise<string> {") !=
-          std::string::npos);
-    CHECK(result.bindings_ts.find("invoke<string>(\"greet\", { name: name })") !=
+    CHECK(result.bindings_ts.find("export function greet(name: string, signal?: AbortSignal): "
+                                   "Promise<string> {") != std::string::npos);
+    CHECK(result.bindings_ts.find("invoke<string>(\"greet\", { name: name }, { signal })") !=
           std::string::npos);
     CHECK(result.bindings_ts.find(
-              "export function readFile(args: ReadFileArgs): Promise<string> {") !=
+              "export function readFile(args: ReadFileArgs, signal?: AbortSignal): "
+              "Promise<string> {") != std::string::npos);
+    CHECK(result.bindings_ts.find("invoke<string>(\"read_file\", { args: args }, { signal })") !=
           std::string::npos);
-    CHECK(result.bindings_ts.find("invoke<string>(\"read_file\", { args: args })") !=
+    CHECK(result.bindings_ts.find("export function windowSize(signal?: AbortSignal): Promise<number> {") !=
           std::string::npos);
-    CHECK(result.bindings_ts.find("export function windowSize(): Promise<number> {") !=
+    CHECK(result.bindings_ts.find("invoke<number>(\"window_size\", undefined, { signal })") !=
           std::string::npos);
+}
+
+// CommandContext 首参 + interactive 属性（issue #5）：上下文不进 payload/绑定，
+// 适配器注入 current_command_context()；interactive 落到表与描述符。
+constexpr const char* kContextSource = R"SRC(
+#pragma once
+#include <string>
+
+FNS_COMMAND_ARGS(interactive = true, timeout_ms = 600000)
+std::string pick_path(fns::kernel::CommandContext ctx, const std::string& kind);
+
+FNS_COMMAND
+bool touch(fns::kernel::CommandContext& ctx);
+)SRC";
+
+void test_context_and_interactive() {
+    auto module = parse_module(kContextSource);
+    CHECK(module.has_value());
+    if (!module) {
+        return;
+    }
+
+    CHECK(module->commands.size() == 2);
+    const auto& pick = module->commands[0];
+    CHECK(pick.params.size() == 2);
+    CHECK(pick.params[0].is_context);
+    CHECK(pick.params[1].name == "kind");
+    CHECK(pick.attrs.interactive);
+    CHECK(pick.attrs.timeout_ms == 600000);
+    const auto& touch = module->commands[1];
+    CHECK(touch.params.size() == 1 && touch.params[0].is_context);
+    CHECK(!touch.attrs.interactive);
+
+    // 上下文参数不得触发"参数只支持标量/结构体"告警。
+    CHECK(validate_module(*module).empty());
+
+    Emitter emitter(*module);
+    const auto result = emitter.run();
+    CHECK(result.registry_cpp.find("fns::kernel::current_command_context()") != std::string::npos);
+    CHECK(result.registry_cpp.find("descriptor.interactive = entry.interactive;") !=
+          std::string::npos);
+    // 表行携带 interactive 标志。
+    CHECK(result.registry_cpp.find("600000, false, false, true},") != std::string::npos);
+    CHECK(result.registry_cpp.find("30000, false, false, false},") != std::string::npos);
+    // ctx 不参与 args 解码。
+    CHECK(result.registry_cpp.find("require<fns::kernel::CommandContext>") == std::string::npos);
+    CHECK(result.registry_cpp.find("\"ctx\"") == std::string::npos);
+
+    // TS 绑定只暴露真实参数，signal 恒在末位。
+    CHECK(result.bindings_ts.find("export function pickPath(kind: string, signal?: AbortSignal): "
+                                  "Promise<string> {") != std::string::npos);
+    CHECK(result.bindings_ts.find("invoke<string>(\"pick_path\", { kind: kind }, { signal })") !=
+          std::string::npos);
+    CHECK(result.bindings_ts.find(
+              "export function touch(signal?: AbortSignal): Promise<boolean> {") !=
+          std::string::npos);
+}
+
+void test_new_diagnostics() {
+    // 未知属性多半是拼写错误：生成期直接失败，不静默忽略。
+    auto bad_attr = parse_module("FNS_COMMAND_ARGS(interactiv = true)\nstd::string f();");
+    CHECK(!bad_attr.has_value());
+
+    // CommandContext 只认首位参数。
+    auto bad_position =
+        parse_module("FNS_COMMAND\nstd::string g(std::string a, fns::kernel::CommandContext ctx);");
+    CHECK(!bad_position.has_value());
+
+    // interactive 取值必须为布尔字面量。
+    auto bad_value = parse_module("FNS_COMMAND_ARGS(interactive = \"yes\")\nstd::string h();");
+    CHECK(!bad_value.has_value());
 }
 
 void test_parse_error() {
@@ -246,6 +319,8 @@ void test_generate_rejects_without_artifacts() {
 int main() {
     test_parse();
     test_emit();
+    test_context_and_interactive();
+    test_new_diagnostics();
     test_parse_error();
     test_validate_accepts_supported();
     test_validate_rejects_unsupported();
