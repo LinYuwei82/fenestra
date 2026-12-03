@@ -893,6 +893,13 @@ if(APPLE)
     target_link_libraries(cocoa_quit_guard_test PRIVATE fns_kernel fns_platform_cocoa)
     fns_apply_warnings(cocoa_quit_guard_test)
     add_test(NAME cocoa_quit_guard COMMAND cocoa_quit_guard_test)
+
+    # 窗口所有权：关于窗关闭后 terminate，Runtime 在 exit 阶段再次析构不得崩。
+    add_executable(cocoa_window_lifetime_test tests/cocoa_window_lifetime_test.mm)
+    target_compile_options(cocoa_window_lifetime_test PRIVATE -fobjc-arc)
+    target_link_libraries(cocoa_window_lifetime_test PRIVATE fns_kernel fns_platform_cocoa)
+    fns_apply_warnings(cocoa_window_lifetime_test)
+    add_test(NAME cocoa_window_lifetime COMMAND cocoa_window_lifetime_test)
 endif()
 
 if(WIN32)
