@@ -225,4 +225,66 @@ void Runtime::on_app_quit_requested() {
     deliver_topic("app.quit_requested", "{}");
 }
 
+namespace {
+
+const char* session_phase_name(SessionEndPhase phase) {
+    return phase == SessionEndPhase::Query ? "query" : "end";
+}
+
+const char* session_reason_name(SessionEndReason reason) {
+    switch (reason) {
+        case SessionEndReason::Shutdown:
+            return "shutdown";
+        case SessionEndReason::Logoff:
+            return "logoff";
+        case SessionEndReason::Sigterm:
+            return "sigterm";
+        case SessionEndReason::Unknown:
+            return "unknown";
+    }
+    return "unknown";
+}
+
+}  // namespace
+
+// 系统会话结束：先同步发布内核事件（原生订阅者可在此执行保存），再处理
+// Windows Query 的 dirty 确认。End 阶段只通知，绝不弹“取消结束”的框：
+// WM_ENDSESSION(TRUE)、SIGTERM、logind/GTK query-end 都没有否决语义。
+bool Runtime::on_session_end(const SessionEndInfo& info) {
+    const std::string payload = std::string("{\"phase\":\"") + session_phase_name(info.phase) +
+                                "\",\"reason\":\"" + session_reason_name(info.reason) +
+                                "\",\"source\":\"" + std::string(info.source) +
+                                "\",\"cancelable\":" + (info.cancelable ? "true" : "false") +
+                                ",\"critical\":" + (info.critical ? "true" : "false") +
+                                ",\"proceeding\":" + (info.proceeding ? "true" : "false") + "}";
+    log_info("app.session_end", payload);
+    deliver_topic("app.session_end", payload);
+
+    const bool can_veto = info.phase == SessionEndPhase::Query && info.cancelable &&
+                          !info.critical && info.proceeding;
+    if (!can_veto || !config_.quit_guard.enabled || !config_.guard_session_end) {
+        return true;
+    }
+
+    std::size_t dirty = windows_.size();
+    for (std::size_t i = 0; i < windows_.size(); ++i) {
+        if (window_dirty(i)) {
+            dirty = i;
+            break;
+        }
+    }
+    if (dirty == windows_.size()) {
+        return true;
+    }
+
+    (void)focus_window(dirty);
+    if (platform_ == nullptr || windows_[dirty].window == nullptr) {
+        return false;
+    }
+    // 与普通退出共用 dirty 文案；取消返回 false，由 Win32 转成 QueryEndSession
+    // 的 FALSE。确认返回 true，不调用 request_app_terminate：系统会继续发送
+    // WM_ENDSESSION，不能在 Query 内自行退出而跳过最终收尾通知。
+    return platform_->confirm_dialog(*windows_[dirty].window, quit_guard_dialog_options(dirty));
+}
+
 }  // namespace fns::kernel

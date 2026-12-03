@@ -123,6 +123,10 @@ class RecordingPlatform final : public fns::kernel::Platform {
         quit_handler = std::move(handler);
     }
     bool quit_guard_supported() const override { return quit_guard_supported_flag; }
+    void set_session_end_handler(fns::kernel::SessionEndHandler handler) override {
+        session_end_handler = std::move(handler);
+    }
+    bool session_end_query_supported() const override { return true; }
     void request_app_terminate() override { ++terminate_requests; }
     bool confirm_dialog(Window&, const fns::kernel::ConfirmDialogOptions& options) override {
         ++confirm_calls;
@@ -172,6 +176,7 @@ class RecordingPlatform final : public fns::kernel::Platform {
     int window_creations = 0;
     int menu_installs = 0;
     std::function<bool()> quit_handler;
+    fns::kernel::SessionEndHandler session_end_handler;
     bool quit_guard_supported_flag = true;
     bool confirm_result = true;
     int confirm_calls = 0;

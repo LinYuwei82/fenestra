@@ -182,6 +182,11 @@ bool Runtime::initialize() {
         });
     }
 
+    // 会话结束与普通应用退出分开接线：Windows 即使没有 Cmd+Q 等价手势，也有
+    // WM_QUERYENDSESSION；Linux 的 End 通知不依赖 quit_guard 是否支持普通退出。
+    platform_->set_session_end_handler(
+        [this](const SessionEndInfo& info) { return on_session_end(info); });
+
     // WebView2 用户数据目录：必须在任何窗口/WebView 创建之前完成配置。
     // 应用标识优先 [app].identifier，其次 [crash].app_id（再空由后端回退）。
     platform_->configure_webview_user_data(
