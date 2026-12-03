@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -339,6 +340,10 @@ class Runtime {
         unsigned restarts = 0;
         // 应用推入的 dirty 标记；quit_guard.is_dirty 为空时作为判定来源。
         bool dirty = false;
+        // 原生关闭已发生、资源待拆除的墓碑标记：槽位不删除以保持索引稳定
+        // （window.self_info / 事件定向按 index 过滤），但不再参与焦点、
+        // dirty 扫描、崩溃重建与外部事件目标选择。
+        bool closed = false;
     };
 
     bool add_window(const WindowOptions& options, std::string_view url, std::string_view html);
@@ -367,6 +372,11 @@ class Runtime {
     std::size_t external_open_target_window() const;
     // 关闭拦截回调：发布 window.close_requested（payload 为 {"index":N}）。
     void on_close_requested(std::size_t index);
+    // 窗口真实关闭回调（平台 UI 线程）：同步置槽位墓碑并失效 about 引用，
+    // 发布 window.closed；资源拆除投递到平台主线程执行。
+    void on_window_closed(std::size_t index);
+    // 拆除已关闭槽位的指标面板 / IPC 桥 / WebView / 窗口（声明序逆序）。
+    void detach_window_slot(std::size_t index);
     // 应用退出拦截回调：发布 app.quit_requested（空对象 payload）。
     void on_app_quit_requested();
     // 框架级退出拦截：找脏窗口 / 激活 / 确认 / force 重入终止。
@@ -405,6 +415,9 @@ class Runtime {
     // assets_ 必须先于窗口槽位声明：槽位析构时 WebView 仍可安全读取资源。
     std::shared_ptr<AssetProvider> assets_;
     std::vector<WindowSlot> windows_;
+    // 析构令牌：主线程排队的槽位拆除块在 Runtime 析构后不得再触碰 this。
+    std::shared_ptr<std::atomic<bool>> window_teardown_alive_{std::make_shared<std::atomic<bool>>(
+        true)};
     // 退出确认已通过、等待重入终止：第二次 applicationShouldTerminate 直接放行。
     bool quit_guard_force_ = false;
     // 开发态热更新器：析构时先于窗口槽位停止轮询线程。

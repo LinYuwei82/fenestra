@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "fns/kernel/dev_metrics_panel.h"
 #include "fns/kernel/log.h"
 #include "fns/kernel/runtime.h"
 
@@ -166,6 +167,9 @@ ConfirmDialogOptions Runtime::quit_guard_dialog_options(std::size_t index) const
 std::vector<std::size_t> Runtime::dirty_window_indices() const {
     std::vector<std::size_t> dirty;
     for (std::size_t i = 0; i < windows_.size(); ++i) {
+        if (windows_[i].closed) {
+            continue;
+        }
         if (window_dirty(i)) {
             dirty.push_back(i);
         }
@@ -243,7 +247,7 @@ bool Runtime::set_window_title(std::size_t index, std::string title) {
 
 bool Runtime::close_window(std::size_t index) {
     Window* target = window_at(index);
-    if (target == nullptr) {
+    if (target == nullptr || windows_[index].closed) {
         return false;
     }
     target->close();
@@ -260,6 +264,55 @@ void Runtime::on_close_requested(std::size_t index) {
     const std::string payload = "{\"index\":" + std::to_string(static_cast<long long>(index)) + "}";
     log_info("window.close_requested", payload);
     deliver_topic_to_window(index, "window.close_requested", payload);
+}
+
+// 窗口真实关闭（取证 debug-cocoa-exit-dirty.md：槽位不随关窗失效导致
+// WebView/IPC 常驻与 exit 阶段重复 close）。同步置墓碑让所有决策路径立刻
+// 排除该槽位，资源拆除投递到主线程——与 webview.crashed 同理，不能在窗口
+// 自身 close 回调栈内销毁后端对象。槽位向量不 erase，保持 index 稳定。
+void Runtime::on_window_closed(std::size_t index) {
+    if (index >= windows_.size()) {
+        return;
+    }
+    WindowSlot& slot = windows_[index];
+    if (slot.closed) {
+        return;
+    }
+    slot.closed = true;
+    if (about_window_index_ == index) {
+        about_window_index_.reset();
+    }
+    const std::string payload = "{\"index\":" + std::to_string(static_cast<long long>(index)) + "}";
+    log_info("window.closed", payload);
+    // 走统一管线：EventBus publish + 存活窗口 IPC 回传，应用可据此过滤
+    // 已关闭槽位（如多窗口 confirm/定向逻辑）。
+    deliver_topic("window.closed", payload);
+    if (platform_ != nullptr) {
+        std::weak_ptr<std::atomic<bool>> alive = window_teardown_alive_;
+        platform_->post([this, alive, index] {
+            const auto held = alive.lock();
+            if (held != nullptr && held->load()) {
+                detach_window_slot(index);
+            }
+        });
+    } else {
+        detach_window_slot(index);
+    }
+}
+
+void Runtime::detach_window_slot(std::size_t index) {
+    if (index >= windows_.size()) {
+        return;
+    }
+    WindowSlot& slot = windows_[index];
+    if (!slot.closed) {
+        return;
+    }
+    // 与 restart_webview 一致的析构序：指标面板 -> IPC 桥 -> WebView -> 窗口。
+    slot.metrics_panel.reset();
+    slot.ipc.reset();
+    slot.webview.reset();
+    slot.window.reset();
 }
 
 // 应用退出拦截回调（与窗口关闭拦截同一套管线）：只悬置不退出——确认经

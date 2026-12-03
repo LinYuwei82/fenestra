@@ -62,6 +62,8 @@ BOOL should_terminate_app() {
 @property(nonatomic) BOOL force_close;
 @property(nonatomic, copy) void (^on_close_request)(void);
 @property(nonatomic, copy) void (^on_focus)(void);
+// 真实关闭通知（一次性）：Runtime 据此失效窗口槽位。
+@property(nonatomic, copy) void (^on_closed)(void);
 @end
 
 @implementation FnsWindowDelegate
@@ -83,6 +85,16 @@ BOOL should_terminate_app() {
     (void)window;
     if (self.on_focus != nil) {
         self.on_focus();
+    }
+}
+
+- (void)windowWillClose:(NSNotification*)notification {
+    (void)notification;
+    if (self.on_closed != nil) {
+        // 恰触发一次：先摘除再调用，Runtime 析构槽位时的二次 close 不再回调。
+        void (^block)(void) = self.on_closed;
+        self.on_closed = nil;
+        block();
     }
 }
 
@@ -221,6 +233,8 @@ class CocoaWindow final : public Window {
         if (delegate_ != nil) {
             delegate_.force_close = YES;
             delegate_.on_close_request = nil;
+            // 析构内的 close 不得再触发 Runtime 槽位回调（此时槽位正在销毁）。
+            delegate_.on_closed = nil;
         }
         [window_ close];
     }
@@ -260,6 +274,22 @@ class CocoaWindow final : public Window {
             };
         } else {
             delegate_.on_focus = nil;
+        }
+    }
+
+    // 真实关闭回调：红点直接关闭不经过 close()，open_ 会失真；这里同步
+    // 翻位并转交 Runtime 做槽位失效。
+    void set_closed_handler(std::function<void()> handler) override {
+        closed_handler_ = std::move(handler);
+        delegate_.on_closed = ^{
+            this->handle_native_close();
+        };
+    }
+
+    void handle_native_close() {
+        open_ = false;
+        if (closed_handler_) {
+            closed_handler_();
         }
     }
 
@@ -358,6 +388,8 @@ class CocoaWindow final : public Window {
     NSWindow* window_;
     __weak NSWindow* parent_ = nil;
     bool open_ = false;
+    // 真实关闭通知（Runtime 槽位失效），经 delegate_.on_closed 触发。
+    std::function<void()> closed_handler_;
     // 强引用保活：NSWindow.delegate 属性为 weak 赋值，仅靠它持有的话
     // delegate 会立即释放。无保留环（window_.delegate 是弱引用）。
     FnsWindowDelegate* delegate_ = nil;
