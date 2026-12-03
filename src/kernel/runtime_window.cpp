@@ -12,20 +12,20 @@
 namespace fns::kernel {
 namespace {
 
-// window.close payload 的极小解析：接受空 payload / {} / {"index":N}，
-// 其余形态一律回落窗口 0（单窗口应用无需关心 index）。
+// window.close / set_dirty payload 的极小解析：接受空 payload / {} /
+// {"index":N}。省略 index 时由调用方窗口上下文决定，旧式后端直接调用回退 0。
 std::size_t parse_window_index(std::string_view payload) {
     const std::size_t key = payload.find("\"index\"");
     if (key == std::string_view::npos) {
-        return 0;
+        return current_command_window_index().value_or(0);
     }
     const std::size_t colon = payload.find(':', key);
     if (colon == std::string_view::npos) {
-        return 0;
+        return current_command_window_index().value_or(0);
     }
     const std::size_t digits = payload.find_first_of("0123456789", colon + 1);
     if (digits == std::string_view::npos) {
-        return 0;
+        return current_command_window_index().value_or(0);
     }
     std::size_t value = 0;
     std::size_t cursor = digits;
@@ -53,6 +53,22 @@ bool parse_dirty_value(std::string_view payload) {
 }  // namespace
 
 void Runtime::register_window_commands() {
+    // 页面启动时读取自己的稳定槽位索引；多窗口事件过滤与显式跨窗口命令使用。
+    CommandDescriptor self_command;
+    self_command.name = "window.self_info";
+    // 只读返回当前桥的索引，不操作其他窗口；与 fs_startup_path 一样免授权。
+    self_command.capability = "";
+    self_command.exec_on = ExecOn::Main;
+    self_command.sync_ok = true;
+    self_command.handler = [](std::string_view) -> CommandResult {
+        const auto index = current_command_window_index();
+        if (!index.has_value()) {
+            return std::unexpected(CommandError(Status::Failed, "命令没有窗口调用上下文"));
+        }
+        return "{\"index\":" + std::to_string(*index) + "}";
+    };
+    (void)commands_.add(std::move(self_command));
+
     // 内置关窗命令：前端收到 window.close_requested 确认后经此放行关闭。
     // capability 与命令同名，CapabilityPolicy 默认拒绝，应用显式 allow；
     // Main 亲和：Window::close 要求在平台 UI 线程执行。
@@ -189,7 +205,7 @@ void Runtime::on_close_requested(std::size_t index) {
     }
     const std::string payload = "{\"index\":" + std::to_string(static_cast<long long>(index)) + "}";
     log_info("window.close_requested", payload);
-    deliver_topic("window.close_requested", payload);
+    deliver_topic_to_window(index, "window.close_requested", payload);
 }
 
 // 应用退出拦截回调（与窗口关闭拦截同一套管线）：只悬置不退出——确认经

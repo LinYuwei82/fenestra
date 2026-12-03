@@ -31,6 +31,15 @@ class X11Window final : public Window {
                                                                                          : FALSE;
                          }),
                          this);
+        g_signal_connect(window_, "focus-in-event",
+                         G_CALLBACK(+[](GtkWidget*, GdkEvent*, gpointer self) -> gboolean {
+                             auto* window = static_cast<X11Window*>(self);
+                             if (window->focus_handler_) {
+                                 window->focus_handler_();
+                             }
+                             return FALSE;
+                         }),
+                         this);
     }
 
     ~X11Window() override {
@@ -61,6 +70,10 @@ class X11Window final : public Window {
     // 解除拦截，关闭行为回归默认。
     void set_close_request_handler(std::function<void()> handler) override {
         close_handler_ = std::move(handler);
+    }
+
+    void set_focus_handler(std::function<void()> handler) override {
+        focus_handler_ = std::move(handler);
     }
 
     void set_title(std::string_view title) override {
@@ -123,6 +136,7 @@ class X11Window final : public Window {
     bool open_ = false;
     // 非空表示拦截 armed；delete-event 回调在 GTK 主循环（UI 线程）触发。
     std::function<void()> close_handler_;
+    std::function<void()> focus_handler_;
 
     // 返回 true 悬置关闭，false 放行 GTK 默认销毁。
     bool handle_delete_event() {

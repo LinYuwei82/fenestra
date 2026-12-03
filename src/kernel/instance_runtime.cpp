@@ -98,17 +98,19 @@ void Runtime::on_files_opened(std::vector<std::string> paths) {
     if (!documents_drained_) {
         pending_documents_.insert(pending_documents_.end(), paths.begin(), paths.end());
     }
+    const std::size_t target = external_open_target_window();
     if (!windows_.empty()) {
-        (void)focus_window(0);
+        (void)focus_window(target);
     }
-    deliver_topic("file.opened", string_list_json(paths));
+    deliver_topic_to_window(target, "file.opened", string_list_json(paths));
 }
 
 void Runtime::on_forwarded_command(const InstanceCommandLine& args) {
+    const std::size_t target = external_open_target_window();
     if (config_.activate_on_forward && !windows_.empty()) {
-        (void)focus_window(0);
+        (void)focus_window(target);
     }
-    deliver_topic("instance.forwarded", string_list_json(args));
+    deliver_topic_to_window(target, "instance.forwarded", string_list_json(args));
     publish_deep_links(args);
     log_info("instance.command", "\"args\":" + std::to_string(static_cast<long long>(args.size())));
 }
@@ -122,6 +124,31 @@ void Runtime::deliver_topic(const std::string& topic, const std::string& payload
             slot.ipc->send_event(topic, payload);
         }
     }
+}
+
+void Runtime::deliver_topic_to_window(std::size_t index, const std::string& topic,
+                                      const std::string& payload) {
+    events_.publish(topic, payload);
+    if (index < windows_.size() && windows_[index].ipc) {
+        windows_[index].ipc->send_event(topic, payload);
+    }
+}
+
+std::size_t Runtime::external_open_target_window() const {
+    if (windows_.empty()) {
+        return 0;
+    }
+    if (active_window_index_ < windows_.size() && windows_[active_window_index_].window &&
+        windows_[active_window_index_].window->is_open()) {
+        return active_window_index_;
+    }
+    for (std::size_t i = windows_.size(); i > 0; --i) {
+        const std::size_t index = i - 1;
+        if (windows_[index].window && windows_[index].window->is_open()) {
+            return index;
+        }
+    }
+    return 0;
 }
 
 void Runtime::publish_deep_links(const std::vector<std::string>& args) {

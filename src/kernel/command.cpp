@@ -10,6 +10,26 @@
 #include "fns/kernel/log.h"
 
 namespace fns::kernel {
+namespace {
+
+// IPC 桥在 invoke 期间写入；Worker 线程由该次调用自行设置。嵌套命令不传
+// source 时继承当前上下文，普通后端调用没有窗口上下文。
+thread_local std::optional<std::size_t> tls_command_window_index;
+
+}  // namespace
+
+std::optional<std::size_t> current_command_window_index() {
+    return tls_command_window_index;
+}
+
+CommandWindowScope::CommandWindowScope(std::optional<std::size_t> index)
+    : previous_(tls_command_window_index) {
+    // 独立 Worker 任务传 nullopt 时必须清除线程池中的旧来源，不能继承上一个
+    // 任务；嵌套 invoke 的继承由 CommandRegistry::invoke 先解析当前上下文。
+    tls_command_window_index = index;
+}
+
+CommandWindowScope::~CommandWindowScope() { tls_command_window_index = previous_; }
 
 std::string make_error_envelope(std::string_view code, std::string_view detail) {
     std::string out = "{\"code\":\"" + std::string(code) + "\"";
@@ -52,7 +72,8 @@ bool CommandRegistry::remove(std::string_view name) {
     return true;
 }
 
-CommandResult CommandRegistry::invoke(std::string_view name, std::string_view payload) const {
+CommandResult CommandRegistry::invoke(std::string_view name, std::string_view payload,
+                                       std::optional<std::size_t> source_window) const {
     CommandHandler handler;
     {
         std::shared_lock lock(mutex_);
@@ -68,6 +89,9 @@ CommandResult CommandRegistry::invoke(std::string_view name, std::string_view pa
         return std::unexpected(Status::NotFound);
     }
     try {
+        const auto effective_window =
+            source_window.has_value() ? source_window : current_command_window_index();
+        CommandWindowScope scope(effective_window);
         return handler(payload);
     } catch (...) {
         return std::unexpected(Status::Failed);

@@ -75,6 +75,10 @@ class Win32Window final : public Window {
         close_request_ = std::move(handler);
     }
 
+    void set_focus_handler(std::function<void()> handler) override {
+        focus_handler_ = std::move(handler);
+    }
+
     bool is_open() const override { return open_; }
 
     Extent client_size() const override {
@@ -174,6 +178,11 @@ class Win32Window final : public Window {
                     return 0;
                 }
                 break;
+            case WM_SETFOCUS:
+                if (self != nullptr && self->focus_handler_) {
+                    self->focus_handler_();
+                }
+                break;
             case WM_CLOSE:
                 if (self != nullptr && self->close_request_ && !self->closing_) {
                     self->close_request_();
@@ -208,6 +217,7 @@ class Win32Window final : public Window {
     bool open_ = false;
     bool closing_ = false;
     std::function<void()> close_request_;
+    std::function<void()> focus_handler_;
     std::function<void(UINT)> menu_command_;
 };
 

@@ -36,13 +36,15 @@ class KernelIpcBridge final : public IpcBridge {
     using PostToUi = std::function<void(std::function<void()>)>;
 
     KernelIpcBridge(CommandRegistry& commands, CapabilityPolicy& security, EventBus& events,
-                    WebView& webview, CommandExecutor* executor, PostToUi post_to_ui)
+                    WebView& webview, CommandExecutor* executor, PostToUi post_to_ui,
+                    std::optional<std::size_t> window_index)
         : commands_(commands),
           security_(security),
           events_(events),
           webview_(webview),
           executor_(executor),
           post_to_ui_(std::move(post_to_ui)),
+          window_index_(window_index),
           alive_(std::make_shared<std::atomic<bool>>(true)) {
         // 回调只捕获 this；桥的声明顺序保证其先于 WebView 销毁。
         webview_.on_message([this](std::string_view raw) { handle(raw); });
@@ -115,7 +117,7 @@ class KernelIpcBridge final : public IpcBridge {
         if (!descriptor->capability.empty() && !security_.is_allowed(descriptor->capability)) {
             return std::unexpected(Status::Forbidden);
         }
-        return commands_.invoke(method, payload);
+        return commands_.invoke(method, payload, window_index_);
     }
 
     void handle(std::string_view raw) {
@@ -162,7 +164,7 @@ class KernelIpcBridge final : public IpcBridge {
 
         // 默认异步：Worker 命令进入线程池；sync_ok 的快速命令与 Main 命令留在当前线程。
         if (descriptor->exec_on == ExecOn::Worker && !descriptor->sync_ok && executor_ != nullptr) {
-            submit_worker(frame.id, std::string(frame.method), *descriptor, payload);
+            submit_worker(frame.id, std::string(frame.method), *descriptor, payload, window_index_);
             return;
         }
 
@@ -176,7 +178,7 @@ class KernelIpcBridge final : public IpcBridge {
 
     // 复制处理器后提交到线程池；结果与取消/超时统一走 send_outcome。
     void submit_worker(std::uint32_t id, std::string name, const CommandDescriptor& descriptor,
-                       std::string_view payload) {
+                       std::string_view payload, std::optional<std::size_t> window_index) {
         CommandHandler handler = descriptor.handler;
         std::string body(payload);
         auto alive = alive_;
@@ -185,11 +187,13 @@ class KernelIpcBridge final : public IpcBridge {
 
         executor_->submit(
             id, std::move(name),
-            [handler = std::move(handler), body = std::move(body)]() -> CommandResult {
+            [handler = std::move(handler), body = std::move(body), window_index]() -> CommandResult {
                 if (!handler) {
                     return std::unexpected(Status::NotFound);
                 }
                 try {
+                    // Worker 不经过 CommandRegistry::invoke，需在本线程显式恢复来源。
+                    CommandWindowScope scope(window_index);
                     return handler(body);
                 } catch (...) {
                     return std::unexpected(Status::Failed);
@@ -279,6 +283,7 @@ class KernelIpcBridge final : public IpcBridge {
     WebView& webview_;
     CommandExecutor* executor_ = nullptr;
     PostToUi post_to_ui_;
+    std::optional<std::size_t> window_index_;
     std::shared_ptr<std::atomic<bool>> alive_;
 };
 
@@ -286,9 +291,10 @@ class KernelIpcBridge final : public IpcBridge {
 
 std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
     CommandRegistry& commands, CapabilityPolicy& security, EventBus& events, WebView& webview,
-    CommandExecutor* executor, std::function<void(std::function<void()>)> post_to_ui) {
+    CommandExecutor* executor, std::function<void(std::function<void()>)> post_to_ui,
+    std::optional<std::size_t> window_index) {
     return std::make_unique<KernelIpcBridge>(commands, security, events, webview, executor,
-                                             std::move(post_to_ui));
+                                             std::move(post_to_ui), window_index);
 }
 
 }  // namespace fns::kernel

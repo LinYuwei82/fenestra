@@ -343,6 +343,11 @@ class Runtime {
     void on_forwarded_command(const InstanceCommandLine& args);
     // 内核主题投递：EventBus publish 一次 + 各窗口 IPC 桥回传事件帧。
     void deliver_topic(const std::string& topic, const std::string& payload);
+    // 只向指定窗口回传事件帧；EventBus 仍只 publish 一次。越界时仅 publish。
+    void deliver_topic_to_window(std::size_t index, const std::string& topic,
+                                 const std::string& payload);
+    // 外部文件/argv 的目标：优先活动且仍打开的窗口，其次最近创建的打开窗口。
+    std::size_t external_open_target_window() const;
     // 关闭拦截回调：发布 window.close_requested（payload 为 {"index":N}）。
     void on_close_requested(std::size_t index);
     // 应用退出拦截回调：发布 app.quit_requested（空对象 payload）。
@@ -392,6 +397,8 @@ class Runtime {
     // 关于页窗口索引与刷新序号：refresh 用序号绕过 WebView 缓存。
     std::optional<std::size_t> about_window_index_;
     unsigned about_refresh_sequence_ = 0;
+    // 最近获得焦点的窗口槽位；仅用于外部打开路由，不是持久窗口身份。
+    std::size_t active_window_index_ = 0;
     // 启动阶段收到的打开文档，供前端就绪后补齐；取走后不再缓冲。
     std::vector<std::string> pending_documents_;
     bool documents_drained_ = false;

@@ -60,6 +60,7 @@ BOOL should_terminate_app() {
 @property(nonatomic) BOOL intercept;
 @property(nonatomic) BOOL force_close;
 @property(nonatomic, copy) void (^on_close_request)(void);
+@property(nonatomic, copy) void (^on_focus)(void);
 @end
 
 @implementation FnsWindowDelegate
@@ -75,6 +76,13 @@ BOOL should_terminate_app() {
         return NO;
     }
     return YES;
+}
+
+- (void)windowDidBecomeKey:(NSWindow*)window {
+    (void)window;
+    if (self.on_focus != nil) {
+        self.on_focus();
+    }
 }
 
 @end
@@ -211,6 +219,16 @@ class CocoaWindow final : public Window {
         } else {
             delegate_.intercept = NO;
             delegate_.on_close_request = nil;
+        }
+    }
+
+    void set_focus_handler(std::function<void()> handler) override {
+        if (handler) {
+            delegate_.on_focus = ^{
+              handler();
+            };
+        } else {
+            delegate_.on_focus = nil;
         }
     }
 
