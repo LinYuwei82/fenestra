@@ -46,8 +46,10 @@ struct AccessibilityOptions {
 // 框架级退出拦截（默认流程）：框架负责遍历窗口、找出第一个脏窗口并激活它、
 // 弹出确认框、确认后 force 重入终止；应用只提供 dirty 判定与文案。
 // 与 intercept_app_quit（兼容模式：只发布 app.quit_requested 交给前端）互斥，
-// 同时配置时 quit_guard 优先。当前仅 macOS 有应用级终止手势；Windows/Linux
-// 的窗口关闭由 window.close_requested 拦截覆盖，会话结束 / 登出不在本能力范围。
+// 同时配置时 quit_guard 优先。当前仅 macOS 有应用级终止手势，quit_guard 只在
+// macOS arm；Windows/Linux 的普通窗口关闭由 window.close_requested 拦截覆盖。
+// 会话结束不在本能力范围：Windows WM_QUERYENDSESSION（关机/注销）与 Linux
+// systemd 登出/关机信号尚未覆盖，这些场景下未保存内容仍可能丢失。
 struct QuitGuardOptions {
     // 是否启用框架级退出拦截。
     bool enabled = false;
@@ -108,7 +110,9 @@ struct RuntimeConfig {
     // 应用退出拦截：为真时安装平台退出拦截，用户 Cmd+Q / 菜单退出被悬置，
     // Runtime 发布 app.quit_requested；前端确认后调用内置命令 app.quit
     // （capability 同名）放行。默认关闭——未接线的应用会表现为「退不掉」，
-    // 必须由应用显式开启并处理事件。
+    // 必须由应用显式开启并处理事件。当前仅 macOS 有实际拦截效果；Windows/Linux
+    // 没有已实现的应用级终止处理器，也不覆盖 WM_QUERYENDSESSION / systemd
+    // 会话结束，配置为 true 不等于获得关机、注销保护。
     bool intercept_app_quit = false;
     // 框架级退出拦截：配置后由框架完成「找脏窗口 → 激活 → 确认 → force 重入」，
     // 应用只提供 dirty 判定与文案。当前仅 macOS 生效（quit_guard_supported）。

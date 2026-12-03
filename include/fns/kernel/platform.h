@@ -68,8 +68,9 @@ class Platform {
     // handler 返回 true 表示本次直接放行；返回 false 表示已拦截（用户取消，
     // 或正在异步确认，确认后调用 request_app_terminate() 重入）。
     // handler 为空表示解除拦截（默认，行为不变）。
-    // 目前仅 macOS 实现——Windows/Linux 没有系统级「退出应用」手势，窗口
-    // 关闭已由 close 拦截覆盖。
+    // 目前仅 macOS 实现——Windows/Linux 没有系统级「退出应用」手势，普通
+    // 窗口关闭由 close 拦截覆盖。Windows WM_QUERYENDSESSION（关机/注销）和
+    // Linux systemd 登出/关机信号尚未覆盖，不能视为会话结束保护。
     virtual void set_quit_request_handler(std::function<bool()> handler) { (void)handler; }
 
     // 当前后端是否支持应用级退出拦截。为 false 时 Runtime 不会 arm handler，

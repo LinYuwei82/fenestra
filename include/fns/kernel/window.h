@@ -44,7 +44,9 @@ class Window {
     // 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4 / WM_CLOSE，Linux/GTK 标题栏
     // X / Alt+F4 / WM 删除协议 delete-event）被悬置，handler 在平台 UI 线程
     // 触发一次；应用确认后调用 close()（内部绕过拦截）完成关闭，不调用即视为
-    // 取消，窗口保持打开。未设置 handler 时关闭行为完全不变。
+    // 取消，窗口保持打开。未设置 handler 时关闭行为完全不变。此 handler 只覆盖
+    // 普通窗口关闭，不覆盖 Windows WM_QUERYENDSESSION（关机/注销）或 Linux
+    // systemd 登出/关机；这些会话结束路径仍可能直接终止进程。
     virtual void set_close_request_handler(std::function<void()> handler) { (void)handler; }
 
     // 父子层级：parent 为 nullptr 时解除关系；不支持时返回 false。
