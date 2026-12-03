@@ -21,7 +21,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **二进制 IPC 通路**：内核桥直接收发二进制帧，经 Base64 文本承载于 WebView 消息通道；前端用内置 `window.__fns.invoke/onEvent` 封装。
 - **异步 IPC**：命令默认进入固定大小线程池（`ipc_workers`，0 表示按硬件并发度取 2..8），前端 Promise 支持 `AbortSignal`；`sync_ok = true` 的内存级快命令可留在 IPC/UI 线程同步执行；`Cancel` 帧与超时统一走 `Pending → Running → Responded/Failed/Cancelled/TimedOut` 状态机，晚到结果丢弃；`serial = true` 让同名命令串行执行，排队中的串行任务同样受 `timeout_ms` 约束，超时/取消会摘出等待队列并释放串行许可；错误码经 Error 帧完整回传，`cancelled`/`timed_out` 分别映射为 `AbortError`/`TimeoutError`，其余为带 `code` 的 `Error`；能力拒绝等带修复指引的失败以 `{"code","detail"}` JSON 信封回传，`detail` 遵循"发生了什么 + 具体哪个值 + 改哪个配置字段"三要素（`Diagnostic` 统一产出）。
 - **结构化错误**：统一错误码，解码失败返回 `std::expected<FrameView, Error>`。
-- **绑定生成**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；标量参数可直接生成适配，复杂类型需补齐 `Codec` / `Value::from`，成功响应不自动 JSON 解析。生成的函数依赖 npm 包 [`@fenestra-js/client`](https://www.npmjs.com/package/@fenestra-js/client)（纯 JS + 类型声明，无原生绑定）。
+- **绑定生成**：C++ 类型映射到 TypeScript，自动生成接口与调用签名；标量参数直接生成适配，struct 返回值与 64 位整型由生成器聚合序列化（参数侧复杂类型仍需补 `Codec::from`）；生成绑定对非 string 返回值自动 `JSON.parse`，client 的 `invoke` 本身仍透传原始文本。生成的函数依赖 npm 包 [`@fenestra-js/client`](https://www.npmjs.com/package/@fenestra-js/client)（纯 JS + 类型声明，无原生绑定）。
 - **确定性生成**：输出排序稳定、无时间戳；`--check` 可检测生成物漂移。
 - **安全与事件**：`CapabilityPolicy` 默认拒绝能力授权，`EventBus` 提供主题订阅与事件回传。
 - **内置文件系统命令集**：`fs.read` / `fs.write` / `fs.write_atomic` / `fs.stat` / `fs.list` 白名单命令（`FsOptions::roots` 路径边界 + 读写上限），capability 与命令同名接入 `CapabilityPolicy`，默认拒绝。`fs.stat` 仅做单路径存在性/类型/大小/mtime 查询，不具备目录枚举权；`fs.write_atomic` 走临时文件 + rename 原子替换。
@@ -478,7 +478,7 @@ std::expected<std::string, fns::Error> read_file(const ReadFileArgs& args);
 - `generated/command_registry.gen.cpp`：命令适配器与静态注册表。
 - `generated/bindings.gen.ts`：带 TypeScript 返回声明的前端调用封装；带 `--ts-out frontend/src/generated` 时改为写入该目录，前端可直接 `import { greet } from "./generated/bindings.gen"`。
 
-生成器的类型声明不等于完整的运行时编解码：标量参数直接支持 `std::string / int / bool / double`；`ReadFileArgs` 这类结构体参数需要应用自行特化 `fns::Codec<T>`，复杂返回值还需要匹配的 `fns::Value::from`。成功响应也不会在前端自动 `JSON.parse`，数字、布尔和结构化结果需显式转换。完整边界见 [API 参考](docs/api.md) 的「命令运行时」与「前端客户端」。
+生成器的类型声明与运行时编解码同口径：标量参数直接支持 `std::string / int / bool / double`；`ReadFileArgs` 这类结构体参数需要应用自行特化 `fns::Codec<T>`；返回值支持标量、64 位整型（带引号串，TS `string` 保精度）与本头文件声明的 struct（生成器聚合序列化，无需手写）。生成绑定对非 string 返回值自动 `JSON.parse`，绕过绑定直接用 `window.__fns.invoke` 仍需自行转换。完整边界见 [API 参考](docs/api.md) 的「命令运行时」与[命令序列化设计](docs/cmdgen-serialization.md)。
 
 ## 帧协议摘要
 

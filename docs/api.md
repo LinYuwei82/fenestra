@@ -467,7 +467,7 @@ std::unique_ptr<AboutPage> make_default_about_page();
 
 注入 `kIpcClientJs` 后页面获得 `window.__fns.invoke(method, payload, options)` 与 `window.__fns.onEvent(handler)`；帧构造与解析均在 JS 侧完成。请求的对象 payload 会由客户端 `JSON.stringify`，字符串 payload 原样发送；事件回调的 `payload` 同样是原始文本。
 
-**成功响应不做自动 JSON 解析。** 对 `fns gen bindings` 生成的命令，字符串返回值经 `Value::to_json()` 去掉 JSON 引号后直接 resolve，数字、布尔、对象/数组等保留其 JSON 文本；直接注册的原生 `CommandHandler` 则原样返回其 `CommandResult::value`，框架不会再去引号或序列化。因此即使 TypeScript 声明为 `Promise<number>`、`Promise<boolean>` 或 `Promise<T>`，运行时首先得到的仍是 `string`，泛型只是编译期声明。需要类型化值时由调用方按自己的返回编码显式转换：
+**`invoke` 层不做自动 JSON 解析，生成绑定层做。** `window.__fns.invoke` 与 npm client 的 `invoke` 始终把原始帧文本 resolve 出来：`std::string` 返回值是 `Value::to_json()` 去引号后的普通文本；其余生成命令的返回值（数字、布尔、64 位带引号串、struct）到达的是 JSON 文本。`fns gen bindings` 产出的绑定已对非 string 返回值自动 `.then((text) => JSON.parse(text) as T)`（判定与口径见[命令序列化设计](cmdgen-serialization.md)），绕过绑定直接用 `window.__fns.invoke` 则仍需自行转换；直接注册的原生 `CommandHandler` 原样返回其 `CommandResult::value`，框架不会再去引号或序列化。因此对 `invoke` 而言即使 TypeScript 声明为 `Promise<number>`，运行时首先得到的仍是 `string`，泛型只是编译期声明。需要类型化值时由调用方按自己的返回编码显式转换：
 
 ```ts
 const reply = await window.__fns.invoke("greet", { name: "Fenestra" }); // 已是普通文本
@@ -477,7 +477,7 @@ const enabled = JSON.parse(await window.__fns.invoke("is_enabled"));      // "tr
 const info = JSON.parse(await window.__fns.invoke("fs.stat", { path }));   // JSON 文本 -> 对象
 ```
 
-不要对 `greet` 这类普通字符串再调用 `JSON.parse`；它没有外层引号。若希望生成绑定直接返回解析后的对象，需要在绑定层增加统一的响应转换，并同步修正类型契约，当前版本没有这层自动转换。
+不要对 `greet` 这类普通字符串再调用 `JSON.parse`；它没有外层引号。走 `fns gen bindings` 生成的绑定时这层转换已自动完成：非 string 返回值的绑定直接给出解析后的类型化结果。
 
 `options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `wrong_thread` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。错误信封中的 `detail` 非空时用作异常消息；不要依赖它做程序分支。`fns gen bindings` 产出的每个函数都把 `signal?: AbortSignal` 作为末位参数透传给 `invoke`（`invoke<T>(name, payload, { signal })`）。
 
@@ -687,7 +687,7 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 - `fns::Error{message}`：生成物 `std::expected<T, fns::Error>` 的错误类型；错误消息进入 Error 帧的 `detail`，错误码为 `failed`。若需要指定其他 `StatusCode` 或携带 detail，可直接注册返回 `CommandResult` 的命令并使用 `CommandError`。- `fns::Value`：JSON 参数载体，`parse / from / error / is_error / to_json / view`。
 - `Value::View::require<T>(key)` 当前仅直接支持 `std::string / int / bool / double`，缺失或类型不符抛异常（由注册表转为 `failed`）；`at(key)` 返回嵌套视图。这里的 `int` 不是所有整数类型的统称，`int64_t`、`uint32_t`、`std::size_t`、`std::optional<T>`、`std::vector<T>`、`std::map<K,V>` 等没有通用 `require` 实现。
 - 对生成器判定为结构体的参数，适配器调用 `Codec<T>::from(args.at("参数名"))`；`Codec<T>` 只有模板声明，应用必须为自己的结构体提供特化，否则生成文件能产出但不能编译。`from` 负责从 JSON 视图构造参数。生成期只校验结构体是否在同一头文件声明，无法检查特化是否存在，特化仍由应用编译期兜底。
-- 返回值适配器当前直接调用 `Value::from(expr)`，并不会调用 `Codec<T>::to`。`Value::from` 已覆盖字符串、布尔、double（float 可转换）及其他整型；结构体、容器、`optional` 等没有通用重载。64 位整型返回值会按 JSON number 序列化、绑定却声明 `string`，属于类型撒谎。这些形态（`void`/结构体/容器/`optional`/64 位返回值，未声明结构体与非白名单标量参数，`expected` 错误类型不是 `fns::Error`，无法映射的结构体字段）现在由生成期类型校验（`tools/cmdgen/src/validator.cpp`）逐条报错并以退出码 1 拒绝，**不产出任何文件**；结构体返回值支持属后续阶段（issue #4 备注）。
+- 返回值序列化口径（phase 2，详见[命令序列化设计](cmdgen-serialization.md)）：`std::string` / `std::string_view` 返回帧文本为解码后的原始字符串，绑定透传；**其余返回类型**帧文本一律 JSON，绑定出码 `.then((text) => JSON.parse(text) as T)`（判定基准是 C++ 返回类型——int64 组 TS 侧同为 `string` 但帧文本带引号，必须 parse）。64 位整型（`int64_t`/`uint64_t`/`long long`/`std::size_t`，即 `sizeof==8` 整型）经 `Value::from` 出**带引号 JSON 串**、TS 映射 `string`，全精度不丢；`bool`/32 位内整型/`float`/`double` 出裸 JSON 值。struct 返回值由生成器**聚合序列化**：cmdgen 按字段表在 `fns::gen::detail` 出 `to_value(const X&)`（依赖拓扑序、仅在有 struct 返回时生成），应用无需写任何 `Codec`。字段支持矩阵：窄标量、64 位组、`bool`、`float`/`double`、同头文件已声明 struct（可嵌套）、`vector<支持项>`、`optional<支持项>`（空出 `null`，TS 为 `T | null`）、`map/unordered_map<std::string, 支持项>`；矩阵外类型生成期报错。口径收紧：`long`/`unsigned long` 因平台宽度歧义**整体拒绝**（参数与返回都是）；参数侧复杂类型仍走 `Codec<T>::from`（见上条），64 位参数待 `require` 扩展另行排期。`void`、未声明 struct、顶层 `vector`/`optional` 返回仍拒绝。
 - 生成器是词法/语法解析器，不是完整 C++ 编译器：函数声明需能被其识别，复杂宏、模板和重载不能按 libclang 的语义推断；`FNS_COMMAND_ARGS(...)` 的未知注解键现在生成期直接报错（附支持键列表），不再静默忽略。修改输入后应重新生成、编译并运行 `--check`。
 - 上下文与交互式命令：把 `fns::kernel::CommandContext` 声明为**首位参数**时，cmdgen 不把它编入 payload、也不出现在 TS 绑定里，适配器注入 `fns::kernel::current_command_context()`（按值或 `const&` 声明皆可）；出现在非首位或声明多次都会生成期失败。`FNS_COMMAND_ARGS(interactive = true)` 生成 `CommandEntry::interactive`，注册时写入描述符，IPC 桥与插件宿主据此豁免该命令的超时截止；TS 函数照常接受末位 `signal?: AbortSignal`，用户取消经 Cancel 帧送达处理器的 `ctx.cancel`。
 - `CommandEntry` 字段顺序与生成物初始化列表一致；`one_way` 当前由生成器固定写为 `false`，帧标志中的单向/分片/压缩/二进制位也尚未形成完整传输实现。

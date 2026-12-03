@@ -180,7 +180,7 @@ const info = JSON.parse(await invoke<string>("fs.stat", { path: "README.md" })) 
 };
 ```
 
-当前代码生成器对复杂类型的支持有限，且**生成期就会拒绝**：`Value::View::require<T>` 直接支持的参数只有 `std::string / int / bool / double`（结构体参数需在本头文件声明并自行特化 `fns::Codec<T>`）；返回值只支持 `std::string` / `bool` / 整型（64 位除外）/ `double`（float 可转换）及其 `std::expected<T, fns::Error>` 形态。`void`、结构体、容器、`optional`、64 位整数返回值会连同具体命令、类型和修法逐条报错，且不产出任何文件。第一个命令请使用上述标量类型，复杂命令的细节见 [API 参考](api.md) 的「命令运行时」一节。
+当前代码生成器对复杂类型的支持边界如下，不符合的形态**生成期就会拒绝**：`Value::View::require<T>` 直接支持的参数只有 `std::string / int / bool / double`（结构体参数需在本头文件声明并自行特化 `fns::Codec<T>`）；返回值支持 `std::string` / `std::string_view` / `bool` / 32 位内整型 / `double`（float 可转换）/ **64 位整型**（含 `std::size_t`，帧文本为带引号 JSON 串、TS 映射 `string` 保精度）/ **本头文件已声明的 struct**（字段支持窄标量、64 位组、bool、浮点、嵌套 struct、`vector`、`optional`、`map<std::string, …>`；生成器聚合序列化，绑定自动 `JSON.parse`）及其 `std::expected<T, fns::Error>` 形态。`void`、顶层容器/`optional`、`long`/`unsigned long`、未声明结构体与矩阵外字段会连同具体命令、类型和修法逐条报错，且不产出任何文件。第一个命令建议用上述标量类型，完整口径见 [API 参考](api.md) 的「命令运行时」与[命令序列化设计](cmdgen-serialization.md)。
 
 ### 4.1 命令上下文：不再需要全局 Runtime 指针
 
