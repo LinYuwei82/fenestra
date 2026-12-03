@@ -1,7 +1,7 @@
 # Debug: cocoa-exit-dirty
 
-- Status: [FIXED-PENDING-ACCEPTANCE]（2026-12-03 修复落地于 `macmini/fix-cocoa-window-exit-lifetime`；真机取证轮待补）
-- progress_status: fix-implemented
+- Status: [FIXED-ACCEPTED-macOS]（2026-12-03 修复落地于 `macmini/fix-cocoa-window-exit-lifetime`；真机验收见 `docs/evidence/accept-cocoa-slot-20261203/ACCEPTANCE.md`：exit_repro 8 场景×10 轮、MoteFenestra about 循环/复用/有脏态各 5 轮、有脏主窗 AX 5 场景 25 有效轮，全部 exit 0 且按 PID/名匹配无新 `.ips`；修复前对照同流程稳定 SIGSEGV。Windows/GTK 未接线，不扩展结论）
+- progress_status: fix-accepted-macos
 - 修复（2026-12-03）：窗口真实关闭经 `set_closed_handler` 恰回调一次，Runtime 同步置槽位墓碑并失效
   `about_window_index_`，拆除（面板→IPC→WebView→窗口）投递主线程延后执行；`show_about_window`
   复用已开关于窗，不再堆积槽位。回归见 `tests/cocoa_window_lifetime_test.mm` 新增
