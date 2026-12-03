@@ -36,6 +36,20 @@ std::size_t parse_window_index(std::string_view payload) {
     return value;
 }
 
+// window.set_dirty payload 的极小解析：{"dirty":true|false}，缺省按 false。
+bool parse_dirty_value(std::string_view payload) {
+    const std::size_t key = payload.find("\"dirty\"");
+    if (key == std::string_view::npos) {
+        return false;
+    }
+    const std::size_t colon = payload.find(':', key);
+    if (colon == std::string_view::npos) {
+        return false;
+    }
+    const std::size_t value = payload.find_first_not_of(" \t\r\n", colon + 1);
+    return value != std::string_view::npos && payload.compare(value, 4, "true") == 0;
+}
+
 }  // namespace
 
 void Runtime::register_window_commands() {
@@ -68,6 +82,93 @@ void Runtime::register_window_commands() {
         return "true";
     };
     (void)commands_.add(std::move(quit_command));
+
+    // 前端推送 dirty：payload {"index":N,"dirty":true|false}；capability 同名。
+    // Main 亲和：窗口槽位不是线程安全的，统一回 UI 线程写。
+    CommandDescriptor dirty_command;
+    dirty_command.name = "window.set_dirty";
+    dirty_command.capability = "window.set_dirty";
+    dirty_command.exec_on = ExecOn::Main;
+    dirty_command.handler = [this](std::string_view payload) -> CommandResult {
+        set_window_dirty(parse_window_index(payload), parse_dirty_value(payload));
+        return "true";
+    };
+    (void)commands_.add(std::move(dirty_command));
+}
+
+void Runtime::set_window_dirty(std::size_t index, bool dirty) {
+    if (index < windows_.size()) {
+        windows_[index].dirty = dirty;
+    }
+}
+
+bool Runtime::window_dirty(std::size_t index) const {
+    if (index >= windows_.size()) {
+        return false;
+    }
+    if (config_.quit_guard.is_dirty) {
+        return config_.quit_guard.is_dirty(index);
+    }
+    return windows_[index].dirty;
+}
+
+bool Runtime::quit_guard_active() const noexcept {
+    return config_.quit_guard.enabled;
+}
+
+ConfirmDialogOptions Runtime::quit_guard_dialog_options(std::size_t index) const {
+    ConfirmDialogOptions options;
+    const std::string app_name =
+        config_.window.title.empty() ? std::string("应用") : config_.window.title;
+    options.title = config_.quit_guard.title.empty()
+                        ? "退出 " + app_name + "？"
+                        : config_.quit_guard.title;
+    options.message = config_.quit_guard.message.empty()
+                          ? "有未保存的修改。退出将丢弃这些修改。"
+                          : config_.quit_guard.message;
+    options.confirm_label =
+        config_.quit_guard.confirm_label.empty() ? "退出" : config_.quit_guard.confirm_label;
+    options.cancel_label =
+        config_.quit_guard.cancel_label.empty() ? "取消" : config_.quit_guard.cancel_label;
+    if (config_.quit_guard.include_window_name && index < windows_.size() &&
+        !windows_[index].title.empty()) {
+        options.message += "\n\n" + windows_[index].title;
+    }
+    return options;
+}
+
+// 框架级退出拦截（默认流程）：只有框架知道窗口集合与如何重入终止。
+// 1) force 已置：本次是确认后的第二次进入，直接放行（不再询问）；
+// 2) 找第一个脏窗口并激活；没有脏窗口直接放行；
+// 3) 弹框架确认框；取消中止，确认置 force 后异步重入终止流程。
+bool Runtime::on_quit_guard_request() {
+    if (quit_guard_force_) {
+        quit_guard_force_ = false;
+        return true;
+    }
+
+    std::size_t dirty = windows_.size();
+    for (std::size_t i = 0; i < windows_.size(); ++i) {
+        if (window_dirty(i)) {
+            dirty = i;
+            break;
+        }
+    }
+    if (dirty == windows_.size()) {
+        return true;  // 没有脏窗口：本次终止直接放行
+    }
+
+    (void)focus_window(dirty);
+    if (platform_ == nullptr || windows_[dirty].window == nullptr) {
+        return false;
+    }
+    const ConfirmDialogOptions options = quit_guard_dialog_options(dirty);
+    if (!platform_->confirm_dialog(*windows_[dirty].window, options)) {
+        return false;  // 取消：进程继续运行
+    }
+    quit_guard_force_ = true;
+    platform_->request_app_terminate();
+    return false;  // 本次先取消，异步重入时由 force 分支放行
 }
 
 bool Runtime::close_window(std::size_t index) {

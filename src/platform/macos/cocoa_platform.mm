@@ -27,12 +27,12 @@ namespace {
 // NSApp.delegate 换成 FnsApplicationDelegate（cocoa_deeplink.mm），挂在
 // FnsAppDelegate 实例上的状态会随之失效。块有意常驻（进程生命周期）。
 bool g_quit_armed = false;
-void (^g_quit_handler)(void) = nil;
+BOOL (^g_quit_handler)(void) = nil;
 bool g_allow_next_terminate = false;
 
 }  // namespace
 
-void set_quit_request_handler(bool armed, void (^handler)(void)) {
+void set_quit_request_handler(bool armed, BOOL (^handler)(void)) {
     g_quit_armed = armed;
     g_quit_handler = handler != nil ? [handler copy] : nil;
 }
@@ -45,8 +45,7 @@ BOOL should_terminate_app() {
         return YES;
     }
     if (g_quit_armed && g_quit_handler != nil) {
-        g_quit_handler();
-        return NO;
+        return g_quit_handler();
     }
     return YES;
 }
@@ -336,13 +335,43 @@ class CocoaPlatform final : public Platform {
     // 悬置并回调；handler 为空解除拦截，恢复系统默认退出行为。
     // 状态放在 cocoa_detail 的进程级变量里：文件打开事件会替换 NSApp.delegate，
     // 挂在 delegate 实例上的状态会失效（见 cocoa_app_terminate.h）。
-    void set_quit_request_handler(std::function<void()> handler) override {
+    void set_quit_request_handler(std::function<bool()> handler) override {
         if (handler) {
-            cocoa_detail::set_quit_request_handler(true, ^{
-              handler();
+            cocoa_detail::set_quit_request_handler(true, ^BOOL {
+              return handler() ? YES : NO;
             });
         } else {
             cocoa_detail::set_quit_request_handler(false, nil);
+        }
+    }
+
+    // macOS 有应用级终止手势（Cmd+Q / 菜单退出 / Dock 退出），支持框架退出拦截。
+    bool quit_guard_supported() const override { return true; }
+
+    // 确认后重入终止：不能在本轮 applicationShouldTerminate 内同步调用 terminate，
+    // 异步投递到下一轮主循环；提前置放行标志，避免再次询问。
+    void request_app_terminate() override {
+        dispatch_async(dispatch_get_main_queue(), ^{
+          [NSApp terminate:nil];
+        });
+    }
+
+    // 框架级退出确认框：模态 NSAlert，按钮顺序为「确认 / 取消」。
+    // 在 applicationShouldTerminate 内同步 runModal 是既有 mote 真机验证过的路径。
+    bool confirm_dialog(Window& window, const ConfirmDialogOptions& options) override {
+        (void)window;
+        @autoreleasepool {
+            NSAlert* alert = [[NSAlert alloc] init];
+            alert.alertStyle = NSAlertStyleWarning;
+            alert.messageText = to_ns(options.title);
+            if (!options.message.empty()) {
+                alert.informativeText = to_ns(options.message);
+            }
+            [alert addButtonWithTitle:to_ns(options.confirm_label.empty() ? "确定"
+                                                                        : options.confirm_label)];
+            [alert addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消"
+                                                                       : options.cancel_label)];
+            return [alert runModal] == NSAlertFirstButtonReturn;
         }
     }
 

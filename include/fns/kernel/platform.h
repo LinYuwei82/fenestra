@@ -26,6 +26,15 @@ struct PlatformInfo {
     bool supported = false;
 };
 
+// 模态确认框：标题、正文与两个按钮文案。空文案由后端回落为系统默认。
+// 用于框架级退出拦截；必须在平台 UI 线程调用，返回 true 表示用户点确认。
+struct ConfirmDialogOptions {
+    std::string title;
+    std::string message;
+    std::string confirm_label;
+    std::string cancel_label;
+};
+
 // 平台抽象：创建窗口 / WebView、驱动主循环、请求退出。
 // 实现位于 src/platform/<os>/，三平台保持同一接口。
 class Platform {
@@ -55,11 +64,29 @@ class Platform {
     virtual void set_exit_on_last_window_closed(bool exit) { (void)exit; }
 
     // 应用退出拦截（与窗口关闭拦截互补）：armed 后用户发起的应用终止
-    // （macOS Cmd+Q / 菜单「退出」）被悬置并回调一次；前端确认后调用内置
-    // 命令 app.quit 放行，不调用即取消，进程继续运行。handler 为空表示
-    // 解除拦截（默认，行为不变）。目前仅 macOS 实现——Windows/Linux 没有
-    // 系统级「退出应用」手势，窗口关闭已由 close 拦截覆盖。
-    virtual void set_quit_request_handler(std::function<void()> handler) { (void)handler; }
+    // （macOS Cmd+Q / 菜单「退出」/ Dock 退出）被悬置并回调一次。
+    // handler 返回 true 表示本次直接放行；返回 false 表示已拦截（用户取消，
+    // 或正在异步确认，确认后调用 request_app_terminate() 重入）。
+    // handler 为空表示解除拦截（默认，行为不变）。
+    // 目前仅 macOS 实现——Windows/Linux 没有系统级「退出应用」手势，窗口
+    // 关闭已由 close 拦截覆盖。
+    virtual void set_quit_request_handler(std::function<bool()> handler) { (void)handler; }
+
+    // 当前后端是否支持应用级退出拦截。为 false 时 Runtime 不会 arm handler，
+    // 应用配置 quit_guard 也不会生效（避免在无手势平台假装已支持）。
+    virtual bool quit_guard_supported() const { return false; }
+
+    // 重新进入应用终止流程。调用方保证本次已由用户确认；macOS 实现为异步
+    // [NSApp terminate:]，下一次 applicationShouldTerminate 直接放行。
+    virtual void request_app_terminate() {}
+
+    // 模态确认框：返回 true 表示确认。必须在平台 UI 线程调用。
+    // 默认实现视为确认（无对话框能力的后端不应被 quit guard 使用）。
+    virtual bool confirm_dialog(Window& window, const ConfirmDialogOptions& options) {
+        (void)window;
+        (void)options;
+        return true;
+    }
 
     // 从任意线程投递任务到平台主线程执行。
     // 无头/占位后端可直接执行或丢弃，调用方不应依赖其调度语义。

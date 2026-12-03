@@ -29,6 +29,9 @@ class RecordingWindow final : public fns::kernel::Window {
     void close() override { open_ = false; }
     bool is_open() const override { return open_; }
     void set_title(std::string_view) override {}
+    void focus() override { ++focus_count; }
+
+    int focus_count = 0;
 
    private:
     bool open_ = false;
@@ -90,11 +93,14 @@ class RecordingWebView final : public fns::kernel::WebView {
 
 class RecordingPlatform final : public fns::kernel::Platform {
    public:
-    PlatformInfo info() const override { return {"recording", "none", true}; }
+    PlatformInfo info() const override { return {platform_name, "none", true}; }
 
     Result<std::unique_ptr<Window>> create_window(const WindowOptions&) override {
         ++window_creations;
-        return std::make_unique<RecordingWindow>();
+        auto window = std::make_unique<RecordingWindow>();
+        last_window = window.get();
+        windows.push_back(window.get());
+        return window;
     }
 
     Result<std::unique_ptr<WebView>> create_webview(Window&) override {
@@ -104,11 +110,23 @@ class RecordingPlatform final : public fns::kernel::Platform {
     }
 
     int run() override { return 0; }
-    void quit() override {}
+    void quit() override { ++quit_calls; }
     void post(std::function<void()> task) override {
         if (task) {
             task();
         }
+    }
+
+    // 退出拦截：记录 handler 与框架级默认流程的调用。
+    void set_quit_request_handler(std::function<bool()> handler) override {
+        quit_handler = std::move(handler);
+    }
+    bool quit_guard_supported() const override { return quit_guard_supported_flag; }
+    void request_app_terminate() override { ++terminate_requests; }
+    bool confirm_dialog(Window&, const fns::kernel::ConfirmDialogOptions& options) override {
+        ++confirm_calls;
+        last_confirm = options;
+        return confirm_result;
     }
 
     bool clipboard_set_text(std::string_view text) override {
@@ -141,12 +159,24 @@ class RecordingPlatform final : public fns::kernel::Platform {
                       std::function<void(std::string_view)> command) override {
         menu_bar = menu;
         menu_callback = std::move(command);
+        ++menu_installs;
         return true;
     }
 
+    std::string platform_name = "recording";
     RecordingWebView* webview = nullptr;
+    RecordingWindow* last_window = nullptr;
+    std::vector<RecordingWindow*> windows;
     bool clipboard_supported = true;
     int window_creations = 0;
+    int menu_installs = 0;
+    std::function<bool()> quit_handler;
+    bool quit_guard_supported_flag = true;
+    bool confirm_result = true;
+    int confirm_calls = 0;
+    int terminate_requests = 0;
+    int quit_calls = 0;
+    fns::kernel::ConfirmDialogOptions last_confirm;
     std::string last_text;
     std::string last_html;
     std::string last_html_text;

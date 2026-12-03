@@ -43,6 +43,26 @@ struct AccessibilityOptions {
     bool tab_cycle = false;
 };
 
+// 框架级退出拦截（默认流程）：框架负责遍历窗口、找出第一个脏窗口并激活它、
+// 弹出确认框、确认后 force 重入终止；应用只提供 dirty 判定与文案。
+// 与 intercept_app_quit（兼容模式：只发布 app.quit_requested 交给前端）互斥，
+// 同时配置时 quit_guard 优先。当前仅 macOS 有应用级终止手势；Windows/Linux
+// 的窗口关闭由 window.close_requested 拦截覆盖，会话结束 / 登出不在本能力范围。
+struct QuitGuardOptions {
+    // 是否启用框架级退出拦截。
+    bool enabled = false;
+    // 每窗口 dirty 判定（index 为窗口序号）。为空时读取 set_window_dirty 推入的
+    // 每窗口标记（前端可经内置命令 window.set_dirty 更新）。
+    std::function<bool(std::size_t index)> is_dirty;
+    // 是否把窗口标题拼进提示正文；默认 true。
+    bool include_window_name = true;
+    // 文案覆盖：为空时使用框架默认（标题按应用名生成）。按钮文案同理。
+    std::string title;
+    std::string message;
+    std::string confirm_label;
+    std::string cancel_label;
+};
+
 struct RuntimeConfig {
     WindowOptions window;
     std::string start_url;
@@ -90,6 +110,9 @@ struct RuntimeConfig {
     // （capability 同名）放行。默认关闭——未接线的应用会表现为「退不掉」，
     // 必须由应用显式开启并处理事件。
     bool intercept_app_quit = false;
+    // 框架级退出拦截：配置后由框架完成「找脏窗口 → 激活 → 确认 → force 重入」，
+    // 应用只提供 dirty 判定与文案。当前仅 macOS 生效（quit_guard_supported）。
+    QuitGuardOptions quit_guard;
     // 崩溃恢复：启用后安装全局处理器，捕获未处理异常与致命信号。
     bool crash_handler_enabled = true;
     // 崩溃报告目录；为空时只写 stderr，不落文件。
@@ -166,6 +189,12 @@ class Runtime {
     // 关闭指定窗口（绕过 close_requested 拦截）；索引越界返回 false。
     // 前端确认关闭走内置命令 window.close（capability 同名），最终经此完成。
     bool close_window(std::size_t index);
+
+    // 每窗口 dirty 标记：供 quit_guard 使用；也可由前端经内置命令
+    // window.set_dirty（payload {"index":N,"dirty":true|false}）更新。
+    // 索引越界时忽略。配置了 quit_guard.is_dirty 回调时以回调为准。
+    void set_window_dirty(std::size_t index, bool dirty);
+    bool window_dirty(std::size_t index) const;
 
     // 单实例：initialize 之前调用（initialize 会按需自动调用）。
     // Disabled 表示未配置；Primary 取得主导权；Secondary 表示已把 startup_args
@@ -283,6 +312,8 @@ class Runtime {
         // 无障碍选项：WebView 重建后据此恢复注入的名称与角色。
         AccessibilityOptions accessibility;
         unsigned restarts = 0;
+        // 应用推入的 dirty 标记；quit_guard.is_dirty 为空时作为判定来源。
+        bool dirty = false;
     };
 
     bool add_window(const WindowOptions& options, std::string_view url, std::string_view html);
@@ -308,6 +339,13 @@ class Runtime {
     void on_close_requested(std::size_t index);
     // 应用退出拦截回调：发布 app.quit_requested（空对象 payload）。
     void on_app_quit_requested();
+    // 框架级退出拦截：找脏窗口 / 激活 / 确认 / force 重入终止。
+    // 返回 true 表示本次直接放行；false 表示已拦截（取消或等待重入）。
+    bool on_quit_guard_request();
+    // 组合根统一入口：当前是否启用框架级退出拦截。
+    bool quit_guard_active() const noexcept;
+    // 组装确认框文案（应用覆盖优先，否则按应用名给默认）。
+    ConfirmDialogOptions quit_guard_dialog_options(std::size_t index) const;
     // 注册内置 window.close / app.quit 命令（runtime_window.cpp）。
     void register_window_commands();
     // 注册内置 about.info / about.open 命令（runtime_about.cpp）。
@@ -329,6 +367,8 @@ class Runtime {
     // assets_ 必须先于窗口槽位声明：槽位析构时 WebView 仍可安全读取资源。
     std::shared_ptr<AssetProvider> assets_;
     std::vector<WindowSlot> windows_;
+    // 退出确认已通过、等待重入终止：第二次 applicationShouldTerminate 直接放行。
+    bool quit_guard_force_ = false;
     // 开发态热更新器：析构时先于窗口槽位停止轮询线程。
     std::unique_ptr<DevReloader> dev_reloader_;
     CommandRegistry commands_;

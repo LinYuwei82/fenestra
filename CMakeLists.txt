@@ -880,6 +880,21 @@ target_link_libraries(standard_edit_menu_test PRIVATE fns_kernel fns_platform_nu
 fns_apply_warnings(standard_edit_menu_test)
 add_test(NAME standard_edit_menu COMMAND standard_edit_menu_test)
 
+# 框架级退出拦截：找脏窗口 / 激活 / 确认 / force 重入；含空菜单装主菜单回归。
+add_executable(quit_guard_test tests/quit_guard_test.cpp)
+target_link_libraries(quit_guard_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(quit_guard_test)
+add_test(NAME quit_guard COMMAND quit_guard_test)
+
+if(APPLE)
+    # macOS 真机坑回归：空菜单仍装主菜单（Cmd+Q）+ 进程级拦截状态跨 delegate。
+    add_executable(cocoa_quit_guard_test tests/cocoa_quit_guard_test.mm)
+    target_include_directories(cocoa_quit_guard_test PRIVATE src/platform/macos)
+    target_link_libraries(cocoa_quit_guard_test PRIVATE fns_kernel fns_platform_cocoa)
+    fns_apply_warnings(cocoa_quit_guard_test)
+    add_test(NAME cocoa_quit_guard COMMAND cocoa_quit_guard_test)
+endif()
+
 if(WIN32)
     # 用合成 IDataObject（CF_HDROP）驱动真实 Drop 路径，避免依赖人工拖拽。
     add_executable(win32_file_drop_test tests/win32_file_drop_test.cpp)

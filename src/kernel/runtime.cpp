@@ -162,10 +162,24 @@ bool Runtime::initialize() {
     // 托盘常驻类应用经 RuntimeConfig 关闭此语义）。
     platform_->set_exit_on_last_window_closed(config_.exit_on_last_window_closed);
 
-    // 应用退出拦截（B 方案止血）：仅显式开启时 arm，未接线的应用保持
-    // Cmd+Q 直接退出的原有行为。
-    if (config_.intercept_app_quit) {
-        platform_->set_quit_request_handler([this] { on_app_quit_requested(); });
+    // 应用退出拦截。两种模式互斥：
+    // - quit_guard：框架默认流程（找脏窗口/激活/确认/force 重入），应用只给
+    //   dirty 判定与文案；仅在有应用级终止手势的后端生效。
+    // - intercept_app_quit：兼容模式，只发布 app.quit_requested 交给前端。
+    // 未接线的应用保持 Cmd+Q 直接退出的原有行为。
+    if (config_.quit_guard.enabled) {
+        if (platform_->quit_guard_supported()) {
+            platform_->set_quit_request_handler([this] { return on_quit_guard_request(); });
+        } else {
+            log_warn("quit_guard.unsupported",
+                     "\"platform\":\"" + std::string(platform_->info().name) + "\"");
+        }
+    } else if (config_.intercept_app_quit) {
+        // 兼容模式：只发布事件，本次一律拦截；前端确认后走 app.quit 放行。
+        platform_->set_quit_request_handler([this] {
+            on_app_quit_requested();
+            return false;
+        });
     }
 
     // WebView2 用户数据目录：必须在任何窗口/WebView 创建之前完成配置。
