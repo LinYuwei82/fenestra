@@ -19,6 +19,7 @@
 #include "cocoa_system.h"
 #include "cocoa_text.h"
 #include "cocoa_webview.h"
+#include "cocoa_window.h"
 #include "fns/kernel/platform.h"
 
 namespace fns::kernel::cocoa_detail {
@@ -53,53 +54,6 @@ BOOL should_terminate_app() {
 
 }  // namespace fns::kernel::cocoa_detail
 
-// 窗口关闭拦截（狗粮 #19）：armed 时 windowShouldClose 悬置关闭并回调一次；
-// force_close 放行程序化 close()，避免二次进入拦截造成无限悬置。
-// ObjC 声明须在全局作用域；仅本翻译单元使用，随文件实现避免共享头里
-// @implementation 重复链接。
-@interface FnsWindowDelegate : NSObject <NSWindowDelegate>
-@property(nonatomic) BOOL intercept;
-@property(nonatomic) BOOL force_close;
-@property(nonatomic, copy) void (^on_close_request)(void);
-@property(nonatomic, copy) void (^on_focus)(void);
-// 真实关闭通知（一次性）：Runtime 据此失效窗口槽位。
-@property(nonatomic, copy) void (^on_closed)(void);
-@end
-
-@implementation FnsWindowDelegate
-
-- (BOOL)windowShouldClose:(NSWindow*)window {
-    (void)window;
-    if (self.force_close) {
-        self.force_close = NO;
-        return YES;
-    }
-    if (self.intercept && self.on_close_request != nil) {
-        self.on_close_request();
-        return NO;
-    }
-    return YES;
-}
-
-- (void)windowDidBecomeKey:(NSWindow*)window {
-    (void)window;
-    if (self.on_focus != nil) {
-        self.on_focus();
-    }
-}
-
-- (void)windowWillClose:(NSNotification*)notification {
-    (void)notification;
-    if (self.on_closed != nil) {
-        // 恰触发一次：先摘除再调用，Runtime 析构槽位时的二次 close 不再回调。
-        void (^block)(void) = self.on_closed;
-        self.on_closed = nil;
-        block();
-    }
-}
-
-@end
-
 // 应用级委托：最后一个窗口关闭后终止应用。**不依赖** NSApplication 的
 // applicationShouldTerminateAfterLastWindowClosed 隐性查询——中文输入法
 // 会向应用进程注入 TUINSWindow 等不可见辅助窗口（狗粮实测：主窗口关闭时
@@ -129,8 +83,7 @@ BOOL should_terminate_app() {
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
     (void)sender;
-    return fns::kernel::cocoa_detail::should_terminate_app() ? NSTerminateNow
-                                                             : NSTerminateCancel;
+    return fns::kernel::cocoa_detail::should_terminate_app() ? NSTerminateNow : NSTerminateCancel;
 }
 
 // 可见且非输入法辅助窗口（TUINSWindow 前缀；Apple 私有注入类，无公开 API
@@ -189,17 +142,16 @@ NSAlert* make_quit_alert(const ConfirmDialogOptions& options, bool with_save) {
     }
     if (with_save) {
         // 顺序固定为 保存 / 不保存 / 取消，runModal 分别返回 First/Second/Third。
-        [alert addButtonWithTitle:to_ns(options.save_label.empty() ? "保存"
-                                                                   : options.save_label)];
+        [alert addButtonWithTitle:to_ns(options.save_label.empty() ? "保存" : options.save_label)];
         [alert addButtonWithTitle:to_ns(options.confirm_label.empty() ? "不保存"
-                                                                     : options.confirm_label)];
-        [alert addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消"
-                                                                    : options.cancel_label)];
+                                                                      : options.confirm_label)];
+        [alert
+            addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消" : options.cancel_label)];
     } else {
         [alert addButtonWithTitle:to_ns(options.confirm_label.empty() ? "确定"
-                                                                     : options.confirm_label)];
-        [alert addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消"
-                                                                    : options.cancel_label)];
+                                                                      : options.confirm_label)];
+        [alert
+            addButtonWithTitle:to_ns(options.cancel_label.empty() ? "取消" : options.cancel_label)];
     }
     return alert;
 }
@@ -212,188 +164,6 @@ namespace {
 // cocoa_text.h 的文本辅助位于全局 cocoa_detail；显式 using 声明避免与
 // fns::kernel::cocoa_detail 同名，也避免 ObjC 消息参数里出现前导 ::。
 using ::cocoa_detail::to_ns;
-
-class CocoaWindow final : public Window {
-   public:
-    explicit CocoaWindow(NSWindow* window) : window_(window) {
-        // NSWindow 默认在 close 后自行 release，而 window_ 仍由 ARC/C++ 持有；
-        // 自动释放池排空或 Runtime 在 exit 阶段再次 close 时会形成过度释放。
-        // 所有权统一交给 CocoaWindow，close 只关闭窗口，不销毁其原生对象。
-        window_.releasedWhenClosed = NO;
-        // 创建即装窗口 delegate：默认不拦截（windowShouldClose 返回 YES），
-        // set_close_request_handler 复用同一实例；同时 windowWillClose 是
-        // 「最后窗口关闭」检查的观测点（见 FnsAppDelegate 文档）。
-        delegate_ = [FnsWindowDelegate new];
-        window_.delegate = delegate_;
-    }
-
-    // 程序化 close：拦截 armed 时置 force 标志绕过 windowShouldClose，
-    // 否则确认关闭会再次被悬置成死循环。
-    ~CocoaWindow() override {
-        if (delegate_ != nil) {
-            delegate_.force_close = YES;
-            delegate_.on_close_request = nil;
-            // 析构内的 close 不得再触发 Runtime 槽位回调（此时槽位正在销毁）。
-            delegate_.on_closed = nil;
-        }
-        [window_ close];
-    }
-
-    void show() override {
-        [window_ makeKeyAndOrderFront:nil];
-        open_ = true;
-    }
-
-    void hide() override { [window_ orderOut:nil]; }
-
-    void close() override {
-        if (delegate_ != nil && delegate_.intercept) {
-            delegate_.force_close = YES;
-        }
-        [window_ close];
-        open_ = false;
-    }
-
-    // 关闭拦截：handler 为空表示解除拦截；delegate 在窗口创建时即已装上。
-    void set_close_request_handler(std::function<void()> handler) override {
-        if (handler) {
-            delegate_.intercept = YES;
-            delegate_.on_close_request = ^{
-              handler();
-            };
-        } else {
-            delegate_.intercept = NO;
-            delegate_.on_close_request = nil;
-        }
-    }
-
-    void set_focus_handler(std::function<void()> handler) override {
-        if (handler) {
-            delegate_.on_focus = ^{
-              handler();
-            };
-        } else {
-            delegate_.on_focus = nil;
-        }
-    }
-
-    // 真实关闭回调：红点直接关闭不经过 close()，open_ 会失真；这里同步
-    // 翻位并转交 Runtime 做槽位失效。
-    void set_closed_handler(std::function<void()> handler) override {
-        closed_handler_ = std::move(handler);
-        delegate_.on_closed = ^{
-            this->handle_native_close();
-        };
-    }
-
-    void handle_native_close() {
-        open_ = false;
-        if (closed_handler_) {
-            closed_handler_();
-        }
-    }
-
-    bool is_open() const override { return open_; }
-
-    void set_title(std::string_view title) override { window_.title = to_ns(title); }
-
-    // NSWindow 遵循 NSAccessibility：直接写入 accessible label，屏幕阅读器优先朗读。
-    Status set_accessible_name(std::string_view name) override {
-        if (name.empty()) {
-            return Status::InvalidArgument;
-        }
-        @autoreleasepool {
-            [window_ setAccessibilityLabel:to_ns(name)];
-        }
-        return Status::Ok;
-    }
-
-    // 窗口角色固定为 window；对话框/警告框通过子角色表达。
-    Status set_accessible_role(AccessibleRole role) override {
-        @autoreleasepool {
-            switch (role) {
-                case AccessibleRole::Window:
-                    [window_ setAccessibilitySubrole:NSAccessibilityStandardWindowSubrole];
-                    return Status::Ok;
-                case AccessibleRole::Dialog:
-                    [window_ setAccessibilitySubrole:NSAccessibilityDialogSubrole];
-                    return Status::Ok;
-                case AccessibleRole::Alert:
-                    [window_ setAccessibilitySubrole:NSAccessibilitySystemDialogSubrole];
-                    return Status::Ok;
-                case AccessibleRole::Application:
-                    break;
-            }
-        }
-        return Status::NotSupported;
-    }
-
-    Extent client_size() const override {
-        NSView* content = window_.contentView;
-        if (content == nil) {
-            return {};
-        }
-        const NSRect bounds = content.bounds;
-        return Extent{static_cast<int>(bounds.size.width), static_cast<int>(bounds.size.height)};
-    }
-
-    void focus() override {
-        [NSApp activateIgnoringOtherApps:YES];
-        [window_ makeKeyAndOrderFront:nil];
-        open_ = true;
-    }
-
-    bool set_parent(Window* parent) override {
-        if (parent == nullptr) {
-            if (parent_ != nil) {
-                [parent_ removeChildWindow:window_];
-                parent_ = nil;
-            }
-            return true;
-        }
-        auto* other = dynamic_cast<CocoaWindow*>(parent);
-        if (other == nullptr || other->handle() == nil) {
-            return false;
-        }
-        [other->handle() addChildWindow:window_ ordered:NSWindowAbove];
-        parent_ = other->handle();
-        return true;
-    }
-
-    // 使用 macOS 原生 sheet 呈现模态窗口。
-    bool set_modal(bool modal) override {
-        if (parent_ == nil) {
-            return false;
-        }
-        @autoreleasepool {
-            if (modal) {
-                if (window_.visible) {
-                    [window_ orderOut:nil];
-                }
-                [parent_ beginSheet:window_
-                    completionHandler:^(NSModalResponse response) {
-                      (void)response;
-                    }];
-            } else {
-                [parent_ endSheet:window_ returnCode:NSModalResponseCancel];
-                [window_ orderOut:nil];
-            }
-        }
-        return true;
-    }
-
-    NSWindow* handle() const { return window_; }
-
-   private:
-    NSWindow* window_;
-    __weak NSWindow* parent_ = nil;
-    bool open_ = false;
-    // 真实关闭通知（Runtime 槽位失效），经 delegate_.on_closed 触发。
-    std::function<void()> closed_handler_;
-    // 强引用保活：NSWindow.delegate 属性为 weak 赋值，仅靠它持有的话
-    // delegate 会立即释放。无保留环（window_.delegate 是弱引用）。
-    FnsWindowDelegate* delegate_ = nil;
-};
 
 class CocoaPlatform final : public Platform {
    public:

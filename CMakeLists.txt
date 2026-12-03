@@ -295,6 +295,7 @@ endif()
 add_library(fns_kernel STATIC
     src/kernel/app.cpp
     src/kernel/runtime.cpp
+    src/kernel/runtime_webview.cpp
     src/kernel/runtime_capabilities.cpp
     src/kernel/runtime_menu.cpp
     src/kernel/runtime_window.cpp
@@ -306,10 +307,12 @@ add_library(fns_kernel STATIC
     src/kernel/asset.cpp
     src/kernel/asset_bundle.cpp
     src/kernel/about.cpp
+    src/kernel/about_page.cpp
     src/kernel/command.cpp
     src/kernel/command_executor.cpp
     src/kernel/command_runtime.cpp
     src/kernel/config.cpp
+    src/kernel/config_lexical.cpp
     src/kernel/config_binding.cpp
     src/kernel/clipboard.cpp
     src/kernel/crash.cpp
@@ -342,6 +345,7 @@ add_library(fns_kernel STATIC
     src/kernel/event.cpp
     src/kernel/file_association.cpp
     src/kernel/fs_commands.cpp
+    src/kernel/fs_commands_io.cpp
     src/kernel/fs_scope.cpp
     src/kernel/menu.cpp
     src/kernel/notification.cpp
@@ -489,6 +493,7 @@ elseif(APPLE)
     enable_language(OBJCXX)
     add_library(fns_platform_cocoa STATIC
         src/platform/macos/cocoa_platform.mm
+        src/platform/macos/cocoa_window.mm
         src/platform/macos/cocoa_webview.mm
         src/platform/macos/cocoa_webview_drop.mm
         src/platform/macos/cocoa_webview_pdf.mm
@@ -499,6 +504,7 @@ elseif(APPLE)
         src/platform/macos/cocoa_dialog.mm)
     set_source_files_properties(
         src/platform/macos/cocoa_platform.mm
+        src/platform/macos/cocoa_window.mm
         src/platform/macos/cocoa_webview.mm
         src/platform/macos/cocoa_webview_drop.mm
         src/platform/macos/cocoa_webview_pdf.mm
@@ -631,6 +637,11 @@ add_executable(runtime_test tests/runtime_test.cpp)
 target_link_libraries(runtime_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(runtime_test)
 add_test(NAME runtime COMMAND runtime_test)
+# 关闭/退出拦截场景独立成文件（500 行闸门），见 tests/runtime_close_test.cpp。
+add_executable(runtime_close_test tests/runtime_close_test.cpp)
+target_link_libraries(runtime_close_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(runtime_close_test)
+add_test(NAME runtime_close COMMAND runtime_close_test)
 
 # 命令运行时 Value：64 位带引号口径与 string 解码回归护栏（issue #4 phase 2）。
 add_executable(command_runtime_test tests/command_runtime_test.cpp)

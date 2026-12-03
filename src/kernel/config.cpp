@@ -10,140 +10,22 @@
 
 #include "fns/kernel/url_policy.h"
 
+#include "config_lexical.h"
+
 namespace fns::kernel {
-namespace {
 
-std::string_view trim(std::string_view text) {
-    std::size_t begin = 0;
-    while (begin < text.size() && std::isspace(static_cast<unsigned char>(text[begin])) != 0) {
-        ++begin;
-    }
-    std::size_t end = text.size();
-    while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1])) != 0) {
-        --end;
-    }
-    return text.substr(begin, end - begin);
-}
-
-std::string unquote(std::string_view value) {
-    if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
-        return std::string(value.substr(1, value.size() - 2));
-    }
-    return std::string(value);
-}
-
-bool parse_bool(std::string_view value, bool& out) {
-    if (value == "true" || value == "on" || value == "1") {
-        out = true;
-        return true;
-    }
-    if (value == "false" || value == "off" || value == "0") {
-        out = false;
-        return true;
-    }
-    return false;
-}
-
-bool parse_int(std::string_view value, int& out) {
-    if (value.empty() || value.size() > 6) {
-        return false;
-    }
-    int result = 0;
-    for (const char c : value) {
-        if (c < '0' || c > '9') {
-            return false;
-        }
-        result = result * 10 + (c - '0');
-    }
-    out = result;
-    return true;
-}
-
-// 去掉未加引号值的行内注释：只有值不以引号开头时才把 # 视作注释起点。
-std::string_view strip_comment(std::string_view value) {
-    if (!value.empty() && value.front() == '"') {
-        return value;
-    }
-    const std::size_t hash = value.find('#');
-    return hash == std::string_view::npos ? value : trim(value.substr(0, hash));
-}
-
-// 逗号分隔列表：先去掉整体引号，再逐项去空白与可选引号，忽略空项。
-std::vector<std::string> parse_list(std::string_view value) {
-    std::vector<std::string> items;
-    if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
-        value = value.substr(1, value.size() - 2);
-    }
-    std::size_t start = 0;
-    while (start <= value.size()) {
-        const std::size_t comma = value.find(',', start);
-        const std::string_view item =
-            trim(comma == std::string_view::npos ? value.substr(start)
-                                                 : value.substr(start, comma - start));
-        if (!item.empty()) {
-            items.push_back(unquote(item));
-        }
-        if (comma == std::string_view::npos) {
-            break;
-        }
-        start = comma + 1;
-    }
-    return items;
-}
-
-ConfigError make_error(ConfigErrorKind kind, std::size_t line, std::string message) {
-    return ConfigError{kind, line, std::move(message)};
-}
-
-bool is_known_section(std::string_view section) {
-    return section == "app" || section == "window" || section == "build" || section == "security" ||
-           section == "permissions" || section == "package" || section == "update" ||
-           section == "plugins" || section == "host" || section == "instance" ||
-           section == "crash" || section == "webview" || section == "runtime";
-}
-
-// 公钥为 32 字节 Ed25519 公钥的十六进制表示（64 个十六进制字符）。
-bool is_public_key_valid(std::string_view key) {
-    if (key.size() != 64) {
-        return false;
-    }
-    for (const char c : key) {
-        const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-        if (!hex) {
-            return false;
-        }
-    }
-    return true;
-}
-
-std::string strip_ed25519_prefix(std::string key) {
-    constexpr std::string_view prefix = "ed25519:";
-    if (key.starts_with(prefix)) {
-        key.erase(0, prefix.size());
-    }
-    return key;
-}
-
-bool is_identifier_valid(std::string_view text) {
-    if (text.empty()) {
-        return false;
-    }
-    for (const char c : text) {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                        (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
-        if (!ok) {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool is_format_valid(std::string_view format) {
-    return format == "zip" || format == "tgz" || format == "deb" || format == "dmg" ||
-           format == "msi" || format == "appimage";
-}
-
-}  // namespace
+using detail::is_format_valid;
+using detail::is_identifier_valid;
+using detail::is_known_section;
+using detail::is_public_key_valid;
+using detail::make_error;
+using detail::parse_bool;
+using detail::parse_int;
+using detail::parse_list;
+using detail::strip_comment;
+using detail::strip_ed25519_prefix;
+using detail::trim;
+using detail::unquote;
 
 std::string ConfigError::to_string() const {
     if (line == 0) {
