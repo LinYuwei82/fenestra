@@ -249,6 +249,7 @@ add_library(fns_kernel STATIC
     src/kernel/runtime.cpp
     src/kernel/runtime_capabilities.cpp
     src/kernel/runtime_menu.cpp
+    src/kernel/runtime_window.cpp
     src/kernel/runtime_accessibility.cpp
     src/kernel/accessibility.cpp
     src/kernel/instance_runtime.cpp

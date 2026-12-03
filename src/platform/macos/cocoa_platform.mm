@@ -19,6 +19,33 @@
 #include "cocoa_webview.h"
 #include "fns/kernel/platform.h"
 
+// 窗口关闭拦截（狗粮 #19）：armed 时 windowShouldClose 悬置关闭并回调一次；
+// force_close 放行程序化 close()，避免二次进入拦截造成无限悬置。
+// ObjC 声明须在全局作用域；仅本翻译单元使用，随文件实现避免共享头里
+// @implementation 重复链接。
+@interface FnsWindowDelegate : NSObject <NSWindowDelegate>
+@property(nonatomic) BOOL intercept;
+@property(nonatomic) BOOL force_close;
+@property(nonatomic, copy) void (^on_close_request)(void);
+@end
+
+@implementation FnsWindowDelegate
+
+- (BOOL)windowShouldClose:(NSWindow*)window {
+    (void)window;
+    if (self.force_close) {
+        self.force_close = NO;
+        return YES;
+    }
+    if (self.intercept && self.on_close_request != nil) {
+        self.on_close_request();
+        return NO;
+    }
+    return YES;
+}
+
+@end
+
 namespace fns::kernel {
 namespace {
 
@@ -30,7 +57,15 @@ class CocoaWindow final : public Window {
    public:
     explicit CocoaWindow(NSWindow* window) : window_(window) {}
 
-    ~CocoaWindow() override { [window_ close]; }
+    // 程序化 close：拦截 armed 时置 force 标志绕过 windowShouldClose，
+    // 否则确认关闭会再次被悬置成死循环。
+    ~CocoaWindow() override {
+        if (delegate_ != nil) {
+            delegate_.force_close = YES;
+            delegate_.on_close_request = nil;
+        }
+        [window_ close];
+    }
 
     void show() override {
         [window_ makeKeyAndOrderFront:nil];
@@ -40,8 +75,28 @@ class CocoaWindow final : public Window {
     void hide() override { [window_ orderOut:nil]; }
 
     void close() override {
+        if (delegate_ != nil && delegate_.intercept) {
+            delegate_.force_close = YES;
+        }
         [window_ close];
         open_ = false;
+    }
+
+    // 关闭拦截：懒建 delegate；handler 为空表示解除拦截。
+    void set_close_request_handler(std::function<void()> handler) override {
+        if (delegate_ == nil) {
+            delegate_ = [FnsWindowDelegate new];
+            window_.delegate = delegate_;
+        }
+        if (handler) {
+            delegate_.intercept = YES;
+            delegate_.on_close_request = ^{
+              handler();
+            };
+        } else {
+            delegate_.intercept = NO;
+            delegate_.on_close_request = nil;
+        }
     }
 
     bool is_open() const override { return open_; }
@@ -139,6 +194,9 @@ class CocoaWindow final : public Window {
     NSWindow* window_;
     __weak NSWindow* parent_ = nil;
     bool open_ = false;
+    // 强引用保活：NSWindow.delegate 属性为 weak 赋值，仅靠它持有的话
+    // delegate 会立即释放。无保留环（window_.delegate 是弱引用）。
+    FnsWindowDelegate* delegate_ = nil;
 };
 
 class CocoaPlatform final : public Platform {

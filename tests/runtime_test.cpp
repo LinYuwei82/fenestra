@@ -74,6 +74,59 @@ class FileOpenPlatform final : public fns::kernel::Platform {
     std::function<void(std::vector<std::string>)> handler_;
 };
 
+// 关闭拦截验证窗口：记录 Runtime 挂上的拦截回调，供测试模拟用户原生关闭。
+class CloseGuardWindow final : public fns::kernel::Window {
+   public:
+    CloseGuardWindow() { open_ = true; }
+
+    void show() override { open_ = true; }
+    void hide() override {}
+    void close() override { open_ = false; }
+    bool is_open() const override { return open_; }
+    void set_title(std::string_view title) override { title_ = std::string(title); }
+    void set_close_request_handler(std::function<void()> handler) override {
+        handler_ = std::move(handler);
+    }
+
+    void user_close() {
+        if (handler_) {
+            handler_();
+        }
+    }
+    bool has_handler() const { return static_cast<bool>(handler_); }
+    const std::string& title() const { return title_; }
+
+   private:
+    std::function<void()> handler_;
+    std::string title_;
+    bool open_ = false;
+};
+
+// 承载关闭拦截窗口的假平台：窗口自建，其余能力委托给 null 平台。
+class CloseGuardPlatform final : public fns::kernel::Platform {
+   public:
+    explicit CloseGuardPlatform(std::unique_ptr<fns::kernel::Platform> inner)
+        : inner_(std::move(inner)) {}
+
+    fns::kernel::PlatformInfo info() const override { return inner_->info(); }
+    fns::kernel::Result<std::unique_ptr<fns::kernel::Window>> create_window(
+        const fns::kernel::WindowOptions& options) override {
+        auto window = std::make_unique<CloseGuardWindow>();
+        window->set_title(options.title);
+        return std::unique_ptr<fns::kernel::Window>(std::move(window));
+    }
+    fns::kernel::Result<std::unique_ptr<fns::kernel::WebView>> create_webview(
+        fns::kernel::Window& window) override {
+        return inner_->create_webview(window);
+    }
+    int run() override { return inner_->run(); }
+    void quit() override { inner_->quit(); }
+    void post(std::function<void()> task) override { inner_->post(std::move(task)); }
+
+   private:
+    std::unique_ptr<fns::kernel::Platform> inner_;
+};
+
 }  // namespace
 
 int main() {
@@ -327,6 +380,60 @@ int main() {
         CHECK(!broken.initialize());
         CHECK(broken.run() == 1);
         CHECK(broken.window() == nullptr);
+    }
+
+    // 关闭拦截（狗粮 #19）：用户原生关闭发布 window.close_requested 并悬置；
+    // 确认经内置命令 window.close 放行（capability 拒绝走 Forbidden）。
+    {
+        auto platform = std::make_unique<CloseGuardPlatform>(make_null_platform());
+        Runtime app(make_config(), std::move(platform));
+
+        int requests = 0;
+        std::string payload;
+        const auto sub =
+            app.events().subscribe("window.close_requested", [&](std::string_view received) {
+                ++requests;
+                payload = std::string(received);
+            });
+
+        CHECK(app.initialize());
+        auto* guard = static_cast<CloseGuardWindow*>(app.window());
+        CHECK(guard != nullptr);
+        CHECK(guard->has_handler());
+
+        // 用户关闭：事件发布且窗口保持打开（悬置）。
+        guard->user_close();
+        CHECK(requests == 1);
+        CHECK(payload == "{\"index\":0}");
+        CHECK(app.window()->is_open());
+
+        // 未放行 capability 时前端调用会被桥接层拒绝；注册表层面命令可达。
+        CHECK(!app.security().is_allowed("window.close"));
+        const auto denied = app.commands().invoke("window.close", "{}");
+        CHECK(denied.has_value());
+        CHECK(!app.window()->is_open());
+
+        // 多窗口：payload 与 index 对应，window.close 按索引关闭（窗口 0
+        // 已在上一步确认关闭，仅验证索引 1 的悬置与放行）。
+        fns::kernel::WindowOptions extra;
+        extra.title = "runtime_test_second";
+        auto* second = app.create_window(extra);
+        CHECK(second != nullptr);
+        static_cast<CloseGuardWindow*>(app.window_at(1))->user_close();
+        CHECK(requests == 2);
+        CHECK(payload == "{\"index\":1}");
+        CHECK(app.window_at(1)->is_open());
+        app.security().allow("window.close");
+        const auto closed = app.commands().invoke("window.close", "{\"index\":1}");
+        CHECK(closed.has_value());
+        CHECK(!app.window_at(1)->is_open());
+        CHECK(!app.window_at(0)->is_open());
+
+        // 越界索引返回 InvalidArgument（错误信封 code）。
+        const auto bad = app.commands().invoke("window.close", "{\"index\":9}");
+        CHECK(!bad.has_value());
+        CHECK(bad.error().code == fns::kernel::Status::InvalidArgument);
+        app.events().unsubscribe(sub);
     }
 
     // App 只做薄转发，行为应与 Runtime 一致。

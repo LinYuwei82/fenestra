@@ -149,6 +149,10 @@ bool Runtime::initialize() {
     // 默认对 app:// 的 HTML 资源注入 CSP；置空策略即关闭。
     assets_ = make_csp_asset_provider(assets_, config_.content_security_policy);
 
+    // 内置关窗命令（狗粮 #19）：前端收到 window.close_requested 确认后经此
+    // 放行关闭。必须先于窗口创建注册，页面首帧即可调用。
+    register_window_commands();
+
     // WebView2 用户数据目录：必须在任何窗口/WebView 创建之前完成配置。
     // 应用标识优先 [app].identifier，其次 [crash].app_id（再空由后端回退）。
     platform_->configure_webview_user_data(
@@ -227,6 +231,9 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
     windows_.push_back(std::move(slot));
     set_crash_window(options.title);
     apply_menu_bar(windows_.back());
+    // 关闭拦截（狗粮 #19）：用户原生关闭时发布 window.close_requested，
+    // 确认走内置命令 window.close -> close_window（绕过拦截）。
+    windows_.back().window->set_close_request_handler([this, index] { on_close_requested(index); });
 
     // WebView 可能不可用（例如运行时未安装）：窗口仍然保留，行为与 initialize 一致。
     (void)attach_webview(windows_.back(), index, url, html);

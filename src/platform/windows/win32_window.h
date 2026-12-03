@@ -61,10 +61,18 @@ class Win32Window final : public Window {
     }
 
     // 走标准关闭路径：WM_CLOSE -> DestroyWindow -> WM_DESTROY。
+    // 拦截 armed 时置 closing_ 绕过 handler，否则确认关闭会再次被悬置。
     void close() override {
         if (hwnd_ != nullptr) {
+            closing_ = true;
             SendMessageW(hwnd_, WM_CLOSE, 0, 0);
         }
+    }
+
+    // 关闭拦截（狗粮 #19）：armed 后用户发起的 WM_CLOSE 被悬置并回调；
+    // handler 为空表示解除拦截。
+    void set_close_request_handler(std::function<void()> handler) override {
+        close_request_ = std::move(handler);
     }
 
     bool is_open() const override { return open_; }
@@ -167,6 +175,10 @@ class Win32Window final : public Window {
                 }
                 break;
             case WM_CLOSE:
+                if (self != nullptr && self->close_request_ && !self->closing_) {
+                    self->close_request_();
+                    return 0;
+                }
                 DestroyWindow(hwnd);
                 return 0;
             case WM_DESTROY:
@@ -194,6 +206,8 @@ class Win32Window final : public Window {
     HWND hwnd_ = nullptr;
     HWND owner_ = nullptr;
     bool open_ = false;
+    bool closing_ = false;
+    std::function<void()> close_request_;
     std::function<void(UINT)> menu_command_;
 };
 

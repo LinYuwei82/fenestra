@@ -144,6 +144,10 @@ class Runtime {
     bool set_window_parent(Window& child, Window* parent);
     bool set_window_modal(Window& window, bool modal);
 
+    // 关闭指定窗口（绕过 close_requested 拦截）；索引越界返回 false。
+    // 前端确认关闭走内置命令 window.close（capability 同名），最终经此完成。
+    bool close_window(std::size_t index);
+
     // 单实例：initialize 之前调用（initialize 会按需自动调用）。
     // Disabled 表示未配置；Primary 取得主导权；Secondary 表示已把 startup_args
     // 转发给首个实例，调用方应直接退出 0；Failed 表示系统调用失败。
@@ -281,6 +285,10 @@ class Runtime {
     void on_forwarded_command(const InstanceCommandLine& args);
     // 内核主题投递：EventBus publish 一次 + 各窗口 IPC 桥回传事件帧。
     void deliver_topic(const std::string& topic, const std::string& payload);
+    // 关闭拦截回调：发布 window.close_requested（payload 为 {"index":N}）。
+    void on_close_requested(std::size_t index);
+    // 注册内置关窗命令 window.close（runtime_window.cpp）。
+    void register_window_commands();
     // 从参数中提取并发布深链接事件（scheme 为空时跳过）。
     void publish_deep_links(const std::vector<std::string>& args);
     // 平台文件打开回调：缓冲启动期路径、激活主窗口并发布 file.opened。
