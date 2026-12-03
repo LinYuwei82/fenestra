@@ -49,6 +49,11 @@ class Platform {
     virtual int run() = 0;
     virtual void quit() = 0;
 
+    // 最后一个窗口关闭后是否退出应用：默认 YES（对齐 Tauri 等跨平台框架
+    // 语义，mdpad 狗粮实测 Dock 驻留违背普通用户预期）；托盘常驻类应用
+    // 可置 false。默认实现忽略（无头/占位后端无此概念）。
+    virtual void set_exit_on_last_window_closed(bool exit) { (void)exit; }
+
     // 从任意线程投递任务到平台主线程执行。
     // 无头/占位后端可直接执行或丢弃，调用方不应依赖其调度语义。
     virtual void post(std::function<void()> task) = 0;

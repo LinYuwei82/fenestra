@@ -81,6 +81,9 @@ struct RuntimeConfig {
     std::string deep_link_scheme;
     // 收到转发命令行后是否激活主窗口，默认开启。
     bool activate_on_forward = true;
+    // 最后一个窗口关闭后是否退出应用：默认开启（macOS 原生 NSApplication
+    // 默认驻留 Dock，普通用户点关闭按钮预期即退出）；托盘常驻类应用可关闭。
+    bool exit_on_last_window_closed = true;
     // 崩溃恢复：启用后安装全局处理器，捕获未处理异常与致命信号。
     bool crash_handler_enabled = true;
     // 崩溃报告目录；为空时只写 stderr，不落文件。

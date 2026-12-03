@@ -46,6 +46,67 @@
 
 @end
 
+// 应用级委托：最后一个窗口关闭后终止应用。**不依赖** NSApplication 的
+// applicationShouldTerminateAfterLastWindowClosed 隐性查询——中文输入法
+// 会向应用进程注入 TUINSWindow 等不可见辅助窗口（狗粮实测：主窗口关闭时
+// NSApp.windows 仍含 2 个窗口，隐性查询永不触发，应用驻留 Dock）。改为
+// 显式观测 NSWindowWillCloseNotification，下一个 runloop 检查是否仍有
+// 可见的「真窗口」（排除输入法辅助窗口），没有则 terminate。
+// 托盘常驻类应用可经 RuntimeConfig::exit_on_last_window_closed 关闭此语义。
+@interface FnsAppDelegate : NSObject <NSApplicationDelegate>
+@property(nonatomic) BOOL exit_on_last_window_closed;
+@property(nonatomic, strong) id will_close_observer;
+@end
+
+@implementation FnsAppDelegate
+
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender {
+    (void)sender;
+    // 兜底路径：无输入法辅助窗口干扰时 NSApp 会走这里。主路径是下面的
+    // 显式检查；两者语义一致，先到先得（terminate 幂等）。
+    return self.exit_on_last_window_closed ? YES : NO;
+}
+
+// 可见且非输入法辅助窗口（TUINSWindow 前缀；Apple 私有注入类，无公开 API
+// 区分，社区通行做法按前缀过滤）才计入「真窗口」。
+static BOOL fns_has_real_visible_window(NSApplication* app) {
+    for (NSWindow* w in app.windows) {
+        if (!w.isVisible) {
+            continue;
+        }
+        NSString* cls = NSStringFromClass([w class]);
+        if ([cls hasPrefix:@"TUINS"] || [cls hasPrefix:@"TIInput"]) {
+            continue;
+        }
+        return YES;
+    }
+    return NO;
+}
+
+- (void)install_will_close_observer {
+    __weak FnsAppDelegate* weakSelf = self;
+    NSNotificationCenter* nc = [NSNotificationCenter defaultCenter];
+    self.will_close_observer =
+        [nc addObserverForName:NSWindowWillCloseNotification
+                        object:nil
+                         queue:nil
+                    usingBlock:^(NSNotification* note) {
+                      (void)note;
+                      dispatch_async(dispatch_get_main_queue(), ^{
+                        FnsAppDelegate* strongSelf = weakSelf;
+                        if (strongSelf == nil || !strongSelf.exit_on_last_window_closed) {
+                            return;
+                        }
+                        if (fns_has_real_visible_window([NSApplication sharedApplication])) {
+                            return;
+                        }
+                        [[NSApplication sharedApplication] terminate:nil];
+                      });
+                    }];
+}
+
+@end
+
 namespace fns::kernel {
 namespace {
 
@@ -55,7 +116,13 @@ using ::cocoa_detail::to_ns;
 
 class CocoaWindow final : public Window {
    public:
-    explicit CocoaWindow(NSWindow* window) : window_(window) {}
+    explicit CocoaWindow(NSWindow* window) : window_(window) {
+        // 创建即装窗口 delegate：默认不拦截（windowShouldClose 返回 YES），
+        // set_close_request_handler 复用同一实例；同时 windowWillClose 是
+        // 「最后窗口关闭」检查的观测点（见 FnsAppDelegate 文档）。
+        delegate_ = [FnsWindowDelegate new];
+        window_.delegate = delegate_;
+    }
 
     // 程序化 close：拦截 armed 时置 force 标志绕过 windowShouldClose，
     // 否则确认关闭会再次被悬置成死循环。
@@ -82,12 +149,8 @@ class CocoaWindow final : public Window {
         open_ = false;
     }
 
-    // 关闭拦截：懒建 delegate；handler 为空表示解除拦截。
+    // 关闭拦截：handler 为空表示解除拦截；delegate 在窗口创建时即已装上。
     void set_close_request_handler(std::function<void()> handler) override {
-        if (delegate_ == nil) {
-            delegate_ = [FnsWindowDelegate new];
-            window_.delegate = delegate_;
-        }
         if (handler) {
             delegate_.intercept = YES;
             delegate_.on_close_request = ^{
@@ -205,7 +268,19 @@ class CocoaPlatform final : public Platform {
         @autoreleasepool {
             [NSApplication sharedApplication];
             [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+            // 应用委托默认退出语义与 Platform 文档一致；配置经
+            // set_exit_on_last_window_closed 覆盖。NSApp.delegate 是弱引用，
+            // 此处强引用保活。
+            app_delegate_ = [FnsAppDelegate new];
+            app_delegate_.exit_on_last_window_closed = YES;
+            [app_delegate_ install_will_close_observer];
+            NSApp.delegate = app_delegate_;
         }
+    }
+
+    // 最后一个窗口关闭后是否退出应用；见 platform.h 文档。
+    void set_exit_on_last_window_closed(bool exit) override {
+        app_delegate_.exit_on_last_window_closed = exit ? YES : NO;
     }
 
     ~CocoaPlatform() override {
@@ -388,6 +463,8 @@ class CocoaPlatform final : public Platform {
 
    private:
     cocoa_detail::SystemIntegration system_;
+    // NSApp.delegate 为弱引用，此处强引用保活（无保留环）。
+    FnsAppDelegate* app_delegate_ = nil;
 };
 
 }  // namespace
