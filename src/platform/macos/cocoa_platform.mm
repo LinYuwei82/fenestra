@@ -173,6 +173,10 @@ using ::cocoa_detail::to_ns;
 class CocoaWindow final : public Window {
    public:
     explicit CocoaWindow(NSWindow* window) : window_(window) {
+        // NSWindow 默认在 close 后自行 release，而 window_ 仍由 ARC/C++ 持有；
+        // 自动释放池排空或 Runtime 在 exit 阶段再次 close 时会形成过度释放。
+        // 所有权统一交给 CocoaWindow，close 只关闭窗口，不销毁其原生对象。
+        window_.releasedWhenClosed = NO;
         // 创建即装窗口 delegate：默认不拦截（windowShouldClose 返回 YES），
         // set_close_request_handler 复用同一实例；同时 windowWillClose 是
         // 「最后窗口关闭」检查的观测点（见 FnsAppDelegate 文档）。

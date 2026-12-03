@@ -46,10 +46,10 @@ struct AccessibilityOptions {
 // 框架级退出拦截（默认流程）：框架负责遍历窗口、找出第一个脏窗口并激活它、
 // 弹出确认框、确认后 force 重入终止；应用只提供 dirty 判定与文案。
 // 与 intercept_app_quit（兼容模式：只发布 app.quit_requested 交给前端）互斥，
-// 同时配置时 quit_guard 优先。当前仅 macOS 有应用级终止手势，quit_guard 只在
-// macOS arm；Windows/Linux 的普通窗口关闭由 window.close_requested 拦截覆盖。
-// 会话结束不在本能力范围：Windows WM_QUERYENDSESSION（关机/注销）与 Linux
-// systemd 登出/关机信号尚未覆盖，这些场景下未保存内容仍可能丢失。
+// 同时配置时 quit_guard 优先。普通应用级终止手势目前仅 macOS 接入；
+// Windows/Linux 的窗口关闭由 window.close_requested 拦截覆盖。系统会话结束
+// 另见 RuntimeConfig::guard_session_end 与 app.session_end：只有 Windows
+// 普通 WM_QUERYENDSESSION 能同步否决，其余平台/最终通知只能同步收尾。
 struct QuitGuardOptions {
     // 是否启用框架级退出拦截。
     bool enabled = false;
@@ -114,9 +114,14 @@ struct RuntimeConfig {
     // 没有已实现的应用级终止处理器，也不覆盖 WM_QUERYENDSESSION / systemd
     // 会话结束，配置为 true 不等于获得关机、注销保护。
     bool intercept_app_quit = false;
-    // 框架级退出拦截：配置后由框架完成「找脏窗口 → 激活 → 确认 → force 重入」，
-    // 应用只提供 dirty 判定与文案。当前仅 macOS 生效（quit_guard_supported）。
+    // 框架级退出拦截：配置后由框架完成「找脏窗口 → 激活 → 确认 → force 重入」。
+    // macOS 覆盖 Cmd+Q 等普通退出；Windows 另覆盖可取消的 WM_QUERYENDSESSION；
+    // Linux 会话结束/SIGTERM 只能发最终收尾通知，不能据此承诺取消。
     QuitGuardOptions quit_guard;
+    // 系统会话结束时是否也使用 quit_guard 的 dirty 判定和同步确认框。
+    // 默认 true；关闭后仅发布 app.session_end 事件，Windows Query 默认放行。
+    // 事件不能替代同步 dirty 状态或原生确认框。
+    bool guard_session_end = true;
     // 崩溃恢复：启用后安装全局处理器，捕获未处理异常与致命信号。
     bool crash_handler_enabled = true;
     // 崩溃报告目录；为空时只写 stderr，不落文件。
@@ -359,6 +364,9 @@ class Runtime {
     // 框架级退出拦截：找脏窗口 / 激活 / 确认 / force 重入终止。
     // 返回 true 表示本次直接放行；false 表示已拦截（取消或等待重入）。
     bool on_quit_guard_request();
+    // 系统会话结束：发布同步 app.session_end 事件；仅可取消 Query 使用
+    // quit_guard 的 dirty 判定与确认框，End/不可取消通知始终放行。
+    bool on_session_end(const SessionEndInfo& info);
     // 组合根统一入口：当前是否启用框架级退出拦截。
     bool quit_guard_active() const noexcept;
     // 组装确认框文案（应用覆盖优先，否则按应用名给默认）。

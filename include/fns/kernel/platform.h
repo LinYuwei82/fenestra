@@ -35,6 +35,23 @@ struct ConfirmDialogOptions {
     std::string cancel_label;
 };
 
+// 系统会话结束通知。Query 是唯一可能取消的阶段（当前仅 Windows）；
+// End 是最终通知，proceeding=false 表示另一个应用或用户取消了本次会话结束。
+// SIGTERM、logind/GTK 的注销与关机通知均为 End/不可取消，不能伪装成 Query。
+enum class SessionEndPhase { Query, End };
+enum class SessionEndReason { Unknown, Shutdown, Logoff, Sigterm };
+struct SessionEndInfo {
+    SessionEndPhase phase = SessionEndPhase::End;
+    SessionEndReason reason = SessionEndReason::Unknown;
+    // 稳定的实际来源名，如 wm_queryendsession / gtk_query_end / sigterm。
+    std::string_view source = "unknown";
+    bool cancelable = false;
+    bool critical = false;
+    // 仅 End 有意义：对应 WM_ENDSESSION 的 wParam；非 Windows 最终通知为 true。
+    bool proceeding = true;
+};
+using SessionEndHandler = std::function<bool(const SessionEndInfo&)>;
+
 // 平台抽象：创建窗口 / WebView、驱动主循环、请求退出。
 // 实现位于 src/platform/<os>/，三平台保持同一接口。
 class Platform {
@@ -73,9 +90,19 @@ class Platform {
     // Linux systemd 登出/关机信号尚未覆盖，不能视为会话结束保护。
     virtual void set_quit_request_handler(std::function<bool()> handler) { (void)handler; }
 
-    // 当前后端是否支持应用级退出拦截。为 false 时 Runtime 不会 arm handler，
-    // 应用配置 quit_guard 也不会生效（避免在无手势平台假装已支持）。
+    // 当前后端是否支持应用级退出拦截。为 false 时 Runtime 不会 arm 普通退出
+    // handler，应用配置 quit_guard 也不会用于 Cmd+Q 等手势（避免假装支持）。
     virtual bool quit_guard_supported() const { return false; }
+
+    // 系统会话结束：Windows 为 WM_QUERYENDSESSION/WM_ENDSESSION；Linux 为
+    // SIGTERM、logind PrepareForShutdown 与 GTK query-end。handler 在 UI 线程
+    // 调用；仅 Query 阶段的返回值有意义（true 允许，false 否决）。End 阶段的
+    // 返回值被忽略，此时不能再取消结束。传空 handler 解除接线。
+    virtual void set_session_end_handler(SessionEndHandler handler) { (void)handler; }
+
+    // 是否能在 Query 阶段同步否决系统会话结束。当前只有 Win32 为 true；
+    // SIGTERM、logind 与 GTK query-end 都只能通知/争取有限保存时间。
+    virtual bool session_end_query_supported() const { return false; }
 
     // 重新进入应用终止流程。调用方保证本次已由用户确认；macOS 实现为异步
     // [NSApp terminate:]，下一次 applicationShouldTerminate 直接放行。

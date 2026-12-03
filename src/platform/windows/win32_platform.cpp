@@ -12,6 +12,7 @@
 // 不带 ole2/objbase。本文件在 STL/platform 头之后经 webview2_environment.h
 // 首次拉入 WebView2.h 时，environment.h 内置的 objbase 在 H255 实测未生效
 // （全量 C2146），在此紧跟 windows.h 显式包含——与 win32_webview.h 同款先例。
+#include <commctrl.h>
 #include <objbase.h>
 
 #include <functional>
@@ -63,6 +64,8 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
             return std::unexpected(Status::Failed);
         }
         window->attach(hwnd);
+        window->set_session_end_handler(
+            [this](const SessionEndInfo& info) { return handle_session_end(info); });
         return window;
     }
     Result<std::unique_ptr<WebView>> create_webview(Window& window) override {
@@ -160,6 +163,58 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
         return true;
     }
 
+    void set_session_end_handler(SessionEndHandler handler) override {
+        session_end_handler_ = std::move(handler);
+    }
+    bool session_end_query_supported() const override { return true; }
+
+    bool confirm_dialog(Window& window, const ConfirmDialogOptions& options) override {
+        auto* win32_window = dynamic_cast<Win32Window*>(&window);
+        const HWND parent = win32_window != nullptr ? win32_window->hwnd() : nullptr;
+        const std::wstring title = win32_detail::utf8_to_utf16(options.title);
+        const std::wstring message = win32_detail::utf8_to_utf16(options.message);
+        const std::wstring confirm = win32_detail::utf8_to_utf16(
+            options.confirm_label.empty() ? std::string("确定") : options.confirm_label);
+        const std::wstring cancel = win32_detail::utf8_to_utf16(
+            options.cancel_label.empty() ? std::string("取消") : options.cancel_label);
+
+        // TaskDialogIndirect 只在 comctl32 v6 提供，而进程可能未启用 v6
+        // activation context。不能静态按序号链接，否则程序在进入 main 前就因
+        // STATUS_ENTRYPOINT_NOT_FOUND 无法启动。这里运行时探测，失败回退到
+        // 始终可用的 MessageBox（按钮为系统本地化的确定/取消）。
+        using TaskDialogIndirectFn = HRESULT(WINAPI*)(const TASKDIALOGCONFIG*, int*, int*, BOOL*);
+        const HMODULE comctl32 = LoadLibraryW(L"comctl32.dll");
+        const auto task_dialog_indirect = comctl32 != nullptr
+                                              ? reinterpret_cast<TaskDialogIndirectFn>(
+                                                    GetProcAddress(comctl32, "TaskDialogIndirect"))
+                                              : nullptr;
+        if (task_dialog_indirect != nullptr) {
+            TASKDIALOG_BUTTON buttons[] = {
+                {IDOK, confirm.c_str()},
+                {IDCANCEL, cancel.c_str()},
+            };
+            TASKDIALOGCONFIG config{};
+            config.cbSize = sizeof(config);
+            config.hwndParent = parent;
+            config.hInstance = GetModuleHandleW(nullptr);
+            config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+            config.pszWindowTitle = title.c_str();
+            config.pszMainIcon = TD_WARNING_ICON;
+            config.pszContent = message.c_str();
+            config.pButtons = buttons;
+            config.cButtons = ARRAYSIZE(buttons);
+            config.nDefaultButton = IDCANCEL;
+            int pressed = IDCANCEL;
+            const HRESULT hr = task_dialog_indirect(&config, &pressed, nullptr, nullptr);
+            if (SUCCEEDED(hr)) {
+                return pressed == IDOK;
+            }
+        }
+        const int result = MessageBoxW(parent, message.c_str(), title.c_str(),
+                                       MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2);
+        return result == IDOK;
+    }
+
     bool dialog_supported() const override { return true; }
     bool show_file_dialog(Window& window, const FileDialogOptions& options,
                           FileDialogCallback callback) override {
@@ -171,9 +226,32 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     }
 
    private:
+    bool handle_session_end(const SessionEndInfo& info) {
+        if (!session_end_handler_) {
+            return true;
+        }
+        if (info.phase == SessionEndPhase::End) {
+            if (!end_notified_) {
+                end_notified_ = true;
+                (void)session_end_handler_(info);
+            }
+            return true;
+        }
+
+        // 每条 WM_QUERYENDSESSION 都重新询问。不能把“取消”跨消息缓存到
+        // WM_ENDSESSION(FALSE)：合成广播、资源管理器重试或取消后的下一次
+        // 关机都可能没有清晰的轮次边界，缓存会吞掉后续真实询问。
+        // 多顶层窗口可能各自触发一次确认，这是当前已知边界。
+        end_notified_ = false;
+        const bool allowed = session_end_handler_(info);
+        return allowed || info.critical;
+    }
+
     HRESULT com_hr_ = E_FAIL;
     win32_detail::TaskQueue tasks_;
     win32_detail::SystemIntegration system_;
+    SessionEndHandler session_end_handler_;
+    bool end_notified_ = false;
 };
 
 }  // namespace

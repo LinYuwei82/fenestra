@@ -70,6 +70,60 @@ void check_armed_defers_and_close_confirms() {
     CHECK(window.hwnd() == nullptr);
 }
 
+void check_query_end_session_and_final_close() {
+    fns::kernel::win32_detail::Win32Window window;
+    make_window(window, "session_guard");
+    const HWND hwnd = window.hwnd();
+
+    int queries = 0;
+    int ends = 0;
+    bool allow_query = true;
+    bool last_proceeding = false;
+    window.set_close_request_handler([] { std::fprintf(stderr, "unexpected WM_CLOSE defer\n"); });
+    window.set_session_end_handler([&](const fns::kernel::SessionEndInfo& info) {
+        if (info.phase == fns::kernel::SessionEndPhase::Query) {
+            ++queries;
+            CHECK(info.source == std::string_view("wm_queryendsession"));
+            return allow_query;
+        }
+        ++ends;
+        last_proceeding = info.proceeding;
+        return true;
+    });
+
+    CHECK(SendMessageW(hwnd, WM_QUERYENDSESSION, 0, ENDSESSION_LOGOFF) != FALSE);
+    CHECK(queries == 1);
+    allow_query = false;
+    CHECK(SendMessageW(hwnd, WM_QUERYENDSESSION, 0, ENDSESSION_LOGOFF) == FALSE);
+    CHECK(queries == 2);
+    CHECK(SendMessageW(hwnd, WM_QUERYENDSESSION, 0, ENDSESSION_CRITICAL) != FALSE);
+
+    // 系统确认结束：End(TRUE) 只通知；随后的 WM_CLOSE 必须直接销毁，
+    // 不能再次进入普通 close_request 悬置。
+    SendMessageW(hwnd, WM_ENDSESSION, TRUE, ENDSESSION_LOGOFF);
+    CHECK(ends == 1);
+    CHECK(last_proceeding);
+    send_close(hwnd);
+    CHECK(!window.is_open());
+    CHECK(ends == 1);
+}
+
+void check_end_session_cancel_does_not_force_close() {
+    fns::kernel::win32_detail::Win32Window window;
+    make_window(window, "session_end_cancelled");
+    const HWND hwnd = window.hwnd();
+    int close_requests = 0;
+    window.set_close_request_handler([&close_requests] { ++close_requests; });
+    window.set_session_end_handler([](const fns::kernel::SessionEndInfo&) { return true; });
+
+    // wParam=FALSE 表示本轮会话结束被取消，不应把后续普通 WM_CLOSE 放行。
+    SendMessageW(hwnd, WM_ENDSESSION, FALSE, 0);
+    send_close(hwnd);
+    CHECK(close_requests == 1);
+    CHECK(window.is_open());
+    window.close();
+}
+
 void check_disarm_restores_direct_close() {
     fns::kernel::win32_detail::Win32Window window;
     make_window(window, "close_guard_disarm");
@@ -92,6 +146,8 @@ int main() {
 
     check_unarmed_closes_directly();
     check_armed_defers_and_close_confirms();
+    check_query_end_session_and_final_close();
+    check_end_session_cancel_does_not_force_close();
     check_disarm_restores_direct_close();
 
     std::printf("win32_close_guard_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");

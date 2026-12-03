@@ -42,8 +42,9 @@ template <class T> using Result = std::expected<T, Status>;
 | ---- | ---- | ---- |
 | `window` | `WindowOptions` | 主窗口尺寸、标题、是否可缩放 |
 | `exit_on_last_window_closed` | `bool` | 最后一个窗口关闭后是否退出主循环，默认 `true`；托盘常驻类应用可设为 `false` |
-| `intercept_app_quit` | `bool` | 兼容模式：macOS 应用级退出时发布 `app.quit_requested`；默认 `false`，与 `quit_guard` 同时配置时后者优先 |
-| `quit_guard` | `QuitGuardOptions` | 框架默认退出确认流程；`enabled=false` 为默认，当前仅 macOS 的应用级终止手势生效 |
+| `intercept_app_quit` | `bool` | 兼容模式：macOS 应用级退出时只发布 `app.quit_requested`；默认 `false`，与 `quit_guard` 同时配置时后者优先 |
+| `quit_guard` | `QuitGuardOptions` | 框架默认退出确认流程，`enabled` 默认 `false`；macOS 覆盖 Cmd+Q 等普通退出，Windows 覆盖可取消的 `WM_QUERYENDSESSION` |
+| `guard_session_end` | `bool` | 系统会话结束是否复用 `quit_guard` 的 dirty 判定与确认框，默认 `true`；关闭后只发布 `app.session_end`，Windows Query 默认放行 |
 | `app_id` / `webview_user_data_dir` | `std::string` | 应用标识与 WebView2 用户数据目录覆盖；`app_id` 为空时依次回退 `crash_app_id`、`fenestra` |
 | `about` | `AboutOptions` | 关于页品牌、版本、更新状态、附加字段、链接/动作与自定义页面；未配置也可打开默认关于页 |
 | `start_url` / `start_html` | `std::string` | 首屏目标；HTML 优先于 URL |
@@ -68,6 +69,8 @@ template <class T> using Result = std::expected<T, Status>;
 | `crash_dump_dir` | `std::filesystem::path` | 崩溃报告目录；为空时只写 stderr，不落文件 |
 | `crash_app_id` | `std::string` | 崩溃报告中的应用标识，默认 `fenestra`；为空时禁用处理器 |
 | `crash_app_version` | `std::string` | 崩溃报告中的应用版本；为空时使用内核 `kVersionString` |
+| `app_id` / `webview_user_data_dir` | `std::string` | 应用标识与 WebView2 用户数据目录覆盖；`app_id` 为空时依次回退 `crash_app_id`、`fenestra` |
+| `about` | `AboutOptions` | 关于页品牌、版本、更新状态、附加字段、链接/动作与自定义页面；未配置也可打开默认关于页 |
 
 环境变量 `FNS_DEV_ASSETS` 非空时会覆盖 `asset_root` / `asset_provider`，便于前端热调试。
 
@@ -119,6 +122,8 @@ template <class T> using Result = std::expected<T, Status>;
 | `apply_accessibility(AccessibilityOptions, index = 0)` | 设置窗口/WebView 可访问名称、角色与 Tab 焦点循环；不受支持返回 `NotSupported` |
 | `focus_webview(index = 0)` | 把键盘焦点移入 WebView |
 | `refresh_accessibility()` | 重新读取系统偏好、发布 `accessibility.changed` 并推送到全部 WebView |
+| `about() / show_about_window() / refresh_about_window()` | 关于页数据、打开窗口与重渲染；配置见 `AboutOptions` |
+| `set_window_dirty(i, dirty) / window_dirty(i)` | 每窗口 dirty 标记，供 `quit_guard` 与 `app.session_end` 的同步确认使用；配置 `is_dirty` 回调时以回调为准 |
 
 崩溃隔离：平台检测到渲染进程退出后回调 `WebView::on_crashed`，Runtime 发布 `webview.crashed` 事件（payload 为窗口索引），并在配置允许时按要求重建 WebView、IPC 桥与指标面板后重载最近一次导航目标；超过 `webview_max_restarts` 后只记录 `webview.restart_exhausted` 日志，不再重建。
 
@@ -128,17 +133,42 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 文件打开：`enable_file_open_events()` 在 macOS 注册 `kAEOpenDocuments` 处理器，Finder 双击、拖到 Dock 图标或 `open -a <App> file.md` 都以 `file.opened` 发布（payload 为路径 JSON 数组），同时激活最近聚焦的存活窗口，并只向该窗口的 WebView 回传事件帧（EventBus 订阅者仍会收到一次）。系统投递可能早于页面脚本注册监听，事件会先进入待处理队列；前端就绪后调用命令层封装的 `take_pending_documents()` 补齐，之后只消费 `file.opened`。Windows/Linux 无运行期推送（返回 `NotSupported`）：文档路径随第二次启动的 `startup_args` 经单实例转发，应用从 `instance.forwarded` 或 `startup_args` 自行提取。macOS 应用需在 `Info.plist` 的 `CFBundleDocumentTypes` 声明接受的扩展名，否则 Launch Services 不会投递。
 
-普通窗口关闭拦截：`Window::set_close_request_handler(handler)` armed 后，用户发起的原生关闭（macOS 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4 / `WM_CLOSE`，Linux/GTK 标题栏 X / Alt+F4 / WM 删除协议 `delete-event`）被悬置，Runtime 只向该窗口发布 `window.close_requested`（payload 为 `{"index":N}`，UI 线程触发；EventBus 仍只发布一次）；前端确认后调用内置命令 `window.close`（payload 可省略或 `{"index":N}`，省略时通过 IPC 调用方窗口上下文定位本窗口；capability 同名，需 `security().allow("window.close")`）放行关闭，不调用即视为取消，窗口保持打开。页面可用免授权的 `window.self_info`（`{}` → `{"index":N}`）取得自己的进程内窗口槽位；该索引在窗口重建后保持稳定，但不是跨重启的持久 ID。命令处理器内可用 `current_command_window_index()` 读取本次调用来源，同步、Worker 与 UI 执行路径均有效；直接通过 `commands().invoke` 的后端调用可用第三参数显式提供。未设置 handler 时关闭行为完全不变。程序化关闭（`Window::close()` / `close_window(index)`）始终绕过拦截。该能力只覆盖普通窗口关闭请求，不覆盖关机、注销等会话结束路径。注意 macOS Cmd+Q 走应用终止流程，不经窗口关闭拦截——需要拦截应用终止时用下面的 `quit_guard`（推荐）或兼容模式 `intercept_app_quit`。
+普通窗口关闭拦截：`Window::set_close_request_handler(handler)` armed 后，用户发起的原生关闭（macOS 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4 / `WM_CLOSE`，Linux/GTK 标题栏 X / Alt+F4 / WM 删除协议 `delete-event`）被悬置，Runtime 只向该窗口发布 `window.close_requested`（payload 为 `{"index":N}`，UI 线程触发；EventBus 仍只发布一次）；前端确认后调用内置命令 `window.close`（payload 可省略或 `{"index":N}`，省略时通过 IPC 调用方窗口上下文定位本窗口；capability 同名，需 `security().allow("window.close")`）放行关闭，不调用即视为取消，窗口保持打开。页面可用免授权的 `window.self_info`（`{}` → `{"index":N}`）取得自己的进程内窗口槽位；该索引在窗口重建后保持稳定，但不是跨重启的持久 ID。命令处理器内可用 `current_command_window_index()` 读取本次调用来源，同步、Worker 与 UI 执行路径均有效；直接通过 `commands().invoke` 的后端调用可用第三参数显式提供。窗口成为 key/前台窗口时，Runtime 只把键盘焦点交给该窗口自己的 WebView，`focus_window()` 也会兜底；不会对其他窗口调用 `focus()`。未设置 handler 时关闭行为完全不变。程序化关闭（`Window::close()` / `close_window(index)`）始终绕过拦截。该能力只覆盖普通窗口关闭请求，不覆盖关机、注销等系统会话结束（后者见下文「系统会话结束」）。注意 macOS Cmd+Q 走应用终止流程，不经窗口关闭拦截——需要拦截应用终止时用下面的 `quit_guard`（推荐）或兼容模式 `intercept_app_quit`。
 
 应用退出拦截（框架默认流程，推荐）：`RuntimeConfig::quit_guard.enabled = true` 时，框架负责完整流程——遍历当前窗口、找出第一个脏窗口并激活它、弹出确认框；取消则中止退出，确认则置 force 标志并重入终止流程（第二次直接放行）。应用只提供两件事：dirty 判定与文案。dirty 有两种来源，任选其一：`quit_guard.is_dirty(index)` 回调（原生侧自有状态，如 mote 的 `EditorController`），或每窗口推入标记 `Runtime::set_window_dirty(index, dirty)` / 内置命令 `window.set_dirty`（payload `{"index":N,"dirty":true|false}`，省略 index 时使用 IPC 调用方窗口，capability 同名，需 `security().allow("window.set_dirty")`；前端派生状态适合这条）。回调优先于推入标记。文案字段 `title / message / confirm_label / cancel_label` 均可覆盖，`include_window_name` 控制是否把窗口标题拼进正文。
 
-**平台覆盖（如实）：** 目前只有 macOS 实现应用级退出拦截（`Platform::quit_guard_supported() == true`），覆盖 Cmd+Q、菜单「退出」、Dock 退出三条路径；它们最终都走 `applicationShouldTerminate:`。普通窗口关闭（包括关闭最后一个窗口）不经过 `quit_guard`：窗口关闭流程归应用，应用可通过 `window.close_requested` 或自行接管原生窗口关闭回调完成确认（例如 mote 在关窗时问「保存 / 不保存 / 取消」）；最后一个窗口关闭触发的终止由框架 force 放行，不再二次询问。因此 Cmd+Q／Dock 退出与关最后一个窗口的确认形态可以不同，这是有意的流程分工，不是状态不一致；需要统一体验的应用应自行对齐两处文案与选项。Windows/Linux 没有等价的系统级「退出应用」手势，`quit_guard` 不会 arm（`initialize` 记录 `quit_guard.unsupported` 日志），窗口关闭（`WM_CLOSE` / GTK `delete-event`）仍由上面的窗口关闭拦截覆盖；Windows 的会话结束（`WM_QUERYENDSESSION`，关机/注销）、Linux 的 systemd 登出/关机信号**尚未覆盖**，不要把它当成已支持的退出拦截；因此这些场景下未保存内容仍可能丢失。这里的「未覆盖」特指应用级终止/会话结束，不表示窗口右上角关闭（`WM_CLOSE` / GTK `delete-event`）没有拦截。
+**平台覆盖（如实）：** `quit_guard` 的普通应用退出拦截目前只有 macOS 实现（`Platform::quit_guard_supported() == true`），覆盖 Cmd+Q、菜单「退出」、Dock 退出三条路径；它们最终都走 `applicationShouldTerminate:`。普通窗口关闭（包括关闭最后一个窗口）不经过 `quit_guard`：窗口关闭流程归应用，应用可通过 `window.close_requested` 或自行接管原生窗口关闭回调完成确认（例如 mote 在关窗时问「保存 / 不保存 / 取消」）；最后一个窗口关闭触发的终止由框架 force 放行，不再二次询问。因此 Cmd+Q／Dock 退出与关最后一个窗口的确认形态可以不同，这是有意的流程分工，不是状态不一致；需要统一体验的应用应自行对齐两处文案与选项。Windows/Linux 没有等价的系统级「退出应用」手势，不会 arm 普通 `quit_guard`（`initialize` 记录 `quit_guard.unsupported`）；窗口关闭（`WM_CLOSE` / GTK `delete-event`）仍由上面的窗口关闭拦截覆盖。系统发起的会话结束（关机/注销/登出/SIGTERM）不属于「应用退出手势」，由下面的 `app.session_end` 单独处理；会话处理器独立安装，Windows 即使 `quit_guard_supported() == false` 也能在 Query 阶段复用 dirty 判定与确认框。
 
-兼容模式：`RuntimeConfig::intercept_app_quit = true` 保留旧行为——macOS 在 `applicationShouldTerminate:` 悬置后只发布 `app.quit_requested`（payload `{}`），由前端确认并调用内置命令 `app.quit` 放行；放行走 `Runtime::quit()`（停止主循环）。两者同时配置时 `quit_guard` 优先。未接线的应用保持 Cmd+Q 直接退出的原有行为。兼容模式同样只有 macOS 有实际拦截效果；Windows/Linux 即使设置为 `true`，也没有已实现的应用级终止处理器，且不覆盖上述会话结束路径。
+### 系统会话结束（`app.session_end`）
+
+`Runtime::initialize()` 把 `Platform::set_session_end_handler` 接到 `Runtime::on_session_end`。平台在 UI 线程**同步**调用；Runtime 先经 `EventBus` 同步发布 `app.session_end`，payload 为：
+
+```json
+{"phase":"query|end","reason":"shutdown|logoff|sigterm|unknown","source":"...","cancelable":true,"critical":false,"proceeding":true}
+```
+
+| 字段 | 说明 |
+| ---- | ---- |
+| `phase` | `query` = 仍可否决的询问阶段，当前仅 Windows `WM_QUERYENDSESSION`；`end` = 最终通知，不能再取消。 |
+| `reason` | `shutdown` / `logoff` / `sigterm` / `unknown`。 |
+| `source` | 实际来源：`wm_queryendsession`、`wm_endsession`、`gtk_query_end`、`logind_prepare_for_shutdown`、`logind_session_removed`、`sigterm`。 |
+| `cancelable` | 仅 Windows Query 且非 `ENDSESSION_CRITICAL` 时为 `true`；Linux 所有来源与 End 阶段恒为 `false`。 |
+| `critical` | Windows `ENDSESSION_CRITICAL`；强制结束，即使窗口 dirty 也不能否决。 |
+| `proceeding` | Windows `WM_ENDSESSION` 的 `wParam`（`FALSE` 表示本轮结束已被取消）；非 Windows 的 End 恒为 `true`。 |
+
+**哪些能拦住：** 只有 Windows 普通、非 critical 的可取消 Query 阶段能同步否决。`quit_guard.enabled` 与 `RuntimeConfig::guard_session_end`（默认 `true`）同时开启、事件为 `query` 且 `cancelable && !critical && proceeding`、且存在脏窗口时，框架激活第一个脏窗口并调用 `Platform::confirm_dialog`（与普通退出共用 `quit_guard` 的 dirty 判定与文案）。取消返回 `false`，Win32 对 `WM_QUERYENDSESSION` 回 `FALSE`，本次注销可被否决；确认返回 `true`，系统会继续发 `WM_ENDSESSION`，框架**不会**在 Query 内自行退出，以免跳过最终收尾通知。`ENDSESSION_CRITICAL` 即使处理器返回 `false` 也放行。`guard_session_end = false` 时只发事件，Windows Query 默认放行；`EventBus` 订阅回调没有返回值，不能替代同步确认。确认框优先运行时探测 `TaskDialogIndirect`，不可用时回退 `MessageBox`；后者只定制标题和正文，按钮仍是系统本地化的“确定/取消”，`confirm_label/cancel_label` 不生效。
+
+**哪些只能落盘后仍被终止：** End 阶段与 Linux 的所有来源都只提供一次同步收尾窗口，不能承诺取消。Windows 的 `WM_ENDSESSION(TRUE)` 之后窗口进入已关闭状态，随后可能的 `WM_CLOSE` 直接销毁，不再触发 `window.close_requested`；`WM_ENDSESSION(FALSE)`（本轮取消）不改变普通关闭行为。确认真实注销、重启的 `ENDSESSION(TRUE)` 后，验收程序均未再收到 `WM_CLOSE` / `WM_DESTROY`，不能依赖普通窗口关闭或 Runtime 析构完成保存。Linux 上 `gtk_query_end`、logind `PrepareForShutdown` / `SessionRemoved` 全部按 `end` 上报（`cancelable=false`），SIGTERM 在发布事件后调用 `Runtime::quit()` 结束主循环；系统/会话管理器仍可能终止进程，未保存内容是否真正落盘取决于应用在事件回调里同步完成的工作。`Platform::session_end_query_supported()` 仅 Win32 返回 `true`，可据此决定 UI 文案。
+
+**真机边界：** 普通注销 Query 返回 `FALSE` 后，应用存活并约 60 秒后收到 `ENDSESSION(FALSE)`；但一次真实关机中，普通 Query 已返回 `FALSE`，约 5 秒后仍收到带 `ENDSESSION_CRITICAL` 的 `ENDSESSION(TRUE)` 并继续关机，因此不能承诺“Query 返回 FALSE 一定阻止关机”。实测 XFCE 注销收到 `gtk_query_end`；systemd 真实重启和真实 `poweroff` 均先收到 `logind_prepare_for_shutdown`，再收到 SIGTERM，两次都在 End 回调中同步保存成功，但没有观察到 GTK `query-end`、`SessionRemoved` 或正常 `runtime_exit`。真实 `loginctl terminate-session` 中，仍位于会话 cgroup 的应用先收到 SIGTERM、保存并退出，等不到 `SessionRemoved`；把测试进程移出 cgroup 使其在会话移除后仍存活时，才收到本会话的 `logind_session_removed` 并保存。该通知不代表进程一定退出，也不是所有注销都会到达的可靠收尾点。`SessionRemoved` 按 logind 实际签名 `(s session_id, o object_path)` 解析，并只接受与 `GetSessionByPID` 缓存路径相同的事件。Linux 未实现 logind delay inhibitor，不能用它争取额外的异步保存时间。
+
+**同步边界：** `app.session_end` 在平台 UI 线程经 `EventBus` 同步分发，原生订阅者可以在这里完成真正的文件落盘；前端 `window.__fns.onEvent` 走异步 IPC，**不能**作为「关机前一定写完」或否决的保证。每个 Windows 顶层窗口独立处理 Query，当前没有跨窗口合并确认；但系统是否继续询问取决于前一窗口结果：实测两个脏窗口真实注销时，第一个窗口取消后只出现一次确认，第二个未再收到 Query，约 60 秒后两个窗口都收到 `ENDSESSION(FALSE)`；分别发送合成 Query 且均返回 `TRUE` 时，两个窗口各弹一次确认并各自返回 `TRUE`。系统关机界面仍可能显示“应用正在阻止关机”，用户或系统可以强制结束。`SIGKILL`、断电、崩溃、强制会话清理和超时终止无法保证收到通知或完成写盘；可靠兜底是原生同步保存、定期自动保存与崩溃/未保存恢复。
+
+兼容模式：`RuntimeConfig::intercept_app_quit = true` 保留旧行为——macOS 在 `applicationShouldTerminate:` 悬置后只发布 `app.quit_requested`（payload `{}`），由前端确认并调用内置命令 `app.quit` 放行；放行走 `Runtime::quit()`（停止主循环）。两者同时配置时 `quit_guard` 优先。未接线的应用保持 Cmd+Q 直接退出的原有行为。兼容模式同样只有 macOS 有实际拦截效果；Windows/Linux 即使设置为 `true`，也没有已实现的应用级终止处理器。系统会话结束不走兼容模式，统一由 `app.session_end` 处理。
 
 无障碍：`apply_accessibility` 返回第一个非 `Ok` 的子项状态；`AccessibleRole::Application` 在窗口后端不支持。`forward_accessibility_preferences = true` 时初始化读取系统偏好并以约 1 秒间隔轮询，变化时发布 `accessibility.changed`（payload 为 camelCase JSON），同时把偏好、名称与角色注入 `window.__fnsAccessibility` 与 `documentElement` 的 `data-fns-*` 属性，导航完成后自动重新注入。平台能力按实际机制如实降级：Win32 的 `set_accessible_name` 改写窗口标题（MSAA/UIA 从标题派生名称），`set_accessible_role` 仅接受 `Window`，对话框/警告框角色返回 `NotSupported`，菜单句柄不支持独立名称（`menu_accessible_names = false`，屏幕阅读器读取菜单文本）；macOS 用 `NSAccessibilityLabel` 与 `NSAccessibilitySubrole`（Dialog/SystemDialog）表达；Linux 通过 ATK 设置角色，`Application` 角色不支持。应用应先查询 `accessibility_support()` 再决定降级路径，不要假定所有子项都成功。
 
-`App` 转发 `initialize / run / claim_instance / instance_state / enable_deep_link_events / enable_file_open_events / take_pending_documents / commands / events / security / assets / about`，以及 `accessibility_support / accessibility_preferences / apply_accessibility / focus_webview / refresh_accessibility`。其余窗口、对话框、剪贴板等能力直接使用 `Runtime`。
+`App` 转发 `initialize / run / claim_instance / instance_state / enable_deep_link_events / enable_file_open_events / take_pending_documents / commands / events / security / assets / about`，以及 `accessibility_support / accessibility_preferences / apply_accessibility / focus_webview / refresh_accessibility`；其余窗口、对话框、剪贴板等能力直接使用 `Runtime`。
 
 ## 4. 窗口、WebView 与平台
 
@@ -193,6 +223,15 @@ class Window {
 ```cpp
 struct PlatformInfo { std::string_view name; std::string_view webview; bool supported; };
 
+struct SessionEndInfo {
+    SessionEndPhase phase = SessionEndPhase::End;   // Query / End
+    SessionEndReason reason = SessionEndReason::Unknown;  // Unknown / Shutdown / Logoff / Sigterm
+    std::string_view source = "unknown";  // wm_queryendsession / gtk_query_end / sigterm 等
+    bool cancelable = false;              // 仅 Windows Query 且非 CRITICAL
+    bool critical = false;                // Windows ENDSESSION_CRITICAL
+    bool proceeding = true;               // 仅 End 有意义（WM_ENDSESSION 的 wParam）
+};
+
 class Platform {
     virtual PlatformInfo info() const = 0;
     virtual Result<std::unique_ptr<Window>> create_window(const WindowOptions&) = 0;
@@ -200,6 +239,13 @@ class Platform {
     virtual int run() = 0;
     virtual void quit() = 0;
     virtual void post(std::function<void()> task) = 0;   // 投递到平台主线程
+    virtual void set_exit_on_last_window_closed(bool exit);  // 默认 YES
+    virtual void set_quit_request_handler(std::function<bool()>);  // 应用级退出（macOS）
+    virtual bool quit_guard_supported() const;            // 仅 macOS 为 true
+    virtual void request_app_terminate();                 // 确认后重入终止流程
+    virtual bool confirm_dialog(Window&, const ConfirmDialogOptions&);  // UI 线程模态确认框
+    virtual void set_session_end_handler(SessionEndHandler);  // 系统会话结束（UI 线程同步）
+    virtual bool session_end_query_supported() const;     // 能否在 Query 阶段同步否决，仅 Win32
     virtual bool simulate_webview_crash(WebView&);      // 诊断/测试用
     virtual bool simulate_file_drop(WebView&, std::vector<std::string> paths);  // Windows：合成 CF_HDROP
     // 系统集成可选能力：托盘、通知、剪贴板、钥匙串、菜单栏（默认不支持）
@@ -453,7 +499,7 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 - 日志（`log.h`）：`LogLevel`、`LogRecord`、`set_log_sink`、`set_log_level`、`log_info/log_warn/log_error`；`format_log_record` 生成单行 JSON。`install_file_log_sink(path, max_bytes, max_files)` 安装滚动文件出口（JSON Lines，按大小轮转）。
 - 崩溃（`crash.h`）：`CrashReport`、`format_crash_report`、`install_crash_handler(app_id, dump_dir)`、`uninstall_crash_handler()`；`set_crash_context` / `set_crash_window` / `record_recent_command` 由 Runtime 填充版本、平台、当前窗口与最近命令。报告写到 `crash-<app_id>-<pid>.json`（同一进程多次进入处理器时追加，不覆盖），Windows 额外生成同名 `.dmp` minidump。报告包含应用标识、版本、平台、当前窗口、时间、异常/信号码、最近 16 条 IPC 命令与可用的堆栈帧地址（Windows minidump 可还原符号栈）。处理器捕获宿主进程的未处理异常与致命信号，不做渲染进程隔离；渲染侧崩溃走 `webview.crashed`。
 - 重启读取：`read_last_crash(dump_dir, app_id)` 返回最新的 `crash-<app_id>-*.json`；Runtime 在 `initialize` 时读取并通过 `last_crash()` 暴露，同时发布 `crash.recovered` 事件（payload 为原始 JSON）。该事件在 `initialize` 期间发布，需要在启动时处理的订阅者应在调用 `initialize` 之前订阅 `events()`。`crash_dump_dir` 为空时只写 stderr，不会读取或发布恢复事件；`crash_app_id` 为空会禁用处理器，`crash_app_version` 为空回退 `kVersionString`。
-- 内核事件主题：`webview.crashed`（窗口索引）、`crash.recovered`（原始 JSON）、`instance.forwarded`（参数 JSON 数组）、`deep_link.opened`（原始 URL）、`file.opened`（路径 JSON 数组）、`window.close_requested`（`{"index":N}`）、`app.quit_requested`（`{}`）、`accessibility.changed`（偏好 JSON）、`menu.command`（命令 id）。
+- 内核事件主题：`webview.crashed`（窗口索引）、`crash.recovered`（原始 JSON）、`instance.forwarded`（参数 JSON 数组）、`deep_link.opened`（原始 URL）、`file.opened`（路径 JSON 数组）、`window.close_requested`（`{"index":N}`）、`app.quit_requested`（`{}`）、`app.session_end`（`{"phase","reason","source","cancelable","critical","proceeding"}`）、`accessibility.changed`（偏好 JSON）、`menu.command`（命令 id）。
 
 ## 8. 配置、状态与国际化
 
@@ -625,7 +671,7 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 | `updater.h` | `UpdateConfig`（含 `channel`、可选 `keyring`、可选 `profile`、可选 `state_store`）、`UpdateInfo`、`Updater::check_now / download_now / download_async` |
 | `apply.h` | `ApplyStrategy` 接口与 `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`；`apply_update(package, strategy)`；已弃用的平台自动选择 `apply_update(package)`（仅兼容旧调用方）；`relaunch`（POSIX `execv`） |
 
-`check_now()` 顺序：拉取 → 验签 → 读取 `schema`/`product` 身份并认领 profile → profile 解析为 `UpdateInfo` → 渠道过滤（`ChannelNotAllowed`）→ 防重放（`ReplayDetected`）→ 防降级（`DowngradeRejected`）→ 提交 `release_seq`。验签在 `keyring` 非空时按信封 `key_id` 选择 `KeyPurpose::Manifest` 密钥，否则沿用单一 `public_key_hex`；appcast 签名用 `verify_envelope(keyring, KeyPurpose::Appcast, ...)` 独立校验。
+`check_now()` 顺序：拉取 → 验签 → 读取 `schema`/`product` 身份并认领 profile → profile 解析为 `UpdateInfo` → 渠道过滤（`ChannelNotAllowed`）→ 防重放与游标完整性检查（`ReplayDetected` / `CursorVersionMissing`）→ 防降级（`DowngradeRejected`）→ 提交 `release_seq`。验签在 `keyring` 非空时按信封 `key_id` 选择 `KeyPurpose::Manifest` 密钥，否则沿用单一 `public_key_hex`；appcast 签名用 `verify_envelope(keyring, KeyPurpose::Appcast, ...)` 独立校验。
 
 清单 profile 只负责认领与解析：`ManifestProfile::supports(schema, product)` 决定是否认领，`parse()` 产出统一的 `UpdateInfo`。profile 不验签、不比较版本、不做渠道/灰度/强制判定；这些语义始终留在编排层，因此注入 v2 profile 仍复用同一套 `Keyring` 与多密钥隔离。`UpdateConfig::profile` 为空时使用内置 `SchemaV1Profile`；注入 profile 不认领时回退到内置 v1，内置也不认领则返回 `UnsupportedSchema`。
 
