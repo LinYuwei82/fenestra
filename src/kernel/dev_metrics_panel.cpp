@@ -1,6 +1,7 @@
 #include "fns/kernel/dev_metrics_panel.h"
 
 #include <chrono>
+#include <mutex>
 #include <string>
 #include <utility>
 
