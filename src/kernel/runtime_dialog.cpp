@@ -49,7 +49,17 @@ std::expected<void, CommandError> Runtime::request_file_dialog(const FileDialogO
             Status::NotFound, "no window at index " + std::to_string(index) +
                 "; create a window first or pass a valid index"});
     }
-    if (!platform_->show_file_dialog(*window, options, std::move(callback))) {
+    // 用户确认的选中路径先登记进进程级临时放行表，再转交应用回调——
+    // 回调里同步调 fs 命令时 scope 已生效。取消（confirmed=false）不登记。
+    const std::shared_ptr<FsTemporaryScope> scope = fs_scope_;
+    FileDialogCallback registered = [scope, cb = std::move(callback)](
+                                        const FileDialogResult& result) {
+        if (result.confirmed && scope && !result.paths.empty()) {
+            scope->add(result.paths);
+        }
+        cb(result);
+    };
+    if (!platform_->show_file_dialog(*window, options, std::move(registered))) {
         return std::unexpected(
             CommandError{Status::Failed, "platform rejected the dialog request for window index " +
                 std::to_string(index)});

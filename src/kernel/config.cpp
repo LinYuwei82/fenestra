@@ -283,10 +283,18 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                 if (!parse_bool(value, config.permissions.default_allow)) {
                     return invalid("需要 true/false");
                 }
-            } else if (key == "allow") {
-                config.permissions.allow = parse_list(value);
-            } else if (key == "deny") {
-                config.permissions.deny = parse_list(value);
+            } else if (key == "allow" || key == "deny") {
+                std::vector<std::string> capabilities = parse_list(value);
+                // 能力名与命令同名（字母/数字/._-）；拼错的条目会静默失去
+                // 授权效果，解析期即报错并给行号。
+                for (const std::string& capability : capabilities) {
+                    if (!is_identifier_valid(capability)) {
+                        return invalid("能力名 '" + capability +
+                                       "' 只允许字母、数字、'.'、'_'、'-'");
+                    }
+                }
+                (key == "allow" ? config.permissions.allow : config.permissions.deny) =
+                    std::move(capabilities);
             } else {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
                                                   "permissions 未知键 " + key_name));

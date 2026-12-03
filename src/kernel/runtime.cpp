@@ -385,6 +385,8 @@ EventBus& Runtime::events() noexcept { return events_; }
 
 CapabilityPolicy& Runtime::security() noexcept { return security_; }
 
+std::shared_ptr<FsTemporaryScope> Runtime::fs_temporary_scope() const { return fs_scope_; }
+
 // 构造时即创建空资源提供者，因此 initialize 之前调用也安全。
 AssetProvider& Runtime::assets() noexcept { return *assets_; }
 

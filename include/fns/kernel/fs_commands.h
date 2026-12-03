@@ -2,9 +2,11 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <vector>
 
 #include "fns/kernel/command.h"
+#include "fns/kernel/fs_scope.h"
 
 namespace fns::kernel {
 
@@ -19,6 +21,9 @@ namespace fns::kernel {
 // 路径边界：所有路径都解析进 FsOptions::roots 白名单——相对路径按第一个根
 // 解析，绝对路径与解析后的真实位置（含符号链接展开）必须落在某个根内，
 // 越界返回 Forbidden。roots 为空时命令一律拒绝（fail-closed）。
+// 例外：配置了 FsOptions::temporary_scope 时，roots 未命中的路径若被用户经
+// 文件对话框显式选中过（登记在表中，见 FsTemporaryScope）则放行——精确路径
+// 匹配，不连带放行所在目录；仅本进程有效，重启后恢复拒绝。
 //
 // payload/result 均为 JSON：
 //   fs.read        {"path": "..."}                 → {"path","size","content"}
@@ -31,6 +36,9 @@ namespace fns::kernel {
 struct FsOptions {
     // 允许访问的根目录白名单（注册时 canonical 化）。空列表 = 全部拒绝。
     std::vector<std::filesystem::path> roots;
+    // 对话框逐文件临时放行表（可空）。Runtime 经 fs_temporary_scope() 持有
+    // 进程级实例，对话框确认选中路径后登记；roots 未命中时按精确路径查表。
+    std::shared_ptr<FsTemporaryScope> temporary_scope = nullptr;
     // 单次读写字节上限：读超限返回 invalid_argument，写超限拒绝写入。
     std::uintmax_t max_read_bytes = 10 * 1024 * 1024;
     std::uintmax_t max_write_bytes = 10 * 1024 * 1024;

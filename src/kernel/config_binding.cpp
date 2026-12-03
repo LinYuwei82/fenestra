@@ -57,4 +57,14 @@ void apply_runtime_options(const AppConfig& config, RuntimeConfig& runtime) {
     }
 }
 
+void apply_permission_options(const AppConfig& config, CapabilityPolicy& security) {
+    security.set_default(config.permissions.default_allow);
+    for (const std::string& capability : config.permissions.allow) {
+        security.allow(capability);
+    }
+    for (const std::string& capability : config.permissions.deny) {
+        security.deny(capability);
+    }
+}
+
 }  // namespace fns::kernel

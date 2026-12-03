@@ -327,6 +327,7 @@ add_library(fns_kernel STATIC
     src/kernel/event.cpp
     src/kernel/file_association.cpp
     src/kernel/fs_commands.cpp
+    src/kernel/fs_scope.cpp
     src/kernel/menu.cpp
     src/kernel/notification.cpp
     src/kernel/protocol_registration.cpp

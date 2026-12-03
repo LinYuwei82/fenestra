@@ -18,6 +18,7 @@
 #include "fns/kernel/csp.h"
 #include "fns/kernel/event.h"
 #include "fns/kernel/external_event.h"
+#include "fns/kernel/fs_scope.h"
 #include "fns/kernel/ipc.h"
 #include "fns/kernel/menu.h"
 #include "fns/kernel/notification.h"
@@ -185,6 +186,12 @@ class Runtime {
     CommandRegistry& commands() noexcept;
     EventBus& events() noexcept;
     CapabilityPolicy& security() noexcept;
+
+    // 进程级对话框临时放行表（WP5 / 狗粮 #17）：show_file_dialog /
+    // request_file_dialog 用户确认选中路径后登记于此；内置 fs 命令注册时把
+    // 同一实例放进 FsOptions::temporary_scope，roots 未命中按精确路径放行。
+    // 仅本进程有效，不落盘、不跨重启。
+    std::shared_ptr<FsTemporaryScope> fs_temporary_scope() const;
     AssetProvider& assets() noexcept;
     Platform& platform() noexcept;
 
@@ -455,6 +462,8 @@ class Runtime {
     CommandRegistry commands_;
     EventBus events_;
     CapabilityPolicy security_;
+    // 对话框逐文件临时放行表（见 fs_temporary_scope()）。
+    std::shared_ptr<FsTemporaryScope> fs_scope_{std::make_shared<FsTemporaryScope>()};
     // tray_ 最后声明：析构早于 platform_，避免回调落到已释放后端。
     std::unique_ptr<TrayIcon> tray_;
     Menu menu_bar_;

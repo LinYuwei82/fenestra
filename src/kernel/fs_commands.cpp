@@ -123,9 +123,11 @@ std::string path_to_utf8(const fs::path& path) {
 }
 
 // 解析进白名单：返回 canonical 路径；越界/无法解析时返回 nullopt 并给出 detail。
+// roots 未命中后查对话框临时放行表（temporary_scope，精确路径匹配）；
+// 两者都未命中才拒绝。roots 为空且未配置 scope 表时保持 fail-closed。
 std::optional<fs::path> resolve_path(const FsOptions& options, std::string_view raw,
                                      std::string& error_detail) {
-    if (options.roots.empty()) {
+    if (options.roots.empty() && !options.temporary_scope) {
         error_detail =
             "路径被拒绝：未配置可访问目录。修复：注册时在 FsOptions::roots 中加入应用数据目录。";
         return std::nullopt;
@@ -133,6 +135,12 @@ std::optional<fs::path> resolve_path(const FsOptions& options, std::string_view 
 
     fs::path requested = path_from_utf8(raw);
     if (requested.is_relative()) {
+        if (options.roots.empty()) {
+            error_detail = "相对路径 '" + std::string(raw) +
+                           "' 被拒绝：FsOptions::roots 为空，相对路径无解析基准。"
+                           "修复：配置 roots，或改传绝对路径并经文件对话框选中。";
+            return std::nullopt;
+        }
         requested = options.roots.front() / requested;
     }
 
@@ -159,9 +167,15 @@ std::optional<fs::path> resolve_path(const FsOptions& options, std::string_view 
         }
     }
 
+    // 逐文件临时放行：用户在对话框显式选中过的路径按精确匹配放行。
+    if (options.temporary_scope && options.temporary_scope->contains(resolved)) {
+        return resolved;
+    }
+
     error_detail = "路径 '" + std::string(raw) +
-                   "' 不在 fs.roots 白名单内。"
-                   "修复：把目录加入 FsOptions::roots，或改用白名单内的相对路径。";
+                   "' 不在 fs.roots 白名单内，也不在对话框临时放行表中。"
+                   "修复：把目录加入 FsOptions::roots，或让用户经文件对话框选中该文件"
+                   "（需注册时传入 temporary_scope）。";
     return std::nullopt;
 }
 

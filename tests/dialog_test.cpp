@@ -1,6 +1,7 @@
 // 文件对话框：选项校验矩阵、Runtime 转发与 null 平台的"不支持"回退。
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "fns/kernel/dialog.h"
+#include "fns/kernel/fs_commands.h"
 #include "fns/kernel/log.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
@@ -288,6 +290,72 @@ void check_worker_thread_rejected() {
     CHECK(logged);
 }
 
+// 对话框确认后逐文件登记临时放行表（WP5 / #17）：确认登记、取消不登记，
+// 且登记的进程级表接入同一 runtime 注册的 fs 命令集。
+void check_dialog_scope_registration() {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "fns_dialog_scope_test";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    {
+        std::ofstream out(dir / "chosen.txt", std::ios::binary);
+        out << "picked";
+    }
+
+    auto platform = std::make_unique<FakePlatform>();
+    FakePlatform* raw = platform.get();
+    fns::kernel::RuntimeConfig config;
+    config.start_url = "about:blank";
+    fns::kernel::Runtime runtime(std::move(config), std::move(platform));
+    CHECK(runtime.initialize());
+
+    fns::kernel::FsOptions fs_options;
+    fs_options.roots = {dir / "inside"};  // 选中文件在 roots 外
+    fs_options.temporary_scope = runtime.fs_temporary_scope();
+    (void)fns::kernel::register_fs_commands(runtime.commands(), fs_options);
+
+    // Windows 临时路径含反斜杠，payload JSON 必须转义。
+    std::string target;
+    for (const char c : (dir / "chosen.txt").string()) {
+        if (c == '\\') {
+            target += "\\\\";
+        } else {
+            target.push_back(c);
+        }
+    }
+    auto read_payload = [&target]() {
+        return "{\"path\":\"" + target + "\"}";
+    };
+    CHECK(!runtime.commands().invoke("fs.read", read_payload()).has_value());  // 选中前拒绝
+
+    // 取消：不登记。
+    raw->simulate_result = std::make_unique<FileDialogResult>();
+    raw->simulate_result->confirmed = false;
+    FileDialogOptions valid;
+    CHECK(runtime.show_file_dialog(valid, [](const FileDialogResult&) {}, 0));
+    CHECK(runtime.fs_temporary_scope()->size() == 0);
+    CHECK(!runtime.commands().invoke("fs.read", read_payload()).has_value());
+
+    // 确认：登记后同一路径立即可读。
+    raw->simulate_result = std::make_unique<FileDialogResult>();
+    raw->simulate_result->confirmed = true;
+    raw->simulate_result->paths = {dir / "chosen.txt"};
+    bool callback_saw_confirmed = false;
+    CHECK(runtime.show_file_dialog(valid, [&callback_saw_confirmed](const FileDialogResult& r) {
+        callback_saw_confirmed = r.confirmed;
+    }, 0));
+    CHECK(callback_saw_confirmed);
+    CHECK(runtime.fs_temporary_scope()->size() == 1);
+    const auto read = runtime.commands().invoke("fs.read", read_payload());
+    CHECK(read.has_value());
+    if (read) {
+        CHECK(read->find("\"content\":\"picked\"") != std::string::npos);
+    }
+
+    fs::remove_all(dir, ec);
+}
+
 }  // namespace
 
 int main() {
@@ -295,6 +363,7 @@ int main() {
     check_null_platform();
     check_runtime_forwarding();
     check_worker_thread_rejected();
+    check_dialog_scope_registration();
 
     if (g_failures != 0) {
         std::fprintf(stderr, "dialog_test: %d failure(s)\n", g_failures);

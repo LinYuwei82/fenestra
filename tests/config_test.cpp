@@ -283,6 +283,39 @@ ipc_workers = 4
         CHECK(runtime.content_security_policy == "default-src 'none'");
     }
 
+    // [permissions] 能力名校验与接线：非法能力名带行号拒绝（拼写错误不能静默失效）。
+    const auto bad_allow = parse_app_config("[permissions]\nallow = \"fs.read, fs/write!\"\n");
+    CHECK(!bad_allow.has_value());
+    CHECK(!bad_allow.has_value() && bad_allow.error().kind == ConfigErrorKind::InvalidValue);
+    CHECK(!bad_allow.has_value() && bad_allow.error().line == 2);
+    const auto bad_deny = parse_app_config("[permissions]\nallow = \"fs.read\"\ndeny = \"fs read\"\n");
+    CHECK(!bad_deny.has_value() && bad_deny.error().line == 3);
+    // 空格分隔（无逗号）也按条目校验。
+    CHECK(parse_app_config("[permissions]\nallow = \"fs.read fs.list\"\n").has_value() ==
+          false);
+
+    // apply_permission_options：default_allow、allow 白名单、deny 覆盖同名 allow。
+    const auto perm_sample =
+        parse_app_config("[permissions]\nallow = \"fs.read, fs.list\"\ndeny = \"fs.write\"\n");
+    CHECK(perm_sample.has_value());
+    if (perm_sample.has_value()) {
+        fns::kernel::CapabilityPolicy policy;
+        apply_permission_options(*perm_sample, policy);
+        CHECK(policy.is_allowed("fs.read"));
+        CHECK(policy.is_allowed("fs.list"));
+        CHECK(!policy.is_allowed("fs.write"));
+        CHECK(!policy.is_allowed("fs.stat"));  // 默认拒绝
+    }
+    const auto perm_default_allow =
+        parse_app_config("[permissions]\ndefault_allow = true\ndeny = \"fs.write\"\n");
+    CHECK(perm_default_allow.has_value());
+    if (perm_default_allow.has_value()) {
+        fns::kernel::CapabilityPolicy policy;
+        apply_permission_options(*perm_default_allow, policy);
+        CHECK(policy.is_allowed("anything.not.listed"));
+        CHECK(!policy.is_allowed("fs.write"));
+    }
+
     std::printf("config_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
 }

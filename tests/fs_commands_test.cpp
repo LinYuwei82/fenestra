@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -314,6 +315,97 @@ void test_path_escaping() {
     }
 }
 
+// 逐文件临时放行（WP5 / 狗粮 #17）：对话框选中路径按精确匹配放行，
+// 不连带目录/兄弟文件；重启（新表）恢复拒绝；capability 网关仍是第一道闸。
+void test_temporary_scope() {
+    const fs::path root = g_temp / "scope";
+    fs::create_directories(root);
+    const fs::path outside = g_temp / "scope_outside.txt";
+    write_file(outside, "chosen");
+
+    auto scope = std::make_shared<FsTemporaryScope>();
+    FsOptions options;
+    options.roots = {root};
+    options.temporary_scope = scope;
+    CommandRegistry registry;
+    CHECK(register_fs_commands(registry, options) == 5);
+
+    const std::string outside_utf8 = utf8_from_path(outside);
+
+    // 未登记：roots 外拒绝，detail 同时指向 roots 与临时放行表两个修复字段。
+    auto denied = registry.invoke("fs.read", "{\"path\":\"" + json_escape(outside_utf8) + "\"}");
+    CHECK(!denied.has_value());
+    if (!denied) {
+        CHECK(denied.error().code == Status::Forbidden);
+        CHECK(denied.error().detail.find("临时放行") != std::string::npos);
+    }
+
+    // 登记后精确路径放行。
+    scope->add(outside);
+    auto granted = registry.invoke("fs.read", "{\"path\":\"" + json_escape(outside_utf8) + "\"}");
+    CHECK(granted.has_value());
+    if (granted) {
+        CHECK(granted->find("\"content\":\"chosen\"") != std::string::npos);
+    }
+    auto saved = registry.invoke(
+        "fs.write", "{\"path\":\"" + json_escape(outside_utf8) + "\",\"content\":\"updated\"}");
+    CHECK(saved.has_value());
+    CHECK(read_file(outside) == "updated");
+
+    // 防"确认一次读整个目录"：兄弟文件与所在目录枚举都仍拒绝。
+    const fs::path sibling = g_temp / "scope_sibling.txt";
+    write_file(sibling, "sibling");
+    auto sib =
+        registry.invoke("fs.read", "{\"path\":\"" + json_escape(utf8_from_path(sibling)) + "\"}");
+    CHECK(!sib.has_value() && sib.error().code == Status::Forbidden);
+    auto list_parent =
+        registry.invoke("fs.list", "{\"path\":\"" + json_escape(utf8_from_path(g_temp)) + "\"}");
+    CHECK(!list_parent.has_value() && list_parent.error().code == Status::Forbidden);
+
+    // directory 模式选中目录：只放行目录本身，子文件仍须逐个选中。
+    const fs::path chosen_dir = g_temp / "scope_dir";
+    fs::create_directories(chosen_dir);
+    write_file(chosen_dir / "inner.txt", "inner");
+    scope->add(chosen_dir);
+    auto listed = registry.invoke(
+        "fs.list", "{\"path\":\"" + json_escape(utf8_from_path(chosen_dir)) + "\"}");
+    CHECK(listed.has_value());
+    auto inner = registry.invoke(
+        "fs.read", "{\"path\":\"" + json_escape(utf8_from_path(chosen_dir / "inner.txt")) + "\"}");
+    CHECK(!inner.has_value() && inner.error().code == Status::Forbidden);
+
+    // roots 为空但配置了 scope：绝对路径按表放行，相对路径无解析基准仍拒绝。
+    FsOptions scope_only;
+    scope_only.temporary_scope = scope;
+    CommandRegistry scope_registry;
+    (void)register_fs_commands(scope_registry, scope_only);
+    auto abs_ok = scope_registry.invoke("fs.read", "{\"path\":\"" + json_escape(outside_utf8) + "\"}");
+    CHECK(abs_ok.has_value());
+    auto rel_denied = scope_registry.invoke("fs.read", R"({"path":"a.txt"})");
+    CHECK(!rel_denied.has_value() && rel_denied.error().code == Status::Forbidden);
+
+    // 重启等价：新空表恢复拒绝（scope 不跨进程持久化）。
+    FsOptions fresh_opts;
+    fresh_opts.roots = {root};
+    fresh_opts.temporary_scope = std::make_shared<FsTemporaryScope>();
+    CommandRegistry fresh;
+    (void)register_fs_commands(fresh, fresh_opts);
+    auto after_restart =
+        fresh.invoke("fs.read", "{\"path\":\"" + json_escape(outside_utf8) + "\"}");
+    CHECK(!after_restart.has_value() && after_restart.error().code == Status::Forbidden);
+    scope->clear();
+    CHECK(scope->size() == 0);
+
+    // 上限 FIFO：超出 kMaxPaths 逐出最旧。
+    FsTemporaryScope capped;
+    for (std::size_t i = 0; i <= FsTemporaryScope::kMaxPaths; ++i) {
+        capped.add(g_temp / ("cap_" + std::to_string(i) + ".txt"));
+    }
+    CHECK(capped.size() == FsTemporaryScope::kMaxPaths);
+    CHECK(!capped.contains(g_temp / "cap_0.txt"));
+    CHECK(capped.contains(g_temp / ("cap_" + std::to_string(FsTemporaryScope::kMaxPaths) + ".txt")));
+}
+
 void test_limits_and_errors() {
     CommandRegistry registry;
     const fs::path root = g_temp / "limits";
@@ -391,6 +483,7 @@ int main() {
     test_stat();
     test_atomic_write();
     test_path_escaping();
+    test_temporary_scope();
     test_limits_and_errors();
     test_utf8_path_roundtrip();
 
