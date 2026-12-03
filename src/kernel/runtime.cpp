@@ -263,6 +263,14 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
     // 关闭拦截（狗粮 #19）：用户原生关闭时发布 window.close_requested，
     // 确认走内置命令 window.close -> close_window（绕过拦截）。
     windows_.back().window->set_close_request_handler([this, index] { on_close_requested(index); });
+    windows_.back().window->set_focus_handler([this, index] {
+        active_window_index_ = index;
+        // 窗口成为 key/前台窗口时，把原生键盘焦点交给它自己的 WebView。
+        // 只响应当前窗口的焦点事件，不对其他窗口调用 focus()，避免抢焦点。
+        if (index < windows_.size() && windows_[index].webview) {
+            (void)windows_[index].webview->focus_webview();
+        }
+    });
 
     // WebView 可能不可用（例如运行时未安装）：窗口仍然保留，行为与 initialize 一致。
     (void)attach_webview(windows_.back(), index, url, html);
@@ -291,7 +299,8 @@ bool Runtime::attach_webview(WindowSlot& slot, std::size_t index, std::string_vi
     slot.ipc = make_kernel_ipc_bridge(commands_, security_, events_, view, executor_.get(),
                                       [platform = platform_.get()](std::function<void()> task) {
                                           platform->post(std::move(task));
-                                      });
+                                      },
+                                      index);
 
     // 开发态指标面板：随窗口创建，析构早于 WebView。
     if (config_.dev_metrics_panel) {
@@ -392,7 +401,13 @@ bool Runtime::focus_window(std::size_t index) {
     if (target == nullptr) {
         return false;
     }
+    active_window_index_ = index;
     target->focus();
+    // 原生 focus 回调通常已经完成转移；这里再补一次，覆盖不产生焦点回调
+    // 或回调时序较早的平台。只操作目标窗口自己的 WebView。
+    if (windows_[index].webview) {
+        (void)windows_[index].webview->focus_webview();
+    }
     set_crash_window(windows_[index].title);
     return true;
 }

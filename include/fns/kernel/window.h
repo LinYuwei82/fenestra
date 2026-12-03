@@ -49,6 +49,10 @@ class Window {
     // systemd 登出/关机；这些会话结束路径仍可能直接终止进程。
     virtual void set_close_request_handler(std::function<void()> handler) { (void)handler; }
 
+    // 窗口成为关键/前台窗口时回调；空表示取消观察。Runtime 用它选择外部
+    // 文件与第二实例 argv 的目标窗口。平台不支持时保持默认无操作。
+    virtual void set_focus_handler(std::function<void()> handler) { (void)handler; }
+
     // 父子层级：parent 为 nullptr 时解除关系；不支持时返回 false。
     virtual bool set_parent(Window* parent) {
         (void)parent;

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <optional>
 #include <shared_mutex>
 #include <string>
 #include <string_view>
@@ -29,6 +30,22 @@ struct CommandError {
 
 // 命令路径专用结果：与内核 Result<T> 的唯一区别是错误可携带 detail。
 using CommandResult = std::expected<std::string, CommandError>;
+
+// 当前命令调用来源窗口；仅在命令处理器执行期间有效。内置窗口命令用它实现
+// “省略 index 时操作调用方窗口”，对话框等命令也可据此绑定父窗口。
+std::optional<std::size_t> current_command_window_index();
+
+// 在命令执行线程恢复调用方窗口；index 为空时继承外层上下文，析构时还原。
+class CommandWindowScope {
+   public:
+    explicit CommandWindowScope(std::optional<std::size_t> index);
+    ~CommandWindowScope();
+    CommandWindowScope(const CommandWindowScope&) = delete;
+    CommandWindowScope& operator=(const CommandWindowScope&) = delete;
+
+   private:
+    std::optional<std::size_t> previous_;
+};
 
 // 命令处理器：payload 为线格式文本，返回值同样以文本回传。
 using CommandHandler = std::function<CommandResult(std::string_view payload)>;
@@ -67,7 +84,8 @@ class CommandRegistry {
     const CommandDescriptor* find(std::string_view name) const;
 
     // 执行命令并回传结果；未注册返回 NotFound，处理器抛异常转为 Failed。
-    CommandResult invoke(std::string_view name, std::string_view payload) const;
+    CommandResult invoke(std::string_view name, std::string_view payload,
+                         std::optional<std::size_t> source_window = std::nullopt) const;
 
     // 摘除命令；不存在返回 false。用于插件卸载前清理注册项。
     bool remove(std::string_view name);

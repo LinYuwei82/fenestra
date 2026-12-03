@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -56,6 +57,7 @@ class IpcBridge {
 std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
     CommandRegistry& commands, CapabilityPolicy& security, EventBus& events, WebView& webview,
     CommandExecutor* executor = nullptr,
-    std::function<void(std::function<void()>)> post_to_ui = {});
+    std::function<void(std::function<void()>)> post_to_ui = {},
+    std::optional<std::size_t> window_index = std::nullopt);
 
 }  // namespace fns::kernel

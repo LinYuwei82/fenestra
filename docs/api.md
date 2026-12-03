@@ -89,6 +89,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `commands() / events() / security() / assets() / platform()` | 子系统访问器；`events()` 在 `initialize` 之前即可用于订阅 `crash.recovered` / `deep_link.opened` 等启动事件 |
 | `window() / webview() / ipc()` | 第一个窗口及其附属对象 |
 | `window_count() / window_at(i) / webview_at(i)` | 多窗口访问，越界返回 `nullptr` |
+| `set_window_title(i, title)` | 同步更新平台窗口标题与 Runtime 缓存；`quit_guard` 的窗口名和崩溃诊断使用后者，越界返回 false |
 | `focus_window(i) / set_window_parent() / set_window_modal()` | 焦点与层级；Runtime 记录最近聚焦的窗口作为外部打开目标 |
 | `deliver_topic_to_window(i, topic, payload)` | EventBus 仍发布一次，同时只向指定窗口的 IPC 桥发送事件；越界时只发布 EventBus |
 | `close_window(i)` | 关闭指定窗口（绕过 `window.close_requested` 拦截）；越界返回 false |
