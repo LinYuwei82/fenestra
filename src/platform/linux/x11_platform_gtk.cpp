@@ -22,6 +22,15 @@ class X11Window final : public Window {
         // 垂直盒容器：菜单栏与 WebView 依次排布。
         box_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
         gtk_container_add(GTK_CONTAINER(window_), box_);
+        // 关闭拦截（狗粮 #19 第三平台）：WM 删除协议（标题栏 X / Alt+F4）以
+        // "delete-event" 到达。类内 lambda 可访问私有成员；返回 TRUE 悬置
+        // GTK 默认销毁，FALSE 放行。
+        g_signal_connect(window_, "delete-event",
+                         G_CALLBACK(+[](GtkWidget*, GdkEvent*, gpointer self) -> gboolean {
+                             return static_cast<X11Window*>(self)->handle_delete_event() ? TRUE
+                                                                                         : FALSE;
+                         }),
+                         this);
     }
 
     ~X11Window() override {
@@ -38,6 +47,8 @@ class X11Window final : public Window {
 
     void hide() override { gtk_widget_hide(window_); }
 
+    // 程序化关闭：gtk_widget_destroy 直接销毁，不经 delete-event，天然绕过
+    // 拦截——与 cocoa/win32 的 close() 即放行语义一致。
     void close() override {
         gtk_widget_destroy(window_);
         window_ = nullptr;
@@ -45,6 +56,12 @@ class X11Window final : public Window {
     }
 
     bool is_open() const override { return open_; }
+
+    // 关闭拦截：非空 handler 后 WM 删除请求被悬置并回调一次；空 handler
+    // 解除拦截，关闭行为回归默认。
+    void set_close_request_handler(std::function<void()> handler) override {
+        close_handler_ = std::move(handler);
+    }
 
     void set_title(std::string_view title) override {
         const std::string text(title);
@@ -104,6 +121,17 @@ class X11Window final : public Window {
     GtkWidget* window_;
     GtkWidget* box_ = nullptr;
     bool open_ = false;
+    // 非空表示拦截 armed；delete-event 回调在 GTK 主循环（UI 线程）触发。
+    std::function<void()> close_handler_;
+
+    // 返回 true 悬置关闭，false 放行 GTK 默认销毁。
+    bool handle_delete_event() {
+        if (close_handler_) {
+            close_handler_();
+            return true;
+        }
+        return false;
+    }
 };
 
 class X11Platform final : public gtk_detail::AccessibilityPlatformBase {

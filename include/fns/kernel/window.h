@@ -41,9 +41,10 @@ class Window {
     virtual void focus() {}
 
     // 关闭拦截（狗粮 #19）：设置非空 handler 后，用户发起的原生关闭（macOS
-    // 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4 / WM_CLOSE）被悬置，handler
-    // 在平台 UI 线程触发一次；应用确认后调用 close()（内部绕过拦截）完成关闭，
-    // 不调用即视为取消，窗口保持打开。未设置 handler 时关闭行为完全不变。
+    // 关闭按钮 / Cmd+W，Windows 标题栏 X / Alt+F4 / WM_CLOSE，Linux/GTK 标题栏
+    // X / Alt+F4 / WM 删除协议 delete-event）被悬置，handler 在平台 UI 线程
+    // 触发一次；应用确认后调用 close()（内部绕过拦截）完成关闭，不调用即视为
+    // 取消，窗口保持打开。未设置 handler 时关闭行为完全不变。
     virtual void set_close_request_handler(std::function<void()> handler) { (void)handler; }
 
     // 父子层级：parent 为 nullptr 时解除关系；不支持时返回 false。
