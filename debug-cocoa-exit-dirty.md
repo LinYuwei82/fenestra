@@ -1,7 +1,13 @@
 # Debug: cocoa-exit-dirty
 
-- Status: [OPEN]
-- progress_status: collecting
+- Status: [FIXED-PENDING-ACCEPTANCE]（2026-12-03 修复落地于 `macmini/fix-cocoa-window-exit-lifetime`；真机取证轮待补）
+- progress_status: fix-implemented
+- 修复（2026-12-03）：窗口真实关闭经 `set_closed_handler` 恰回调一次，Runtime 同步置槽位墓碑并失效
+  `about_window_index_`，拆除（面板→IPC→WebView→窗口）投递主线程延后执行；`show_about_window`
+  复用已开关于窗，不再堆积槽位。回归见 `tests/cocoa_window_lifetime_test.mm` 新增
+  `*-slot-detach` / `close-main-native-suspend` / `about-reuse` 场景（本机全绿）。
+  窗口/桥/生命周期语义见 `docs/api.md`「窗口槽位生命周期」。
+  边界：Windows（`WM_DESTROY`）/ Linux（GTK）尚未接关闭通知，槽位仍随析构统一拆除。
 - Issue: 核对真实 MoteFenestra 有脏文档退出/关窗，以及 CocoaWindow 所有权和销毁顺序。
 - Project root: `/Users/lin/Projects/fenestra`（框架所有权）与 `/Users/lin/Projects/mote`（应用分支）。
 - Evidence Source: existing local structured log path + macOS `.ips` + 自动化动作结果。
