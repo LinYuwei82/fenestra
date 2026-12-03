@@ -1,5 +1,6 @@
 # 验证 fns init 的内置前端模板与未知模板错误路径。
-# 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录> -P test_cli_templates.cmake
+# 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录>
+#       -DEXPECTED_CLIENT_VERSION=<major.minor.patch> -P test_cli_templates.cmake
 
 file(REMOVE_RECURSE "${OUT}")
 
@@ -22,6 +23,17 @@ function(expect_files template)
     endforeach()
     if(NOT EXISTS "${OUT}/${template}/src/main.cpp" OR NOT EXISTS "${OUT}/${template}/CMakeLists.txt")
         message(FATAL_ERROR "${template} template missing project skeleton")
+    endif()
+    # 所有模板（包括 plain）都必须声明生成绑定所需的客户端包。
+    if(NOT EXISTS "${OUT}/${template}/frontend/package.json")
+        message(FATAL_ERROR "${template} template missing frontend/package.json")
+    endif()
+    file(READ "${OUT}/${template}/frontend/package.json" package_json)
+    if(NOT package_json MATCHES "\"@fenestra-js/client\": \"\\^${EXPECTED_CLIENT_VERSION}\"")
+        message(FATAL_ERROR "${template} has wrong/missing @fenestra-js/client version: ${package_json}")
+    endif()
+    if(package_json MATCHES "@FNS_CLIENT_VERSION@")
+        message(FATAL_ERROR "${template} left an unresolved client version placeholder")
     endif()
     # 开箱即用的示例命令与生成物（所有模板共享）。
     foreach(relative src/commands.h src/commands.cpp generated/command_registry.gen.cpp

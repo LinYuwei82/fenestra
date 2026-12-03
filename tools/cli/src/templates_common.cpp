@@ -3,11 +3,14 @@
 #include <fstream>
 #include <system_error>
 
+#include "fns/kernel/version.h"
+
 namespace fns::cli::detail {
 namespace {
 
 constexpr std::string_view kNameToken = "@NAME@";
 constexpr std::string_view kSlugToken = "@SLUG@";
+constexpr std::string_view kClientVersionToken = "@FNS_CLIENT_VERSION@";
 
 }  // namespace
 
@@ -67,12 +70,20 @@ bool write_text(const std::filesystem::path& path, std::string_view content) {
     return static_cast<bool>(out);
 }
 
+std::string client_dependency_version() {
+    // npm 包在正式 release 时按 tag 发布；模板跟随内核的稳定 major.minor.patch，
+    // 不直接使用 beta tag（beta 不发布到 npm）。0.x 的 caret 允许兼容的 0.1.x。
+    return "^" + std::string(fns::kernel::kVersionString);
+}
+
 bool write_files(const std::vector<TemplateFile>& files, const std::filesystem::path& frontend,
                  const std::string& app_name) {
     const std::string slug = slugify(app_name);
+    const std::string client_version = client_dependency_version();
     for (const TemplateFile& file : files) {
-        const std::string content =
+        std::string content =
             replace_all(replace_all(file.content, kNameToken, app_name), kSlugToken, slug);
+        content = replace_all(content, kClientVersionToken, client_version);
         if (!write_text(frontend / file.path, content)) {
             return false;
         }

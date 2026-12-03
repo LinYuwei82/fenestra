@@ -55,6 +55,18 @@ constexpr std::string_view kPlainStyle =
 h1 { font-size: 2rem; }
 )CSS";
 
+// plain 直接使用 window.__fns，但仍提供合法 package.json，
+// 让生成的 bindings.gen.ts 所需依赖与其他模板保持一致。
+constexpr std::string_view kPlainPackage = R"JSON({
+  "name": "@SLUG@",
+  "private": true,
+  "version": "0.1.0",
+  "dependencies": {
+    "@fenestra-js/client": "@FNS_CLIENT_VERSION@"
+  }
+}
+)JSON";
+
 constexpr std::string_view kVueIndex = R"HTML(<!doctype html>
 <html>
 <head>
@@ -79,6 +91,7 @@ constexpr std::string_view kVuePackage = R"JSON({
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fenestra-js/client": "@FNS_CLIENT_VERSION@",
     "vue": "^3.5.13"
   },
   "devDependencies": {
@@ -182,6 +195,7 @@ constexpr std::string_view kReactPackage = R"JSON({
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fenestra-js/client": "@FNS_CLIENT_VERSION@",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -266,6 +280,7 @@ h1 { font-size: 2rem; }
 
 const std::vector<TemplateFile> kPlainFiles = {
     {"index.html", kPlainIndex},
+    {"package.json", kPlainPackage},
     {"fns-ipc.js", fns::frontend::kIpcClientJs},
     {"app.js", kPlainScript},
     {"app.css", kPlainStyle},
