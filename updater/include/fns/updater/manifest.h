@@ -64,6 +64,12 @@ std::expected<ManifestIdentity, UpdateError> parse_manifest_identity(
 
 // 清单 profile：最小职责只有认领与解析。
 // 硬约束：profile 不验签、不比较版本、不做渠道/灰度/强制判定；这些语义留在编排层。
+//
+// 调用顺序约束（有意为之，不是实现细节）：
+// 1. Updater 先解析外层信封并对 payload 原始字节验签；
+// 2. 只有验签通过后，才会读取 schema/product 并调用 profile；
+// 3. 签名信封本身不进入 profile；签名被篡改时 profile 不会被调用。
+// 不要把「解析提前到验签之前」当成省一次解码的优化：这会让被篡改字段先进入解析器。
 class ManifestProfile {
    public:
     virtual ~ManifestProfile() = default;

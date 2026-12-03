@@ -30,11 +30,12 @@ std::expected<void, UpdateError> save_state(const std::filesystem::path& path,
 std::expected<void, UpdateError> write_file_atomic(const std::filesystem::path& path,
                                                    std::span<const std::byte> data);
 
-// 已提交的发布游标。seq 用于单调判重；version 仅用于「同序号换版本」重放判定，
-// 保证既有语义不因拆分存储接口而丢失。
+// 已提交的发布游标。seq 用于单调判重；version 是编排层判断「同序号是否同一版本」
+// 所需的证据，store 只负责原样存取。
+// 若 store 只返回 seq（version 为空），编排层无法证明幂等，会把同序号视为重放。
 struct ReleaseCursor {
     std::uint64_t seq = 0;
-    std::string version;  // 空字符串表示没有记录
+    std::string version;  // 空字符串表示没有版本证据
 };
 
 // 发布状态存储：只做存取，不判断是否应该推进。

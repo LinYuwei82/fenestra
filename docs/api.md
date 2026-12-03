@@ -585,7 +585,9 @@ forward_accessibility_preferences = true
 
 清单 profile 只负责认领与解析：`ManifestProfile::supports(schema, product)` 决定是否认领，`parse()` 产出统一的 `UpdateInfo`。profile 不验签、不比较版本、不做渠道/灰度/强制判定；这些语义始终留在编排层，因此注入 v2 profile 仍复用同一套 `Keyring` 与多密钥隔离。`UpdateConfig::profile` 为空时使用内置 `SchemaV1Profile`；注入 profile 不认领时回退到内置 v1，内置也不认领则返回 `UnsupportedSchema`。
 
-发布状态由 `ReleaseStateStore::last_seen_seq(product, channel)` / `commit_seq(product, channel, cursor)` 存取；store 不判断是否应推进，判重（序号回退、同序号换版本）留在 `Updater`。`UpdateConfig::state_store` 为空时使用 `make_file_release_state_store(state_file)`，保持既有单记录文件格式；需要多产品/多渠道隔离时注入自定义 store。
+**调用顺序约束（有意为之，不是实现细节）**：profile 在验签之后被调用，签名信封不进入 profile；签名被篡改时 profile 不会被调用。不要为了省一次解码把解析提前到验签之前——这会让被篡改字段先进入解析器。
+
+发布状态由 `ReleaseStateStore::last_seen_seq(product, channel)` / `commit_seq(product, channel, cursor)` 存取；store 不判断是否应推进，判重（序号回退、同序号换版本）留在 `Updater`。同序号只有「版本证据也一致」才允许幂等通过；store 若只返回 `seq`、不返回 `version`，编排层无法证明是同一发布，会按重放拒绝。`UpdateConfig::state_store` 为空时使用 `make_file_release_state_store(state_file)`，保持既有单记录文件格式；需要多产品/多渠道隔离时注入自定义 store。
 
 `download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。哈希与大小校验是 download/apply 编排的内部步骤，不作为可单独调用的公共 API；校验不能脱离编排单独使用（无法保证「先验签、后解析、再校验、原子落盘」的顺序）。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程流式读写并增量计算 SHA-256，`on_progress(downloaded, total)` 按块回调（8–64 KB，框架不节流；`total` 在 `size` 缺省时为 0），`on_complete(result)` 在整个任务结束时触发一次且位于最后一次进度之后；`cancel()` 通过停止令牌返回 `Cancelled` 且不再触发后续进度，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。已知总大小时最后一次进度在哈希与落盘成功后才出现。
 

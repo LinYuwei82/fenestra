@@ -298,8 +298,11 @@ std::expected<UpdateInfo, UpdateError> Updater::check_now() {
     if (info.version < config_.current_version) {
         return std::unexpected(UpdateError::DowngradeRejected);
     }
-    if (info.release_seq == cursor->seq && !cursor->version.empty() &&
-        cursor->version != format(info.version)) {
+    // 同序号只有「版本证据也一致」才允许幂等通过。
+    // store 若只给了 seq、没给 version，编排层无法证明是同一发布，按重放拒绝；
+    // version 的比较始终在本层完成，不能下放给 store。
+    if (info.release_seq == cursor->seq &&
+        (cursor->version.empty() || cursor->version != format(info.version))) {
         return std::unexpected(UpdateError::ReplayDetected);
     }
 

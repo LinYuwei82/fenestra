@@ -82,6 +82,7 @@ class Updater {
     explicit Updater(UpdateConfig config, std::unique_ptr<HttpClient> http = nullptr);
 
     // 拉取 → 验签 → profile 解析 → 渠道过滤 → 防重放/防降级判定 → 必要时提交状态。
+    // profile 在验签之后调用；签名信封不进入 profile，签名被篡改时 profile 不会被调用。
     // 验签与判定始终在编排层完成，不因注入自定义 profile 而改变。
     std::expected<UpdateInfo, UpdateError> check_now();
 

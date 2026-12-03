@@ -1082,8 +1082,9 @@ CheckOutcome outcome_of(const std::expected<UpdateInfo, UpdateError>& result) {
 }
 
 void test_state_store_equivalence() {
+    // {42, ""} 模拟「store 只给 seq、没有 version 证据」：两套 store 都应拒绝。
     const std::vector<ReleaseCursor> cursors = {
-        {0, ""}, {41, "1.4.2"}, {42, "1.4.2"}, {42, "1.0.0"}, {43, "9.0.0"}};
+        {0, ""}, {41, "1.4.2"}, {42, "1.4.2"}, {42, "1.0.0"}, {42, ""}, {43, "9.0.0"}};
 
     int index = 0;
     for (const auto& cursor : cursors) {
@@ -1128,6 +1129,25 @@ void test_state_store_orchestration_boundaries() {
     CHECK(!high_result.has_value());
     CHECK(high_result.error() == UpdateError::ReplayDetected);
     CHECK(store->commits == 0);
+
+    // mock store 只返回 seq、不返回 version 证据：编排层仍按同序号重放拒绝，
+    // 不把「版本是否一致」的判断下放给 store。
+    store->cursor = {42, ""};
+    store->commits = 0;
+    auto no_version = make_fixture(config);
+    no_version.fake->response = ok_response(envelope_body());
+    auto no_version_result = no_version.updater.check_now();
+    CHECK(!no_version_result.has_value());
+    CHECK(no_version_result.error() == UpdateError::ReplayDetected);
+    CHECK(store->commits == 0);
+
+    // 同序号但 store 给出的版本与清单不一致：同样在编排层拒绝。
+    store->cursor = {42, "1.0.0"};
+    auto version_mismatch = make_fixture(config);
+    version_mismatch.fake->response = ok_response(envelope_body());
+    auto mismatch_result = version_mismatch.updater.check_now();
+    CHECK(!mismatch_result.has_value());
+    CHECK(mismatch_result.error() == UpdateError::ReplayDetected);
 
     // commit 失败必须原样上抛，不能被当成判重通过。
     store->cursor = {0, ""};
