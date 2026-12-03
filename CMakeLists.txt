@@ -858,13 +858,10 @@ if(WIN32)
     fns_apply_warnings(win32_file_drop_test)
     add_test(NAME win32_file_drop COMMAND win32_file_drop_test)
 
-    # 需要真实 WebView2 与可交互桌面；打 gui 标签，超时保护避免 CI 挂死。
     add_executable(win32_file_drop_integration_test
         tests/win32_file_drop_integration_test.cpp)
     target_link_libraries(win32_file_drop_integration_test PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(win32_file_drop_integration_test)
-    add_test(NAME win32_file_drop_integration COMMAND win32_file_drop_integration_test)
-    set_tests_properties(win32_file_drop_integration PROPERTIES LABELS gui TIMEOUT 30)
 endif()
 
 add_executable(file_association_test tests/file_association_test.cpp)
@@ -977,6 +974,15 @@ if(WIN32)
         # PATH 解析，errno=2 不可靠。
         set(FNS_POWERSHELL_EXE "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe")
     endif()
+endif()
+
+# 需要真实 WebView2 与可交互桌面，同样经 e2e_guard 包裹：SSH/服务等无桌面
+# 会话里直接返回 77，CTest 记为 Skipped，不会白等到超时。
+if(WIN32)
+    add_test(NAME win32_file_drop_integration
+             COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:win32_file_drop_integration_test>)
+    set_tests_properties(win32_file_drop_integration PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 60 RUN_SERIAL TRUE LABELS gui)
 endif()
 
 function(fns_add_e2e_test name target)
