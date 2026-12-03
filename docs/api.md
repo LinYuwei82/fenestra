@@ -69,8 +69,6 @@ template <class T> using Result = std::expected<T, Status>;
 | `crash_dump_dir` | `std::filesystem::path` | 崩溃报告目录；为空时只写 stderr，不落文件 |
 | `crash_app_id` | `std::string` | 崩溃报告中的应用标识，默认 `fenestra`；为空时禁用处理器 |
 | `crash_app_version` | `std::string` | 崩溃报告中的应用版本；为空时使用内核 `kVersionString` |
-| `app_id` / `webview_user_data_dir` | `std::string` | 应用标识与 WebView2 用户数据目录覆盖；`app_id` 为空时依次回退 `crash_app_id`、`fenestra` |
-| `about` | `AboutOptions` | 关于页品牌、版本、更新状态、附加字段、链接/动作与自定义页面；未配置也可打开默认关于页 |
 
 环境变量 `FNS_DEV_ASSETS` 非空时会覆盖 `asset_root` / `asset_provider`，便于前端热调试。
 
@@ -236,6 +234,8 @@ class Platform {
     virtual PlatformInfo info() const = 0;
     virtual Result<std::unique_ptr<Window>> create_window(const WindowOptions&) = 0;
     virtual Result<std::unique_ptr<WebView>> create_webview(Window&) = 0;
+    virtual void configure_webview_user_data(std::string_view app_id,
+                                             std::string_view override_dir);  // 仅 WebView2，须在创建 WebView 前调用
     virtual int run() = 0;
     virtual void quit() = 0;
     virtual void post(std::function<void()> task) = 0;   // 投递到平台主线程
@@ -256,6 +256,8 @@ class Platform {
 ```
 
 工厂：`make_win32_platform()`、`make_cocoa_platform()`、`make_x11_platform()`、`make_null_platform()`。`make_null_platform()` 无副作用，供测试与无头环境使用，`post` 就地执行。
+
+`configure_webview_user_data` 由 `Runtime::initialize` 在创建窗口与 WebView 之前调用：`app_id` 取 `[app].identifier`，为空回退 `[crash].app_id`，再由后端回退 `fenestra`。默认目录为 `%LOCALAPPDATA%\<合法化 app_id>\WebView2`（app_id 仅保留 ASCII 字母、数字与 `. _ -`，其余折叠为 `_`，并避开 Windows 保留设备名）；`override_dir` 为空时使用默认值，相对路径相对 `%LOCALAPPDATA%` 解析，绝对路径原样使用。仅 WebView2 后端生效，其他平台忽略。同一 Windows 用户在不同完整性级别下无法共享同一目录，WebView2 会以 `E_ACCESSDENIED` 初始化失败，`webview.environment_failed` 的 `detail` 会给出完整性级别与 UDF ACL 不兼容的诊断。
 
 ### 桌面集成能力矩阵
 
