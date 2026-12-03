@@ -10,6 +10,13 @@
 > `fs.stat` / `fs.write_atomic` 提交 `95ca0c1`。因此这些条目当前应理解为「已在框架主干，
 > 但原始调查时没有应用调用或真机验收证据」；这不等于外部应用已经完成接线或通过真机验证。
 >
+> **WP5（issue #7）后续补充**：框架新增对话框逐文件临时放行（`fns/kernel/fs_scope.h` 的
+> `FsTemporaryScope`，`Runtime::fs_temporary_scope()` 登记确认路径，`FsOptions::temporary_scope`
+> 消费）与 `[permissions]` 声明式接线（`apply_permission_options`，解析期能力名校验带行号）。
+> 动词级 capability（`fs.read` / `fs.write` / `fs.write_atomic` / `fs.stat` / `fs.list` 同名分立）
+> 自命令集落地起即存在，本次补上配置侧闭环。详见 [api.md](api.md) 对应小节；应用侧接线状态
+> 以下方各应用仓库的提交为准，本快照表格不回填。
+>
 > 原始写作范围：`/Users/lin/Projects/fenestra` 的框架能力，对照三个真实应用
 > `xiaotu-inventory`、`mdpad`、`mote`。
 >

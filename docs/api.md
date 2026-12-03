@@ -110,7 +110,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `set_file_drop_handler(callback, index = 0)` | 注册拖放文件回调；Windows 启用后接管 OLE 拖放并同时向页面发送 `file_drop` JSON 消息 |
 | `perform_standard_edit(command, index = 0)` | 执行标准编辑命令（撤销/剪切/复制/粘贴/全选等） |
 | `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；**必须在 UI 线程调用**，Worker 线程调用会返回 `false` 并记录 `dialog.wrong_thread`，命令应标注 `FNS_COMMAND_ARGS(thread = "main")`；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false`。诊断需求用下行 |
-| `request_file_dialog(options, callback, index = 0)` | 诊断版对话框入口，返回 `std::expected<void, CommandError>`：线程误用回独立错误码 `wrong_thread`（detail 给出改法），非法选项/空回调 `invalid_argument`、窗口缺失 `not_found`、平台不支持 `not_supported`，各带发生了什么+具体值+改哪里的三要素 detail。Worker 命令等待用户应答配合 `interactive = true` 豁免超时 |
+| `request_file_dialog(options, callback, index = 0)` | 诊断版对话框入口，返回 `std::expected<void, CommandError>`：线程误用回独立错误码 `wrong_thread`（detail 给出改法），非法选项/空回调 `invalid_argument`、窗口缺失 `not_found`、平台不支持 `not_supported`，各带发生了什么+具体值+改哪里的三要素 detail。Worker 命令等待用户应答配合 `interactive = true` 豁免超时。确认（`confirmed=true`）时 `result.paths` 先逐条登记进 `fs_temporary_scope()` 再回调应用，见「对话框逐文件临时放行」 |
 | `dialog_supported()` | 文件对话框能力是否可用 |
 | `print_page()` | 打印首个窗口页面 |
 | `set_secret() / secret() / delete_secret()` | 系统钥匙串读写，不支持的平台返回 `false` / `nullopt` |
@@ -367,7 +367,8 @@ std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
 
 ```cpp
 struct FsOptions {
-    std::vector<std::filesystem::path> roots;  // 路径白名单；空 = 全部拒绝
+    std::vector<std::filesystem::path> roots;  // 路径白名单；空且无临时表 = 全部拒绝
+    std::shared_ptr<FsTemporaryScope> temporary_scope = nullptr;  // 对话框逐文件临时放行表（见下）
     std::uintmax_t max_read_bytes  = 10 * 1024 * 1024;
     std::uintmax_t max_write_bytes = 10 * 1024 * 1024;
     std::size_t max_list_entries   = 10000;
@@ -376,10 +377,30 @@ int register_fs_commands(CommandRegistry&, const FsOptions& = {});
 ```
 
 - 命令与线格式：`fs.read {"path"}` → `{path,size,content}`；`fs.write {"path","content"}` → `{path,size}`；`fs.write_atomic {"path","content"}` → `{path,size}`；`fs.stat {"path"}` → `{path,exists,type,size,mtime}`（`type` 为 `file` / `dir` / `other` / `none`，`mtime` 为 Unix 毫秒）；`fs.list {"path"}` → `{path,truncated,entries:[{name,type,size}]}`。前端经 `window.__fns.invoke(...)` 或生成绑定调用。
-- 能力对接：capability 与命令同名（`fs.read` / `fs.write` / `fs.write_atomic` / `fs.stat` / `fs.list`），`CapabilityPolicy` 默认拒绝，需在 `[permissions] allow` 或 `security().allow()` 显式授予。
+- 能力对接：capability 与命令同名（`fs.read` / `fs.write` / `fs.write_atomic` / `fs.stat` / `fs.list`），`CapabilityPolicy` 默认拒绝，需在 `[permissions] allow`（经 `apply_permission_options` 接线）或 `security().allow()` 显式授予。动词粒度互不覆盖：只授 `fs.read` 不能调 `fs.write`，`fs.list` 需单独授予。
 - 最小粒度：`fs.stat` 只回答单个路径的存在性、类型、大小与 mtime，payload 出现 `path` 之外的字段（如 `list` / `entries` / `recursive`）即返回 `invalid_argument`，不具备目录枚举权；枚举仍需单独授予 `fs.list`。
 - 原子写：`fs.write_atomic` 先在同目录写临时文件并落盘（`fsync` / `FlushFileBuffers`），再用 `rename` / `MoveFileEx` 替换目标；任一步失败都清理临时文件、目标文件保持原字节，不会留下截断的半成品。
-- 路径边界：相对路径按第一个根解析；canonical（含符号链接展开）后必须落在某个根内，越界返回 `forbidden`（detail 指向 `FsOptions::roots`）；`roots` 为空时 fail-closed。
+- 路径边界：相对路径按第一个根解析；canonical（含符号链接展开）后必须落在某个根内，越界返回 `forbidden`（detail 指向 `FsOptions::roots` 与临时放行表）；`roots` 为空且未接 `temporary_scope` 时 fail-closed；`roots` 为空但接了 `temporary_scope` 时，绝对路径命中临时表仍可放行（无解析基准的相对路径一律拒绝）。
+
+### 对话框逐文件临时放行（`fns/kernel/fs_scope.h`）
+
+```cpp
+class FsTemporaryScope {  // 进程级、线程安全；不可复制，经 shared_ptr 共享
+   public:
+    static constexpr std::size_t kMaxPaths = 256;  // 超出按登记顺序淘汰最旧条目
+    void add(const std::filesystem::path& path);
+    void add(const std::vector<std::filesystem::path>& paths);
+    bool contains(const std::filesystem::path& path) const;
+    std::size_t size() const;
+    void clear();
+};
+// Runtime 侧：std::shared_ptr<FsTemporaryScope> fs_temporary_scope() const;
+```
+
+- 语义：文件对话框**确认返回**时，`Runtime::request_file_dialog`（`show_file_dialog` 同路径委托到它）在把结果转发给应用回调**之前**，将 `result.paths` 逐条登记进 Runtime 持有的 `FsTemporaryScope`；取消（`confirmed=false`）不登记任何路径。应用把同一张表接入 `FsOptions::temporary_scope` 后，用户选中的文件立即可被 `fs.*` 命令读写，无需为它授予任何静态 capability，也不产生动态 capability 授予。
+- 精确路径：登记与命中都按 canonical 后的精确路径匹配（Windows 额外 ASCII 小写化）。选中目录只放行该目录本身（可 `fs.list`），不级联子文件或兄弟文件；选中一个文件不覆盖同目录其他文件。
+- 生命周期：仅本进程有效，不落盘、不跨重启；重启后同一文件再次 `fs.read` 会重新被拒绝。容量上限 `kMaxPaths`，超出 FIFO 淘汰最旧登记。
+- 边界：`Runtime::take_pending_documents` / `file.opened` 等外部事件路径**不**自动登记——那是启动参数与深链，不是本次对话框的用户授权。前端 `fs.watch` 类推送不在本节范围（框架尚无文件监视能力，需与运行期推送通道一并设计）。
 - 上限：读/写字节数超限返回 `invalid_argument`（detail 指向 `max_read_bytes` / `max_write_bytes`）；`fs.list` 非递归，超过 `max_list_entries` 截断并置 `truncated: true`。
 - 调度：五条命令均为 `Worker` + `serial = true`，但串行许可按命令名隔离，因此它只能避免**同一命令**并发执行，不能让 `fs.read`、`fs.write`、`fs.write_atomic`、`fs.stat`、`fs.list` 彼此串行，也不构成跨命令的文件事务或锁。
 - 路径编码：命令边界约定 UTF-8；Windows 上实现用 `MultiByteToWideChar` / `WideCharToMultiByte` 在原生宽字符与 UTF-8 之间显式转换，绝不把 `path::string()` 的 ACP 窄串直接当 UTF-8。现象、根因与修法见 [上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) 与 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
@@ -520,7 +541,8 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 ## 8. 配置、状态与国际化
 
 - `parse_app_config`（`config.h`）/ `load_app_config`（`config_binding.h`）：解析 `Fenestra.toml` 子集，返回 `AppConfig`。错误为带行号的 `ConfigError`（`kind + line + message`，`to_string()` 输出 `line N: ...`）。
-- `apply_runtime_options`（`config_binding.h`）：把声明的 window/security/instance/crash/runtime，以及 `[app].identifier`、`[webview].user_data_dir` 应用到 `RuntimeConfig`（entry 拼接为 `app://localhost/<entry>`；未声明的字符串字段保留默认值）。**它不负责应用 `[permissions]`、`[about]`、`quit_guard` / `exit_on_last_window_closed`、`[update]`、`[plugins]` 或 `[host]`**：当前配置结构没有 `[about]` 和退出守卫字段，其余已解析配置也需要应用代码分别接线。尤其不要误以为写了 `[permissions] allow` 就会自动授权，或写了 `[plugins]` 就会自动启动宿主。
+- `apply_runtime_options`（`config_binding.h`）：把声明的 window/security/instance/crash/runtime，以及 `[app].identifier`、`[webview].user_data_dir` 应用到 `RuntimeConfig`（entry 拼接为 `app://localhost/<entry>`；未声明的字符串字段保留默认值）。**它不负责应用 `[permissions]`、`[about]`、`quit_guard` / `exit_on_last_window_closed`、`[update]`、`[plugins]` 或 `[host]`**：当前配置结构没有 `[about]` 和退出守卫字段，其余已解析配置也需要应用代码分别接线。尤其不要误以为写了 `[plugins]` 就会自动启动宿主。
+- `apply_permission_options`（`config_binding.h`）：把 `[permissions]` 应用到 `CapabilityPolicy`——`default_allow` 设定默认，随后 allow 列表、deny 列表依次写入（deny 在后，同名 deny 覆盖 allow）。解析阶段即校验能力名（只允许字母、数字、`.`、`_`、`-`），非法名带行号报 `invalid_argument`，拼写错误不会静默失效。与 `apply_runtime_options` 一样需要应用代码显式调用，框架不会自动接线。
 
 当前解析器接受的完整配置示例如下（**可解析不等于会自动应用**，边界见上一条）：
 
