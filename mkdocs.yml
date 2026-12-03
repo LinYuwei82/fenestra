@@ -28,6 +28,7 @@ nav:
   - API 参考: api.md
   - 故障排查: troubleshooting.md
   - 插件宿主: plugin-host.md
+  - 外部事件设计: external-events.md
   - 迁移指南: migration.md
 
 # 内部验收报告不入站（含指向仓库源码的相对链接，站内必然 404）

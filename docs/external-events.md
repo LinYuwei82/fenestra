@@ -1,0 +1,168 @@
+# 外部事件统一入口设计（深链接 / 文件打开 / 二次实例参数）
+
+> 对应 fenestra issue **#6**（WP4，吸收 DOGFOODING #14 剩余 / #15 / #16 与路线图第 9 项）。
+> 状态：**设计评审中，未实施**。实施前本文档为口径依据；能力矩阵在对应阶段落地前保持现有"Windows/Linux 运行期依赖二次启动转发"的真实表述，不得提前写"已支持"。
+> 勘查基线：main `8799f2c`（2026-12-04），所有 file:line 证据按此版本。
+
+## 1. 目标与边界
+
+**目标**
+
+1. 三条外部事件链路（深链接 / 文件打开 / 二次实例参数转发）收敛到一个统一模型与一条发布管线：来源 → 归一化 `ExternalEvent` → pending 缓冲（页面就绪前）→ 定向投递（#26 焦点语义）。
+2. 修复"事件到不了前端"（#16）与语义不一致：投递范围、目标窗口选择、冷启动补齐三者按链路各写各的现状统一。
+3. Windows/Linux 运行期"双击已关联文档 / 深链接唤起"在**已有运行实例**时，事件必须能到达目标窗口且不依赖应用自解析 argv（#14 剩余 / #15）。
+4. 与重启生命周期同盘规划：`relaunch` 的 argv 丢失与"重启前保存/确认"缺口（#19 收口点名）一并给出设计（§7）。
+
+**非目标 / 边界**
+
+- macOS odoc 链路已结案（`enable_file_open_events` + delegate 回执），不改行为，只改内部发布路径归一。
+- Windows/Linux **原生运行期推送通道**（`WM_COPYDATA` / Shell first-instance / D-Bus Activate）本期不做，列为 Phase C 评估项（§6.3）。§5 的"主实例意图识别"方案已能满足三条真机路径判据，先验证再决定是否值得上原生通道——避免为假设需求引入跨进程协议改造。
+- 前端事件契约（主题名、payload 形状）**不破坏**：`deep_link.opened` 仍是原始 URL 裸串，`file.opened` / `instance.forwarded` 仍是 JSON 字符串数组；本设计只收敛内核内部发布路径，不发明新前端事件格式。
+- 对下游（mdpad / mote）的既有 API 保持兼容，废弃节奏走 `[[deprecated]]` + 守卫脚本惯例。
+
+## 2. 现状盘点（证据）
+
+| 链路 | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| 运行期深链接 | 原生：`kAEGetURL` target（`cocoa_deeplink.mm:131-165`）→ `deep_link.opened`（`instance_runtime.cpp:75`） | `install_deep_link_handler` 基类默认 `NotSupported`（`platform.h:190-193`）；仅二次启动 argv 转发兜底 | 同 Windows |
+| 运行期文件打开 | 原生：`application:openFiles:` delegate + `replyToOpenOrPrint` 回执（`cocoa_deeplink.mm:91-127,113`）→ `file.opened`（`instance_runtime.cpp:105`） | `install_file_open_handler` 默认 `NotSupported`（`platform.h:195-200`）；路径只混在转发 argv 里 | 同 Windows |
+| 二次启动转发 | 三平台机制已闭环：POSIX 文件锁+UDS / Win32 互斥体+管道，帧 = u32 长度前缀 + NUL 分隔 argv 数组（`single_instance.cpp:36-66`，两平台共用） |  |  |
+
+已确认的**语义不一致**（本设计的直接对象）：
+
+1. **投递范围不一致**：`file.opened` / `instance.forwarded` 走定向投递 `deliver_topic_to_window(最近聚焦窗口)`（`instance_runtime.cpp:101-113`，选择逻辑 `external_open_target_window()` `:137-152`）；而运行期深链接走**全窗口广播** + 硬编码 `focus_window(0)`（`instance_runtime.cpp:72-75`），`publish_deep_links` 亦广播（`:154-163`）。多窗口下深链接会每窗一份，与 #26 建立的"最近聚焦窗口"纪律冲突。
+2. **pending 缓冲只覆盖 documents**：`pending_documents_` 无界、无锁（`runtime.h:449-450`，读写点 `instance_runtime.cpp:89,99`），线程安全依赖"回调与取走都在主线程"的未强制约定；`deep_link.opened` / `instance.forwarded` 冷启动期间页面监听未注册即**静默丢失**（前端注入脚本无重放，`ipc_client.h:121,198-201`）。
+3. **意图信息滞留在 argv 层**：转发帧结构本身已结构化（NUL 分隔数组），但主实例只对深链接做 scheme 识别（`deep_link_from_arguments`，`system.cpp:291-307`），**文档路径不识别**——Windows/Linux 应用收到 `instance.forwarded` 后要自己判断哪个参数是"要打开的文件"（#14 剩余 / #15 的直接根源）。
+4. `relaunch` 用 `execl(exe, exe, NULL)` 重启，**原 argv 全部丢失**（`updater/src/apply.cpp:381-389`），Windows 直接 `return false`；重启前无任何框架级保存/确认钩子（`save_dirty_windows` 仅接 quit_guard 路径，`runtime_window.cpp:227,369,397`）。
+
+## 3. 统一模型：ExternalEvent
+
+内核内部类型（`include/fns/kernel/external_event.h`，新文件），不暴露给前端：
+
+```cpp
+namespace fns::kernel {
+
+enum class ExternalEventKind { DeepLink, FileOpen, ArgvForward };
+enum class ExternalEventSource { NativeHandler, StartupArgs, InstanceChannel };
+
+struct ExternalEvent {
+    ExternalEventKind kind = ExternalEventKind::ArgvForward;
+    // DeepLink：单条 URL；FileOpen：绝对路径列表；ArgvForward：完整参数数组。
+    std::vector<std::string> payload;
+    ExternalEventSource source = ExternalEventSource::StartupArgs;
+};
+
+}  // namespace fns::kernel
+```
+
+**统一发布管线**（`Runtime` 私有方法，取代散点直发）：
+
+```
+publish_external_event(ExternalEvent)
+  ├─ 目标选择：external_open_target_window()（三链路统一；deep link 现状的 focus_window(0)/广播在此终结）
+  ├─ 投递：activate_on_forward 时激活目标窗口；deliver_topic_to_window(target, topic, payload)
+  │        topic/payload 形状 = 现有前端契约不变（§1 非目标）
+  └─ pending：见 §4，按 kind 入缓冲（仅冷启动窗口未就绪期间）
+```
+
+`EventBus` 每事件仍恰 publish 一次（保持 `deliver_topic_to_window` 既有语义，越界退化行为不变）。
+
+**意图识别（#15 的核心修复，主实例侧完成）**：
+
+```
+classify_instance_forward(args) -> std::vector<ExternalEvent>
+  ├─ 深链接：arg 命中 deep_link_scheme → ExternalEvent{DeepLink}（现 publish_deep_links 逻辑迁入）
+  ├─ 文件打开：arg 为绝对路径且扩展名 ∈ RuntimeConfig 新增
+  │             `openable_extensions`（小写、无点，由应用声明，与
+  │             Windows 文件关联注册清单同源）→ ExternalEvent{FileOpen}
+  └─ 兜底：整体仍发 instance.forwarded（现有契约保留，应用可自行解析）
+```
+
+`file.opened` 的**跨平台语义就此成立**：Windows/Linux 双击关联文档 → 从实例 `exit 0` 前已把含路径的 `startup_args` 投进管道 → 主实例 classify 出 `FileOpen` → 定向投递 `file.opened`。应用不再自解析 argv；平台差异只剩"macOS 走原生 odoc、Win/Linux 走转发 + 识别"，发布与投递段完全同源。Phase C 的原生通道（若有）只是把"来源"从 `InstanceChannel` 换成 `NativeHandler`，模型不动。
+
+**深链接投递统一**：macOS 运行期 `kAEGetURL` 回调与 `publish_deep_links` 都改走 `publish_external_event`；多窗口下从"每窗一份"变为"最近聚焦一份"。此为**行为变更**，评审重点①（`event_forwarding_test` 相应断言重写）。
+
+## 4. pending 队列泛化
+
+`PendingExternalEvents`（`Runtime` 成员）替代 `pending_documents_`：
+
+- 结构：`std::map<ExternalEventKind, std::deque<std::vector<std::string>>>` + 每 kind 独立 `drained` 标志，`std::mutex` 保护——消除现状"无锁 + 未强制主线程"的约定依赖。
+- **有界**：每 kind 上限 32 事件（深链接/文件打开按条计，`ArgvForward` 按批计）；溢出丢最旧并 `log_warn("external.pending_overflow", kind+dropped)`，不静默。
+- 入队条件与现状 documents 同口径：**页面就绪前**（`drained` 未置位）的事件既照常投递也入缓冲；`drained` 置位后只投递不入缓冲——保持"取走之后不重复打开"的既有语义。
+- 消费 API：新增 `std::vector<ExternalEvent> take_pending_external_events(std::optional<ExternalEventKind> kind)`（nullopt = 全部）；`take_pending_documents()` 保留为实现 `FileOpen` 单项的兼容薄壳，内部置位同 kind 的 `drained`。cmdgen 侧应用可在启动命令里拉取，模式与 documents 相同。
+- "页面就绪"判定沿用现状（应用显式调用 take 视为就绪），不引入前端握手——避免为假设需求加协议。评审重点②。
+- `crash.recovered` 不在本管线内（无页面帧、 EventBus 直发 + "initialize 前订阅"文档约束已成立，`migration.md:127`），本设计**不动**它，仅在此声明边界。
+
+## 5. 转发通道：本期不改帧格式
+
+现状帧已是 `u32 长度 + NUL 分隔 argv 数组`（`single_instance_channel.h:14-24`，两平台共用，UTF-8 原样往返有回归用例，`single_instance_test.cpp:128-153`）。§3 的意图识别在主实例完成后：
+
+- **从实例不改**：照旧转发 `startup_args`，无版本协商问题（旧主实例收新参数、新主实例收旧参数行为均不变）。
+- **`instance.forwarded` 照发**：classify 派生 `DeepLink`/`FileOpen` 的同时，原始参数批仍以既有主题发布——下游（mote）现有消费代码零破坏。事件"恰一次"判据指**每个归一化事件**（deep_link/file.opened 各一份），`instance.forwarded` 是既有的"原始参数快照"主题，不计入重复；判据文档按此措辞，评审重点③。
+- 1 MiB 帧上限、2 s 连接重试、`FD_CLOEXEC`/`SO_RCVTIMEO` 等既有纪律全部保留（relaunch 教训不回退）。
+
+## 6. 跨平台能力矩阵与降级口径（目标态）
+
+| 消息 × 平台 | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| 冷启动深链接 | 原生 → `deep_link.opened`（pending 补齐后为"必达"） | argv 转发不适用（本实例即首实例）→ `startup_args` classify，`initialize()` 内发布，**pending 补齐覆盖** | 同 Windows |
+| 运行期深链接 | 原生 `kAEGetURL`，定向最近聚焦 | `enable_deep_link_events()` 保持 `NotSupported`（如实降级）；**双击唤起 → 从实例转发 → 主实例 classify → `deep_link.opened` 定向一份** | 同 Windows |
+| 运行期文件打开 | 原生 odoc（已结案） | 双击关联文档 → 转发 → classify(`openable_extensions`) → `file.opened` 定向；原生通道 Phase C 评估 | 同 Windows（`.desktop` 拉起新进程场景同上） |
+| 冷启动文档 | odoc 早投递 → pending（现状保留） | `startup_args` classify → pending 补齐 | 同 Windows |
+| 二次实例 | 三平台既有机制，不变 |  |  |
+
+矩阵每格在实现后按"已自动验证 / 真机验证 / 未验证"三档在 `capability-matrix.md` 落证据指针；`NotSupported` 返回值与文档表述在原生通道落地前**不得**改写为"支持"。
+
+## 7. 重启生命周期同盘：relaunch argv 保留 + 重启前保存/确认
+
+**7.1 relaunch 参数保留（Phase B）**
+
+- `updater::relaunch(exe)` 现状丢 argv（`apply.cpp:387`）。改为 `relaunch(exe, argv)`：新增重载接受重启参数数组，旧单参重载走 `[[deprecated]]` 惯例；POSIX `execv` 传完整数组；调用方（应用）从 `RuntimeConfig::startup_args` 或自行持久化的"当前文档"取值传入。框架不自动记忆 argv——updater 与 kernel 解耦纪律不破。
+- Windows `relaunch` 从 `return false` 补为真实现（`CreateProcessW` + 当前进程退出约定），细节 Phase B 设计稿补充；能力矩阵按平台如实分档。
+- `FD_CLOEXEC` 教训保持：exec/新进程后锁不得被继承（现状已处理，回归用例守）。
+
+**7.2 重启前保存/确认（Phase B，与 #6 外部事件同盘的"可取消/只能收尾"纪律）**
+
+- updater 提供 `ApplyStrategy.pre_apply` 回调点（同步执行，返回 `bool` 决定是否继续 apply/relaunch）；框架**不**引入 kernel→updater 依赖。
+- mdpad 的 `update_apply` 命令在应用侧组装：`pre_apply` 内调 `save_dirty_windows()`（未注册 save 回调返回 false，不得声称保存成功——沿用 quit_guard 同款口径）+ 需要用户确认时前端确认先行；等待用户属正常耗时 → 命令标注 `interactive = true`（#5 已交付能力）。
+- 平台×消息口径写入文档与判据：Windows 若用户拒绝 UAC/替换失败，进程可能即刻终止——该路径**无法保证**保存完成，矩阵不得写"保证保存"；macOS exec 替换在同一进程内，保存时序可控；Linux 同 macOS 口径。**可取消确认 = 应用层 pre_apply 之前；进入 apply 之后 = 只能收尾**。
+
+**7.3 DOGFOODING 残差点名**：mdpad `commands.cpp:232` 仍在调 deprecated 单参 `apply_update`——Phase B 交付时连带迁移，并让 `check_deprecated_apply.py` 收紧到该站点。
+
+## 8. 阶段拆解
+
+| 阶段 | 内容 | 交付判据锚点 |
+| --- | --- | --- |
+| A（本设计主体） | `ExternalEvent` + 统一发布管线；classify（`openable_extensions`）；深链接定向统一；pending 泛化（锁 + 界 + 按 kind）；§6 矩阵与文档同步 | issue 判据第 1/2 条（三平台三路径真机、冷启动竞态用例） |
+| B | relaunch 带参重载 + Windows 实现；`ApplyStrategy.pre_apply`；mdpad update_apply 迁移（含 flush 编排与 deprecated 摘除） | §7 判据（重启后文档/深链接恢复；重启前 dirty 不丢） |
+| C（评估项，不承诺） | Windows 原生运行期通道（`WM_COPYDATA`/Shell first-instance）与 D-Bus Activate | 仅当 A 的真机验收暴露转发方案不可用（如从实例退出与主实例消费间的可观测竞态）才立项 |
+
+阶段 A 内部改动顺序：管线归一（行为等价重构，测试先行）→ 深链接定向变更（显式断言改红再绿）→ pending 泛化 → classify 接通。
+
+## 9. 测试与判据设计（对应 issue 判据）
+
+1. **单测（无头可跑，进 ctest）**
+   - `event_forwarding_test` 扩展：多窗口下深链接**只到最近聚焦窗口一份**（现状广播断言重写）；`file.opened` 经转发 classify 到达定向窗口；`instance.forwarded` 原始批仍恰一次。
+   - 新用例（仿 `event_forwarding_test` 的 FakePlatform 风格）：**冷启动竞态**——监听前产生的 `deep_link.opened` / `file.opened` / 转发批经 `take_pending_external_events()` 补齐，取走后新事件不再入缓冲；pending 溢出 32 条丢最旧 + 告警日志；`openable_extensions` 空配置时不识别 FileOpen（不猜）。
+   - `pending_documents_` 现无锁：新增跨线程用例（模拟 native 回调线程与 take 竞争，ASan/TSan 手跑一轮，惯例同 updater 流式测试）。
+   - `relaunch(argv)`：POSIX 子进程 execv 后 argv 断言（`apply.cpp` 既有子进程模式）。
+2. **真机（三平台各三条路径，进程数恒为 1、事件恰一次）**
+   - macOS：`open -a <App> <file>` / `open <scheme://...>` + 双击 odoc；冷启动与运行期各一轮。
+   - Windows 真机（H255，`192.168.2.200`，schtasks 落桌面会话惯例）：双击关联文档 ×（无实例/有实例）、`Start-Process` 带 URL；结果按规则 13 先归档 `docs/evidence/external-events-<date>/` 再清理。
+   - Debian13：xdg-open / 直接带参启动双场景。
+   - 归档前 capability-matrix 验证层级只写实际达到的档位；Windows 无桌面会话时走 e2e_guard 77 跳过约定，真机轮必须落已登录 console 会话。
+3. **回归护栏**：`single_instance_test`（帧协议、UTF-8 往返、forward 失败降级）与 §5 不改帧格式的前提绑定，若 Phase C 启动才允许动协议，届时另出设计增量。
+
+## 10. 评审待决问题
+
+1. 深链接从"广播 + `focus_window(0)`"改为"定向最近聚焦"——**已裁决（2026-12-04）**：Phase A 实施。影响面排查：
+   - **生产消费者：零。** mdpad（`src/`、`frontend/` 全库 grep `deep_link` 无命中）、mote（仅自研壳的 URL scheme 校验代码，不消费 fenestra 深链接事件）；capability-matrix 3.11 已记录三个应用均未设置 `deep_link_scheme`。
+   - **EventBus 订阅者不受影响**：统一管线保持每事件恰 publish 一次，payload 仍是原始 URL；`runtime_test.cpp:295`、acceptance `main.cpp:393` 均走 EventBus，无需改动。
+   - **页面帧断言改动面小**：`event_forwarding_test.cpp:152,169` 单窗计数断言在"最近聚焦=该窗"下数值不变；多窗口段现状未断言深链接双份到达，仅需新增定向用例。
+   - **文档承诺仅一处**：`docs/api.md:131` 的"`deep_link.opened` 仍按原语义广播"需同笔改写。
+   - 附带发现的第三处不一致：macOS **原生**深链接路径的窗口激活硬编码 `focus_window(0)`，不经 `activate_on_forward` 开关（转发/file-open 路径均受控）；统一后原生深链接一并纳入该开关语义。
+   - 全窗口关闭时广播与定向都退化为"只 publish EventBus"，行为等价；pending 泛化（§4）恰好补上"重建窗口后取回"的缺口，两改动互相成就。
+   - 结论：建议 Phase A 直接实施，无生产兼容包袱。
+2. `openable_extensions` 的声明位置——**已裁决（2026-12-04）**：采用双源合并，`FileAssociation` 注册清单派生为主（防漂移），`RuntimeConfig.openable_extensions` 显式回退。证据支持：Windows 上 mdpad 正是经框架 `register_file_association` 声明 `.md`（`main.cpp:169-179`），派生源真实存在；Linux 侧注册 API 为 `NotSupported`（`file_association_test.cpp:116`），无注册动作可派生，显式配置是硬需求；macOS odoc 原生链路不依赖 classify，双源仅为运行期转发路径服务。合并规则：扩展名小写、去点、去重；两源皆空时**不识别** FileOpen（不猜），只发 `instance.forwarded`。
+3. pending 上限与 drained 语义——**已裁决（2026-12-04）**：维持每 kind 32 条。mdpad 实际节奏核对：启动时 0 号窗一次性取走（`frontend/src/main.ts` 启动段 + `fs_take_opened_files` 包装 `take_pending_documents()`），运行期逐条 `queueOpen`，远低于上限。`take` 为"读后即清"（沿用 `std::exchange` 现状）：单消费者假设由"外部事件已定向单窗投递"保障，mdpad 前端"仅 0 号窗消费启动路径"的自制守卫在 Phase A 落地后可简化——文档标注为下游可优化项，不代改应用。
+4. Windows `relaunch` 实现与 #10 的排期关系——**已裁决（2026-12-04）**：不并给 #10，留在本包 Phase B。理由：消费方现在就疼——mdpad `update.apply` 的 Windows 路径因 `relaunch` 返回 false 直接落 `IoError`（`commands.cpp:231-232`），这是运行时缺陷；#10 是发布链（`fns release` 一站式）域，与 updater apply 无共享代码，绑定排期只会拖累修复。#10 落地时在发布验证清单里引用本节口径即可。
