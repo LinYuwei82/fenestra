@@ -51,6 +51,8 @@ function(expect_files template)
 endfunction()
 
 # 未指定 --template 时必须提示默认值与可选模板，而不是静默使用 plain。
+# 断言只用 ASCII 锚点：CMake execute_process 在 GBK 机器（H255 狗粮实测）会按
+# 活动代码页转码管道输出，中文字节有损（不可映射字符变 '?'），中文断言不可靠。
 execute_process(
     COMMAND "${CLI}" init "${OUT}/default-template"
     RESULT_VARIABLE result
@@ -60,7 +62,7 @@ if(NOT result EQUAL 0)
     message(FATAL_ERROR "fns init without --template failed (${result}): ${output} ${error}")
 endif()
 string(CONCAT default_output "${output}" "${error}")
-if(NOT default_output MATCHES "未指定 --template")
+if(NOT default_output MATCHES "--template")
     message(FATAL_ERROR "fns init must explain the default template: ${default_output}")
 endif()
 if(NOT default_output MATCHES "plain")
