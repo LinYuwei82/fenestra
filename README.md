@@ -257,7 +257,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-Windows 的 WebView2 运行时是系统依赖（Windows 10/11 通常已预装）；SDK 头文件与 x64 `WebView2Loader.dll` 已 vendored 在 `third_party/webview2/`，无需额外安装。仓库内示例目标会调用 `fns_copy_webview2_loader`，但通过 `add_subdirectory` 接入的外部应用不会因链接 `fns_platform` 自动复制；客户端需自行调用该函数，并建议调用 `fns_make_gui_app` 设置 GUI 子系统，详见[上手教程](docs/getting-started.md#51-把生成物加入构建)。
+Windows 的 WebView2 运行时是系统依赖（Windows 10/11 通常已预装）；SDK 头文件与 x64 `WebView2Loader.dll` 已 vendored 在 `third_party/webview2/`，无需额外安装。仓库内示例目标和当前 `fns init` 生成的新工程都会调用 `fns_copy_webview2_loader` 与 `fns_make_gui_app`。手动通过 `add_subdirectory` 接入的外部应用不会因链接 `fns_platform` 自动执行这两步，需自行调用；旧脚手架项目可按[上手教程](docs/getting-started.md)升级。
 
 macOS 使用系统自带的 Cocoa/WKWebView，只需 Xcode Command Line Tools。Linux 需要 GTK3 与 WebKitGTK 开发包；未安装时自动回退到占位后端，仍可构建：
 

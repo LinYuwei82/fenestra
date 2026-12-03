@@ -138,21 +138,25 @@ TypeScript 绑定落在 `frontend/src/generated` 内，前端代码可用相对�
 
 生成器按**参数名**映射 JSON 字段，所以前端要传 `{"name": "..."}`；默认能力名为 `app.greet`。
 
-`bindings.gen.ts` 依赖 npm 包 `@fenestra-js/client`（框架仓库内位于 `packages/fenestra-client`，纯 JS + TypeScript 类型，无原生绑定）。脚手架当前只把 Vue/React 等运行时依赖写入 `package.json`，因此使用生成的 TS 绑定前，需要在 `hello-fns/frontend` 中手动安装一次。不要照抄相对于框架仓库的路径；把 `FENESTRA_ROOT` 替换为你的实际路径：
+`bindings.gen.ts` 依赖 npm 包 `@fenestra-js/client`（框架仓库内位于 `packages/fenestra-client`，纯 JS + TypeScript 类型，无原生绑定）。当前 `fns init` 已把该包写入所有模板的 `frontend/package.json`，版本范围跟随内核的稳定 `major.minor.patch`（当前为 `^0.1.0`）；进入 `frontend` 执行 `npm install` 后即可直接 import，无需再手动添加依赖。
+
+旧项目若缺少该依赖，可在 `hello-fns/frontend` 中执行：
 
 ```powershell
-cd frontend
+npm install @fenestra-js/client
+```
+
+若需要与当前框架工作树中的客户端源码完全同步（例如使用尚未发布的新 API），把 `FENESTRA_ROOT` 替换为实际路径后改用本地包：
+
+```powershell
 npm install "$env:FENESTRA_ROOT\packages\fenestra-client"
-cd ..
 ```
 
 ```bash
-cd frontend
 npm install "$FENESTRA_ROOT/packages/fenestra-client"
-cd ..
 ```
 
-也可以在包已发布时使用 `npm install @fenestra-js/client`。如果直接使用模板自带的 `window.__fns` 和 `fns-ipc.js`，则不需要这个 npm 包。
+如果直接使用模板自带的 `window.__fns` 和 `fns-ipc.js`，则不需要 import 这个 npm 包；但生成的 `bindings.gen.ts` 仍依赖它。
 
 ```ts
 // frontend/src/App.ts（与 generated/ 同级）
@@ -190,7 +194,7 @@ controller.abort(); // Promise 以 AbortError 拒绝，内核丢弃结果
 
 ## 5. 接线：注册命令并注入前端客户端
 
-命令注册、资源生成和前端 IPC 注入已由 `fns init` 准备；下面解释具体接线，供手工增改或排查时参考。Windows 的 `WebView2Loader.dll` 复制与 GUI 子系统设置还需按 5.1 确认。
+命令注册、资源生成、前端 IPC 注入，以及 Windows 的 `WebView2Loader.dll` 复制和 GUI 子系统设置，均已由当前 `fns init` 准备；下面解释具体接线，供手工增改、旧项目升级或排查时参考。
 
 ### 5.1 把生成物加入构建
 
@@ -215,7 +219,7 @@ if(WIN32)
 endif()
 ```
 
-如果使用当前 `fns init` 生成的 CMake，检查是否已有上述 `WIN32` 接线；没有时手动补上并重新运行 CMake 配置。否则 Windows 上可能缺少 `WebView2Loader.dll`，或启动时附带控制台窗口。这两个函数是客户端应用需要显式调用的约定，不是链接目标的自动副作用。
+当前 `fns init` 生成的 CMake 已包含上述 `WIN32` 接线。旧项目若没有，需要手动补上并重新运行 CMake 配置；否则 Windows 上可能缺少 `WebView2Loader.dll`，或启动时附带控制台窗口。这两个函数是客户端应用需要显式调用的约定，不是链接目标的自动副作用。
 
 ### 5.2 在 main.cpp 中注册命令
 
