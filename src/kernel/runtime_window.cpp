@@ -187,6 +187,16 @@ bool Runtime::on_quit_guard_request() {
     return false;  // 本次先取消，异步重入时由 force 分支放行
 }
 
+bool Runtime::set_window_title(std::size_t index, std::string title) {
+    Window* target = window_at(index);
+    if (target == nullptr || index >= windows_.size()) {
+        return false;
+    }
+    windows_[index].title = title;
+    target->set_title(title);
+    return true;
+}
+
 bool Runtime::close_window(std::size_t index) {
     Window* target = window_at(index);
     if (target == nullptr) {

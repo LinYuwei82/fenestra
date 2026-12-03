@@ -150,6 +150,22 @@ void check_text_overrides_and_window_name() {
     named.platform->confirm_result = false;
     named.platform->quit_handler();
     CHECK(named.platform->last_confirm.message.find("Mote") != std::string::npos);
+
+    // 前端动态标题必须同时更新平台窗口和 Runtime 缓存，退出框才能显示
+    // 当前文档名，而不是一直使用启动时的 config.window.title。
+    CHECK(named.runtime->set_window_title(0, "a.md * — mdpad"));
+    CHECK(named.platform->windows[0]->title == "a.md * — mdpad");
+    named.platform->confirm_result = false;
+    named.platform->quit_handler();
+    CHECK(named.platform->confirm_calls == 2);
+    CHECK(named.platform->last_confirm.message.find("a.md * — mdpad") != std::string::npos);
+    CHECK(named.runtime->set_window_title(99, "invalid") == false);
+
+    // 多窗口标题分别写入各自平台窗口，不互相覆盖。
+    CHECK(named.runtime->create_window({}) != nullptr);
+    CHECK(named.runtime->set_window_title(1, "b.md — mdpad"));
+    CHECK(named.platform->windows[1]->title == "b.md — mdpad");
+    CHECK(named.platform->windows[0]->title == "a.md * — mdpad");
 }
 
 // window.set_dirty 内置命令：前端推送 dirty 的通道。

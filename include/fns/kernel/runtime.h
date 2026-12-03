@@ -189,6 +189,10 @@ class Runtime {
     Window* window_at(std::size_t index) noexcept;
     WebView* webview_at(std::size_t index) noexcept;
 
+    // 更新原生窗口标题及 Runtime 缓存（quit_guard、崩溃诊断使用）。
+    // 索引越界返回 false；title 按 UTF-8 原样传递。
+    bool set_window_title(std::size_t index, std::string title);
+
     // 焦点与层级：request 失败或索引越界返回 false。
     bool focus_window(std::size_t index);
     bool set_window_parent(Window& child, Window* parent);
