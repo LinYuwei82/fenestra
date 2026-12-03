@@ -654,8 +654,8 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 - `fns::Error{message}`：生成物 `std::expected<T, fns::Error>` 的错误类型；错误消息进入 Error 帧的 `detail`，错误码为 `failed`。若需要指定其他 `StatusCode` 或携带 detail，可直接注册返回 `CommandResult` 的命令并使用 `CommandError`。
 - `fns::Value`：JSON 参数载体，`parse / from / error / is_error / to_json / view`。
 - `Value::View::require<T>(key)` 当前仅直接支持 `std::string / int / bool / double`，缺失或类型不符抛异常（由注册表转为 `failed`）；`at(key)` 返回嵌套视图。这里的 `int` 不是所有整数类型的统称，`int64_t`、`uint32_t`、`std::size_t`、`std::optional<T>`、`std::vector<T>`、`std::map<K,V>` 等没有通用 `require` 实现。
-- 对生成器判定为结构体的参数，适配器调用 `Codec<T>::from(args.at("参数名"))`；`Codec<T>` 只有模板声明，应用必须为自己的结构体提供特化，否则生成文件能产出但不能编译。`from` 负责从 JSON 视图构造参数。
-- 返回值适配器当前直接调用 `Value::from(expr)`，并不会调用 `Codec<T>::to`。`Value::from` 已覆盖字符串、布尔、double（float 可转换）及其他整型；结构体、容器、`optional` 等没有通用重载。即使为结构体实现了 `Codec<T>`，也不能据此让这些返回值自动可编译，需要补充匹配的 `Value::from` 重载或修改生成模板/运行时。TS 类型映射中出现 `vector / map / optional / 64 位整数 / Uint8Array` 只说明生成器能生成声明，不代表 C++ 参数与返回值的运行时编解码已经齐全。
+- 对生成器判定为结构体的参数，适配器调用 `Codec<T>::from(args.at("参数名"))`；`Codec<T>` 只有模板声明，应用必须为自己的结构体提供特化，否则生成文件能产出但不能编译。`from` 负责从 JSON 视图构造参数。生成期只校验结构体是否在同一头文件声明，无法检查特化是否存在，特化仍由应用编译期兜底。
+- 返回值适配器当前直接调用 `Value::from(expr)`，并不会调用 `Codec<T>::to`。`Value::from` 已覆盖字符串、布尔、double（float 可转换）及其他整型；结构体、容器、`optional` 等没有通用重载。64 位整型返回值会按 JSON number 序列化、绑定却声明 `string`，属于类型撒谎。这些形态（`void`/结构体/容器/`optional`/64 位返回值，未声明结构体与非白名单标量参数，`expected` 错误类型不是 `fns::Error`，无法映射的结构体字段）现在由生成期类型校验（`tools/cmdgen/src/validator.cpp`）逐条报错并以退出码 1 拒绝，**不产出任何文件**；结构体返回值支持属后续阶段（issue #4 备注）。
 - 生成器是词法/语法解析器，不是完整 C++ 编译器：函数声明需能被其识别，复杂宏、模板和重载不能按 libclang 的语义推断；未识别的注解键目前被忽略。修改输入后应重新生成、编译并运行 `--check`。
 - `CommandEntry` 字段顺序与生成物初始化列表一致；`one_way` 当前由生成器固定写为 `false`，帧标志中的单向/分片/压缩/二进制位也尚未形成完整传输实现。
 

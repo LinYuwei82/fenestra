@@ -180,7 +180,7 @@ const info = JSON.parse(await invoke<string>("fs.stat", { path: "README.md" })) 
 };
 ```
 
-当前代码生成器对复杂类型的支持也有限：TS 中能生成 `vector / map / optional / interface` 声明，不代表 C++ 适配器已能编译。`Value::View::require<T>` 直接支持的参数只有 `std::string / int / bool / double`；结构体参数需要自行特化 `fns::Codec<T>`，而结构体、容器、`optional` 等返回值还需要额外的 `Value::from` 支持。第一个命令请使用上述标量类型，复杂命令的细节见 [API 参考](api.md) 的「命令运行时」一节。
+当前代码生成器对复杂类型的支持有限，且**生成期就会拒绝**：`Value::View::require<T>` 直接支持的参数只有 `std::string / int / bool / double`（结构体参数需在本头文件声明并自行特化 `fns::Codec<T>`）；返回值只支持 `std::string` / `bool` / 整型（64 位除外）/ `double`（float 可转换）及其 `std::expected<T, fns::Error>` 形态。`void`、结构体、容器、`optional`、64 位整数返回值会连同具体命令、类型和修法逐条报错，且不产出任何文件。第一个命令请使用上述标量类型，复杂命令的细节见 [API 参考](api.md) 的「命令运行时」一节。
 
 需要取消或超时时，直接使用包的 `invoke` 并传 `AbortSignal`：
 

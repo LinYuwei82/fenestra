@@ -39,7 +39,7 @@ const stat = JSON.parse(
 ) as { path: string; size: number };
 ```
 
-生成器的 TS 类型覆盖范围不等于 C++ 编解码能力：标量参数当前直接支持 `std::string / int / bool / double`；结构体参数需要应用提供 `fns::Codec<T>`，复杂返回值还需要相应的 `fns::Value::from` 支持。详见框架文档「命令运行时」。
+生成器的类型声明与运行时支持面已在生成期对齐：标量参数当前直接支持 `std::string / int / bool / double`；结构体参数需要应用提供 `fns::Codec<T>` 特化（存在性仍由应用编译期兜底）；`void`、结构体、容器、`optional`、64 位整数等不支持的返回值/参数会在 `fns gen bindings` 阶段逐条报错并拒绝产出。详见框架文档「命令运行时」。
 
 错误处理：
 

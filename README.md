@@ -127,7 +127,7 @@ fenestra/
 ├─ src/ipc/                # 编解码实现
 ├─ src/platform/           # 平台后端：win32/webview2、cocoa/wkwebview、x11/webkitgtk（缺失依赖时回退占位）
 ├─ third_party/webview2/   # WebView2 SDK x64 最小集（头文件 + loader，BSD-3-Clause）
-├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、发射、CLI
+├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、类型校验、发射、CLI
 ├─ tools/cli/              # fns CLI：init / embed / build / dev
 ├─ bench/                  # 性能基准（启动、分发、帧往返、常驻内存）与历史曲线
 ├─ updater/                # 可选自动更新模块（默认不编译）
