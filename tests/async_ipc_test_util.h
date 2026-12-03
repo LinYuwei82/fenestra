@@ -57,6 +57,11 @@ class FakeWebView final : public fns::kernel::WebView {
         message_cb_ = std::move(callback);
     }
     void set_asset_provider(const fns::kernel::AssetProvider*) override {}
+    fns::kernel::Status focus_webview() override {
+        ++focus_count_;
+        return fns::kernel::Status::Ok;
+    }
+    std::size_t focus_count() const { return focus_count_; }
 
     void post_text(std::string_view text) override {
         {
@@ -84,6 +89,7 @@ class FakeWebView final : public fns::kernel::WebView {
 
    private:
     fns::kernel::MessageCallback message_cb_;
+    std::size_t focus_count_ = 0;
     std::mutex mutex_;
     std::condition_variable cv_;
     std::vector<std::string> frames_;

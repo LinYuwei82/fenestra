@@ -28,10 +28,11 @@ class RecordingWindow final : public fns::kernel::Window {
     void hide() override { open_ = false; }
     void close() override { open_ = false; }
     bool is_open() const override { return open_; }
-    void set_title(std::string_view) override {}
+    void set_title(std::string_view value) override { title = std::string(value); }
     void focus() override { ++focus_count; }
 
     int focus_count = 0;
+    std::string title;
 
    private:
     bool open_ = false;

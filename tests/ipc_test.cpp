@@ -153,6 +153,33 @@ int main() {
     CHECK(!not_found.has_value());
     CHECK(!not_found.has_value() && not_found.error() == Status::NotFound);
 
+    // 每个 IPC 桥携带自己的窗口索引；注册表直接调用可显式提供来源，
+    // 执行结束后不残留到后续调用。
+    CHECK(commands.add(CommandDescriptor{
+        .name = "test.window",
+        .capability = "",
+        .exec_on = fns::kernel::ExecOn::Main,
+        .timeout_ms = 30000,
+        .one_way = false,
+        .handler = [](std::string_view) -> fns::kernel::Result<std::string> {
+            const auto index = fns::kernel::current_command_window_index();
+            return index ? std::to_string(*index) : std::string("none");
+        }}));
+    webview.fire_message(fns::test::invoke_text(10, "test.window", ""));
+    const auto no_window = fns::test::decode_text(webview.last_text());
+    CHECK(no_window && no_window->payload == "none");
+
+    FakeWebView second_webview;
+    const auto second_bridge = make_kernel_ipc_bridge(commands, security, events, second_webview,
+                                                      nullptr, {}, 7);
+    second_webview.fire_message(fns::test::invoke_text(11, "test.window", ""));
+    const auto second_window = fns::test::decode_text(second_webview.last_text());
+    CHECK(second_window && second_window->payload == "7");
+    const auto scoped = commands.invoke("test.window", "", 3);
+    CHECK(scoped.has_value() && *scoped == "3");
+    const auto after_scope = commands.invoke("test.window", "");
+    CHECK(after_scope.has_value() && *after_scope == "none");
+
     // 处理器抛异常统一转为 Failed。
     CHECK(commands.add(CommandDescriptor{
         .name = "test.throw",

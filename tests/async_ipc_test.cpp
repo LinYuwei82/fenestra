@@ -166,6 +166,8 @@ void test_bridge_async_worker() {
         .one_way = false,
         .serial = false,
         .handler = [](std::string_view payload) -> fns::kernel::Result<std::string> {
+            const auto source = fns::kernel::current_command_window_index();
+            CHECK(source.has_value() && *source == 4);
             return std::string(payload);
         }}));
     CHECK(commands.add(
@@ -184,7 +186,8 @@ void test_bridge_async_worker() {
     fns::kernel::CapabilityPolicy security;
     fns::kernel::EventBus events;
     CommandExecutor executor(2);
-    const auto bridge = make_kernel_ipc_bridge(commands, security, events, webview, &executor, {});
+    const auto bridge =
+        make_kernel_ipc_bridge(commands, security, events, webview, &executor, {}, 4);
 
     webview.fire_message(fns::test::invoke_text(11, "work.echo", "hello"));
     CHECK(webview.wait_frames(1, 2000ms));
