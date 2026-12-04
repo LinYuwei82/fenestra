@@ -1,7 +1,7 @@
 # 外部事件统一入口设计（深链接 / 文件打开 / 二次实例参数）
 
 > 对应 fenestra issue **#6**（WP4，吸收 DOGFOODING #14 剩余 / #15 / #16 与路线图第 9 项）。
-> 状态：**Phase A 已实施（2026-12-04，§3–§5 统一模型/管线/pending/classify；验证分档见 §12）；Phase B 已实施（§13 设计→§14 落地，POSIX+Windows 框架级已自动验证，mdpad macOS 应用级待手动验证）；Phase C 未实施**。能力矩阵在对应阶段真机验收落地前保持真实表述，不得提前写"已支持"。
+> 状态：**Phase A 已实施（2026-12-04，§3–§5 统一模型/管线/pending/classify；验证分档见 §12）；Phase B 已实施（§13 设计→§14 落地，POSIX+Windows 框架级已自动验证，mdpad macOS 应用级 2026-12-04 于 219 真机验收通过）；Phase C 未实施**。能力矩阵在对应阶段真机验收落地前保持真实表述，不得提前写"已支持"。
 > 勘查基线：main `8799f2c`（2026-12-04），所有 file:line 证据按此版本。
 
 ## 1. 目标与边界
@@ -300,6 +300,7 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
 | pre_apply 否决→`Cancelled` 且不进 apply；默认实现放行；缺包短路不调 pre_apply | 已自动验证 | `apply_test::test_pre_apply` |
 | 让位语义：release 幂等、Secondary 让位同样安全、让位后新实例接管、同对象重竞取 | 已自动验证 | `single_instance_test` release 段 |
 | 本机全量回归 | 已自动验证 | fenestra ctest 73/73（build-phaseB，UPDATER=ON）+ mdpad ctest 74/74 + tsc 零错误；`check_deprecated_apply.py` 双仓 OK |
+| macOS arm64 干净机独立全量（192.168.2.219，全新构建） | 已自动验证 | fenestra(UPDATER=ON)+mdpad 全新构建通过；mdpad 树 ctest 75/77——`#43 system`＝SSH 会话无显示器（`!monitors.empty()`）环境性、`#61 cocoa_window_lifetime`＝close-about-native-slot-detach 1/9 子场景属 #19 窗口生命周期域、非 #6；Phase B 相关全过（apply/single_instance 让位/updater/mdpad_updater_verify/event_forwarding）；证据 `docs/evidence/relaunch-20261204/mac-arm64-219/` |
 | Windows `CreateProcessW`+`ExitProcess` 真机（拉起新进程 + argv 断言 + 父进程终止 + 互斥体让位交接） | 已自动验证 | H255 `relaunch_win_test` ALL PASS：S1 不让位 relaunch 不返回+argv 往返、S2 让位后 child Primary+argv 往返、S3 holder 存活期 child Secondary（竞态实证）；`docs/evidence/relaunch-20261204/win/`；apply/single_instance 同机 Passed |
-| mdpad 应用级 macOS 更新全链路（有路径 dirty 回写不丢、无路径 dirty 中止不假装、重启后文档恢复；顺带补双击不双开验收） | 待手动验证 | 需 GUI 交互（dirty 文档 + 按钮点击），无自动化 harness；代码路径已经 ctest 74/74 + tsc + gate 覆盖 |
+| mdpad 应用级 macOS 更新全链路（有路径 dirty 回写不丢、无路径 dirty 中止不假装、重启后文档恢复；顺带补双击不双开验收） | 真机验证（2026-12-04，219 显示器前真人两步） | 0.1.0→0.2.0 端到端通过：① 有路径 dirty 按原路径回写不丢（重启后 `~/Documents/e2e-open.md` 仍在且含追加文本）；② 单实例让位日志 `instance.released for:relaunch`；③ `execv` 原位重启 PID 保留（5986）并携带文档参数→重启即文档恢复（截图 `manual/01-reopened-0.2.0.png`）；④ `mdpad.app.old` 交换备份生成；验签链 069eddadc9e24647…、包体 sha256 7151aaf0…。无路径 dirty 中止分支代码路径已由 ctest 覆盖（真人无法构造"无路径"，未做该子场景真机复现）。首跑因 0.2.0 zip 未保留 `.app` 父目录（`swap_app_bundle` 需顶层 `*.app`）报「安装失败」——属 fixture 打包问题、非 #6 代码缺陷，`ditto -c -k --keepParent` 重打包后通过。证据 `docs/evidence/relaunch-20261204/mac-arm64-219/manual/`（`mdpad-update-e2e.log`＋`SUMMARY.txt`＋截图）；全链路搭建与 run 脚本同目录 |
 | mdpad Windows/Linux 更新端到端 | 未验证 | 无打包脚本（§13.3 平台现状口径），不假装已验 |
