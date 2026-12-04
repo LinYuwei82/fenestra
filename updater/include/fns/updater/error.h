@@ -29,6 +29,8 @@ enum class UpdateError : std::uint8_t {
     KeyNotFound,           // keyring 中没有匹配用途/key_id 的密钥
     KeyAmbiguous,          // key_id 缺省且同一用途下存在多把候选密钥
     CursorVersionMissing,  // 同序号游标缺少版本证据，store 实现不完整
+    NotExecutable,         // 包不是可执行安装器（非 .exe / PE 判定失败 / 系统拒绝按映像启动）
+    ApplyVerifyFailed,     // 安装器退出 0 但装后校验不过（fenestra#17，校验语义见 updater-win-apply.md）
 };
 
 constexpr std::string_view to_string(UpdateError code) noexcept {
@@ -77,6 +79,10 @@ constexpr std::string_view to_string(UpdateError code) noexcept {
             return "key ambiguous";
         case UpdateError::CursorVersionMissing:
             return "cursor version missing";
+        case UpdateError::NotExecutable:
+            return "not executable";
+        case UpdateError::ApplyVerifyFailed:
+            return "apply verify failed";
     }
     return "unknown";
 }
@@ -88,6 +94,12 @@ constexpr std::string_view error_detail(UpdateError code) noexcept {
         case UpdateError::CursorVersionMissing:
             return "存储返回的游标缺少版本证据；需持久化 cursor.version 并在 commit_seq "
                    "时一并写入。";
+        case UpdateError::NotExecutable:
+            return "更新包不是可执行安装器（PE 判定失败）；核对清单里该平台条目指向的包形态"
+                   "（如误投 zip 等非 .exe 包）。";
+        case UpdateError::ApplyVerifyFailed:
+            return "安装器退出码 0 但装后校验未通过；检查安装器是否实际落盘、"
+                   "installed_path 与期望版本是否对齐清单条目，可重跑安装。";
         default:
             return {};
     }

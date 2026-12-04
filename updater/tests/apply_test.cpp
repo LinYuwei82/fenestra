@@ -241,45 +241,6 @@ void test_green_tree_strategy() {
     CHECK(rejected.error() == UpdateError::IoError);
 }
 
-void test_nsis_strategy() {
-    const fs::path package = g_temp / "setup with space.exe";
-    write_file(package, "installer");
-
-    std::string captured;
-    NsisOptions options;
-    options.silent_args = "/S /D=C:\\Program Files\\App";
-    options.installed_path = g_temp / "installed";
-    options.runner = [&captured](const std::string& command) {
-        captured = command;
-        return 0;
-    };
-    auto strategy = make_nsis_strategy(options);
-    auto applied = apply_update(package, *strategy);
-    CHECK(applied.has_value());
-    if (applied) {
-        CHECK(*applied == g_temp / "installed");
-    }
-    CHECK(captured.find(package.string()) != std::string::npos);
-    CHECK(captured.find("/S") != std::string::npos);
-    CHECK(captured.find('"') != std::string::npos);
-
-    // 安装器非零退出码 → IoError。
-    NsisOptions failing_options;
-    failing_options.runner = [](const std::string&) { return 7; };
-    auto failing = make_nsis_strategy(failing_options);
-    auto failed = apply_update(package, *failing);
-    CHECK(!failed.has_value());
-    CHECK(failed.error() == UpdateError::IoError);
-
-#if !defined(_WIN32)
-    // 未注入 runner 时，非 Windows 平台不执行安装器。
-    auto default_strategy = make_nsis_strategy();
-    auto unsupported = apply_update(package, *default_strategy);
-    CHECK(!unsupported.has_value());
-    CHECK(unsupported.error() == UpdateError::ApplyUnsupported);
-#endif
-}
-
 void test_platform_strategy_unsupported() {
     const fs::path package = g_temp / "platform.pkg";
     write_file(package, "data");
@@ -454,7 +415,6 @@ int main(int argc, char** argv) {
 #endif
     test_strategy_dispatch();
     test_green_tree_strategy();
-    test_nsis_strategy();
     test_platform_strategy_unsupported();
     test_pre_apply();
 #if !defined(_WIN32)

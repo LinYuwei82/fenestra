@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <expected>
 #include <filesystem>
 #include <functional>
@@ -32,16 +33,31 @@ class ApplyStrategy {
 std::unique_ptr<ApplyStrategy> make_green_tree_strategy(std::filesystem::path install_root);
 
 struct NsisOptions {
-    // 传给安装器的静默参数；默认 NSIS 的 "/S"。
+    // 传给安装器的静默参数；默认 NSIS 的 "/S"。原样透传（不逐参数重引号），
+    // 含空格的路径参数（如 /D=...）由调用方自行加引号。
     std::string silent_args = "/S";
-    // 安装结果路径（可选）；为空时 apply 返回安装包自身路径。
+    // 安装结果路径：成功判定的必要条件（M-A）——为空时即使安装器退出 0 也按
+    // ApplyVerifyFailed 处理，不再返回安装包自身路径（fenestra#17 契约收紧）。
     std::filesystem::path installed_path;
-    // 命令运行器：返回进程退出码。为空时在 Windows 用 std::system，
+    // 版本回读目标；空 = installed_path 自身（该形态下须指向 exe 文件）。
+    std::filesystem::path installed_exe;
+    // 期望版本（规范三段串，应用层传 format(info.version)）；空 = 仅存在性校验。
+    std::string expected_version;
+    // 默认执行路径等待安装器退出的上限；0 表示不限时（应用层命令超时/取消兜底）。
+    std::chrono::milliseconds wait_timeout{0};
+    // 命令运行器：返回进程退出码。为空时 Windows 走默认执行路径——非 .exe 或
+    // PE 判定失败确定性拒绝（NotExecutable），随后 CreateProcessW 同步等进程
+    // 退出取真退出码（杜绝经 shell 的关联程序打开假成功，fenestra#17）；
     // 其他平台返回 ApplyUnsupported；测试可注入而不真正执行安装器。
     std::function<int(const std::string& command)> runner;
+    // 版本回读缝：空时 Windows 用 VerQueryValueW FileVersion，其他平台无法
+    // 默认回读（expected_version 非空且未注入 → ApplyVerifyFailed）。
+    std::function<std::expected<std::string, UpdateError>(const std::filesystem::path& exe)>
+        version_probe;
 };
 
-// Windows NSIS 静默安装：执行 `<package> /S`。
+// Windows NSIS 静默安装：以真进程执行 `<package> <silent_args>`，装后校验
+// （存在性＋版本回读，见 NsisOptions）通过才判成功并返回 installed_path。
 std::unique_ptr<ApplyStrategy> make_nsis_strategy(NsisOptions options = {});
 
 // macOS：包为含 .app bundle 的 zip，按当前可执行文件定位 bundle 后交换。

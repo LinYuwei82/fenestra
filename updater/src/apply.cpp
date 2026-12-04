@@ -270,21 +270,33 @@ class NsisStrategy final : public ApplyStrategy {
         if (!fs::is_regular_file(package, ec)) {
             return std::unexpected(UpdateError::IoError);
         }
-#if !defined(_WIN32)
-        if (!options_.runner) {
+        int code = 0;
+        if (options_.runner) {
+            std::string command = quote_arg(package.string());
+            if (!options_.silent_args.empty()) {
+                command += " ";
+                command += options_.silent_args;
+            }
+            code = options_.runner(command);
+        } else {
+#if defined(_WIN32)
+            // 默认执行路径（fenestra#17）：PE 判定 + CreateProcessW 真进程等待，
+            // 杜绝经 cmd.exe 的关联程序打开假成功；非零退出码维持 IoError 口径。
+            auto spawned = detail::run_silent_installer(package, options_.silent_args,
+                                                         options_.wait_timeout);
+            if (!spawned) {
+                return std::unexpected(spawned.error());
+            }
+            code = *spawned;
+#else
             return std::unexpected(UpdateError::ApplyUnsupported);
-        }
 #endif
-        std::string command = quote_arg(package.string());
-        if (!options_.silent_args.empty()) {
-            command += " ";
-            command += options_.silent_args;
         }
-        const int code = options_.runner ? options_.runner(command) : std::system(command.c_str());
         if (code != 0) {
             return std::unexpected(UpdateError::IoError);
         }
-        return options_.installed_path.empty() ? fs::path(package) : options_.installed_path;
+        // rc==0 不构成安装成功证据——装后校验为准（fenestra#17 §4.2）。
+        return detail::verify_installed(options_);
     }
 
    private:
@@ -388,57 +400,18 @@ std::expected<fs::path, UpdateError> apply_update(const fs::path& package_path) 
 #endif
 }
 
-#if defined(_WIN32)
-std::wstring utf8_to_wide(const std::string& text) {
-    if (text.empty()) {
-        return {};
-    }
-    const int size =
-        ::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
-    std::wstring wide(static_cast<std::size_t>(size), L'\0');
-    ::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(),
-                          size);
-    return wide;
-}
-
-// MSVCRT 命令行引号规则（宽字符域内处理，避免 ANSI 码页损伤中文路径，#25 教训）：
-// 含空格/制表/引号（或空串）时包裹引号；引号前的连续反斜杠加倍，内嵌引号前置反斜杠转义。
-std::wstring quote_windows_arg(std::wstring_view arg) {
-    const bool bare = !arg.empty() && arg.find_first_of(L" \t\"") == std::wstring_view::npos;
-    if (bare) {
-        return std::wstring(arg);
-    }
-    std::wstring out = L"\"";
-    std::size_t backslashes = 0;
-    for (const wchar_t c : arg) {
-        if (c == L'\\') {
-            ++backslashes;
-            continue;
-        }
-        if (c == L'"') {
-            out.append(backslashes * 2 + 1, L'\\');
-            out.push_back(L'"');
-        } else {
-            out.append(backslashes, L'\\');
-            out.push_back(c);
-        }
-        backslashes = 0;
-    }
-    out.append(backslashes * 2, L'\\');
-    out.push_back(L'"');
-    return out;
-}
-#endif
+// UTF-8 → UTF-16 与命令行引号工具已迁 updater/src/apply_win.cpp（detail 命名空间），
+// relaunch 与 NSIS 默认执行路径共用（fenestra#17 拆分，守 500 行闸门）。
 
 bool relaunch(const fs::path& executable, const std::vector<std::string>& argv) {
 #if defined(_WIN32)
     // §13.1：CreateProcessW 拉起新进程后由本函数 ExitProcess 终止当前进程，
     // 与 POSIX execv"成功不返回"语义对齐；bInheritHandles=FALSE 确保单实例
     // 互斥体/管道等内核对象不被继承。调用前应用须已让位（release_single_instance）。
-    std::wstring command_line = quote_windows_arg(executable.native());
+    std::wstring command_line = detail::quote_windows_arg(executable.native());
     for (const std::string& arg : argv) {
         command_line += L' ';
-        command_line += quote_windows_arg(utf8_to_wide(arg));
+        command_line += detail::quote_windows_arg(detail::utf8_to_wide(arg));
     }
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);

@@ -193,6 +193,9 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/state.cpp
         updater/src/updater.cpp
         updater/src/apply.cpp
+        updater/src/apply_win.cpp
+        updater/src/apply_verify.cpp
+        updater/src/pe_detect.cpp
         ${FNS_UPDATER_HTTP_SOURCE}
     )
     target_include_directories(fns_updater PUBLIC updater/include)
@@ -200,7 +203,7 @@ if(FENESTRA_ENABLE_UPDATER)
 
     # Ed25519 验签使用仓库内置的公有领域 TweetNaCl，无外部密码学依赖。
     if(WIN32)
-        target_link_libraries(fns_updater PUBLIC winhttp)
+        target_link_libraries(fns_updater PUBLIC winhttp version)
     elseif(APPLE)
         target_link_libraries(fns_updater PUBLIC "-framework Foundation")
     elseif(CURL_FOUND)
@@ -227,6 +230,20 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(apply_test PRIVATE fns_updater)
     fns_apply_warnings(apply_test)
     add_test(NAME apply COMMAND apply_test)
+
+    # #17：PE 字节判定跨平台单测（合成 fixture，不依赖 Windows API）。
+    add_executable(pe_detect_test updater/tests/pe_detect_test.cpp)
+    target_include_directories(pe_detect_test PRIVATE updater/src)
+    target_link_libraries(pe_detect_test PRIVATE fns_updater)
+    fns_apply_warnings(pe_detect_test)
+    add_test(NAME pe_detect COMMAND pe_detect_test)
+
+    # #17 WP2：NSIS 装后校验契约矩阵（注入 runner/version_probe，三平台可跑）。
+    add_executable(nsis_verify_test updater/tests/nsis_verify_test.cpp)
+    target_include_directories(nsis_verify_test PRIVATE updater/src)
+    target_link_libraries(nsis_verify_test PRIVATE fns_updater)
+    fns_apply_warnings(nsis_verify_test)
+    add_test(NAME nsis_verify COMMAND nsis_verify_test)
 
     # §13.1 Windows relaunch 真实现（三进程：CreateProcessW+ExitProcess、argv
     # 往返、单实例让位竞态）。POSIX 语义在 apply_test 的 fork+execv 用例内覆盖。
