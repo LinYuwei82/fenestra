@@ -110,7 +110,7 @@ config.allowed_connect_origins = {"https://api.example.com"};
 - 需要触碰窗口、WebView 或平台 UI 的命令显式标 `exec_on = ExecOn::Main`，否则会在工作线程执行；
 - 纯内存读取可设 `sync_ok = true` 留在 IPC/UI 线程同步执行，但处理器不得阻塞（该选项仅对 `Worker` 命令生效）；
 - `serial = true` 的排队任务现在同样受 `timeout_ms` 约束：队首长期占用串行许可时，后续任务会按时超时，超时/取消会从同名队列摘除并释放串行许可；依赖旧行为的重试逻辑需要改为显式取消或放宽超时；
-- 前端错误对象统一带 `code`：`cancelled` → `AbortError`，`timed_out` → `TimeoutError`，`bad_request` / `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed` 为普通 `Error`。
+- 前端错误对象统一带 `code`：`cancelled` → `AbortError`，`timed_out` → `TimeoutError`，`bad_request` / `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `conflict` / `failed` 为普通 `Error`。
 
 ### 6.2 崩溃恢复与渲染进程重建
 

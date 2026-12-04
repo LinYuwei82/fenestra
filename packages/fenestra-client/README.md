@@ -45,7 +45,7 @@ const stat = JSON.parse(
 
 - `cancelled` → `AbortError`，`code === "cancelled"`
 - `timed_out` → `TimeoutError`，`code === "timed_out"`
-- `bad_request` / `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `failed`
+- `bad_request` / `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `conflict` / `failed`
   → 普通 `Error`，`code` 为对应错误码；错误信封的 `detail` 非空时用作 `Error.message`
 
 ## 对话框

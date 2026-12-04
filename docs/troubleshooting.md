@@ -136,3 +136,33 @@ SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(),
 
 相关：[上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) · [API 参考 · 文件系统命令集](api.md)
 
+## fs.write / fs.write_atomic 返回 conflict：文件可能被外部修改
+
+### 症状
+
+带守卫字段的写请求（`if_exists` / `expect_mtime` / `expect_size`，见 [API 参考 · 文件系统命令集](api.md)）返回 `Error`，`code === "conflict"`，detail 形如「fs.write 被写守卫拒绝：基线校验失败，期望 mtime=…，路径 … 实际 size=…，mtime=…」。文件内容与请求前一致——**守卫拒绝意味着什么都没写**，这不是写入失败损坏，而是保护生效。
+
+### 根因
+
+乐观并发基线过期：应用经 `fs.read` 拿到的 `mtime` / `size` 与当前磁盘状态不一致，典型场景是用户在外部编辑器改过同一文件、应用又点了保存。也可能文件在基线读取后被删除重建。注意两点边界：
+
+- 守卫不是锁：基线校验通过后、写入点前的外部改动仍可能漏检（`mtime` 精度还受文件系统时间戳粒度限制，FAT 系为秒级）。提示文案写「**可能**已被外部修改」，不要写「已被修改」。
+- 应用侧 `fs.stat` → `fs.write` 两步自查**不构成保护**（中间窗口照样被覆盖），这正是框架守卫要消除的模式；接线后应退役自查，改由守卫拒绝＋`conflict` 分流。
+
+### 修法
+
+前端按 `code` 分支处理 `conflict`（不要解析 detail 做程序分支）：
+
+1. 重新 `fs.read` 获取新基线与新内容；
+2. 向用户展示冲突（保留磁盘版本与编辑器版本双选项，或至少明示将被覆盖）；
+3. 用户确认后重发写请求——覆盖意图去掉守卫或 `if_exists:"overwrite"`，继续防冲突则带刷新后的 `expect_mtime`。
+
+与「没权限/磁盘满」的分流：那两类是 `failed`（detail 含平台错误），不是 `conflict`；`invalid_argument` 表示守卫字段值本身写错了（非枚举字符串、负数、小数、引号串）。
+
+### 验证
+
+- 外部编辑器改动目标文件后再触发应用保存：收到 `conflict`，磁盘内容保持外部版本，应用给出冲突提示；
+- 不带守卫字段的写请求行为与升级前一致（无条件覆盖）。
+
+相关：[API 参考 · 文件系统命令集](api.md) · 设计稿 `docs/fs-write-guard.md`
+

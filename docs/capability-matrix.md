@@ -17,6 +17,12 @@
 > 自命令集落地起即存在，本次补上配置侧闭环。详见 [api.md](api.md) 对应小节；应用侧接线状态
 > 以下方各应用仓库的提交为准，本快照表格不回填。
 >
+> **#19（2026-12-04）后续补充**：框架写侧守卫与读侧基线进入 `main`（提交 `19976c6`，设计稿
+> `docs/fs-write-guard.md`）：`fs.read` 回传 `mtime`；`fs.write` / `fs.write_atomic` 支持
+> `if_exists` / `expect_mtime` / `expect_size` 守卫字段，冲突回独立错误码 `conflict`；
+> 不带守卫字段行为不变。下方「`fs.write_atomic` 无任何应用使用，也无真机验证」一行维持
+> 原始快照口径，mdpad 接线与真机验收随 #19 WP3 另行回填。
+>
 > 原始写作范围：`/Users/lin/Projects/fenestra` 的框架能力，对照三个真实应用
 > `xiaotu-inventory`、`mdpad`、`mote`。
 >

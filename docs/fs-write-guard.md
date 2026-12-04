@@ -78,7 +78,7 @@ JSON 合法 → 必填字段与守卫字段类型（InvalidArgument）→ `resol
 
 | 触点 | 改动 |
 | ---- | ---- |
-| `include/fns/kernel/status.h:10-18/:21-39` | 枚举追加 `Conflict`（追加在 `Failed` 前保持尾部聚合初始化兼容）＋`status_name` 返回 `"conflict"` |
+| `include/fns/kernel/status.h:10-18/:21-39` | 枚举追加 `Conflict`＋`status_name` 返回 `"conflict"`（实现勘正 2026-12-04：`Conflict` **追加在 `Failed` 之后**而非之前——枚举无聚合初始化诉求，保持既有全部序号稳定更安全） |
 | `src/kernel/plugin_host_internal.h:29-35` | `status_from_error_code` 识别 `"conflict"` |
 | `include/fns/frontend/ipc_client.h:142-147` | 注释枚举加 `conflict`（走通用 `Error`+code 路径，无特殊映射，实现零改动） |
 | `packages/fenestra-client/index.d.ts:11-20` | `FenestraErrorCode` 联合加 `"conflict"` |

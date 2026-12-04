@@ -26,14 +26,20 @@ namespace fns::kernel {
 // 匹配，不连带放行所在目录；仅本进程有效，重启后恢复拒绝。
 //
 // payload/result 均为 JSON：
-//   fs.read        {"path": "..."}                 → {"path","size","content"}
-//   fs.write       {"path", "content"}             → {"path","size"}（就地截断覆盖）
-//   fs.write_atomic{"path", "content"}             → {"path","size"}（临时文件 + rename）
+//   fs.read        {"path": "..."}                 → {"path","size","mtime","content"}
+//                                                     （mtime 为 Unix 毫秒，与 fs.stat 同源，
+//                                                     作为写侧守卫基线）
+//   fs.write       {"path", "content"[, 守卫字段]} → {"path","size"}（就地截断覆盖）
+//   fs.write_atomic{"path", "content"[, 守卫字段]}  → {"path","size"}（临时文件 + rename）
 //   fs.stat        {"path": "..."}                 → {"path","exists","type","size","mtime"}
 //                                                     （type: file/dir/other/none；mtime 为 Unix
 //                                                     毫秒）
 //   fs.list        {"path": "..."}                 → {"path","entries":[{"name","type","size"}]}
 // fs.stat 只做单路径查询：payload 出现 path 之外的字段即拒绝，不具备目录枚举权。
+// 守卫字段（可选，见 docs/fs-write-guard.md）：if_exists "overwrite"|"fail"、
+// expect_mtime / expect_size（非负 JSON 整数基线）。任一带出即激活，同带按 AND；
+// 不满足回 conflict（未写入），字段值非法回 invalid_argument。不带守卫字段＝
+// 无条件覆盖，行为与既有版本逐字节一致。守卫是乐观并发检查，不是锁。
 struct FsOptions {
     // 允许访问的根目录白名单（注册时 canonical 化）。空列表 = 全部拒绝。
     std::vector<std::filesystem::path> roots;

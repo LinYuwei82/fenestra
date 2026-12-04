@@ -340,7 +340,7 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 - 超时：`timeout_ms` 到点后回 `Error("timed_out")`；`timeout_ms <= 0` 表示不设超时。`CommandDescriptor::interactive = true`（生成属性 `interactive = true`）表示交互式命令：等待用户应答属正常时长，提交执行器时豁免超时截止，晚到的成功结果仍走统一状态机回包。排队中的同名串行任务同样受超时约束，队首长期占用串行许可不会让后续任务免于超时；超时/取消会从等待队列摘除并释放串行许可。
 - 取消：前端中止时发送 `Cancel` 帧（type 5），内核标记 `Cancelled` 并回 `Error("cancelled")`；排队中与运行中的任务都可取消，取消不会抢占已开始的工作线程，只是丢弃其结果。取消与超时同时会对任务置位协作式 `stop_token`（处理器经 `CommandContext::cancel` 感知，可提前退出长等待）；执行器 `stop()` 关停前同样对未终结任务置位取消令牌。
 - 上下文注入：命令处理器执行期间可用 `fns::kernel::current_command_context()` 读取 `CommandContext{runtime, window_index, cancel}`——同步（`sync_ok`）、Main 与 Worker 路径均有效，由 `CommandContextScope` 安装并成对还原。Runtime 不再需要应用侧全局指针（狗粮 #9）；`cmdgen` 支持把 `fns::kernel::CommandContext` 声明为命令**首位参数**（自动注入，不进 payload 与 TS 绑定，声明在非首位生成期报错）。窗口来源读取仍提供 `current_command_window_index()` / `CommandWindowScope`。
-- 错误传播：所有 Error 帧 payload 统一为 `{"code":"..."}` 错误信封，处理器给出 detail 时升级为 `{"code":"...","detail":"..."}`（`Status` 完整映射为 `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `wrong_thread` / `failed`）；注册表 `invoke`、IPC 桥 Worker 任务与执行器三处 catch 点都会把 `std::exception::what()` 或"非标准异常"写入 detail，异常统一为 `failed`；非法 Base64 或非法帧回 `bad_request` 信封。命令处理器可通过 `fns::kernel::CommandError` 携带 detail。
+- 错误传播：所有 Error 帧 payload 统一为 `{"code":"..."}` 错误信封，处理器给出 detail 时升级为 `{"code":"...","detail":"..."}`（`Status` 完整映射为 `invalid_argument` / `not_found` / `forbidden` / `not_supported` / `wrong_thread` / `conflict` / `failed`）；注册表 `invoke`、IPC 桥 Worker 任务与执行器三处 catch 点都会把 `std::exception::what()` 或"非标准异常"写入 detail，异常统一为 `failed`；非法 Base64 或非法帧回 `bad_request` 信封。命令处理器可通过 `fns::kernel::CommandError` 携带 detail。
 
   **信封决策（2026-12-03，依据 `788561b` 与当前代码）**：内核同步/异步、生成适配器和插件宿主边界不再各用裸 code、`Forbidden` 专属结构或丢弃错误消息；`make_error_envelope` 是 Error 帧信封的唯一构造点，`detail` 非空时才出现并统一转义。`code` 是稳定的机器可读状态，`detail` 是可选诊断文本，不承诺可用于程序分支；不要把 `hint` 加进命令错误 schema。`hint` 只属于 `diagnostic::Event` 的 `{url, reason, hint?}` 字段，用于导航/CSP/资源等诊断事件。Response 帧仍只承载成功结果；前端在兼容窗口内可解析旧裸 code，但新代码必须发送信封。此决策针对 IPC 错误帧，与更新清单的 `manifest.sig` 签名信封不是同一协议。
 - 诊断：`CommandExecutor::pending_count()` 返回请求表中尚未回收的任务数，全部终态后应回到 0，可用于排查超时/取消后的记录泄漏。
@@ -377,10 +377,11 @@ struct FsOptions {
 int register_fs_commands(CommandRegistry&, const FsOptions& = {});
 ```
 
-- 命令与线格式：`fs.read {"path"}` → `{path,size,content}`；`fs.write {"path","content"}` → `{path,size}`；`fs.write_atomic {"path","content"}` → `{path,size}`；`fs.stat {"path"}` → `{path,exists,type,size,mtime}`（`type` 为 `file` / `dir` / `other` / `none`，`mtime` 为 Unix 毫秒）；`fs.list {"path"}` → `{path,truncated,entries:[{name,type,size}]}`。前端经 `window.__fns.invoke(...)` 或生成绑定调用。
+- 命令与线格式：`fs.read {"path"}` → `{path,size,mtime,content}`（`mtime` 为 Unix 毫秒，与 `fs.stat` 同源，作为写侧守卫基线）；`fs.write {"path","content"[,守卫字段]}` → `{path,size}`；`fs.write_atomic {"path","content"[,守卫字段]}` → `{path,size}`；`fs.stat {"path"}` → `{path,exists,type,size,mtime}`（`type` 为 `file` / `dir` / `other` / `none`，`mtime` 为 Unix 毫秒）；`fs.list {"path"}` → `{path,truncated,entries:[{name,type,size}]}`。前端经 `window.__fns.invoke(...)` 或生成绑定调用。
 - 能力对接：capability 与命令同名（`fs.read` / `fs.write` / `fs.write_atomic` / `fs.stat` / `fs.list`），`CapabilityPolicy` 默认拒绝，需在 `[permissions] allow`（经 `apply_permission_options` 接线）或 `security().allow()` 显式授予。动词粒度互不覆盖：只授 `fs.read` 不能调 `fs.write`，`fs.list` 需单独授予。
 - 最小粒度：`fs.stat` 只回答单个路径的存在性、类型、大小与 mtime，payload 出现 `path` 之外的字段（如 `list` / `entries` / `recursive`）即返回 `invalid_argument`，不具备目录枚举权；枚举仍需单独授予 `fs.list`。
 - 原子写：`fs.write_atomic` 先在同目录写临时文件并落盘（`fsync` / `FlushFileBuffers`），再用 `rename` / `MoveFileEx` 替换目标；任一步失败都清理临时文件、目标文件保持原字节，不会留下截断的半成品。
+- 写侧守卫（fenestra#19，设计见 `docs/fs-write-guard.md`）：`fs.write` / `fs.write_atomic` 支持三个可选 payload 字段——`if_exists`（`"overwrite"` 默认 / `"fail"`，`fail` 命中已存在路径即拒绝）、`expect_mtime`（Unix 毫秒整数基线）、`expect_size`（字节整数基线）。任一带出即激活守卫，同带多个按 AND 判定；校验在框架内、任何文件系统变更（含建父目录）之前完成，杜绝应用侧 `fs.stat` → `fs.write` 两步 TOCTOU。不满足 → `conflict`（detail 含期望值、实际观测与改法，未写入）；守卫字段值非法 → `invalid_argument`；文件状态或时间戳读不出 → `failed`（未写入）。**不带守卫字段时行为与既有版本逐字节一致（无条件覆盖，legacy 默认）**。守卫是乐观并发检查而非锁：校验通过到写入点之间仍有毫秒级窗口，且 `mtime` 精度受文件系统时间戳粒度限制（FAT 系秒级），消费侧提示文案建议「可能已被外部修改」。
 - 路径边界：相对路径按第一个根解析；canonical（含符号链接展开）后必须落在某个根内，越界返回 `forbidden`（detail 指向 `FsOptions::roots` 与临时放行表）；`roots` 为空且未接 `temporary_scope` 时 fail-closed；`roots` 为空但接了 `temporary_scope` 时，绝对路径命中临时表仍可放行（无解析基准的相对路径一律拒绝）。
 
 ### 对话框逐文件临时放行（`fns/kernel/fs_scope.h`）
@@ -403,7 +404,7 @@ class FsTemporaryScope {  // 进程级、线程安全；不可复制，经 share
 - 生命周期：仅本进程有效，不落盘、不跨重启；重启后同一文件再次 `fs.read` 会重新被拒绝。容量上限 `kMaxPaths`，超出 FIFO 淘汰最旧登记。
 - 边界：`Runtime::take_pending_documents` / `file.opened` 等外部事件路径**不**自动登记——那是启动参数与深链，不是本次对话框的用户授权。前端 `fs.watch` 类推送不在本节范围（框架尚无文件监视能力，需与运行期推送通道一并设计）。
 - 上限：读/写字节数超限返回 `invalid_argument`（detail 指向 `max_read_bytes` / `max_write_bytes`）；`fs.list` 非递归，超过 `max_list_entries` 截断并置 `truncated: true`。
-- 调度：五条命令均为 `Worker` + `serial = true`，但串行许可按命令名隔离，因此它只能避免**同一命令**并发执行，不能让 `fs.read`、`fs.write`、`fs.write_atomic`、`fs.stat`、`fs.list` 彼此串行，也不构成跨命令的文件事务或锁。
+- 调度：五条命令均为 `Worker` + `serial = true`，但串行许可按命令名隔离，因此它只能避免**同一命令**并发执行，不能让 `fs.read`、`fs.write`、`fs.write_atomic`、`fs.stat`、`fs.list` 彼此串行，也不构成跨命令的文件事务或锁。写侧守卫同样不构成锁——它把「检查＋写入」收进同一命令处理器消除两步窗口，但外部程序在守卫通过后、写入点前的改动仍可能漏检（`expect_mtime` 粒度口径见上一条）。
 - 路径编码：命令边界约定 UTF-8；Windows 上实现用 `MultiByteToWideChar` / `WideCharToMultiByte` 在原生宽字符与 UTF-8 之间显式转换，绝不把 `path::string()` 的 ACP 窄串直接当 UTF-8。现象、根因与修法见 [上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) 与 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
 
 ### 关于页（`fns/kernel/about.h`）
@@ -480,7 +481,7 @@ const info = JSON.parse(await window.__fns.invoke("fs.stat", { path }));   // JS
 
 不要对 `greet` 这类普通字符串再调用 `JSON.parse`；它没有外层引号。走 `fns gen bindings` 生成的绑定时这层转换已自动完成：非 string 返回值的绑定直接给出解析后的类型化结果。
 
-`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `wrong_thread` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。错误信封中的 `detail` 非空时用作异常消息；不要依赖它做程序分支。`fns gen bindings` 产出的每个函数都把 `signal?: AbortSignal` 作为末位参数透传给 `invoke`（`invoke<T>(name, payload, { signal })`）。
+`options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `wrong_thread` / `conflict` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。错误信封中的 `detail` 非空时用作异常消息；不要依赖它做程序分支。`fns gen bindings` 产出的每个函数都把 `signal?: AbortSignal` 作为末位参数透传给 `invoke`（`invoke<T>(name, payload, { signal })`）。
 
 ```js
 const controller = new AbortController();
