@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <span>
@@ -197,6 +198,41 @@ double measure_metrics_ns() {
     return ok ? elapsed / kRounds : -1.0;
 }
 
+// 对照通道（perf-gate-history-median.md §3.2）：与 asset 同量纲的 64 KiB 纯
+// memcpy，不经任何 kernel 代码。runner 池级慢窗对两通道等比放大，真实回归只
+// 放大 asset——bench_history.py 据 asset/ctrl 比值做历史中值判据，环境豁免
+// 自动成立。不计预算，只输出。
+double measure_ctrl_memcpy_ns() {
+    std::vector<char> src(64 * 1024, 'c');
+    std::vector<char> dst(64 * 1024, '\0');
+    constexpr int kRounds = 20000;
+    const auto begin = std::chrono::steady_clock::now();
+    std::size_t sink = 0;
+    for (int i = 0; i < kRounds; ++i) {
+        std::memcpy(dst.data(), src.data(), dst.size());
+        sink += static_cast<std::size_t>(dst[i & (64 * 1024 - 1)]);
+    }
+    const auto elapsed =
+        std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - begin).count();
+    return sink == 0 ? -1.0 : elapsed / kRounds;
+}
+
+std::string env_value(const char* name) {
+#if defined(_MSC_VER)
+    char* value = nullptr;
+    std::size_t length = 0;
+    std::string result;
+    if (_dupenv_s(&value, &length, name) == 0 && value != nullptr) {
+        result = value;
+        std::free(value);
+    }
+    return result;
+#else
+    const char* value = std::getenv(name);
+    return value != nullptr ? std::string(value) : std::string();
+#endif
+}
+
 }  // namespace
 
 int main() {
@@ -255,29 +291,21 @@ int main() {
 
     const double startup_us = measure_startup_us();
     const double asset_ns = median_sample(measure_asset_ns);
+    const double ctrl_memcpy_ns = median_sample(measure_ctrl_memcpy_ns);
     const double config_us = median_sample(measure_config_us);
     const double metrics_ns = median_sample(measure_metrics_ns);
     const std::uint64_t rss_kb = current_rss_kb();
 
     std::printf(
         "fns_bench: startup_us=%.2f dispatch_ns=%.1f wire_ns=%.1f asset_ns=%.1f config_us=%.2f "
-        "metrics_ns=%.1f rss_kb=%llu\n",
+        "metrics_ns=%.1f rss_kb=%llu ctrl_memcpy_ns=%.1f\n",
         startup_us, dispatch_ns, wire_ns, asset_ns, config_us, metrics_ns,
-        static_cast<unsigned long long>(rss_kb));
+        static_cast<unsigned long long>(rss_kb), ctrl_memcpy_ns);
 
-    bool skip_budget = false;
-#if defined(_MSC_VER)
-    {
-        char* value = nullptr;
-        std::size_t length = 0;
-        if (_dupenv_s(&value, &length, "FNS_BENCH_NO_BUDGET") == 0 && value != nullptr) {
-            skip_budget = true;
-            std::free(value);
-        }
-    }
-#else
-    skip_budget = std::getenv("FNS_BENCH_NO_BUDGET") != nullptr;
-#endif
+    // FNS_BENCH_NO_BUDGET=1 沿用（全跳过）；FNS_BENCH_BUDGET=off＝超阈只告警
+    // 不影响退出码（CI perf job 用，拦截判据移交 bench_history.py 历史中值）。
+    const bool skip_budget = !env_value("FNS_BENCH_NO_BUDGET").empty();
+    const bool warn_only_budget = env_value("FNS_BENCH_BUDGET") == "off";
     if (skip_budget) {
         return 0;
     }
@@ -319,6 +347,10 @@ int main() {
         failed = true;
     }
     if (failed) {
+        if (warn_only_budget) {
+            std::fprintf(stderr, "fns_bench: 预算超阈（FNS_BENCH_BUDGET=off 仅告警）\n");
+            return 0;
+        }
         return 1;
     }
     std::printf("fns_bench: OK\n");
