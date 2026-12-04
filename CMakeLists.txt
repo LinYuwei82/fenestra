@@ -735,6 +735,12 @@ target_link_libraries(about_test PRIVATE fns_kernel)
 fns_apply_warnings(about_test)
 add_test(NAME about COMMAND about_test)
 
+# #18② Main 命令 UI 线程收口契约：marshaling、装配期直调、并发 about.open 复用。
+add_executable(main_thread_dispatch_test tests/main_thread_dispatch_test.cpp)
+target_link_libraries(main_thread_dispatch_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(main_thread_dispatch_test)
+add_test(NAME main_thread_dispatch COMMAND main_thread_dispatch_test)
+
 # 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
 add_executable(asset_bundle_test tests/asset_bundle_test.cpp)
 target_link_libraries(asset_bundle_test PRIVATE fns_kernel)

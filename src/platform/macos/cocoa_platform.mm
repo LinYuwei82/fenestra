@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 
 #include "cocoa_app_terminate.h"
@@ -275,6 +276,8 @@ class CocoaPlatform final : public Platform {
     }
 
     int run() override {
+        // 进入主循环的线程即 UI 线程（post 任务在主队列排空）。
+        ui_thread_ = std::this_thread::get_id();
         @autoreleasepool {
             [NSApp activateIgnoringOtherApps:YES];
             [NSApp run];
@@ -304,6 +307,11 @@ class CocoaPlatform final : public Platform {
         dispatch_async(dispatch_get_main_queue(), ^{
           task();
         });
+    }
+
+    // run() 未启动的装配期按 UI 线程处理（保持单线程直调语义，见平台接口注释）。
+    bool running_on_ui_thread() const override {
+        return !ui_thread_.has_value() || std::this_thread::get_id() == *ui_thread_;
     }
 
     bool simulate_webview_crash(WebView& view) override {
@@ -418,6 +426,8 @@ class CocoaPlatform final : public Platform {
 
    private:
     cocoa_detail::SystemIntegration system_;
+    // run() 入口记录的主循环线程；空表示尚未进入 [NSApp run]。
+    std::optional<std::thread::id> ui_thread_;
     // NSApp.delegate 为弱引用，此处强引用保活（无保留环）。
     FnsAppDelegate* app_delegate_ = nil;
 };

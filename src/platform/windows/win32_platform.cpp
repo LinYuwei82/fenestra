@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "fns/kernel/platform.h"
@@ -81,6 +82,8 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
                                                                  std::string(override_dir));
     }
     int run() override {
+        // 进入消息循环的线程即 UI 线程（post 任务在下方 drain）。
+        ui_thread_ = std::this_thread::get_id();
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             if (msg.message == win32_detail::kTaskMessage) {
@@ -91,6 +94,10 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
             DispatchMessageW(&msg);
         }
         return static_cast<int>(msg.wParam);
+    }
+    // run() 未启动的装配期按 UI 线程处理（保持单线程直调语义，见平台接口注释）。
+    bool running_on_ui_thread() const override {
+        return !ui_thread_.has_value() || std::this_thread::get_id() == *ui_thread_;
     }
     void quit() override { PostQuitMessage(0); }
     void post(std::function<void()> task) override { tasks_.post(std::move(task)); }
@@ -309,6 +316,8 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     }
 
     HRESULT com_hr_ = E_FAIL;
+    // run() 入口记录的消息循环线程；空表示尚未启动主循环。
+    std::optional<std::thread::id> ui_thread_;
     win32_detail::TaskQueue tasks_;
     win32_detail::SystemIntegration system_;
     SessionEndHandler session_end_handler_;

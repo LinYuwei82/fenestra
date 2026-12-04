@@ -304,8 +304,11 @@ inline HWND create_top_level_window(const WindowOptions& options, Win32Window& w
         style &= ~static_cast<DWORD>(WS_THICKFRAME | WS_MAXIMIZEBOX);
     }
     // 按客户区尺寸反推窗口外框，保证内容区域与调用方要求一致。
+    // DPI 显式取系统值：PMv2 进程下与 AdjustWindowRectEx 的线程默认上下文读数
+    // 一致（H255 100%/150% 实测等价），改显式传参消除隐式线程上下文依赖，
+    // 并为后续线程 DPI 上下文切换留正口（狗粮 #18③）。
     RECT rect{0, 0, options.width, options.height};
-    AdjustWindowRectEx(&rect, style, FALSE, 0);
+    AdjustWindowRectExForDpi(&rect, style, FALSE, 0, GetDpiForSystem());
     const int width = static_cast<int>(rect.right - rect.left);
     const int height = static_cast<int>(rect.bottom - rect.top);
     return CreateWindowExW(0, kWindowClass, title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT,

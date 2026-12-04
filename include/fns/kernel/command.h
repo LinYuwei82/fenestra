@@ -17,6 +17,7 @@
 
 namespace fns::kernel {
 
+class Platform;
 class Runtime;
 
 // 命令执行线程：主线程用于触碰 UI，工作线程用于阻塞型任务。
@@ -129,8 +130,9 @@ class CommandRegistry {
                          std::stop_token cancel = {}) const;
 
     // 由 Runtime 构造时挂载，使经注册表执行的命令能在上下文中拿到宿主；
-    // 独立使用注册表（测试、插件宿主）时可不调用，上下文 runtime 为空。
-    void set_runtime(Runtime* runtime);
+    // platform 同时用于 Main 命令的 UI 线程判据（存指针不解引用 runtime，
+    // 哨兵/桩 runtime 的独立测试安全）。独立使用注册表时可不调用。
+    void set_runtime(Runtime* runtime, Platform* platform = nullptr);
     Runtime* runtime() const;
 
     // 摘除命令；不存在返回 false。用于插件卸载前清理注册项。
@@ -146,6 +148,8 @@ class CommandRegistry {
     std::map<std::string, CommandDescriptor, std::less<>> descriptors_;
     // Runtime 挂载点：仅经 set_runtime 写入，随注册表生命周期不变。
     Runtime* runtime_ = nullptr;
+    // 平台后端指针（Main 命令 marshaling 判据用）；未挂载时为空。
+    Platform* platform_ = nullptr;
     mutable std::shared_mutex mutex_;
 };
 

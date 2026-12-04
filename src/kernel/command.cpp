@@ -1,6 +1,7 @@
 #include "fns/kernel/command.h"
 
 #include <functional>
+#include <future>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "fns/kernel/log.h"
+#include "fns/kernel/platform.h"
 
 namespace fns::kernel {
 namespace {
@@ -52,6 +54,28 @@ CommandWindowScope::CommandWindowScope(std::optional<std::size_t> index)
 }
 
 CommandWindowScope::~CommandWindowScope() { tls_command_window_index = previous_; }
+
+namespace {
+
+// 处理器执行体：安装上下文并调用，异常统一转为 Failed 信封。直调与
+// UI 线程 marshaling 两条路径共用，保证错误口径一致。
+CommandResult run_handler(const CommandHandler& handler, std::string_view name,
+                          std::string_view payload, Runtime* runtime,
+                          std::optional<std::size_t> window_index, std::stop_token cancel) {
+    try {
+        CommandContextScope scope(CommandContext{runtime, window_index, cancel});
+        return handler(payload);
+    } catch (const std::exception& e) {
+        return std::unexpected(CommandError{
+            Status::Failed, "command \"" + std::string(name) + "\" handler threw: " + e.what()});
+    } catch (...) {
+        return std::unexpected(CommandError{
+            Status::Failed,
+            "command \"" + std::string(name) + "\" handler threw a non-standard exception"});
+    }
+}
+
+}  // namespace
 
 std::string make_error_envelope(std::string_view code, std::string_view detail) {
     std::string out = "{\"code\":\"" + std::string(code) + "\"";
@@ -99,6 +123,8 @@ CommandResult CommandRegistry::invoke(std::string_view name, std::string_view pa
                                       std::stop_token cancel) const {
     CommandHandler handler;
     Runtime* runtime = nullptr;
+    Platform* platform = nullptr;
+    ExecOn exec_on = ExecOn::Worker;
     {
         std::shared_lock lock(mutex_);
         const auto it = descriptors_.find(name);
@@ -108,29 +134,39 @@ CommandResult CommandRegistry::invoke(std::string_view name, std::string_view pa
         // 复制处理器后在锁外执行，允许处理器内部再次访问注册表。
         handler = it->second.handler;
         runtime = runtime_;
+        platform = platform_;
+        exec_on = it->second.exec_on;
     }
 
     if (!handler) {
         return std::unexpected(Status::NotFound);
     }
-    try {
-        const auto effective_window =
-            source_window.has_value() ? source_window : current_command_window_index();
-        CommandContextScope scope(CommandContext{runtime, effective_window, cancel});
-        return handler(payload);
-    } catch (const std::exception& e) {
-        return std::unexpected(CommandError{
-            Status::Failed, "command \"" + std::string(name) + "\" handler threw: " + e.what()});
-    } catch (...) {
-        return std::unexpected(CommandError{
-            Status::Failed,
-            "command \"" + std::string(name) + "\" handler threw a non-standard exception"});
+    const auto effective_window =
+        source_window.has_value() ? source_window : current_command_window_index();
+
+    // Main 命令统一收口 UI 线程串行执行（狗粮 #18②）：非 UI 线程调用时经
+    // post 转投并同步等结果，线程限定即 check-then-act 的原子性，处理器
+    // 无需自带锁。UI 线程上直调（post-等待自身会死锁）；独立注册表（未挂
+    // 平台）与无事件循环后端保持直调语义。
+    if (exec_on == ExecOn::Main && platform != nullptr && !platform->running_on_ui_thread()) {
+        std::promise<CommandResult> done;
+        std::future<CommandResult> result = done.get_future();
+        // name/payload 为调用方栈上视图：调用方在 future 上阻塞，生命周期覆盖任务执行。
+        platform->post([&done, handler, name, payload, runtime, effective_window, cancel] {
+            // 钉定调用方线程解析出的窗口来源：UI 线程此刻可能正处其他命令上下文，
+            // 不能让 CommandContextScope 的 nullopt 继承规则串染到别的窗口。
+            CommandWindowScope window_pin(effective_window);
+            done.set_value(run_handler(handler, name, payload, runtime, effective_window, cancel));
+        });
+        return result.get();
     }
+    return run_handler(handler, name, payload, runtime, effective_window, cancel);
 }
 
-void CommandRegistry::set_runtime(Runtime* runtime) {
+void CommandRegistry::set_runtime(Runtime* runtime, Platform* platform) {
     std::unique_lock lock(mutex_);
     runtime_ = runtime;
+    platform_ = platform;
 }
 
 Runtime* CommandRegistry::runtime() const {

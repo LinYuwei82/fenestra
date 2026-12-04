@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -62,8 +63,15 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
         if (quit_requested_) {
             return 0;
         }
+        // 进入主循环的线程即 UI 线程（post 任务经 g_idle_add 在此线程执行）。
+        ui_thread_ = std::this_thread::get_id();
         gtk_main();
         return 0;
+    }
+
+    // run() 未启动的装配期按 UI 线程处理（保持单线程直调语义，见平台接口注释）。
+    bool running_on_ui_thread() const override {
+        return !ui_thread_.has_value() || std::this_thread::get_id() == *ui_thread_;
     }
 
     void quit() override {
@@ -240,6 +248,8 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
 
     bool initialized_ = false;
     bool quit_requested_ = false;
+    // run() 入口记录的主循环线程；空表示尚未进入 gtk_main。
+    std::optional<std::thread::id> ui_thread_;
     std::vector<GtkWindow*> windows_;
     gtk_detail::SessionIntegration session_;
     gtk_detail::SystemIntegration system_;

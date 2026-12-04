@@ -87,7 +87,8 @@ Runtime::Runtime(RuntimeConfig config, std::unique_ptr<Platform> platform)
       about_(config_.about),
       assets_(std::make_shared<NullAssetProvider>()) {
     // 命令上下文经注册表取宿主：经 invoke 执行的命令不再依赖应用侧全局指针。
-    commands_.set_runtime(this);
+    // 平台指针随宿主一并挂载，供 Main 命令的 UI 线程 marshaling 判据使用。
+    commands_.set_runtime(this, platform_.get());
 }
 
 Runtime::~Runtime() {
