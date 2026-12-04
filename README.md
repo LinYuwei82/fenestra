@@ -379,6 +379,8 @@ bash scripts/notarize_macos.sh --artifact build/Fenestra-macos.zip
 
 三平台产物统一命名为 `Fenestra-<version>-<platform>`（`windows-x64.zip`、`macos.zip`、`linux-x64.tar.gz`），签名凭据缺失时追加 `-unsigned`。每个平台生成两份清单：
 
+Windows NSIS 安装包（`windows-x64.exe`，脚本 `packaging/fenestra.nsi`）由开关控制，**默认关闭＝发布行为与旧版一致（仅 zip）**：仓库变量 `FNS_WINDOWS_NSIS=true` 常规开启，或手动 dispatch 运行时的 `windows_nsis` 输入单次试产。开启后 windows 清单 `url` 指向 NSIS `.exe`（zip 仍作为手动下载产物共存），翻默认须晚于真机 `update_check → download → apply → relaunch` 全链验收（fenestra#20）。
+
 - `manifest-<platform>.json`：Ed25519 签名信封，可直接作为 `manifest_url`；
 - `manifest-<platform>.payload.json`：签名前的原始 payload，便于审计。
 
