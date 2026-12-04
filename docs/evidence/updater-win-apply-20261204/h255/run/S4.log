@@ -1,0 +1,3 @@
+﻿{"event":"check","ok":true,"version":"0.3.6","release_seq":1}
+{"event":"download","ok":true,"path":"D:\wp4\run\S4-pkg.exe"}
+{"event":"apply","ok":false,"error":"apply verify failed","diag":"瀹夎鍣ㄩ€€鍑虹爜 0 浣嗚鍚庢牎楠屾湭閫氳繃锛涙鏌ュ畨瑁呭櫒鏄惁瀹為檯钀界洏銆乮nstalled_path 涓庢湡鏈涚増鏈槸鍚﹀榻愭竻鍗曟潯鐩紝鍙噸璺戝畨瑁呫€?}
