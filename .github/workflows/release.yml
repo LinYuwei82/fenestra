@@ -211,7 +211,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libx11-dev libxrandr-dev \
-            libsqlite3-dev libzstd-dev
+            libsqlite3-dev libzstd-dev libcurl4-openssl-dev
 
       - name: Configure
         run: |
@@ -267,7 +267,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libx11-dev libxrandr-dev \
-            libsqlite3-dev libzstd-dev
+            libsqlite3-dev libzstd-dev libcurl4-openssl-dev
           cmake -S . -B build-sign -DCMAKE_BUILD_TYPE=Release -DFENESTRA_ENABLE_UPDATER=ON
           cmake --build build-sign --target fns-sign --parallel 4
 
