@@ -87,7 +87,7 @@ template <class T> using Result = std::expected<T, Status>;
 | ---- | ---- |
 | `bool initialize()` | 创建主窗口、WebView、IPC 桥与资源提供者 |
 | `Window* create_window(const WindowOptions&, std::string_view start_url = {})` | 追加窗口；返回指针在 Runtime 生命周期内有效 |
-| `int run()` / `void quit()` | 进入/退出平台主循环；未初始化时 `run()` 返回非零 |
+| `int run()` / `void quit()` | 进入/退出平台主循环；未初始化时 `run()` 返回非零。`quit()` 任一线程可直调：主循环已起＝停循环（不销毁窗），未起＝置旗、随后的 `run()` 直返 0；fire-and-forget，不同步等待兑现（三实后端同契约，狗粮 #22） |
 | `commands() / events() / security() / assets() / platform()` | 子系统访问器；`events()` 在 `initialize` 之前即可用于订阅 `crash.recovered` / `deep_link.opened` 等启动事件 |
 | `window() / webview() / ipc()` | 第一个窗口及其附属对象 |
 | `window_count() / window_at(i) / webview_at(i)` | 多窗口访问，越界返回 `nullptr` |

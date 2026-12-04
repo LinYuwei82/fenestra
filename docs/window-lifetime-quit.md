@@ -64,5 +64,22 @@
 ## 6. 立账后增量发现（待用户裁，勿静默扩账）
 
 - **#21 正文写「改动限 Win 后端」**，本轮源码复核证实 x11gtk `on_window_destroy`（`x11_platform_gtk.cpp:245`）同样无条件 `gtk_main_quit`＝同缺陷。**已裁（12-05，词「x11gtk 扩进 #21 不拆」）：扩进 #21 双后端修复域，不拆独立半账**；#21 已发 dated 范围勘正评论，正文留档不删。
-- **#22 正文未提 cocoa**；§3.2 将 cocoa 定为「实测后定论」观察项，不预设修法。
+- **#22 正文未提 cocoa**；§3.2 将 cocoa 定为「实测后定论」观察项，不预设修法。实测已落＝见 §7。
 - 既有 flake/观察项不带入本稿判据（`cocoa_window_lifetime`、`directory_smoke`，见 #18 WP1 收口记录）。
+
+## 7. cocoa quit 实测段（2026-12-05，#22 WP3 探针档）
+
+一次性探针（`docs/evidence/fns22-20261205/mac/`，每进程一场景＋15s 看门狗）两半结论：
+
+- **run 已起＋非主线程 quit＝绿**：actor 线程 500ms 延迟直调 `quit()` → `run()` 返回 0、窗未销毁。`[NSApp stop:]`＋postEvent 跨线程受得住＝**无需 win32 同款转发层**。已固化 `tests/cocoa_quit_threading_test.mm`（TIMEOUT 60；本机 ctest 81/81）。
+- **装配期（run 未起）quit＝挂死**：主线程与 actor 线程直调同型——`stop:` 对未启动的 run loop 无持久状态，随后 `[NSApp run]` 永不返回（看门狗 kill rc137，空日志＝未返回本体证据）。＝与 win32 旧缺陷同族的 **pre-run 洞**，win32 已用 `quit_requested_` 置旗修掉，cocoa 侧对应修法＝同款置旗＋`run()` 入口直返（或 run 起后补投 stop）。
+
+**待裁**（原文留档）：§3.2 对 cocoa 的字面授权止于「按实测结果决定是否加同款**转发**」——实测已否定转发需求，但暴露的 pre-run 置旗修复超出该字面措辞。裁定选项＝①本轮 cocoa 补置旗（小改，同 win32 形态）＋契约用例扩 pre-run 场景；②挂观察项另立独立笔。
+
+### 7.1 裁定落码（12-05，词「继续干不要停直接修完为止」＝选项①）
+
+- **cocoa**：`quit()` 拆两支——run 已起＝`stop_and_wake()` 直投（绿档维持，无转发层）；run 未起＝`quit_requested_`（`std::atomic<bool>`）置旗＋置旗窗口期双检补直投；`run()` 入口先记线程再判旗直返 0。与 win32/x11 同形态，三后端 pre-run 语义对齐。
+- **契约用例**：`tests/cocoa_quit_threading_test.mm` 扩为三场景（actor 延迟 quit／装配期主线程 quit／装配期 actor quit），TIMEOUT 60＝hang 超时判红形态。
+- **红绿配对**：变异件＝`quit()` 回退旧形态（无置旗直投 stop）→ `cocoa_quit_threading` **Timeout** 判红（`mac/ctest-cocoa-mutant.log`）；复原 Passed 1.01s（`mac/ctest-cocoa-good.log`）；同轮全量 ctest 81/81 绿。
+- **接口契约上提**：`platform.h` `quit()` 注释明文「任一线程可直调；run 已起＝停循环不销毁窗；run 未起＝置旗 run 直返；fire-and-forget」＝三实后端同契约。
+- 档位＝mac 本机真机（物理桌面）契约 exe＋变异必红；本笔 cocoa 文件 mac-only，Windows/Debian 不涉及；CI mac job 自推送起。

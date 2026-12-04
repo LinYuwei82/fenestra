@@ -252,6 +252,19 @@ cocoa 真窗枚举不动（见 `docs/window-lifetime-quit.md` §3.1）。**档�
 跨线程延迟投递（设计稿真机轮勘正段）。行为翻正风险：依赖旧「关任意窗即退」的调用方须改显式
 `quit()`；mdpad 接线复核结果见 DOGFOODING 台账（本段只记框架契约，应用侧不自证）。
 
+**quit 线程限定契约（2026-12-05，狗粮 #22 修复轮，fenestra 工作树未提交）**：修复前非 UI 线程
+`Platform::quit()` 在 win32 永挂 UI 循环（裸 `PostQuitMessage(0)` 投调用线程队列）、cocoa 装配期
+（run 未起）直调 `quit()` 后 `[NSApp run]` 永挂（`stop:` 无持久状态，探针挂死实档）；x11gtk 本就
+置旗基准。修复＝三后端统一契约（`platform.h` `quit()` 注释上提）：run 已起＝win32 经 post 通道
+UI 线程执行 `PostQuitMessage`、cocoa 直投 stop+wake（跨线程实测受得住，无转发层）、x11gtk
+`gtk_main_quit`；run 未起＝`quit_requested_` 置旗，随后的 `run()` 入口直返 0；fire-and-forget，
+只停循环不销毁窗（与 #21 销毁语义正交）。**档位如实**：Win200 真机＝`win32_quit_threading`
+Passed 0.52s＋变异件（回退裸 PostQuitMessage）Timeout 59.99s 判红；mac 真机（物理桌面）＝
+`cocoa_quit_threading` 三场景 Passed 1.01s＋变异件（回退无置旗直投 stop）Timeout 判红；
+Debian13＝x11 既有置旗形态未改码，行为档沿用 #21 轮 `gtk_platform_lifetime`；CI 自推送起。
+证据＝`docs/evidence/fns22-20261205/`（win200 七件＋mac 六件，红绿同批配对）。见
+`docs/window-lifetime-quit.md` §3.2/§7。
+
 ### 3.9 诊断与日志
 
 **框架侧证据**：`include/fns/kernel/log.h`（滚动 JSONL）、`diagnostic.h`、`metrics.h`、
