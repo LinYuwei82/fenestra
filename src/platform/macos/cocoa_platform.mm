@@ -5,6 +5,7 @@
 #include <WebKit/WebKit.h>
 #include <dispatch/dispatch.h>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -278,6 +279,9 @@ class CocoaPlatform final : public Platform {
     int run() override {
         // 进入主循环的线程即 UI 线程（post 任务在主队列排空）。
         ui_thread_ = std::this_thread::get_id();
+        if (quit_requested_) {
+            return 0;  // #22：run 未起时 quit() 置旗，入口直返（win32/x11 同形态）。
+        }
         @autoreleasepool {
             [NSApp activateIgnoringOtherApps:YES];
             [NSApp run];
@@ -286,18 +290,17 @@ class CocoaPlatform final : public Platform {
     }
 
     void quit() override {
-        [NSApp stop:nil];
-        // stop 只在下一次事件循环检查时生效，投递空事件唤醒主循环。
-        NSEvent* wake = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
-                                           location:NSZeroPoint
-                                      modifierFlags:0
-                                          timestamp:0
-                                       windowNumber:0
-                                            context:nil
-                                            subtype:0
-                                              data1:0
-                                              data2:0];
-        [NSApp postEvent:wake atStart:YES];
+        // #22 实测（docs/window-lifetime-quit.md §7）：run 已起时 stop/postEvent
+        // 跨线程受得住＝无需转发层；run 未起时 stop: 对未启动 run loop 无持久
+        // 状态（探针挂死实档），改走置旗，run() 入口直返。
+        if (!ui_thread_.has_value()) {
+            quit_requested_ = true;
+            if (ui_thread_.has_value()) {  // 置旗窗口期 run() 刚起：补直投
+                stop_and_wake();
+            }
+            return;
+        }
+        stop_and_wake();
     }
 
     void post(std::function<void()> task) override {
@@ -425,9 +428,26 @@ class CocoaPlatform final : public Platform {
     }
 
    private:
+    // [NSApp stop:] 只在下一次事件循环检查时生效，投递空事件唤醒主循环。
+    void stop_and_wake() {
+        [NSApp stop:nil];
+        NSEvent* wake = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                                           location:NSZeroPoint
+                                      modifierFlags:0
+                                          timestamp:0
+                                       windowNumber:0
+                                            context:nil
+                                            subtype:0
+                                              data1:0
+                                              data2:0];
+        [NSApp postEvent:wake atStart:YES];
+    }
+
     cocoa_detail::SystemIntegration system_;
     // run() 入口记录的主循环线程；空表示尚未进入 [NSApp run]。
     std::optional<std::thread::id> ui_thread_;
+    // #22：run 未起时 quit() 的挂起退出旗（跨线程读写，置位后不清除）。
+    std::atomic<bool> quit_requested_{false};
     // NSApp.delegate 为弱引用，此处强引用保活（无保留环）。
     FnsAppDelegate* app_delegate_ = nil;
 };

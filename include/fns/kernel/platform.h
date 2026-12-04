@@ -78,6 +78,10 @@ class Platform {
 
     // 进入主循环，返回进程退出码；无头平台立即返回 0。
     virtual int run() = 0;
+    // 退出主循环，任一线程可直调（三实后端同契约，狗粮 #22）：run 已起＝win32
+    // 经 post 通道在 UI 线程 PostQuitMessage、cocoa 直投 stop+wake、x11gtk
+    // gtk_main_quit——均只停循环不销毁窗（#21 销毁语义独立）；run 未起＝置旗，
+    // 随后的 run() 入口直返 0。fire-and-forget，不同步等待兑现。
     virtual void quit() = 0;
 
     // 最后一个窗口关闭后是否退出应用：默认 YES（对齐 Tauri 等跨平台框架

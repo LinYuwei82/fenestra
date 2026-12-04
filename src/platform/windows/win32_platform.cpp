@@ -16,6 +16,7 @@
 #include <objbase.h>
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -89,6 +90,9 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     int run() override {
         // 进入消息循环的线程即 UI 线程（post 任务在下方 drain）。
         ui_thread_ = std::this_thread::get_id();
+        if (quit_requested_) {
+            return 0;  // #22：run 未起时 quit() 置旗，入口直返（x11 同形态）。
+        }
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             if (msg.message == win32_detail::kTaskMessage) {
@@ -104,7 +108,19 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     bool running_on_ui_thread() const override {
         return !ui_thread_.has_value() || std::this_thread::get_id() == *ui_thread_;
     }
-    void quit() override { PostQuitMessage(0); }
+    // #22：PostQuitMessage 只投调用线程队列——非 UI 线程直调时 WM_QUIT 永不达
+    // UI 循环＝挂死。run 已起＝经 tasks_ 通道转发到绑定线程执行；未起＝置旗，
+    // run() 入口直返。fire-and-forget，不接 promise（兑现后 future 反成死锁面）。
+    void quit() override {
+        if (ui_thread_.has_value()) {
+            post([] { PostQuitMessage(0); });
+            return;
+        }
+        quit_requested_ = true;
+        if (ui_thread_.has_value()) {  // 置旗窗口期 run() 刚起：补转发
+            post([] { PostQuitMessage(0); });
+        }
+    }
     void post(std::function<void()> task) override { tasks_.post(std::move(task)); }
     // #21：与 cocoa 对齐——关闭副窗只摘登记，主循环只在最后一个存活框架
     // 顶层窗销毁时退出；开关置 false（托盘常驻类）则窗销毁永不触发退出。
@@ -335,6 +351,8 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     HRESULT com_hr_ = E_FAIL;
     // run() 入口记录的消息循环线程；空表示尚未启动主循环。
     std::optional<std::thread::id> ui_thread_;
+    // #22：run 未起时 quit() 的挂起退出旗（跨线程读写，置位后不清除）。
+    std::atomic<bool> quit_requested_{false};
     win32_detail::TaskQueue tasks_;
     win32_detail::SystemIntegration system_;
     SessionEndHandler session_end_handler_;

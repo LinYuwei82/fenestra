@@ -1044,6 +1044,15 @@ if(APPLE)
     target_link_libraries(cocoa_window_lifetime_test PRIVATE fns_kernel fns_platform_cocoa)
     fns_apply_warnings(cocoa_window_lifetime_test)
     add_test(NAME cocoa_window_lifetime COMMAND cocoa_window_lifetime_test)
+
+    # quit 线程限定 mac 固化档（狗粮 #22）：run 已起时非主线程 quit 必须退出
+    # NSApp 循环且不销毁窗（装配期 quit 另见设计稿 12-05 实测段，修法待裁）。
+    add_executable(cocoa_quit_threading_test tests/cocoa_quit_threading_test.mm)
+    target_compile_options(cocoa_quit_threading_test PRIVATE -fobjc-arc)
+    target_link_libraries(cocoa_quit_threading_test PRIVATE fns_kernel fns_platform_cocoa)
+    fns_apply_warnings(cocoa_quit_threading_test)
+    add_test(NAME cocoa_quit_threading COMMAND cocoa_quit_threading_test)
+    set_tests_properties(cocoa_quit_threading PROPERTIES TIMEOUT 60)
 endif()
 
 if(WIN32)
@@ -1069,6 +1078,14 @@ if(WIN32)
     fns_apply_warnings(win32_window_lifetime_test)
     add_test(NAME win32_window_lifetime COMMAND win32_window_lifetime_test)
     set_tests_properties(win32_window_lifetime PROPERTIES TIMEOUT 60)
+
+    # quit 线程限定（狗粮 #22）：非 UI 线程 quit 必须退出主循环（旧缺陷＝永挂，
+    # 超时判红）；装配期置旗 run 直返；quit 不销毁窗。
+    add_executable(win32_quit_threading_test tests/win32_quit_threading_test.cpp)
+    target_link_libraries(win32_quit_threading_test PRIVATE fns_kernel fns_platform)
+    fns_apply_warnings(win32_quit_threading_test)
+    add_test(NAME win32_quit_threading COMMAND win32_quit_threading_test)
+    set_tests_properties(win32_quit_threading PROPERTIES TIMEOUT 60)
 
     add_executable(win32_file_drop_integration_test
         tests/win32_file_drop_integration_test.cpp)
