@@ -108,9 +108,7 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     void post(std::function<void()> task) override { tasks_.post(std::move(task)); }
     // #21：与 cocoa 对齐——关闭副窗只摘登记，主循环只在最后一个存活框架
     // 顶层窗销毁时退出；开关置 false（托盘常驻类）则窗销毁永不触发退出。
-    void set_exit_on_last_window_closed(bool exit) override {
-        exit_on_last_window_closed_ = exit;
-    }
+    void set_exit_on_last_window_closed(bool exit) override { exit_on_last_window_closed_ = exit; }
     bool simulate_webview_crash(WebView& view) override {
         auto* win32_view = dynamic_cast<Win32WebView*>(&view);
         if (win32_view == nullptr) {

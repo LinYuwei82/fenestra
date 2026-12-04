@@ -1022,7 +1022,8 @@ if(UNIX AND NOT APPLE AND TARGET fns_platform_x11 AND WEBKITGTK_FOUND AND FNS_WE
     # 无 X 显示返回 77 跳过（真机档 Debian13 实跑）。
     add_executable(gtk_platform_lifetime_test tests/gtk_platform_lifetime_test.cpp)
     target_include_directories(gtk_platform_lifetime_test PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/linux)
+        ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/linux
+        ${CMAKE_BINARY_DIR}/generated ${WEBKITGTK_INCLUDE_DIRS})
     target_link_libraries(gtk_platform_lifetime_test PRIVATE fns_kernel fns_platform_x11)
     fns_apply_warnings(gtk_platform_lifetime_test)
     add_test(NAME gtk_platform_lifetime COMMAND gtk_platform_lifetime_test)

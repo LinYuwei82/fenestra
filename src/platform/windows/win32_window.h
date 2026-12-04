@@ -87,9 +87,7 @@ class Win32Window final : public Window {
     // 平台层存活窗登记回拨（狗粮 #21）：由 Win32Platform 在 create_window
     // 安装，WM_DESTROY 在 closed 墓碑之后调用；「末窗销毁才 PostQuitMessage」
     // 的判定归平台层。要求平台生命周期覆盖窗口（与 session_end_handler 同款前提）。
-    void set_destroy_notify(std::function<void()> handler) {
-        destroy_notify_ = std::move(handler);
-    }
+    void set_destroy_notify(std::function<void()> handler) { destroy_notify_ = std::move(handler); }
 
     void set_focus_handler(std::function<void()> handler) override {
         focus_handler_ = std::move(handler);

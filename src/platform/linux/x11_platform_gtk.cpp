@@ -75,9 +75,7 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
     }
 
     // #21：末窗退出开关，on_window_destroy 消费（默认 YES，见平台接口注释）。
-    void set_exit_on_last_window_closed(bool exit) override {
-        exit_on_last_window_closed_ = exit;
-    }
+    void set_exit_on_last_window_closed(bool exit) override { exit_on_last_window_closed_ = exit; }
 
     void quit() override {
         quit_requested_ = true;
