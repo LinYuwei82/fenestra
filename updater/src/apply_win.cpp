@@ -10,8 +10,8 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <winver.h>
 #include <windows.h>
+#include <winver.h>
 
 #include "apply_detail.h"
 
