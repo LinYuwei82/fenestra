@@ -111,7 +111,19 @@ else()
     set_source_files_properties(third_party/stb/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
 endif()
 
+# ---------- 测试构建开关 ----------
+# 作为子项目（add_subdirectory）被消费时默认关闭：框架 77 项 add_test 会注册进
+# 宿主的 ctest（宿主裸跑 ctest 因这些用例未构建而判 Not Run 红），测试与 smoke
+# 目标也会拖慢宿主默认构建。宿主确需构建/运行框架测试时显式
+# -DFENESTRA_BUILD_TESTS=ON。
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
+    option(FENESTRA_BUILD_TESTS "Build and register Fenestra tests and smoke targets" ON)
+else()
+    option(FENESTRA_BUILD_TESTS "Build and register Fenestra tests and smoke targets" OFF)
+endif()
+
 # ---------- 测试 ----------
+if(FENESTRA_BUILD_TESTS)
 add_executable(frame_codec_test tests/frame_codec_test.cpp)
 target_link_libraries(frame_codec_test PRIVATE fns_ipc)
 fns_apply_warnings(frame_codec_test)
@@ -129,6 +141,7 @@ enable_testing()
 add_test(NAME frame_codec COMMAND frame_codec_test)
 add_test(NAME cmdgen COMMAND cmdgen_test)
 add_test(NAME cmdgen_phase2 COMMAND cmdgen_phase2_test)
+endif()
 
 # ---------- 性能基准（默认关闭，CI 与本地性能核对时开启） ----------
 option(FENESTRA_ENABLE_BENCH "Build performance benchmarks" OFF)
@@ -194,6 +207,7 @@ if(FENESTRA_ENABLE_UPDATER)
         target_link_libraries(fns_updater PUBLIC PkgConfig::CURL)
     endif()
 
+    if(FENESTRA_BUILD_TESTS)
     add_executable(updater_test
         updater/tests/updater_test.cpp
         updater/tests/updater_test_support.cpp
@@ -272,6 +286,7 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(keyring_test PRIVATE fns_updater)
     fns_apply_warnings(keyring_test)
     add_test(NAME keyring COMMAND keyring_test)
+    endif()
 
     # 发布清单签名工具：签名与校验更新信封（Ed25519）。
     add_executable(fns-sign tools/sign/src/main.cpp)
@@ -621,6 +636,8 @@ int main() {
     add_library(fns_platform ALIAS fns_platform_x11)
 endif()
 
+# ---------- 测试（受 FENESTRA_BUILD_TESTS 门控） ----------
+if(FENESTRA_BUILD_TESTS)
 # 头文件自包含检查，以及当前平台后端的行为检查。
 add_executable(kernel_headers_test tests/kernel_headers_test.cpp)
 target_link_libraries(kernel_headers_test PRIVATE fns_kernel)
@@ -1226,6 +1243,7 @@ if(WIN32)
         COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:leak_probe> recreate 16)
     set_tests_properties(e2e_webview_leak PROPERTIES
         TIMEOUT 240 ENVIRONMENT "FNS_STRICT_CSP=1" LABELS "e2e;gui" SKIP_RETURN_CODE 77)
+endif()
 endif()
 
 # ---------- 安装与打包 ----------
