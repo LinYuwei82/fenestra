@@ -201,6 +201,8 @@ class Window {
 
 尺寸语义：`WindowOptions::width/height`（主窗口 `RuntimeConfig::window` 与框架内置窗口同款，如默认关于窗为 560x680，`runtime_about.cpp:106-107`）约定为**客户区尺寸**而非外框尺寸，单位随平台建窗口径：Win32 为物理像素，创建时按当时系统 DPI 由客户区反推外框（`AdjustWindowRectExForDpi(..., GetDpiForSystem())`，`win32_window.h:311`）——高 DPI 屏 NC 边框变厚、客户区读数恒定（H255 实测关于窗 100%→150% 缩放 `client_size()` 恒为 `560x680`，#18③）；macOS/GTK 为逻辑点（`gtk_window_set_default_size` / contentRect）。`client_size()` 返回同口径读数；用外部工具核对像素时，观察者 DPI awareness 与被测窗口不一致会得到 ÷scale 的虚拟化读数，验收与排查口径见 [troubleshooting.md](troubleshooting.md)「窗口读数与 DPI awareness」。
 
+末窗退出语义（三后端统一契约，狗粮 #21）：任一框架顶层窗关闭（`close()` / 用户点 X）只把该窗从平台存活集合摘除，**仅当无其余存活框架顶层窗且 `exit_on_last_window_closed` 为 YES（默认）时主循环才退出**。win32 在 `WM_DESTROY` 经平台存活窗集合判定、x11gtk 在 destroy 信号按 `windows_` 空集判定、cocoa 经真窗口枚举（排除 IME 辅助窗）。修复前 win32/x11gtk 为「关任意窗即退」——`exit_on_last_window_closed=false`（托盘常驻）或副窗（如关于窗）关闭后需继续运行的应用必须依赖本契约。显式 `quit()` / `window.quit` 命令不受存活集合影响，始终退出；未经平台 `create_window` 装配的裸窗口保持旧语义。WebView2 宿主 `SoWB_*`、IME 幻影窗不入存活集合。排查见 [troubleshooting.md](troubleshooting.md)「关闭副窗后主窗冻结」。
+
 ### WebView（`fns/kernel/webview.h`）
 
 | 方法 | 说明 |

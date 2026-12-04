@@ -1,7 +1,8 @@
 # 窗口生命周期与 quit 语义设计（fenestra#21 ＋ #22 合设计、分账验收）
 
-> 状态：**已批准（2026-12-05，词「批准设计稿 开始 #21 动码」）；#21 代码＋测试已落工作树（未提交，等词）**。
+> 状态：**已批准（2026-12-05，词「批准设计稿 开始 #21 动码」）；#21 代码＝`507bff9`、设计稿＝`f9463c4`，已双推核。真机轮（12-05）：两机变异定档拿到后暴露三处修复（CMake include／quality 格式／win32 测试时序重设计）＋WP4 文档轮（api 末窗契约节、troubleshooting「关闭副窗后主窗冻结」、capability-matrix §3.8 dated 段）已落工作树未提交（等词）；mdpad 接线复核（只读）＝无旧「关任意窗即退」依赖，`window.close` 判据按窗 index 过滤、quit_guard 不涉存活集合，无发现不改笔**。
 > 实施勘正（12-05，#21 动码轮）：①契约并非新立——`set_exit_on_last_window_closed` 既有（`platform.h:86`，默认 YES，内核 `runtime.cpp:170` 已接线直通），仅 cocoa 实现；本轮＝win32/x11 补实现＋接口注释升级为三后端契约，未新增 API。②契约测试形态＝真实窗＋真实消息循环的每后端用例（`tests/win32_window_lifetime_test.cpp` 会话 0 可跑；`tests/gtk_platform_lifetime_test.cpp` 无 X 返回 77 跳过），非 §4 所写 LoopPlatform 假平台——销毁判定在各后端 wndproc/destroy 信号内，假平台测不到。win32 侧「修复前必红」为推理判定（旧码副窗销毁即 WM_QUIT，第二拍任务必不执行），变异实测＝推送后 CI 或 Win200 真机档。
+> 真机轮勘正（12-05，Win200＋Debian13 变异实测）：②的推理判定**被变异件证伪**——`win32_window.h` 回退无条件 `PostQuitMessage` 后原「销毁后嵌套 post」测试仍绿＝**PostQuitMessage 之后经 PostThreadMessage 补投的 kTaskMessage 会先被泵出，WM_QUIT 滞留到队空才令 GetMessage 返回 0**（泵不中断），嵌套 post 抓不到旧缺陷。测试重设计＝**泵启动前销毁副窗（旧码下 WM_QUIT 已排队，run() 立返）＋独立线程延迟 500ms 投递判活任务**；场景 3 加反向锚（末窗销毁后晚投任务必不执行）。定档：Win200 修复后 ok／变异件 3 FAIL（红锚 `D:\fns21\mutant21.log` 系旧版，新版红＝direct 日志 DRC=1）；Debian13 Xvfb 修复后 ALL PASS／变异件（destroy 无条件 quit）FAIL＋段错误退出 139＝真机行为档。另两处 CI 暴露缺陷已修：`gtk_platform_lifetime_test` include 缺 `${CMAKE_BINARY_DIR}/generated`＋`${WEBKITGTK_INCLUDE_DIRS}`（ubuntu Build 红＝Debian 首红同因）；三文件 clang-format 收行（quality 格式红）。f9463c4 CI 其余：macos success、perf ubuntu 转绿（印证前轮红＝抖动）、win32 行为档＝windows job 待完。
 > 来源：#21（WM_DESTROY 无条件 PostQuitMessage，关任意副窗杀主循环）＋ #22（非 UI 线程 `Runtime::quit()` 在 win32 无效）。两笔同属「quit 语义＝线程限定 × 窗生命周期」问题域，合设计避免互相踩踏；WP 与验收判据保持独立。
 > 体例对齐 `docs/fs-write-guard.md` / `docs/updater-win-apply.md` / `docs/about-window-win-dual-dpi.md`。
 

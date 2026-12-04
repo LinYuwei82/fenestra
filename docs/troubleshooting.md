@@ -195,3 +195,29 @@ SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(),
 
 相关：[API 参考 · 窗口尺寸语义](api.md) · 设计稿 `docs/about-window-win-dual-dpi.md`
 
+
+## 关闭副窗后主窗冻结：末窗退出语义（狗粮 #21）
+
+### 症状
+
+- 主窗存活期间关闭任一副窗（如默认关于窗）后，主窗可见但完全无响应：页面不再刷新、命令不再执行、`post` 的任务永不运行；进程仍在、无崩溃。
+- 托盘常驻应用（`exit_on_last_window_closed=false`）关窗后本应驻留，却同样全冻。
+
+### 根因
+
+- 修复前的 win32/x11gtk 后端在**任意**框架顶层窗销毁时无条件请求退出消息循环（win32 `WM_DESTROY` 直接 `PostQuitMessage(0)`；x11gtk destroy 信号直接 `gtk_main_quit()`）。run 循环收到退出请求后返回，但进程不结束——于是消息泵停摆、窗口残留在屏幕上「冻结」。
+- 这不是死锁，是主循环已经退出：后续所有依赖 UI 线程的调用（命令、事件、`post`）都堆在队列里无人消费。
+
+### 修法
+
+1. **升级 fenestra 至含 #21 修复的版本**：三后端统一为「末窗销毁才退」契约（见 [api.md 末窗退出语义](api.md)）。
+2. 依赖旧行为（关任意窗即退）的调用方改为显式 `quit()` 或 `window.quit` 命令——框架不猜应用意图。
+3. 托盘常驻类应用置 `exit_on_last_window_closed=false`（默认 YES），此时任何窗销毁都不触发退出，退出只能显式发起。
+
+### 验证
+
+- 主窗＋关于窗并存 → 关闭关于窗 → 主窗仍可交互、`post` 任务可执行；
+- 关闭最后一个框架顶层窗 → `run()` 正常返回 0；
+- 契约测试：`win32_window_lifetime` / `gtk_platform_lifetime`（真实窗＋真实消息循环；后者无 X 显示返回 77 跳过）。注意 PostQuitMessage 的 WM_QUIT 会滞留队列直到排空，「销毁后同栈嵌套 post」不能作为存活判据——测试须在泵启动前销毁、跨线程延迟投递（见设计稿 `docs/window-lifetime-quit.md` 真机轮勘正）。
+
+相关：[API 参考 · 末窗退出语义](api.md) · 设计稿 `docs/window-lifetime-quit.md`

@@ -238,6 +238,20 @@ DWM 562x712／CLAMP 探针读数与修复前基线逐项一致，无回归。**�
 
 **判定（仅限原始调查时点）**：框架能力当时已在工作树实现且有单元测试；现在已进入主干。原始调查时**三个应用的发布版本都没有使用，也没有任何真机验证**；当前应用状态需重新核查，不能由本快照推断。
 
+**末窗退出契约（2026-12-05，狗粮 #21 修复轮，fenestra 工作树未提交）**：修复前 win32/x11gtk
+在任意框架顶层窗销毁时无条件请求退出主循环（win32 `WM_DESTROY`→`PostQuitMessage(0)`；
+x11gtk destroy 信号→`gtk_main_quit()`），关闭副窗（如关于窗）即杀主循环＝主窗全冻；cocoa
+早已是「末窗才退」基准。修复＝三后端统一 `set_exit_on_last_window_closed`（既有旋钮，默认 YES）
+契约：win32 平台层存活窗集合（`live_windows_`＋destroy 回拨）、x11gtk `windows_` 空集判据、
+cocoa 真窗枚举不动（见 `docs/window-lifetime-quit.md` §3.1）。**档位如实**：mac 回归 ctest 全量
+绿（cocoa 未改动）；**Win200 真机**＝`win32_window_lifetime` Passed（真实窗＋消息循环，会话 0
+直跑）＋变异件（回退无条件 PostQuitMessage）3 FAIL＝契约非真空；**Debian13 Xvfb 真机**＝
+`gtk_platform_lifetime` ALL PASS＋变异件（destroy 无条件 quit）FAIL rc139；CI windows job
+`win32_window_lifetime` #55 Passed＝CI 实跑。**机制翻案（勿再写错判据）**：`PostQuitMessage`
+的 WM_QUIT 滞留队列直到排空，销毁后同栈嵌套 post 对旧缺陷不红——存活判据必须泵启动前销毁＋
+跨线程延迟投递（设计稿真机轮勘正段）。行为翻正风险：依赖旧「关任意窗即退」的调用方须改显式
+`quit()`；mdpad 接线复核结果见 DOGFOODING 台账（本段只记框架契约，应用侧不自证）。
+
 ### 3.9 诊断与日志
 
 **框架侧证据**：`include/fns/kernel/log.h`（滚动 JSONL）、`diagnostic.h`、`metrics.h`、
