@@ -216,6 +216,20 @@ mdpad 等外部应用的接线状态未在本次复核中重新检查。
 H255 100%/150% 两档复用恒单扇（客户区恒 560x680）未跑（WP3）。本段收口前，Windows 平台
 关于窗「复用」不得写成已真机验收。
 
+**WP3 复核（2026-12-04 深夜，`c7aadae` 已双推；本段 fenestra 工作树未提交，等词）**：
+上一条「未跑」项已部分转正。① CI＝windows job Test 72/72＋Package build 84/84 全 Passed，
+`main_thread_dispatch` 两栈均实际运行通过；unix（ubuntu-24.04＋macos-latest）/quality/docs
+同绿＝Debian 侧仅 CI 编译＋契约档。② Win200 race 翻绿（run8，`c7aadae` 重编 exe）四项判据
+全绿：并发双发仅单扇（window_count=2＝main+about，xprobe 外部枚举单扇关于窗）、日志唯一
+`"index":1`、零 AV／零 controller_failed／零 `0x802A000C`、无死锁六段全 ok；红锚
+`out-run7.log`（index=2＋`0x802A000C`×2）留存 `D:\fns18`。③ H255 100% 档复跑（fns18b8，
+同源 exe 跨机直用）＝复用恒单扇（同 hwnd 贯穿 P1→P4）、客户区恒 560x680、外框 576x719／
+DWM 562x712／CLAMP 探针读数与修复前基线逐项一致，无回归。**未跑档如实维持**：H255 150%
+档（需真人经 UU 滑条改缩放）、Debian13 真机行为档。Windows 行为验收档＝两机真机（race
+翻绿＋100% 复用复核），150% 档待补跑后方可写全。另记本账域外新发现：非 UI 线程
+`Runtime::quit()` 对 win32 无效（`win32_platform.cpp:102` `PostQuitMessage(0)` 投递调用线程
+队列，UI 循环收不到 WM_QUIT），归账待用户裁定，不在 #18 修复域内。
+
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
 | `xiaotu-inventory` | 未用 | 自研「关于」：Windows `shell/win/main.cpp:1198` 关于框；macOS `shell/mac/webview.mm:978` 菜单项；另有应用内「关于与诊断」页 |

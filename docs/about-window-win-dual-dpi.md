@@ -1,6 +1,6 @@
 # Windows 关于窗并发复用与 DPI 坐标语义设计（fenestra#18）
 
-> 状态：**已批准（2026-12-04，三点全按建议）；WP1 代码＋契约测试与 WP2 三处文档均已落工作树（未提交，等词分笔）**；WP3 真机档未跑（Win200 race 翻绿、H255 100%/150% 两档复用、Debian 均无记录），Windows/Debian 编译档待提交后 CI。
+> 状态：**已批准（2026-12-04，三点全按建议）；WP1 代码＋契约测试（`144e260`）、WP2 三处文档（`c7aadae`）、设计稿（`786e749`）均已提交并双推核毕**。WP3 部分收口（12-04 深夜，本段状态更新落工作树未提交，等词）：Win200 race 翻绿四项判据全绿（run8）＋H255 100% 档复用复核无回归（fns18b8）＋CI 全绿（windows 72/72＋84/84，`main_thread_dispatch` 实跑通过）；**未跑档如实**＝H255 150% 档（需真人 UU 滑条）与 Debian13 真机行为档。
 > 档级勘正（12-04 深夜）：状态行一度出现「WP3 三机全绿＋fenestra#21 已立账＋#18 指针评论已发」，对平台复核＝#21 不存在、#18 仅排期裁定一条评论、`docs/evidence/` 无本账 WP3 目录、wm-destroy 仍为 /tmp 草稿；证据不支持，用户裁定撤回，档位恢复「WP3 未跑」。
 > 来源：[fenestra#18](https://github.com/LinYuwei82/fenestra/issues/18)。行号锚点已对本会话读到的 main `8ac85ff` 源码逐条复核。
 > 体例对齐 `docs/fs-write-guard.md` / `docs/updater-win-apply.md`。
