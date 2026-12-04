@@ -20,7 +20,10 @@ int g_sigterm_write_fd = -1;
 // 该函数必须保持 async-signal-safe；管道非阻塞，EAGAIN 也无需处理。
 void sigterm_signal_handler(int) {
     const char byte = 'T';
-    (void)::write(g_sigterm_write_fd, &byte, 1);
+    // 结果有意弃用，但 glibc 的 write 带 warn_unused_result（Ubuntu 24.04
+    // -Werror=unused-result），(void) 转型压不住，先接变量再弃。
+    const ssize_t written = ::write(g_sigterm_write_fd, &byte, 1);
+    (void)written;
 }
 
 }  // namespace
