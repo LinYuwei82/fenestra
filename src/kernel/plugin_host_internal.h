@@ -31,6 +31,7 @@ inline Status status_from_error_code(std::string_view code) {
     if (code == "forbidden") return Status::Forbidden;
     if (code == "invalid_argument") return Status::InvalidArgument;
     if (code == "not_supported") return Status::NotSupported;
+    if (code == "conflict") return Status::Conflict;
     return Status::Failed;
 }
 

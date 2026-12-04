@@ -7,6 +7,8 @@ namespace fns::kernel {
 
 // 内核统一状态码。平台后端未实现时返回 NotSupported；WrongThread 专指
 // UI 线程亲和 API 在错误线程被调用（区别于参数错误，指引改调用方式）。
+// Conflict＝乐观并发守卫拒绝（见 docs/fs-write-guard.md）；追加在末尾，
+// 既有枚举序号全部保持稳定。
 enum class Status {
     Ok,
     NotSupported,
@@ -15,6 +17,7 @@ enum class Status {
     Forbidden,
     WrongThread,
     Failed,
+    Conflict,
 };
 
 // 状态码的稳定文本名：用于日志与 IPC Error 帧 payload，前端映射为 Error.code。
@@ -34,6 +37,8 @@ constexpr std::string_view status_name(Status status) noexcept {
             return "wrong_thread";
         case Status::Failed:
             return "failed";
+        case Status::Conflict:
+            return "conflict";
     }
     return "failed";
 }

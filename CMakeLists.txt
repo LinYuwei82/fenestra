@@ -378,6 +378,7 @@ add_library(fns_kernel STATIC
     src/kernel/file_association.cpp
     src/kernel/fs_commands.cpp
     src/kernel/fs_commands_io.cpp
+    src/kernel/fs_commands_guard.cpp
     src/kernel/fs_scope.cpp
     src/kernel/menu.cpp
     src/kernel/notification.cpp
@@ -720,6 +721,13 @@ add_executable(fs_commands_test tests/fs_commands_test.cpp)
 target_link_libraries(fs_commands_test PRIVATE fns_kernel)
 fns_apply_warnings(fs_commands_test)
 add_test(NAME fs_commands COMMAND fs_commands_test)
+
+# #19 写侧守卫契约（基线下发、if_exists、expect_*、冲突可辨识、legacy 逐字节锚）
+# 独立成文件（500 行闸门），见 tests/fs_write_guard_test.cpp。
+add_executable(fs_write_guard_test tests/fs_write_guard_test.cpp)
+target_link_libraries(fs_write_guard_test PRIVATE fns_kernel)
+fns_apply_warnings(fs_write_guard_test)
+add_test(NAME fs_write_guard COMMAND fs_write_guard_test)
 
 # 关于页：数据 JSON、默认页渲染、品牌注入与页面整体替换。
 add_executable(about_test tests/about_test.cpp)

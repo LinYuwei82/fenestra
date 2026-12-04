@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "fns/kernel/log.h"
+#include "fs_commands_guard.h"
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -72,6 +73,39 @@ std::string path_to_utf8(const fs::path& path) {
     return utf8;
 #else
     return path.string();
+#endif
+}
+
+// Unix 毫秒时间戳；路径不存在或状态查询失败时返回 0。
+// 用平台 stat 而不是 file_time_type→system_clock 转换：Apple libc++ 的
+// file_clock 互转支持滞后，直接取原生时间戳更可移植。
+std::int64_t file_mtime_ms(const fs::path& path) {
+#if defined(_WIN32)
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
+        return 0;
+    }
+    ULARGE_INTEGER stamp;
+    stamp.LowPart = data.ftLastWriteTime.dwLowDateTime;
+    stamp.HighPart = data.ftLastWriteTime.dwHighDateTime;
+    // FILETIME 从 1601-01-01 起、单位 100ns；换到 Unix 纪元后转毫秒。
+    constexpr std::uint64_t kUnixEpoch100ns = 116444736000000000ULL;
+    if (stamp.QuadPart < kUnixEpoch100ns) {
+        return 0;
+    }
+    return static_cast<std::int64_t>((stamp.QuadPart - kUnixEpoch100ns) / 10000ULL);
+#else
+    struct ::stat info{};
+    if (::stat(path.c_str(), &info) != 0) {
+        return 0;
+    }
+#if defined(__APPLE__)
+    const auto& mtime = info.st_mtimespec;
+#else
+    const auto& mtime = info.st_mtim;
+#endif
+    return static_cast<std::int64_t>(mtime.tv_sec) * 1000 +
+           static_cast<std::int64_t>(mtime.tv_nsec) / 1000000;
 #endif
 }
 
@@ -195,9 +229,12 @@ CommandResult fs_read(const FsOptions& options, std::string_view payload) {
     }
 
     const std::string content = read_all(*path);
-    std::string out = "{\"path\":\"" + json_escape(path_to_utf8(*path)) +
-                      "\",\"size\":" + std::to_string(size) + ",\"content\":\"" +
-                      json_escape(content) + "\"}";
+    // mtime 与 fs.stat 同源（Unix 毫秒），作为写守卫基线下发；字段插在 content 前，
+    // 既有 {path,size,content} 的值与相对顺序不变。
+    const std::int64_t mtime = file_mtime_ms(*path);
+    std::string out =
+        "{\"path\":\"" + json_escape(path_to_utf8(*path)) + "\",\"size\":" + std::to_string(size) +
+        ",\"mtime\":" + std::to_string(mtime) + ",\"content\":\"" + json_escape(content) + "\"}";
     return out;
 }
 
@@ -216,6 +253,12 @@ CommandResult fs_write(const FsOptions& options, std::string_view payload) {
         return std::unexpected(invalid_payload("缺少 path 或 content 字符串字段"));
     }
 
+    // 守卫字段类型校验先于路径解析（设计稿 §4.2 判定顺序钉死）。
+    const auto guard = parse_write_guard(payload);
+    if (!guard) {
+        return std::unexpected(guard.error());
+    }
+
     std::string detail;
     const auto path = resolve_path(options, raw, detail);
     if (!path) {
@@ -228,6 +271,13 @@ CommandResult fs_write(const FsOptions& options, std::string_view payload) {
                          "写入内容 " + std::to_string(content.size()) + " 字节超过单次写入上限 " +
                              std::to_string(options.max_write_bytes) +
                              " 字节。修复：调大 FsOptions::max_write_bytes，或改为分块写入。"});
+    }
+
+    // 写侧守卫闸门：任何文件系统变更（含建父目录）之前判定。
+    if (!guard->empty()) {
+        if (const auto blocked = check_write_guard(*path, *guard, "fs.write")) {
+            return std::unexpected(*blocked);
+        }
     }
 
     std::error_code ec;
@@ -359,6 +409,12 @@ CommandResult fs_write_atomic(const FsOptions& options, std::string_view payload
         return std::unexpected(invalid_payload("缺少 path 或 content 字符串字段"));
     }
 
+    // 守卫字段类型校验先于路径解析（设计稿 §4.2 判定顺序钉死）。
+    const auto guard = parse_write_guard(payload);
+    if (!guard) {
+        return std::unexpected(guard.error());
+    }
+
     std::string detail;
     const auto path = resolve_path(options, raw, detail);
     if (!path) {
@@ -371,6 +427,13 @@ CommandResult fs_write_atomic(const FsOptions& options, std::string_view payload
                          "写入内容 " + std::to_string(content.size()) + " 字节超过单次写入上限 " +
                              std::to_string(options.max_write_bytes) +
                              " 字节。修复：调大 FsOptions::max_write_bytes，或改为分块写入。"});
+    }
+
+    // 写侧守卫闸门：临时文件写入之前判定（rename 前不再二查，窗口口径见设计稿 §4.4）。
+    if (!guard->empty()) {
+        if (const auto blocked = check_write_guard(*path, *guard, "fs.write_atomic")) {
+            return std::unexpected(*blocked);
+        }
     }
 
     std::error_code ec;
