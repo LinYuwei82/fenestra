@@ -209,18 +209,24 @@ jobs:
 
       - name: Benchmark and size budget
         shell: bash
+        env:
+          # 绝对预算超阈转仅告警（perf-gate-history-median.md §3.3）：hosted 池级
+          # 慢窗实测达 15~18× 基线，绝对判据只能产生 rerun 噪音；拦截移交下方
+          # bench_history.py 的 asset/ctrl 归一化比值历史中值判据。
+          FNS_BENCH_BUDGET: off
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then BIN=build-perf/Release/fns_bench.exe; else BIN=build-perf/fns_bench; fi
           set -o pipefail
-          # 跑 3 轮取中值：共享 runner 的单次采样毛刺（观测到 +30%~+90%）会
-          # 造成假回归；bench_history.py 对日志中全部结果行逐指标取中值。
-          # 回归只告警不拦截：runner 存在半小时级的整体变慢窗口（2× 基线），
-          # 拦截只会产生 rerun 噪音；历史记录与 ⚠️ 表格保留事后分析能力。
+          # 跑 3 轮：共享 runner 的单次采样毛刺（观测到 +30%~+90%）由
+          # bench_history.py 逐指标取中值过滤；绝对指标回归只标 ⚠️ 保留事后分析。
+          # 拦截＝asset/ctrl 比值超最近 10 条中值 ×(1+tolerance)，比值有效样本
+          # <5（ctrl 通道换代窗口）自动降级为仅告警。二进制体积与 rss_kb 预算不变。
           : > bench.log
           for _ in 1 2 3; do "$BIN" | tee -a bench.log; done
           python scripts/check_binary_size.py "$BIN" 3145728
           python scripts/bench_history.py --log bench.log --history bench/history/history.jsonl \
-            --platform "$RUNNER_OS" --commit "$GITHUB_SHA" --tolerance 0.30 --summary bench-summary.md
+            --platform "$RUNNER_OS" --commit "$GITHUB_SHA" --tolerance 0.30 \
+            --baseline-window 10 --block-regression --summary bench-summary.md
           cat bench-summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload benchmark history
@@ -321,6 +327,10 @@ jobs:
 
       - name: Check 500-line limit
         run: python3 scripts/check_line_limit.py
+
+      - name: Run bench gate script tests
+        # perf 拦截判据（历史中值 + asset/ctrl 配对比值）的契约回归测试。
+        run: python3 scripts/test_bench_history.py
 
       - name: Check deprecated updater apply usage
         # 旧重载只允许在 apply_test.cpp 中做兼容性验证。
