@@ -1,0 +1,20 @@
+date: 2026-12-04T00:59:31Z
+version: 0.2.0
+md5: b0744f567a55b70eb7a5dc82edb44609
+pid: 5986
+doc:
+# e2e baseline
+
+line one
+ABC
+
+swap-backup: /Users/lin/Applications/mdpad.app.old
+state: {"last_seq":1,"last_version":"0.2.0"}
+
+-- provenance --
+machine: macOS 15.8.3 arm64, lin@192.168.2.219, HOME=/Users/lin
+bundle: /Users/lin/Applications/mdpad.app (0.1.0 md5 7b26d50dcc04c4fa1cd45e68c0b04535 -> 0.2.0 md5 b0744f567a55b70eb7a5dc82edb44609)
+manifest: sha256 7151aaf02bfd4eeb9c8928a5ffef3cc1906a56008704f6b7e6681c68703209a7 size 412678, signed key fingerprint 069eddadc9e24647 (see ../manifest.sig, ../manifest-payload.json)
+acceptance: version flip + dirty saved at original path (ABC) + instance.released for:relaunch + execv in-place relaunch preserved PID 5986 with doc arg + mdpad.app.old swap backup
+note: screenshot 01-reopened-0.2.0.png (6MB) intentionally NOT committed; retained on 219 at ~/Projects/mac-evidence/manual-e2e/
+note: first attempt failed ("安装失败") because update zip packed Contents/ without the .app parent (swap_app_bundle requires top-level *.app); repacked via `ditto -c -k --keepParent` -> passed. fixture packaging bug, not a #6 code defect.
