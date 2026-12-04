@@ -82,7 +82,10 @@ class Platform {
 
     // 最后一个窗口关闭后是否退出应用：默认 YES（对齐 Tauri 等跨平台框架
     // 语义，mdpad 狗粮实测 Dock 驻留违背普通用户预期）；托盘常驻类应用
-    // 可置 false。默认实现忽略（无头/占位后端无此概念）。
+    // 可置 false。三实后端同契约（狗粮 #21）：win32 在 WM_DESTROY 经平台
+    // 存活窗集合判定、x11gtk 在 destroy 信号按 windows_ 空集判定、cocoa 经
+    // 真窗口枚举——任一框架顶层窗销毁只摘登记，仅当无其余存活框架顶层窗
+    // 且本开关为 YES 时主循环才退出。默认实现忽略（无头/占位后端无此概念）。
     virtual void set_exit_on_last_window_closed(bool exit) { (void)exit; }
 
     // 应用退出拦截（与窗口关闭拦截互补）：armed 后用户发起的应用终止

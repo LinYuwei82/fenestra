@@ -1017,6 +1017,16 @@ if(UNIX AND NOT APPLE AND TARGET fns_platform_x11 AND WEBKITGTK_FOUND AND FNS_WE
     fns_apply_warnings(gtk_window_lifetime_test)
     add_test(NAME gtk_window_lifetime COMMAND gtk_window_lifetime_test)
     set_tests_properties(gtk_window_lifetime PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+
+    # 平台级末窗判据（狗粮 #21，x11gtk 半）：idle 驱动真实销毁序；
+    # 无 X 显示返回 77 跳过（真机档 Debian13 实跑）。
+    add_executable(gtk_platform_lifetime_test tests/gtk_platform_lifetime_test.cpp)
+    target_include_directories(gtk_platform_lifetime_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/linux)
+    target_link_libraries(gtk_platform_lifetime_test PRIVATE fns_kernel fns_platform_x11)
+    fns_apply_warnings(gtk_platform_lifetime_test)
+    add_test(NAME gtk_platform_lifetime COMMAND gtk_platform_lifetime_test)
+    set_tests_properties(gtk_platform_lifetime PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
 
 if(APPLE)
@@ -1050,6 +1060,14 @@ if(WIN32)
     target_link_libraries(win32_close_guard_test PRIVATE fns_kernel)
     fns_apply_warnings(win32_close_guard_test)
     add_test(NAME win32_close_guard COMMAND win32_close_guard_test)
+
+    # 窗口生命周期（狗粮 #21）：关闭副窗不杀主循环，末窗销毁才 run 返回；
+    # exit_on_last_window_closed=false 时销毁全部窗仍存活、显式 quit 收口。
+    add_executable(win32_window_lifetime_test tests/win32_window_lifetime_test.cpp)
+    target_link_libraries(win32_window_lifetime_test PRIVATE fns_kernel fns_platform)
+    fns_apply_warnings(win32_window_lifetime_test)
+    add_test(NAME win32_window_lifetime COMMAND win32_window_lifetime_test)
+    set_tests_properties(win32_window_lifetime PROPERTIES TIMEOUT 60)
 
     add_executable(win32_file_drop_integration_test
         tests/win32_file_drop_integration_test.cpp)

@@ -74,6 +74,11 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
         return !ui_thread_.has_value() || std::this_thread::get_id() == *ui_thread_;
     }
 
+    // #21：末窗退出开关，on_window_destroy 消费（默认 YES，见平台接口注释）。
+    void set_exit_on_last_window_closed(bool exit) override {
+        exit_on_last_window_closed_ = exit;
+    }
+
     void quit() override {
         quit_requested_ = true;
         // 循环已运行时通过空闲回调退出；尚未进入循环则由 run() 直接返回。
@@ -235,19 +240,24 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
     static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
         auto* self = static_cast<X11Platform*>(user_data);
         if (self != nullptr) {
-            self->quit_requested_ = true;
             auto* gtk_window = GTK_WINDOW(widget);
             self->windows_.erase(
                 std::remove(self->windows_.begin(), self->windows_.end(), gtk_window),
                 self->windows_.end());
-        }
-        if (gtk_main_level() > 0) {
-            gtk_main_quit();
+            // #21：与 cocoa/win32 对齐——摘除后无存活窗且开关开启才请求退出；
+            // 无条件 gtk_main_quit 会让关闭任意副窗杀掉主循环。
+            if (self->exit_on_last_window_closed_ && self->windows_.empty()) {
+                self->quit_requested_ = true;
+                if (gtk_main_level() > 0) {
+                    gtk_main_quit();
+                }
+            }
         }
     }
 
     bool initialized_ = false;
     bool quit_requested_ = false;
+    bool exit_on_last_window_closed_ = true;
     // run() 入口记录的主循环线程；空表示尚未进入 gtk_main。
     std::optional<std::thread::id> ui_thread_;
     std::vector<GtkWindow*> windows_;

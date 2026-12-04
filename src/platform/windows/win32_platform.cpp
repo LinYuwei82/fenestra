@@ -15,6 +15,7 @@
 #include <commctrl.h>
 #include <objbase.h>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -67,6 +68,10 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
         window->attach(hwnd);
         window->set_session_end_handler(
             [this](const SessionEndInfo& info) { return handle_session_end(info); });
+        // #21：登记存活窗，销毁回拨里做「末窗才退」判定（cocoa 同语义）。
+        auto* raw = window.get();
+        live_windows_.push_back(raw);
+        window->set_destroy_notify([this, raw] { on_window_destroyed(raw); });
         return window;
     }
     Result<std::unique_ptr<WebView>> create_webview(Window& window) override {
@@ -101,6 +106,11 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     }
     void quit() override { PostQuitMessage(0); }
     void post(std::function<void()> task) override { tasks_.post(std::move(task)); }
+    // #21：与 cocoa 对齐——关闭副窗只摘登记，主循环只在最后一个存活框架
+    // 顶层窗销毁时退出；开关置 false（托盘常驻类）则窗销毁永不触发退出。
+    void set_exit_on_last_window_closed(bool exit) override {
+        exit_on_last_window_closed_ = exit;
+    }
     bool simulate_webview_crash(WebView& view) override {
         auto* win32_view = dynamic_cast<Win32WebView*>(&view);
         if (win32_view == nullptr) {
@@ -294,6 +304,15 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     }
 
    private:
+    // WM_DESTROY 回拨（UI 线程）：先摘登记再做末窗判定，与销毁栈解耦。
+    void on_window_destroyed(win32_detail::Win32Window* window) {
+        live_windows_.erase(std::remove(live_windows_.begin(), live_windows_.end(), window),
+                            live_windows_.end());
+        if (exit_on_last_window_closed_ && live_windows_.empty()) {
+            PostQuitMessage(0);
+        }
+    }
+
     bool handle_session_end(const SessionEndInfo& info) {
         if (!session_end_handler_) {
             return true;
@@ -322,6 +341,9 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     win32_detail::SystemIntegration system_;
     SessionEndHandler session_end_handler_;
     bool end_notified_ = false;
+    // #21：存活框架顶层窗集合（仅 UI 线程读写）与末窗退出开关。
+    std::vector<win32_detail::Win32Window*> live_windows_;
+    bool exit_on_last_window_closed_ = true;
 };
 
 }  // namespace

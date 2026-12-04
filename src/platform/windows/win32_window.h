@@ -84,6 +84,13 @@ class Win32Window final : public Window {
         closed_handler_ = std::move(handler);
     }
 
+    // 平台层存活窗登记回拨（狗粮 #21）：由 Win32Platform 在 create_window
+    // 安装，WM_DESTROY 在 closed 墓碑之后调用；「末窗销毁才 PostQuitMessage」
+    // 的判定归平台层。要求平台生命周期覆盖窗口（与 session_end_handler 同款前提）。
+    void set_destroy_notify(std::function<void()> handler) {
+        destroy_notify_ = std::move(handler);
+    }
+
     void set_focus_handler(std::function<void()> handler) override {
         focus_handler_ = std::move(handler);
     }
@@ -248,8 +255,19 @@ class Win32Window final : public Window {
                     if (handler) {
                         handler();
                     }
+                    // #21：退出判定交给平台层存活窗集合——无条件 PostQuitMessage
+                    // 会让「关闭任意副窗」杀掉主消息循环（主窗全冻）。
+                    std::function<void()> notify;
+                    notify.swap(self->destroy_notify_);
+                    if (notify) {
+                        notify();
+                    } else {
+                        // 未经平台 create_window 装配的裸窗保持旧语义。
+                        PostQuitMessage(0);
+                    }
+                } else {
+                    PostQuitMessage(0);
                 }
-                PostQuitMessage(0);
                 return 0;
             case WM_NCDESTROY:
                 // 句柄已失效，清空以免析构时重复 DestroyWindow。
@@ -273,6 +291,7 @@ class Win32Window final : public Window {
     bool closing_ = false;
     std::function<void()> close_request_;
     std::function<void()> closed_handler_;
+    std::function<void()> destroy_notify_;
     std::function<void()> focus_handler_;
     SessionEndHandler session_end_request_;
     std::function<void(UINT)> menu_command_;
