@@ -206,20 +206,20 @@ build-bench\Release\fns_bench.exe
 python scripts\check_binary_size.py build-bench\Release\fns_bench.exe
 ```
 
-基准输出内核启动（`startup_us`）、命令分发（`dispatch_ns`）、帧文本往返（`wire_ns`）、资源读取（`asset_ns`）、配置解析（`config_us`）、指标写入（`metrics_ns`）与常驻内存（`rss_kb`）；
-每项重复采样取中位数以降低共享 CI 抖动，超过预算返回非零；`FNS_BENCH_NO_BUDGET=1` 可仅观测不判定。CI 的 `perf` 任务在 Windows/Ubuntu 上执行并附带 3 MB 体积预算。
+基准输出内核启动（`startup_us`）、命令分发（`dispatch_ns`）、帧文本往返（`wire_ns`）、资源读取（`asset_ns`）、配置解析（`config_us`）、指标写入（`metrics_ns`）、常驻内存（`rss_kb`）与对照 memcpy（`ctrl_memcpy_ns`，不经内核代码的 64 KiB 纯拷贝）；
+每项重复采样取中位数以降低共享 CI 抖动，超过预算返回非零；`FNS_BENCH_NO_BUDGET=1` 全跳过判定，`FNS_BENCH_BUDGET=off` 超阈仅告警（CI `perf` 任务用，拦截判据移交历史比值）。CI 的 `perf` 任务在 Windows/Ubuntu 上执行并附带 3 MB 体积预算。
 
-### 历史曲线
+### 历史曲线与回归判据
 
-`scripts/bench_history.py` 把每次结果追加到 `bench/history/history.jsonl`（按平台分组），并与同平台最近一条对比：
+`scripts/bench_history.py` 把每次结果追加到 `bench/history/history.jsonl`（按平台分组），并与同平台最近 N 条（默认 10）逐指标中值对比：
 
 ```powershell
 build-bench\Release\fns_bench.exe | Tee-Object bench.log
 python scripts\bench_history.py --log bench.log --history bench\history\history.jsonl `
-  --platform windows --commit local --tolerance 0.30
+  --platform windows --commit local --tolerance 0.30 --baseline-window 10 --block-regression
 ```
 
-CI 从 `bench-history` 分支恢复历史、运行基准并对比，超过 30% 标记为回归（仅告警，不拦截流水线）；随后 `bench-history` 任务汇总 artifact 并推回专用分支，README 与 `bench/history/README.md` 记录格式与阈值。
+托管 runner 存在池级整体变慢窗口（实测最高 15~18× 基线），绝对指标超容忍只标 ⚠️ 告警；**拦截判据＝`asset_ns / ctrl_memcpy_ns` 归一化比值**超历史中值 ×(1+tolerance)——慢窗等比放大两通道自动豁免，真实内核回归只放大 asset。比值仅在显式传入 `--block-regression` 时拦截（CI 已开启），且有效样本 <5（对照通道换代窗口）自动降级为仅告警。CI 从 `bench-history` 分支恢复历史，`bench-history` 任务汇总 artifact 并推回专用分支；格式与阈值详见 `bench/history/README.md` 与 `docs/perf-gate-history-median.md`。
 
 ## 内核能力速览
 
