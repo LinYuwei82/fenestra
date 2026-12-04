@@ -199,6 +199,8 @@ class Window {
 };
 ```
 
+尺寸语义：`WindowOptions::width/height`（主窗口 `RuntimeConfig::window` 与框架内置窗口同款，如默认关于窗为 560x680，`runtime_about.cpp:106-107`）约定为**客户区尺寸**而非外框尺寸，单位随平台建窗口径：Win32 为物理像素，创建时按当时系统 DPI 由客户区反推外框（`AdjustWindowRectExForDpi(..., GetDpiForSystem())`，`win32_window.h:311`）——高 DPI 屏 NC 边框变厚、客户区读数恒定（H255 实测关于窗 100%→150% 缩放 `client_size()` 恒为 `560x680`，#18③）；macOS/GTK 为逻辑点（`gtk_window_set_default_size` / contentRect）。`client_size()` 返回同口径读数；用外部工具核对像素时，观察者 DPI awareness 与被测窗口不一致会得到 ÷scale 的虚拟化读数，验收与排查口径见 [troubleshooting.md](troubleshooting.md)「窗口读数与 DPI awareness」。
+
 ### WebView（`fns/kernel/webview.h`）
 
 | 方法 | 说明 |
@@ -323,7 +325,7 @@ const CommandDescriptor* find(std::string_view) const;
 CommandResult invoke(std::string_view name, std::string_view payload,
                      std::optional<std::size_t> source_window = {},
                      std::stop_token cancel = {}) const;
-void set_runtime(Runtime*);                       // Runtime 构造时自动挂载
+void set_runtime(Runtime*, Platform* = nullptr);  // Runtime 构造时自动挂载；Platform 供 Main 命令 marshaling 判定
 std::size_t size() const;
 std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 ```
@@ -344,7 +346,7 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 
   **信封决策（2026-12-03，依据 `788561b` 与当前代码）**：内核同步/异步、生成适配器和插件宿主边界不再各用裸 code、`Forbidden` 专属结构或丢弃错误消息；`make_error_envelope` 是 Error 帧信封的唯一构造点，`detail` 非空时才出现并统一转义。`code` 是稳定的机器可读状态，`detail` 是可选诊断文本，不承诺可用于程序分支；不要把 `hint` 加进命令错误 schema。`hint` 只属于 `diagnostic::Event` 的 `{url, reason, hint?}` 字段，用于导航/CSP/资源等诊断事件。Response 帧仍只承载成功结果；前端在兼容窗口内可解析旧裸 code，但新代码必须发送信封。此决策针对 IPC 错误帧，与更新清单的 `manifest.sig` 签名信封不是同一协议。
 - 诊断：`CommandExecutor::pending_count()` 返回请求表中尚未回收的任务数，全部终态后应回到 0，可用于排查超时/取消后的记录泄漏。
-- `Main` 命令仍在 UI 线程同步执行（不能在其执行期间接收 Cancel），阻塞型工作请使用默认的 Worker 调度。
+- `Main` 命令固定落在平台 UI 线程执行（#18②）：调用方已在 UI 线程、注册表未挂平台、或平台尚未进入 `run()` 循环时内联直执行（避免 post-等待自死锁）；**非 UI 线程同步调 Main 命令会经 `Platform::post` 转投并阻塞至 UI 循环泵到该任务**——UI 循环若被应用 handler 阻塞，调用方随之等待，与 IPC 桥 Worker/executor 的既有排队语义一致。由此 `commands().invoke("about.open"/"window.open"/…)` 从 Worker 线程发起也不会再在调用线程建窗。`invoke` 转投时来源窗口随任务钉住（`CommandWindowScope`），UI 线程本地值不受调用线程残留影响。Main 命令执行期间不能接收 Cancel，阻塞型工作请使用默认的 Worker 调度。
 
 ### IpcBridge（`fns/kernel/ipc.h`）
 
@@ -451,7 +453,7 @@ std::unique_ptr<AboutPage> make_default_about_page();
 - 动作区：`AboutAction` 用稳定 `id` 表达；`handler` 在 UI 线程执行，`command` 走命令注册表。框架不解释「检查更新」等语义。默认页动作按钮经 `about.action`（capability 同名，框架初始化时放行）转发 id。
 - 刷新边界：应用动作拿到新状态后，用 `Runtime::about().set_update_status(status)`（或重新安装 provider）写回，再调用 `Runtime::refresh_about_window()` 触发默认页重新渲染；框架不替应用执行检查。默认页同时暴露 `window.__fnsAbout.refresh()`，供完全接管刷新的应用驱动。诊断文本在渲染时生成，刷新后复制即为最新状态。
 - 可插拔：`AboutOptions::page` 或 `Runtime::about().set_page(...)` 可整体替换默认页面（仅用于确实要换布局的场景）；置空恢复默认实现。
-- 打开页面：`Runtime::show_about_window()` 或内置命令 `about.open`（Main 线程，capability 同名）。窗口不经过 `window.close_requested` 拦截。已有仍打开的关于窗时 `show_about_window()` 直接聚焦复用，不再新建槽位；关闭后（`window.closed` 管线）引用自动失效，再次调用会开新窗。
+- 打开页面：`Runtime::show_about_window()` 或内置命令 `about.open`（Main 线程，capability 同名）。窗口不经过 `window.close_requested` 拦截。已有仍打开的关于窗时 `show_about_window()` 直接聚焦复用，不再新建槽位；关闭后（`window.closed` 管线）引用自动失效，再次调用会开新窗。复用判定与建窗的线程安全：经命令路径（`about.open`）的并发调用由注册表 Main 命令 marshaling 收口到 UI 线程串行执行，多线程同时发起不再产生两扇关于窗（#18②，契约见 `tests/main_thread_dispatch_test.cpp`）；直接调用 `show_about_window()` 仍是 UI 亲和 API，非 UI 线程请改走 `commands().invoke("about.open", …)`。Windows 真机复用档状态见 `docs/capability-matrix.md` §3.8。
 - 更新状态：`update_status` 由应用桥接现有 updater 的最近一次检查结果；框架只展示，不改变渠道、强制或验签语义。
 - 诊断复制：`about_diagnostics_text` 包含框架字段、`extra_fields`、链接与动作标识（id/命令），只读数据、不执行动作，复制结果自包含。
 - 品牌与诊断路径属于应用配置：`app_version` / `build_number` / `diagnostics_path` 为空时页面如实显示「未提供」「未配置」。

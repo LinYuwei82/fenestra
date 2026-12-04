@@ -166,3 +166,32 @@ SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(),
 
 相关：[API 参考 · 文件系统命令集](api.md) · 设计稿 `docs/fs-write-guard.md`
 
+## 窗口读数与 DPI awareness：外部脚本读到的尺寸和应用设置不一致
+
+### 症状
+
+- 150% 缩放下外部探针读到的窗口尺寸约为期望值的 2/3（客户区 560x680 被读成 ÷1.5 后的值），或同一窗口两个探针读数不一致；
+- 应用侧 `client_size()` 与框架设置值吻合，只有第三方工具/验收脚本的读数偏差。
+
+### 根因
+
+- awareness 不为 Per-Monitor 的进程读取 per-monitor-aware 窗口时，坐标与尺寸被 GDI **虚拟化**：整窗读数统一除以 scale factor。H255 实测（#18③）：150% 缩放下 unaware 探针与 PMv2 探针读同一窗，差值恰为 ÷1.5、逐位吻合。
+- 框架 Win32 侧 `WindowOptions::width/height` 与 `client_size()` 是**客户区物理像素**口径：创建时按当时 DPI 反推外框（`AdjustWindowRectExForDpi`），高 DPI 屏 NC 边框变厚、客户区恒定（关于窗 100%→150% 实测恒 560x680）。读数偏差来自观察者的 awareness，不是框架把窗口建小了。
+
+### 修法（验收脚本口径）
+
+1. **探针先声明自身 awareness**，在任何窗口创建/首次 GUI 调用之前：编译探针走 app.manifest `<dpiAwareness>PerMonitorV2</dpiAwareness>`；无 manifest 的场景在进程入口第一句 P/Invoke `SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)`（返回 `false`＝该进程此前已有声明，本进程读数不可信，需换独立进程重跑）。
+2. **跨 awareness 读数不作像素判据**：两探针差值恰为 ÷/×scale 时先归因 awareness 混读；像素判据只取 PMv2 探针读数或框架 `client_size()`。
+3. **`CW_USEDEFAULT` 级联偏移不写死**：默认级进步长随 DPI 放大（H255 实测 100%→150%：26→38），属系统行为，验收按相对判据或改用显式位置。
+
+### 未定归因（勿写死结论）
+
+- 排障现场出现过的 `459x679`：双轴比约 0.82/1.00，双机两档（100%/150%）复跑均未再现；awareness 混读是唯一已知的「单一因子整窗缩放」机制，但解释不了双轴比不匹配任一单一因子。发布机重跑原探针（同时记录探针自身 awareness 声明与 `GetDpiForWindow` 读数）后再定论。
+
+### 验证
+
+- 声明 PerMonitorV2 的探针读同窗：客户区读数与框架 `client_size()`、与设置值逐项一致；
+- 同机对同一窗口用未声明 awareness 的对照探针读数：比值等于 scale factor。
+
+相关：[API 参考 · 窗口尺寸语义](api.md) · 设计稿 `docs/about-window-win-dual-dpi.md`
+

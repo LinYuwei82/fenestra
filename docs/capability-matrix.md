@@ -208,6 +208,14 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 **当前框架状态：已进入 `main`**，基础实现提交 `85e0838`，四层扩展提交 `e7089a7`；
 mdpad 等外部应用的接线状态未在本次复核中重新检查。
 
+**Win 复用状态（2026-12-04，#18② 修复轮，fenestra 工作树未提交）**：Windows 上非 UI
+线程发起的关于窗打开存在「两扇并存」竞态（复现与根因见 `docs/about-window-win-dual-dpi.md`）。
+修复＝`CommandRegistry::invoke` 对 Main 命令统一 marshaling 回平台 UI 线程串行执行（不加锁），
+复用判定与建窗线程限定天然收口；mac 契约测试 `tests/main_thread_dispatch_test.cpp`
+（ctest 80/80＋变异必红）已固化。真机档位如实：Win/Debian 待 CI 编译；Win200 race 翻绿、
+H255 100%/150% 两档复用恒单扇（客户区恒 560x680）未跑（WP3）。本段收口前，Windows 平台
+关于窗「复用」不得写成已真机验收。
+
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
 | `xiaotu-inventory` | 未用 | 自研「关于」：Windows `shell/win/main.cpp:1198` 关于框；macOS `shell/mac/webview.mm:978` 菜单项；另有应用内「关于与诊断」页 |
