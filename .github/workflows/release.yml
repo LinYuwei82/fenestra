@@ -12,6 +12,13 @@ on:
   push:
     tags: [ 'v*' ]
     branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      windows_nsis:
+        description: '单次试产 Windows NSIS 包（常规开关＝仓库变量 FNS_WINDOWS_NSIS=true，默认关＝legacy 仅 zip）'
+        type: choice
+        options: [ 'false', 'true' ]
+        default: 'false'
 
 permissions:
   contents: write
@@ -115,11 +122,51 @@ jobs:
           "asset=$asset" >> $env:GITHUB_OUTPUT
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Windows: ``$name`` (signing: $status)"
 
+      - name: Package NSIS installer (switch-gated)
+        id: nsis
+        # fenestra#20：默认关＝发布行为与旧版逐字节一致（仅 cpack zip）。
+        # 开启途径＝仓库变量 FNS_WINDOWS_NSIS=true，或 dispatch 输入单次试产。
+        if: vars.FNS_WINDOWS_NSIS == 'true' || github.event.inputs.windows_nsis == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ needs.meta.outputs.version }}'
+          cmake --install build-rel --prefix build-rel/nsis-stage
+          $candidates = @(
+            (Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'),
+            (Join-Path $env:ProgramFiles 'NSIS\makensis.exe')
+          )
+          $makensis = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $makensis) {
+            choco install nsis --no-progress -y
+            $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+            if (-not (Test-Path -LiteralPath $makensis)) { throw 'makensis unavailable after choco install' }
+          }
+          $tmpName = "Fenestra-$version-windows-x64.tmp.exe"
+          & $makensis "/DVERSION=$version" "/DSTAGE_DIR=$PWD\build-rel\nsis-stage" "/DOUT_FILE=$PWD\$tmpName" packaging\fenestra.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit $LASTEXITCODE" }
+          ./scripts/sign_windows.ps1 -Path $tmpName
+          $status = if ($env:FNS_SIGNING_STATUS -eq 'signed') { 'signed' } else { 'unsigned' }
+          $suffix = if ($status -eq 'signed') { '' } else { '-unsigned' }
+          $name = "Fenestra-$version-windows-x64$suffix.exe"
+          Rename-Item -LiteralPath $tmpName -NewName $name
+          $asset = Join-Path $PWD $name
+          "asset=$asset" >> $env:GITHUB_OUTPUT
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- Windows NSIS: ``$name`` (signing: $status)"
+
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
           name: fenestra-windows
           path: ${{ steps.package.outputs.asset }}
+          if-no-files-found: error
+
+      - name: Upload Windows NSIS installer
+        if: steps.nsis.outputs.asset != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: fenestra-windows-nsis
+          path: ${{ steps.nsis.outputs.asset }}
           if-no-files-found: error
 
   macos:

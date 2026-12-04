@@ -23,7 +23,7 @@ from pathlib import Path
 
 # 产物名 -> 清单平台名；顺序即匹配优先级。
 PLATFORMS = (("windows", "windows"), ("macos", "macos"), ("linux", "linux"))
-ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".appimage", ".dmg", ".pkg")
+ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".appimage", ".dmg", ".pkg", ".exe")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 KEY_RE = re.compile(r"^[0-9a-fA-F]{128}$")
 
@@ -109,9 +109,7 @@ def main() -> int:
         print("::warning::FNS_UPDATE_SIGNING_KEY 未配置，只生成未签名 payload（客户端无法验签）")
 
     base_url = args.base_url.rstrip("/")
-    detected: dict[str, str] = {}
-    written: list[Path] = []
-
+    candidates: dict[str, list[Path]] = {}
     for asset in sorted(assets_dir.iterdir()):
         if not asset.is_file() or not asset.name.lower().endswith(ARCHIVE_SUFFIXES):
             continue
@@ -119,10 +117,25 @@ def main() -> int:
         if not platform:
             print(f"::warning::无法识别平台，跳过清单生成: {asset.name}")
             continue
-        if platform in detected:
-            print(f"::error::平台 {platform} 出现多个产物: {detected[platform]} 与 {asset.name}")
+        candidates.setdefault(platform, []).append(asset)
+
+    # Windows 双形态并存（zip 便携包 + NSIS 安装包）时清单指向 NSIS .exe
+    # （fenestra#20 口径：update_apply 走 make_nsis_strategy，zip 仅作手动下载产物）；
+    # 其余平台同平台多产物仍视为冲突。
+    detected: dict[str, Path] = {}
+    for platform, assets in candidates.items():
+        preferred = [a for a in assets if a.name.lower().endswith(".exe")] or assets
+        if len(preferred) != 1:
+            names = ", ".join(a.name for a in preferred)
+            print(f"::error::平台 {platform} 出现多个产物: {names}")
             return 1
-        detected[platform] = asset.name
+        detected[platform] = preferred[0]
+
+    written: list[Path] = []
+    for _, platform in PLATFORMS:
+        asset = detected.get(platform)
+        if asset is None:
+            continue
 
         sha256_hex, size = sha256_and_size(asset)
         manifest = {
