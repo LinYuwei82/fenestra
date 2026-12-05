@@ -1,0 +1,128 @@
+2026-12-05T16:12:38.3699298Z  53/101 Test  #53: cli_gen ..........................   Passed    0.03 sec
+2026-12-05T16:12:38.3701602Z         Start  54: cli_build_errors
+2026-12-05T16:12:40.4231171Z  54/101 Test  #54: cli_build_errors .................   Passed    2.05 sec
+2026-12-05T16:12:40.4233861Z         Start  55: cli_package_resources
+2026-12-05T16:12:44.5251374Z  55/101 Test  #55: cli_package_resources ............   Passed    4.10 sec
+2026-12-05T16:12:44.5253942Z         Start  56: cli_release
+2026-12-05T16:12:45.5591830Z  56/101 Test  #56: cli_release ......................   Passed    1.03 sec
+2026-12-05T16:12:45.5594111Z         Start  57: cli_release_exec
+2026-12-05T16:13:10.3705154Z  57/101 Test  #57: cli_release_exec .................***Failed   24.81 sec
+2026-12-05T16:13:10.3705663Z CMake Error at D:/a/fenestra/fenestra/scripts/test_cli_release_exec.cmake:701 (message):
+2026-12-05T16:13:10.3706979Z   ATS 凭据＋缺 pwsh
+2026-12-05T16:13:10.3707999Z   未出黄列＝配了凭据没生效还不知道（#24 旧形）: fns:
+2026-12-05T16:13:10.3708597Z   续传: 跳过已完成 plan, build, package | fns: release 执行链
+2026-12-05T16:13:10.3709236Z   fns-test/stub v9.9.9（状态表:
+2026-12-05T16:13:10.3709821Z   D:/a/fenestra/fenestra/build-pack/release_exec_probe/chain_ats\.fns-release\9.9.9\state.json）
+2026-12-05T16:13:10.3710510Z   | fns: [plan] 已完成，跳过（幂等续传） | fns: [build]
+2026-12-05T16:13:10.3710901Z   已完成，跳过（幂等续传） | fns: [package]
+2026-12-05T16:13:10.3711273Z   已完成，跳过（幂等续传） | fns: [sign(binary)] 完成 | fns:
+2026-12-05T16:13:10.3711634Z   状态表:
+2026-12-05T16:13:10.3712240Z   D:/a/fenestra/fenestra/build-pack/release_exec_probe/chain_ats\.fns-release\9.9.9\state.json（已完成:
+2026-12-05T16:13:10.3712976Z   plan, build, package, sign(binary)） | fns: 停在
+2026-12-05T16:13:10.3713566Z   manifest；修好后重跑同一条命令即从该阶段续跑（已完成阶段自动跳过）
+2026-12-05T16:13:10.3714053Z   | fns: manifest: 未找到 python3/python（gen_release_manifest.py
+2026-12-05T16:13:10.3714520Z   前置） |
+2026-12-05T16:13:10.3714634Z 
+2026-12-05T16:13:10.3714640Z 
+2026-12-05T16:13:10.3714644Z 
+2026-12-05T16:13:10.3714767Z         Start  58: cli_package
+2026-12-05T16:13:10.5668144Z  58/101 Test  #58: cli_package ......................   Passed    0.20 sec
+2026-12-05T16:13:10.5670411Z         Start  59: icon
+2026-12-05T16:13:10.8642931Z  59/101 Test  #59: icon .............................   Passed    0.30 sec
+2026-12-05T16:13:10.8645669Z         Start  60: i18n
+2026-12-05T16:13:10.8718481Z  60/101 Test  #60: i18n .............................   Passed    0.01 sec
+2026-12-05T16:13:10.8720745Z         Start  61: system
+2026-12-05T16:13:10.9735152Z  61/101 Test  #61: system ...........................   Passed    0.10 sec
+2026-12-05T16:13:10.9737881Z         Start  62: accessibility
+2026-12-05T16:13:11.0366544Z  62/101 Test  #62: accessibility ....................   Passed    0.06 sec
+2026-12-05T16:13:11.0369290Z         Start  63: plugin
+2026-12-05T16:13:11.3061387Z  63/101 Test  #63: plugin ...........................   Passed    0.27 sec
+2026-12-05T16:13:11.3063813Z         Start  64: plugin_manifest
+2026-12-05T16:13:11.3136877Z  64/101 Test  #64: plugin_manifest ..................   Passed    0.01 sec
+2026-12-05T16:13:11.3139503Z         Start  65: plugin_install
+2026-12-05T16:13:11.3550425Z  65/101 Test  #65: plugin_install ...................   Passed    0.04 sec
+2026-12-05T16:13:11.3552842Z         Start  66: plugin_signature
+2026-12-05T16:13:11.3785612Z  66/101 Test  #66: plugin_signature .................   Passed    0.02 sec
+2026-12-05T16:13:11.3787942Z         Start  67: plugin_host
+2026-12-05T16:13:12.1520258Z  67/101 Test  #67: plugin_host ......................   Passed    0.77 sec
+2026-12-05T16:13:12.1522934Z         Start  68: plugin_host_restart
+2026-12-05T16:13:13.9028092Z  68/101 Test  #68: plugin_host_restart ..............   Passed    1.75 sec
+2026-12-05T16:13:13.9031117Z         Start  69: plugin_host_reload
+2026-12-05T16:13:14.5793369Z  69/101 Test  #69: plugin_host_reload ...............   Passed    0.68 sec
+2026-12-05T16:13:14.5795618Z         Start  70: system_ui
+2026-12-05T16:13:14.5890119Z  70/101 Test  #70: system_ui ........................   Passed    0.01 sec
+2026-12-05T16:13:14.5892298Z         Start  71: dialog
+2026-12-05T16:13:14.6011419Z  71/101 Test  #71: dialog ...........................   Passed    0.01 sec
+2026-12-05T16:13:14.6013794Z         Start  72: clipboard_rich
+2026-12-05T16:13:14.6103654Z  72/101 Test  #72: clipboard_rich ...................   Passed    0.01 sec
+2026-12-05T16:13:14.6105936Z         Start  73: webview_eval
+2026-12-05T16:13:14.6198389Z  73/101 Test  #73: webview_eval .....................   Passed    0.01 sec
+2026-12-05T16:13:14.6200749Z         Start  74: file_drop
+2026-12-05T16:13:14.6289003Z  74/101 Test  #74: file_drop ........................   Passed    0.01 sec
+2026-12-05T16:13:14.6291447Z         Start  75: pdf_export
+2026-12-05T16:13:14.6380702Z  75/101 Test  #75: pdf_export .......................   Passed    0.01 sec
+2026-12-05T16:13:14.6383077Z         Start  76: standard_edit_menu
+2026-12-05T16:13:14.6472667Z  76/101 Test  #76: standard_edit_menu ...............   Passed    0.01 sec
+2026-12-05T16:13:14.6475007Z         Start  77: quit_guard
+2026-12-05T16:13:14.6627505Z  77/101 Test  #77: quit_guard .......................   Passed    0.02 sec
+2026-12-05T16:13:14.6630068Z         Start  78: win32_file_drop
+2026-12-05T16:13:14.6792220Z  78/101 Test  #78: win32_file_drop ..................   Passed    0.02 sec
+2026-12-05T16:13:14.6794717Z         Start  79: win32_close_guard
+2026-12-05T16:13:14.8691375Z  79/101 Test  #79: win32_close_guard ................   Passed    0.19 sec
+2026-12-05T16:13:14.8694207Z         Start  80: win32_window_lifetime
+2026-12-05T16:13:16.4820512Z  80/101 Test  #80: win32_window_lifetime ............   Passed    1.61 sec
+2026-12-05T16:13:16.4823513Z         Start  81: win32_quit_threading
+2026-12-05T16:13:17.0252192Z  81/101 Test  #81: win32_quit_threading .............   Passed    0.54 sec
+2026-12-05T16:13:17.0254598Z         Start  82: file_association
+2026-12-05T16:13:17.0322702Z  82/101 Test  #82: file_association .................   Passed    0.01 sec
+2026-12-05T16:13:17.0324721Z         Start  83: protocol_registration
+2026-12-05T16:13:17.0385032Z  83/101 Test  #83: protocol_registration ............   Passed    0.01 sec
+2026-12-05T16:13:17.0387124Z         Start  84: secret_store
+2026-12-05T16:13:17.0460916Z  84/101 Test  #84: secret_store .....................   Passed    0.01 sec
+2026-12-05T16:13:17.0463041Z         Start  85: dev_metrics_panel
+2026-12-05T16:13:17.1821870Z  85/101 Test  #85: dev_metrics_panel ................   Passed    0.14 sec
+2026-12-05T16:13:17.1824498Z         Start  86: generated_registry
+2026-12-05T16:13:17.1888630Z  86/101 Test  #86: generated_registry ...............   Passed    0.01 sec
+2026-12-05T16:13:17.1890725Z         Start  87: resource_leak
+2026-12-05T16:13:17.8207538Z  87/101 Test  #87: resource_leak ....................   Passed    0.63 sec
+2026-12-05T16:13:17.8210145Z         Start  88: win32_file_drop_integration
+2026-12-05T16:13:18.8862296Z  88/101 Test  #88: win32_file_drop_integration ......   Passed    1.06 sec
+2026-12-05T16:13:18.8864643Z         Start  89: e2e_webview
+2026-12-05T16:13:19.9490049Z  89/101 Test  #89: e2e_webview ......................   Passed    1.06 sec
+2026-12-05T16:13:19.9492372Z         Start  90: e2e_ipc
+2026-12-05T16:13:21.0111671Z  90/101 Test  #90: e2e_ipc ..........................   Passed    1.06 sec
+2026-12-05T16:13:21.0114334Z         Start  91: e2e_generated
+2026-12-05T16:13:22.0714791Z  91/101 Test  #91: e2e_generated ....................   Passed    1.06 sec
+2026-12-05T16:13:22.0717203Z         Start  92: e2e_asset
+2026-12-05T16:13:23.1392629Z  92/101 Test  #92: e2e_asset ........................   Passed    1.07 sec
+2026-12-05T16:13:23.1395059Z         Start  93: e2e_multi_window
+2026-12-05T16:13:24.2593008Z  93/101 Test  #93: e2e_multi_window .................   Passed    1.12 sec
+2026-12-05T16:13:24.2596297Z         Start  94: e2e_directory
+2026-12-05T16:13:25.3295410Z  94/101 Test  #94: e2e_directory ....................   Passed    1.07 sec
+2026-12-05T16:13:25.3297945Z         Start  95: e2e_directory_concurrent
+2026-12-05T16:13:26.4362616Z  95/101 Test  #95: e2e_directory_concurrent .........   Passed    1.11 sec
+2026-12-05T16:13:26.4366398Z         Start  96: e2e_not_found
+2026-12-05T16:13:27.4983499Z  96/101 Test  #96: e2e_not_found ....................   Passed    1.06 sec
+2026-12-05T16:13:27.4986554Z         Start  97: e2e_async_ipc
+2026-12-05T16:13:28.5666970Z  97/101 Test  #97: e2e_async_ipc ....................   Passed    1.07 sec
+2026-12-05T16:13:28.5669342Z         Start  98: e2e_update
+2026-12-05T16:13:29.6219354Z  98/101 Test  #98: e2e_update .......................   Passed    1.05 sec
+2026-12-05T16:13:29.6222127Z         Start  99: e2e_acceptance_windows
+2026-12-05T16:13:34.3456458Z  99/101 Test  #99: e2e_acceptance_windows ...........   Passed    4.72 sec
+2026-12-05T16:13:34.3459486Z         Start 100: e2e_webview_leak
+2026-12-05T16:13:37.4237168Z 100/101 Test #100: e2e_webview_leak .................   Passed    3.08 sec
+2026-12-05T16:13:37.4239457Z         Start 101: e2e_cmd_plane_leak
+2026-12-05T16:13:45.1485295Z 101/101 Test #101: e2e_cmd_plane_leak ...............   Passed    7.72 sec
+2026-12-05T16:13:45.1494497Z 
+2026-12-05T16:13:45.1494704Z 99% tests passed, 1 tests failed out of 101
+2026-12-05T16:13:45.1494962Z 
+2026-12-05T16:13:45.1495074Z Label Time Summary:
+2026-12-05T16:13:45.1495288Z e2e    =  26.25 sec*proc (13 tests)
+2026-12-05T16:13:45.1495484Z gui    =  18.49 sec*proc (12 tests)
+2026-12-05T16:13:45.1495610Z 
+2026-12-05T16:13:45.1495680Z Total Test time (real) =  86.99 sec
+2026-12-05T16:13:45.1495814Z 
+2026-12-05T16:13:45.1495884Z The following tests FAILED:
+2026-12-05T16:13:45.1497116Z 	 57 - cli_release_exec (Failed)
+2026-12-05T16:13:45.1500708Z Errors while running CTest
+2026-12-05T16:13:45.2264377Z ##[error]Process completed with exit code 1.
