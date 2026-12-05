@@ -281,6 +281,21 @@ int mode_cmds(int iterations) {
     (void)fns::kernel::register_http_commands(registry, http_options);
 
     const std::string fetch_payload = "{\"url\":\"" + server.url("/ping") + "\"}";
+    // 暖机一轮再定基线（与 reload/recreate 的「第 2 轮基线」同设计）：首次真实请求
+    // 触发 WinHTTP 进程级一次性初始化（真机实测 ~+55 handles，bisect-rawreqreuse.log
+    // 单会话复用 k=0.00＝非泄漏）。基线若留在 iter0，该一次性成本必超阈值 32＝假红。
+    (void)registry.invoke("shell.execute", R"({"program":"echo","args":["/c","echo","ok"]})");
+    (void)registry.invoke("http.fetch", fetch_payload);
+    auto warm_spawn =
+        registry.invoke("shell.spawn", R"({"program":"hold","args":["/c","ping","-n","6","127.0.0.1"]})");
+    if (warm_spawn.has_value()) {
+        const std::size_t at = warm_spawn->find("\"pid\":");
+        if (at != std::string::npos) {
+            const long long warm_pid = std::strtoll(warm_spawn->c_str() + at + 6, nullptr, 10);
+            (void)registry.invoke("shell.kill", "{\"pid\":" + std::to_string(warm_pid) + "}");
+        }
+    }
+    sleep_ms(300);  // 暖机轮 execute/spawn 的回执与子进程句柄回收先落定。
     const Sample base = take_sample(0);
     print_sample(base, base);
     const int step = iterations <= 10 ? 1 : iterations / 10;
