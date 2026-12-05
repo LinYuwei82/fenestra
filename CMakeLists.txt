@@ -1158,7 +1158,7 @@ if(WIN32)
     # 无交互桌面（会话 0）可跑，不带 gui 标签。
     add_executable(win32_close_guard_test tests/win32_close_guard_test.cpp)
     target_include_directories(win32_close_guard_test PRIVATE src)
-    target_link_libraries(win32_close_guard_test PRIVATE fns_kernel)
+    target_link_libraries(win32_close_guard_test PRIVATE fns_kernel fns_platform)
     fns_apply_warnings(win32_close_guard_test)
     add_test(NAME win32_close_guard COMMAND win32_close_guard_test)
 
