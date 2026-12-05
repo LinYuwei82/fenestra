@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <cwctype>
 #include <string>
 #include <system_error>
@@ -83,16 +84,19 @@ std::expected<std::string, UpdateError> default_version_probe(const std::filesys
 std::expected<int, UpdateError> run_silent_installer(const std::filesystem::path& package,
                                                      std::string_view silent_args,
                                                      std::chrono::milliseconds wait_timeout) {
-    // 执行前确定性拒绝（fenestra#17）：非 .exe 或非 PE 一律 NotExecutable，
-    // 杜绝 std::system 经 cmd/ShellExecute 把包交给系统关联程序打开并返回 0。
+    // 执行前确定性拒绝（fenestra#17 门、#23 放宽）：PE 字节为准——非 PE 一律
+    // NotExecutable，杜绝把包交给系统关联程序打开并返回 0；本地缓存名扩展
+    // 不再是合同项，非 .exe 仅记 warn 行（调用方 dest 任选名的陷阱消除）。
+    if (!is_pe_executable(package)) {
+        return std::unexpected(UpdateError::NotExecutable);
+    }
     std::wstring ext = package.extension().native();
     std::transform(ext.begin(), ext.end(), ext.begin(),
                    [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
     if (ext != L".exe") {
-        return std::unexpected(UpdateError::NotExecutable);
-    }
-    if (!is_pe_executable(package)) {
-        return std::unexpected(UpdateError::NotExecutable);
+        std::fprintf(stderr, "fns_updater: warn: installer cache name lacks .exe extension "
+                             "(PE bytes accepted per fenestra#23): %s\n",
+                     package.string().c_str());
     }
 
     std::wstring command_line = quote_windows_arg(package.native());

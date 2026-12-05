@@ -44,7 +44,8 @@ std::wstring quote_windows_arg(std::wstring_view arg);
 // "major.minor.patch"（build 段忽略）；读不到返回 IoError，由校验层归入 M-D。
 std::expected<std::string, UpdateError> default_version_probe(const std::filesystem::path& exe);
 
-// NSIS 默认执行路径（fenestra#17）：非 .exe 或非 PE → NotExecutable 确定性拒绝；
+// NSIS 默认执行路径（fenestra#17，#23 放宽）：PE 字节为准——非 PE → NotExecutable
+// 确定性拒绝；本地缓存名非 .exe 仅记 stderr warn，不再拒绝。
 // 否则 CreateProcessW 同步等待安装器退出并返回真退出码。
 // wait_timeout 为 0 表示 INFINITE；超时或启动失败（非映像格式类）返回 IoError。
 std::expected<int, UpdateError> run_silent_installer(const std::filesystem::path& package,
