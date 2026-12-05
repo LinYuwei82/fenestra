@@ -355,7 +355,9 @@ void test_commands_surface() {
     hk->fire("k\"x");
     CHECK(events.size() == 2);
     if (events.size() == 2) {
-        CHECK(events[1] == R"({"id":"k\"x","combo":"Ctrl+J"})");
+        // MSVC：CHECK(#cond) 实参含带 \" 的 raw string 会破字面量（C2017），期望串提出为变量。
+        const std::string expected_escaped = R"({"id":"k\"x","combo":"Ctrl+J"})";
+        CHECK(events[1] == expected_escaped);
     }
 }
 

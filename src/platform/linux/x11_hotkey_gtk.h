@@ -9,16 +9,21 @@
 // - 根窗口事件掩码与 GDK 既有掩码取并集（不覆盖 GDK 的选择）；
 // - 自动重复（KeyPress 且键已按下）在过滤内去抖，重复不触发；
 // - on_hit 在 GDK 事件分发现场（UI 线程）直调，闭包方须非阻塞。
-#include <X11/Xlib.h>
-#include <gdk/gdk.h>
+#include "fns/kernel/status.h"
 
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>  // 其 extern Status 原型依赖 Xlib 宏：先吃守卫再解除。
+#include <gdk/gdk.h>
+// Xlib.h 末尾 #define Status int，会吞掉 fns::kernel::Status 里的 Status 记号
+// （CI@ubuntu 级联实证）。本 TU 内 X11 头自此全部吃守卫，undef 后裸 Status
+// 恢复指 fns::kernel::Status；后续 TU 若再拉 X11（gdkx.h→Xlib/Xutil 守卫已设）
+// 不受影响。
+#undef Status
 #include <array>
 #include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "fns/kernel/status.h"
 
 namespace fns::kernel::gtk_detail {
 
@@ -55,7 +60,7 @@ class X11HotkeyManager {
     bool ensure_listening();
 
     Display* display_ = nullptr;
-    Window root_ = 0;
+    ::Window root_ = 0;  // Xlib Window：必须限定，命名空间内 fns::kernel::Window 遮蔽。
     long original_mask_ = 0;
     bool mask_saved_ = false;
     bool filter_added_ = false;
