@@ -199,3 +199,374 @@ clamp 与跨 DPI 反推；Win/Debian 真实桌面的透明观感与无边框拖�
    剥⇒命令行打散 rc=1 且子进程零输出；无空格路径不加引号即可。
 3. **schtasks ghost 自触发再现**：ONCE/ST 任务当晚会自点（前轮 23:58 双跑对撞即此），
    本轮注册即选不可达 ST＋/Run 手触，收证后立刻 Delete 并回读 0 命中。
+
+## 9. 追赶项 F（fenestra#28）· 窗口运行时原语 / 材质效果 / 通用消息框与 http 流式（2026-12-06 设计稿）
+
+> 状态：**草案（未批准）**。体例对齐本档 §1–§5；本节属 #8 域外新增，**不得与 §3.1–§3.4
+> 的 WP1–WP4 收口口径混引**，也不得以「已写进本档」充当任何验证层级。母 issue＝
+> fenestra#8（保持 OPEN，仅收口窗口系统集成四块）；本档对应新建 **追赶项 F ＝
+> fenestra#28**，实施与真机档一律记在 #28 账下。行号锚点已对本会话读到的 main `cb3c567`
+> 逐条复核。
+> 批准前需裁 §9.9 六个裁决点，写法照 §3.4 裁决点 D。
+
+### 9.1 目标与边界
+
+**目标（三块各一句）**：窗口运行时原语＝把 `Window` 从「生命周期＋几何持久化」补到
+「可动、可层级、可开关、可换装」的桌面公共子集；材质效果＝在 #8 WP4 的透明/无边框基座
+上叠原生材质（vibrancy / acrylic / mica / blur）且平台判定落表；通用消息框与 http 流式＝
+补上「应用作者第一周就会撞上」的两处缺口（message/ask 按钮语义、下载/上传进度与分块读）。
+
+**设计口径一句话**：三块全按 `Platform`/`Window` 可选能力既有体例扩（默认
+`NotSupported`/false，真实后端覆写，无头/占位零破坏），回调与命令一律走 #18② 的 Main
+marshaling 收口，内置 IPC 命令点分命名且 `name == capability`，探针一律 struct-of-bools
+（同 `accessibility_support()` 先例）。
+
+**边界（不做）**：不做 Wayland（Linux 口径＝X11，材质在 Wayland 下直接 `not_supported`）；
+不做移动端；不做无边框标题栏前端组件与材质回退 UI（归应用）；不承诺三端像素/观感一致
+（判据＝「降级可观察＋不崩＋文档分档」，同 §5 透明窗降级口径）；不改 mdpad／mote 接线
+（示教应用另计）；http 不做 WebSocket/SSE 长连接（属独立一档）。
+
+### 9.2 现状盘点（证据，对 main `cb3c567` 复核）
+
+| 事实 | 锚点 |
+| ---- | ---- |
+| `WindowOptions` 仅 `title/width/height/resizable/frameless/transparent`；`Window` 面＝show/hide/close/title/get_state·apply_state/focus/parent·modal/drag_regions·start_drag/maximize·unmaximize——**无 minimize、无全屏、无层级、无运行时几何、无装饰/阴影/鼠标穿透开关、无主题** | `include/fns/kernel/window.h:16-27`、`:36-143` |
+| 全仓检索 `fullscreen` / `always_on_top` / `set_position` / `badge` / `ignore_cursor` / `vibrancy` / `acrylic` / `mica` / `set_effects` 在 `include`＋`src`＋`tools`＋`updater` 均**零命中**；`minimize` 三处命中全是 autostart 注释里的 `--minimized` 字面串（非 API） | 本会话 grep（main `cb3c567`） |
+| 主题只有**只读探测**：`SystemSnapshot::dark_theme`（轮询收敛），无反向设置入口 | `include/fns/kernel/system.h:17-21` |
+| 对话框只有文件框＋模态确认/三选一：`confirm_dialog`／`confirm_save_dialog` 三后端已实现（Win 优先 `TaskDialogIndirect`，回退 `MessageBox` 时按钮文案不可定制），**无 message/ask 自定义按钮语义** | `include/fns/kernel/platform.h:125-142`；`include/fns/kernel/dialog.h:16`（`FileDialogOptions`）；`src/platform/windows/win32_platform.cpp:204`；`src/kernel/runtime_window.cpp:227/:404`；回退档口径已记 `docs/api.md:165` |
+| `http.fetch` 为**一次性响应体**：`max_response_bytes` 上限截断置 `truncated`，无分块读句柄、无进度事件；传输层三后端已统一（重定向环由命令层驱动） | `src/kernel/http_commands.cpp:181/:232/:293/:305-318`；`docs/capability-matrix.md §3.17` |
+| 内置窗口命令装配点＝`register_window_state_commands()`／`register_frameless_commands()` 在 `runtime_commands.cpp:22-23`，http 在 `:27`；命令面写法（`name==capability`、`exec_on=Main`、`{"index":N}` 省略取调用窗、失败三要素 detail）以 `runtime_frameless.cpp:68-118` 为范本 | `src/kernel/runtime_commands.cpp:22-27`；`src/kernel/runtime_frameless.cpp:68`；`src/kernel/runtime_window.cpp:59/:77/:106` |
+| **声明式面止于四键**（非漂移）：`[window]` 只解析 `title/width/height/resizable`，WP3/WP4 的 `frameless`/`transparent` 与 `window_state_file`/`restore_on_start` 从未进 TOML——现有文档一律以 C++ 口径记载（`docs/api.md:184`/`:576`、`docs/getting-started.md:309` 的 `cpp-frameless-config.txt` 片段），**没有任何文档承诺过这些 TOML 键**。本稿补键＝净新增声明式面，落地时须同步 api.md 记载口径，勿按「修 bug」记账 | `src/kernel/config.cpp:142-157`；`src/kernel/config_binding.cpp:26` |
+| 事件面已有 `window.self_info`／`close_requested`／`closed`／`state_*`，**无 resized/moved/focus/scale-factor 类几何事件**；定向投递入口 `deliver_topic_to_window` 已公开 | `src/kernel/runtime_window.cpp:265/:286`；`src/kernel/runtime_window_state.cpp:133-245`；§6 Phase B 补记（`deliver_topic_to_window` 提为公开） |
+| 500 行闸门已逼出四分文件纪律（本档 WP 各自独立 TU＋独立契约测试），本稿继续沿用 | `README.md` 「工程约束」；`scripts/check_line_limit.py` |
+
+### 9.3 共通体例
+
+```cpp
+// include/fns/kernel/window_attrs.h（新头：纯数据＋纯函数段，守 500 行闸）
+enum class WindowTheme { System, Light, Dark };
+enum class WindowVisibility { Visible, Hidden, Minimized, Maximized, Fullscreen };
+```
+
+```cpp
+// include/fns/kernel/platform.h —— 追加式，默认全 false（同 AccessibilitySupport 形态）
+struct WindowFeatureSupport {
+    bool runtime_geometry = false;      // set_size / set_position / set_bounds
+    bool size_limits = false;           // set_min_size / set_max_size
+    bool center = false;
+    bool minimize = false;
+    bool fullscreen = false;
+    bool always_on_top = false;
+    bool always_on_bottom = false;
+    bool visible_on_all_workspaces = false;
+    bool skip_taskbar = false;
+    bool toggle_decorations = false;
+    bool shadow = false;
+    bool toggle_resizable = false;
+    bool maximizable = false;
+    bool minimizable = false;
+    bool closable = false;
+    bool focusable = false;
+    bool enabled = false;
+    bool ignore_cursor_events = false;
+    bool theme = false;
+    bool icon = false;
+    bool badge_count = false;
+    bool taskbar_progress = false;
+    bool scale_factor_read = false;
+    bool geometry_events = false;       // resized / moved / scale_factor_changed
+};
+virtual WindowFeatureSupport window_feature_support() const { return {}; }
+```
+
+几何口径全篇唯一：沿用 `WindowState`（`width/height`＝客户区物理像素、`x/y`＝外框左上角、
+主屏原点锚定），`Rect` 复用 `window_frameless.h:18-26`；跨 DPI 换算按目标屏反推外框
+（`apply_state` 既有入口），不引入第二套坐标系。
+
+### 9.4 第一档 · 窗口运行时原语
+
+```cpp
+// include/fns/kernel/window_attrs.h —— 布尔开关一次性 patch（未出现字段不动）
+struct WindowFlags {
+    std::optional<bool> decorations;
+    std::optional<bool> shadow;
+    std::optional<bool> resizable;
+    std::optional<bool> maximizable;
+    std::optional<bool> minimizable;
+    std::optional<bool> closable;
+    std::optional<bool> focusable;
+    std::optional<bool> enabled;
+    std::optional<bool> always_on_top;
+    std::optional<bool> always_on_bottom;
+    std::optional<bool> skip_taskbar;
+    std::optional<bool> visible_on_all_workspaces;
+    std::optional<bool> ignore_cursor_events;
+};
+// 纯函数段：严格解析＋超限/非法整体拒绝不半应用（同 parse_drag_regions 纪律）
+bool parse_window_flags(std::string_view payload, WindowFlags& out);
+std::string serialize_window_flags(const WindowFlags& in);   // 只输出已设项
+```
+
+```cpp
+// include/fns/kernel/window.h（:143 之前追加，默认后端全 NotSupported，三实后端覆写）
+// ---- 几何 ----
+virtual Result<Rect> bounds() const { return Status::NotSupported; }
+virtual Status set_size(Extent client_size) { return Status::NotSupported; }
+virtual Status set_position(int frame_x, int frame_y) { return Status::NotSupported; }
+virtual Status set_bounds(const Rect& frame) { return Status::NotSupported; }  // 一次 Move+Resize，无中间态
+virtual Status center() { return Status::NotSupported; }                       // 主屏 work area 居中
+virtual Status set_min_size(Extent size) { return Status::NotSupported; }
+virtual Status set_max_size(Extent size) { return Status::NotSupported; }
+virtual Status size_limits(Extent& min_out, Extent& max_out) const { return Status::NotSupported; }
+// ---- 状态动作 ----
+virtual Status minimize() { return Status::NotSupported; }
+virtual Status restore() { return Status::NotSupported; }            // 最小化/最大化/全屏 → 普通态
+virtual Status set_fullscreen(bool enable) { return Status::NotSupported; }
+virtual Status set_maximized(bool maximized) { return Status::NotSupported; }
+// ---- 层级 / 可见性 ----
+virtual Status set_always_on_top(bool enable) { return Status::NotSupported; }
+virtual Status set_always_on_bottom(bool enable) { return Status::NotSupported; }
+virtual Status set_visible_on_all_workspaces(bool enable) { return Status::NotSupported; }
+virtual Status set_skip_taskbar(bool enable) { return Status::NotSupported; }
+// ---- 开关 ----
+virtual Status apply_flags(const WindowFlags& flags) { return Status::NotSupported; }
+// ---- 外观 / 图标 ----
+virtual Status set_theme(WindowTheme theme) { return Status::NotSupported; }
+virtual Status set_icon_png(std::string_view png_bytes) { return Status::NotSupported; }
+virtual Status set_badge_count(std::optional<int> count) { return Status::NotSupported; }
+virtual Status set_taskbar_progress(double ratio) { return Status::NotSupported; }  // 0.0..1.0
+// ---- 只读探针 ----
+virtual bool is_fullscreen() const { return false; }
+virtual bool is_minimized() const { return false; }
+virtual bool is_maximized() const { return false; }
+virtual bool is_focused() const { return false; }
+virtual bool is_visible() const { return is_open(); }
+virtual Result<double> scale_factor() const { return Status::NotSupported; }
+```
+
+事件（新 topic，UI 线程发布＋`deliver_topic_to_window` 定向，广播仍恰一次）：
+
+```
+window.resized              {"index":0,"width":1280,"height":800}
+window.moved                {"index":0,"x":300,"y":260}
+window.focused / window.blurred   {"index":0}
+window.visibility_changed   {"index":0,"visible":true,"minimized":false,"maximized":false,"fullscreen":false}
+window.scale_factor_changed {"index":0,"scale":1.5}
+```
+
+命令面（点分、`name==capability`、`exec_on=Main`、payload 省略 `index` 取调用窗）：
+
+| 命令 | payload | result | 标记 |
+| ---- | ---- | ---- | ---- |
+| `window.get_info` | `{"index"?}` | 几何＋全部 flag＋scale＋visibility 快照 | `sync_ok=true`（内存级读） |
+| `window.set_size` / `set_position` / `set_bounds` / `set_min_size` / `set_max_size` | 数值对象 | `{"applied":true,"bounds":{...}}` | Main |
+| `window.center` | `{"index"?}` | `{"bounds":{...}}` | Main |
+| `window.minimize` / `restore` / `set_maximized` / `set_fullscreen` | `{"index"?,"enable"?}` | `{"status":"ok"}` | Main |
+| `window.set_flags` | patch 对象 | `{"applied":[...],"skipped":[{"flag":"shadow","reason":"not_supported"}]}` | Main |
+| `window.set_theme` / `set_icon_png` / `set_badge_count` | `"theme":"dark"` / `png_base64` / `count`（null＝清） | `true` | Main |
+
+不支持的后端一律回 `not_supported`，`skipped` 逐项带原因——**不得静默当成功**。
+
+`[window]` 新键（补 §9.2 声明式缺席账，一并把 WP3/WP4 欠的键接上）：
+`frameless` `transparent` `always_on_top` `fullscreen` `decorations` `shadow`
+`minimizable` `maximizable` `closable` `focusable` `skip_taskbar` `center` `theme`
+`min_width` `min_height` `max_width` `max_height` ＋ `[window.state] file` /
+`restore_on_start`。未知键继续走 `UnknownKey`＋行号。
+
+文件切分（每文件 ≤500 行）：`window_attrs.{h,cpp}`（纯函数段）＋
+`runtime_window_geom.cpp` ＋ `runtime_window_attrs.cpp` ＋
+`win32_window_attrs.cpp` / `cocoa_window_attrs.mm` / `x11_window_attrs_gtk.cpp` ＋
+`tests/window_attrs_test.cpp`（Fake 记录序）＋ `tests/window_flags_test.cpp`（parse 边界）。
+X11 TU 在 mac 不编译＝推前照例走 Debian13 `-fsyntax-only` 序检（含头包含顺序与
+`::Window` 遮蔽判例）。
+
+### 9.5 第二档 · `set_effects` 材质效果
+
+```cpp
+// include/fns/kernel/window_effects.h（新头）
+enum class WindowMaterial {
+    None,
+    WindowBackground, HudWindow, FullScreenUI, Menu, Popover, Sheet,
+    Selection, Titlebar, Tooltip, ContentBackground, UnderWindowBackground,
+    UnderPageBackground, Sidebar,          // macOS NSVisualEffectMaterial 直译
+                                           // （NSVisualEffectMaterialWindowState 已废弃，不收录；
+                                           //  且裸名会与 window_state.h:18 的 WindowState 撞名）
+    Mica, Acrylic, Tabbed,                 // Windows 11
+    Blur,                                  // Linux 合成器
+};
+enum class WindowEffectState { Active, Inactive, FollowsWindowActiveState };
+
+struct WindowEffectOptions {
+    std::vector<WindowMaterial> fallback_chain;   // 按序取第一个本端可用（公共子集形态）
+    WindowEffectState state = WindowEffectState::Active;
+    std::optional<std::string> tint_rgba;         // "#RRGGBBAA"，仅 Win/GTK 生效
+    std::optional<int> corner_radius;             // Win11 DWMWA_WINDOW_CORNER_PREFERENCE
+};
+// 纯函数段：链上限、未知字面量、色值/半径边界，非法整体拒绝
+bool parse_window_effects(std::string_view payload, WindowEffectOptions& out,
+                          std::string& reason);
+std::vector<WindowMaterial> platform_materials();  // 编译期可用集（≠运行时可用）
+```
+
+```cpp
+// Window 追加（基座＝本档 §3.4 WP4 的 frameless/transparent）
+virtual Status apply_effects(const WindowEffectOptions& options) { return Status::NotSupported; }
+virtual Status clear_effects() { return Status::NotSupported; }
+// Platform 追加
+virtual bool window_effects_supported() const { return false; }
+virtual std::vector<WindowMaterial> window_available_materials() const { return {}; }
+```
+
+命令 `window.set_effects` / `window.clear_effects`（Main，capability 同名）；
+`[window] effects = ["mica","acrylic"]` ＋ `effect_state` / `effect_tint` / `effect_radius`
+（复用标量＋列表语法，零新增解析面）。
+
+**运行时判定必须落表**（不接受「编译期可用＝运行时可用」）：
+
+| 端 | 判定 | 失败档 |
+| ---- | ---- | ---- |
+| Win | build 22000→mica、22621→tabbed、19041→acrylic；`DwmExtendFrameIntoClientArea` 可用＋DWM 合成在位（复用 WP4 的 DWM 探针）；RDP/合成关闭 | Win10 与 Win200 一律 `not_supported`——**拿 Win200 跑必然红，作反向锚** |
+| mac | `NSVisualEffectView` 无版本门槛，但须与 WP4 的透明标题栏形态叠加（`opaque=NO`＋`backgroundColor=clear`），圆角外透出观感 | 无（观感档需物理桌面实拍） |
+| X11/GTK | 仅在检测到合成器时写 KWin `_KDE_NET_WM_BLUR_BEHIND_WINDOW` atom；无合成器／Wayland 会话 | `not_supported`。Xvfb 恒无合成器＝只记「atom 写入」档，截图恒白判例已知，观感留真桌面 |
+
+### 9.6 第三档 · 通用消息框 ＋ http 流式
+
+```cpp
+// include/fns/kernel/dialog.h 追加
+enum class MessageKind { Info, Warning, Error, Question };
+
+struct MessageDialogOptions {
+    std::string title;
+    std::string message;
+    MessageKind kind = MessageKind::Info;
+    std::string primary_label;                  // 空＝系统本地化「确定」
+    std::vector<std::string> extra_buttons;     // 上限 3（同 kMaxDragRegions 纪律）
+    bool cancelable = true;                     // false＝无取消按钮；Esc 行为归后端，不承诺
+};
+struct MessageDialogResult {
+    bool confirmed = false;
+    std::optional<std::size_t> button_index;    // 0＝primary，1..＝extra_buttons；取消 nullopt
+};
+using MessageDialogCallback = std::function<void(const MessageDialogResult&)>;
+bool valid_message_dialog_options(const MessageDialogOptions&) noexcept;  // 纯校验，零系统调用
+```
+
+```cpp
+// Platform 追加（默认 false＝无按钮语义的后端不被 message 命令误用）
+virtual bool message_dialog(Window& window, const MessageDialogOptions& options,
+                            MessageDialogCallback callback) { return false; }
+// Runtime 追加（与 request_file_dialog 同形态，错误带三要素 detail）
+std::expected<void, CommandError> request_message(const MessageDialogOptions&,
+                                                  MessageDialogCallback, std::size_t index = 0);
+std::expected<MessageDialogResult, CommandError>
+    request_message_sync(const MessageDialogOptions&, std::size_t index = 0);  // 供 quit_guard 栈内复用
+```
+
+命令 `window.message` / `window.ask`：`exec_on=Main` ＋ `interactive=true`（豁免超时、
+Cancel 仍生效，同对话框等待用户应答的先例），capability 同名。回调在 UI 线程恰一次；
+Worker 线程调用回 `wrong_thread`＋日志行（复用 `dialog.wrong_thread` 口径）。回退档如实：
+Windows `TaskDialogIndirect` 不可用时 `MessageBox` 按钮文案不可定制，该差异要进
+`skipped`/日志而非假装生效——同 `docs/api.md:165` 已记的本地化判例。
+
+```cpp
+// include/fns/kernel/http_commands.h 追加（三 WP，工程量差一个数量级，顺位见 §9.7）
+struct HttpCommandOptions {
+    // 既有字段...
+    bool emit_progress = false;          // WP-A：默认 false＝响应语义与今日逐字节一致
+    int progress_min_interval_ms = 100;  // 事件节流下限
+};
+// WP-A 事件 http.progress：
+//   {"url","phase":"header"|"body"|"done","consumed":N,"total":N|null,"truncated":bool}
+// WP-B 分块句柄（进程内注册表＝同 shell kill 注册表模式，槽位销毁必摘）
+//   http.open  {"method","url","headers","body"?} → {"handle":"h1","status":200,"headers":{...},"total":N|null}
+//   http.read  {"handle":"h1","max_bytes":65536}   → {"data_base64":"...","eof":false,"consumed":N}
+//   http.close {"handle":"h1"}                     → {"closed":true}   // 幂等，未命中不报错
+std::expected<std::string, CommandError> http_open(const HttpCommandOptions&, std::string_view payload,
+                                                   std::string& handle_out);
+std::expected<std::string, CommandError> http_read(std::string_view handle, std::size_t max_bytes,
+                                                   std::size_t& consumed_out);
+void http_close(std::string_view handle);
+// WP-C 上传（文件段路径必须先过 FsOptions::roots / FsTemporaryScope）
+//   http.upload {"path","url","field","headers"?} → {"status":200,"sent":N}
+//   事件 http.upload_progress {"path","consumed","total","phase"}
+```
+
+三端底座统一走**分块读循环**（curl `XFERINFOFUNCTION`／NSURLSession `didReceiveData`＋
+`didWriteData`／WinHTTP `InternetReadFile` 循环），不依赖平台原生进度回调——winhttp 侧
+没有等价进度钩子，按循环计数才能三端同口径。
+
+### 9.7 阶段拆解与验收判据
+
+**建议顺位 WP-F1→F6**：F1 几何与状态动作（纯增量、三端都有直接原生对应物）；
+F2 布尔开关组＋探针＋`[window]` 声明式补键（含 WP3/WP4 欠的键）；F3 几何事件；
+F4 材质（独立一档，含 Win 版本闸表）；F5 消息框；F6 http WP-A→B→C 可单独停。
+
+- **F1**：`bounds/set_size/set_position/set_bounds/center/minimize/restore/set_fullscreen/
+  set_maximized` ＋对应命令。契约测试 `tests/window_attrs_test.cpp`（Fake 记录序＋默认值
+  逐字节回归锚＝不调用新 API 时行为与今日一致）。**变异必红**＝把 `window_feature_support()`
+  某位硬编码 true 则「探针与实际覆写一致」断言翻红（先例 `tests/autostart_test.cpp` 真状态
+  回读锚）。真机档＝Win200 全屏/还原样式往返＋H255 双 DPI 位置往返（awareness 混读禁令照
+  troubleshooting）；mac 物理桌面 miniaturize/`toggleFullScreen:` 观感；Debian13 xfwm4
+  下 `iconify`/`fullscreen` 往返＋`xwininfo` 几何对拍。
+- **F2**：`apply_flags` ＋ `window.get_info` ＋ `[window]` 新键。契约测试表驱动 patch 语义
+  （未出现字段不动、非法整体拒绝、`skipped` 逐项原因）。真机档＝Win `GetWindowLongW`
+  位回读（复用 WP4 的 P/Invoke 探针手法）、mac `styleMask`/`collectionBehavior` 回读、
+  GTK `gtk_window_get_decorated`/`_NET_WM_STATE_SKIP_TASKBAR` 经 `xprop` 回读。
+  **`skip_taskbar`/`badge_count`/`taskbar_progress` 的 mac/GTK 大面积 `not_supported`
+  按裁决点 F-D 定档。**
+- **F3**：几何事件。判据含**回环自证**：自触发一次 `set_position` 后 `window.moved`
+  条数落在报告里（X11 `configure-event` 回声不静默去重），手法照 §8 页面级双窗档的
+  「自击回执＋回环探针」。
+- **F4**：材质。契约测试＝parse 链上限/未知字面量/色值边界＋「链全不可用→not_supported
+  且不半应用」。真机档＝Win11（H255）三材质实拍＋build 判定表逐档对撞、Win200 必然
+  `not_supported`（反向锚）；mac 圆角外透出实拍（`WP4` 的 `mac/frameless-transparent.png`
+  同型）；Debian13 只记 atom 写入档。
+- **F5**：消息框。契约测试＝`valid_message_dialog_options` 表驱动（控制字符、按钮数上限、
+  空 primary）＋Worker 线程回 `wrong_thread`。真机档＝Win200 双路（`TaskDialogIndirect`
+  在位/摘除后 `MessageBox` 回退，按钮文案差异如实落档）；mac `NSAlert` 恰一次回调；
+  Debian13 GTK 模态。
+- **F6**：WP-A 只加进度事件（响应体形状逐字节不变为回归锚）；WP-B 句柄注册表生命周期
+  挂 WebView 槽位销毁＋`Runtime` 析构清理，**收账判据用现成 `leak_probe cmds` 稳态回归
+  （k≈0 handle/轮）**，不做纯功能档；WP-C 上传路径必须先过 fs 守卫，越界回 `forbidden`。
+
+每 WP 的 showcase＝`examples/` 示教应用接线＋真机证据入 `docs/evidence/fns-F*-<date>/`；
+文档回写＝`docs/api.md` §4/§5、`docs/capability-matrix.md` 总览矩阵新增行＋§3 新条目
+（按该档 §1 状态口径，落地前不回填）、`docs/getting-started.md` 锚。
+
+### 9.8 风险
+
+- **几何口径三端不一**：Win32 物理像素、mac/GTK 逻辑点（`docs/api.md:211` 尺寸语义），
+  `set_position` 的 x/y 到底是客户区左上还是外框左上，三端原生 API 给的不是同一件事——
+  契约必须在 §9.3 一句话钉死（外框左上、主屏原点锚定），且真机档逐字对拍，否则跨 DPI
+  恢复与 #18③ 的 `560x680` 客户区恒定判例互相打脸。
+- **Win32 全屏无原生 API**：需自存 restore 矩形＋样式改写，与 §3.4 的 `WS_THICKFRAME`
+  裁剪逻辑必然耦合（裁决点 F-B）。
+- **`set_theme` 只管原生装饰**：Win `DWMWA_USE_IMMERSIVE_DARK_MODE`（属性号 19/20 随
+  SDK 版本漂移）、mac `appearance`、GTK 靠 CSS 名——**页面主题仍归应用 CSS**，文档不得
+  写成全链路深色（同 `csp.violated` 那种「留空不伪造」纪律）。
+- **材质是观感承诺，不是功能承诺**：同一无障碍/主题设置、不同显卡与远程桌面下结果不同，
+  判据只到「样式到位＋不崩＋可实拍」。
+- **探针与实际覆写漂移**：`WindowFeatureSupport` 一旦有位没被后端如实覆写，命令面就会
+  假装可用。F1 的变异锚把这条钉成硬断言（每位都要有对应覆写或明确 `NotSupported` 用例）。
+- **http 分块句柄是新增资源生命周期**：泄漏面比 fetch 大得多，必须绑 `e2e_cmd_plane_leak`
+  类稳态回归；句柄跨 WebView 重建/窗口关闭的失效语义要明确（建议随槽位墓碑一并摘除）。
+- **`set_maximized(bool)` 收编 `maximize()/unmaximize()` 属破坏性改动**（裁决点 F-E）：
+  已发布 API 与 mdpad/mote 现有调用点要先盘点，宁可乐观共存也不裸替换。
+
+### 9.9 裁决点（待用户裁定）
+
+- **F-A 布尔开关的命令面形态**：①一条 `window.set_flags`（patch 语义，注册面小、绑定体积
+  小，但失去逐开关授权粒度）；②每个开关同名单命令（`window.set_always_on_top` 等，
+  授权粒度对齐 `fs.read`/`fs.write` 分立先例）。**倾向②**（历史口径一致），代价＝十几个
+  近乎相同的 descriptor。
+- **F-B Win32 全屏自存 restore 矩形归谁**：①框架内建（与 WP4 样式逻辑合并，应用只调
+  `set_fullscreen`）；②留给应用自存。倾向①。
+- **F-C 主题事件**：`set_theme` 之外是否并入现有 ~1s 系统偏好轮询、额外发
+  `window.theme_changed`（现在只有 `SystemSnapshot` 只读＋`accessibility.changed` 先例）。
+- **F-D 三端大面积不可用的项（`skip_taskbar`/`badge_count`/`taskbar_progress`）是否收录
+  第一档**：①收录＋探针如实 false；②整组推后。倾向①（成本只在探针，收益是 mac dock
+  badge 这类真实需求）。
+- **F-E `Window::set_maximized(bool)` 是否收编既有 `maximize()/unmaximize()`**：收编更干净，
+  但那是本档 WP4 已发布并双推过 API。倾向**乐观共存、旧 API 不动**，新 API 只作幂等总闸。
+- **F-F http 做到哪一档**：只做 WP-A 进度事件（小、语义不变），还是直达 WP-B 分块句柄
+  （新增资源生命周期）。**倾向先 A**，B/C 视真实应用需求再开。

@@ -779,6 +779,7 @@ NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 `Locat
 | [#10](https://github.com/LinYuwei82/fenestra/issues/10) | `fns release` 发布一条龙 |
 | [#11](https://github.com/LinYuwei82/fenestra/issues/11) | 英文文档 + 2~3 个真实 showcase 应用 |
 | [#12](https://github.com/LinYuwei82/fenestra/issues/12) | 帧编解码 fuzz + macOS/Linux 真机验收 + 长跑 soak 证据 |
+| [#28](https://github.com/LinYuwei82/fenestra/issues/28) | 窗口运行时原语 / 材质效果 / 通用消息框 / http 流式（设计稿＝`docs/catchup-window-system.md` §9，未批准） |
 
 与第 4/5 节的关系：追赶项 #8 落地后须按第 1 节状态口径回写第 2 节总览矩阵与各能力条目，不得以"已建 issue"充当任何验证层级。
 
