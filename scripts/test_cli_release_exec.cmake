@@ -358,9 +358,9 @@ function(journal_lines gh_name var)
     set(${var} "${count}" PARENT_SCOPE)
 endfunction()
 
-# chain_run(NAME x GH gh-main TAGS tags-main [EXPECT_ZERO] [EXPECT_CODE re] [ARGS --yes] [OUT var])
+# chain_run(NAME x GH gh-main TAGS tags-main [EXPECT_ZERO] [EXPECT_ANY] [EXPECT_CODE re] [ARGS --yes] [OUT var])
 function(chain_run)
-    cmake_parse_arguments(CR "EXPECT_ZERO" "NAME;GH;TAGS;EXPECT_CODE;OUT" "ARGS" ${ARGN})
+    cmake_parse_arguments(CR "EXPECT_ZERO;EXPECT_ANY" "NAME;GH;TAGS;EXPECT_CODE;OUT" "ARGS" ${ARGN})
     file(MAKE_DIRECTORY "${OUT}/${CR_GH}")
     if(NOT EXISTS "${OUT}/${CR_TAGS}")
         file(WRITE "${OUT}/${CR_TAGS}" "")
@@ -408,7 +408,7 @@ function(chain_run)
         if(NOT result EQUAL 0)
             message(FATAL_ERROR "[${CR_NAME}] exit ${result} != 0: ${all}")
         endif()
-    else()
+    elseif(NOT CR_EXPECT_ANY)
         if(result EQUAL 0)
             message(FATAL_ERROR "[${CR_NAME}] expected failure but exit 0: ${all}")
         endif()
@@ -665,6 +665,87 @@ endif()
 journal_lines(gh-enc j8)
 if(NOT j8 EQUAL 9)
     message(FATAL_ERROR "敌意码页全链远端写数＝${j8}，预期 9: ${enc_out}")
+endif()
+
+# 9) #24 端到端黄列：pwsh 不在 PATH 时，签名凭据在位必须出声（旧形只认 PFX⇒只配 ATS 的静默漏签）。
+#    可达性＝platform_token() 是编译期令牌（cli_common.cpp）＋该分支在 windows 令牌下才走
+#    ⇒ mac/linux 面上这段代码永不可达，故意不写跨平台断言（那会是永绿用例）。WIN32-only 子用例＝
+#    本地只能验「不注册」（ctest -N 用例数不变），绿/红账须在 Windows 面（CI windows 或真机）收。
+#    PATH 收缩判据＝stubbin＋System32＋WindowsPowerShell\v1.0（gh/git 桩是 .cmd→powershell 5.1，必须留）
+#    ＋SystemRoot；只剔含 pwsh 的 PowerShell 7 目录。收缩后 manifest 阶段找不到 python＝链在
+#    sign(binary) 之后才崩，故本用例只数 stdout 标记、不看退出码。
+if(WIN32)
+    set(saved_path "$ENV{PATH}")
+    set(ENV{PATH}
+        "${OUT}/stubbin;$ENV{SystemRoot}\\System32;$ENV{SystemRoot}\\System32\\WindowsPowerShell\\v1.0;$ENV{SystemRoot}")
+    # 用例前提自检＝收缩后的 PATH 里确实没有 pwsh。探针为真则整个用例验不到任何行为＝直接红，
+    # 不允许「因为 pwsh 其实在 PATH 所以两案都没打印」这种假绿。
+    execute_process(COMMAND where pwsh RESULT_VARIABLE pwsh_probe OUTPUT_QUIET ERROR_QUIET)
+    if(pwsh_probe EQUAL 0)
+        set(ENV{PATH} "${saved_path}")
+        message(FATAL_ERROR "PATH 收缩后仍解析到 pwsh＝用例前提不成立（黄列分支不会被走到）")
+    endif()
+
+    # 9a) 正向锚（本 issue 报的静默案）＝ATS 三件套齐、无 PFX ⇒ stdout 含 #24 黄列文案。
+    #     变异＝判定式退回「只认 FNS_SIGN_PFX_BASE64」时此案必红。
+    make_project(chain_ats "${PUB64}")
+    seed_state(chain_ats 3 "plan,build,package" 1)
+    unset(ENV{FNS_SIGN_PFX_BASE64})
+    unset(ENV{FNS_SIGN_PFX_PASSWORD})
+    set(ENV{FNS_ATS_ENDPOINT} "https://ats.stub.example")
+    set(ENV{FNS_ATS_ACCOUNT} "stub-account")
+    set(ENV{FNS_ATS_PROFILE} "stub-profile")
+    chain_run(NAME chain_ats GH gh-ats TAGS tags-ats EXPECT_ANY OUT ats_out)
+    if(NOT ats_out MATCHES "黄列（有签名凭据 PFX/ATS 但 pwsh 不在 PATH）")
+        set(ENV{PATH} "${saved_path}")
+        message(FATAL_ERROR "ATS 凭据＋缺 pwsh 未出黄列＝配了凭据没生效还不知道（#24 旧形）: ${ats_out}")
+    endif()
+    # 同案反向锚＝没绕去跑 pwsh 分支（跑了就会回显 authenticode 状态行）。
+    if(ats_out MATCHES "windows authenticode")
+        set(ENV{PATH} "${saved_path}")
+        message(FATAL_ERROR "缺 pwsh 却走了 authenticode 分支＝PATH 收缩未生效: ${ats_out}")
+    endif()
+    # 黄列降级＝可降级阶段，链继续但零远端写（§5.3 口径：黄列不是停手，也不是写操作的入口）。
+    journal_lines(gh-ats j9a)
+    if(NOT j9a EQUAL 0)
+        set(ENV{PATH} "${saved_path}")
+        message(FATAL_ERROR "黄列降级案出现远端写（预期 0）: ${j9a} 行: ${ats_out}")
+    endif()
+
+    # 9b) legacy 臂仍在＝只有 PFX（ATS 三件套缺位）同样出声，防改成「只认 ATS」。
+    make_project(chain_pfx "${PUB64}")
+    seed_state(chain_pfx 3 "plan,build,package" 1)
+    unset(ENV{FNS_ATS_ENDPOINT})
+    unset(ENV{FNS_ATS_ACCOUNT})
+    unset(ENV{FNS_ATS_PROFILE})
+    set(ENV{FNS_SIGN_PFX_BASE64} "TVpTVFVC")
+    chain_run(NAME chain_pfx GH gh-pfx TAGS tags-pfx EXPECT_ANY OUT pfx_out)
+    if(NOT pfx_out MATCHES "黄列（有签名凭据 PFX/ATS 但 pwsh 不在 PATH）")
+        set(ENV{PATH} "${saved_path}")
+        message(FATAL_ERROR "PFX-only 黄列丢失＝旧判据被改坏: ${pfx_out}")
+    endif()
+
+    # 9c) 负例控制（写进同一剧本）＝两套凭据都不在位 ⇒ 既无 #24 黄列也无 authenticode 行。
+    #     两串同缺才说明「静默 return」是有意的 skipped(no-credential) 路径，而非用例没跑到位。
+    make_project(chain_nocred "${PUB64}")
+    seed_state(chain_nocred 3 "plan,build,package" 1)
+    unset(ENV{FNS_SIGN_PFX_BASE64})
+    unset(ENV{FNS_SIGN_PFX_PASSWORD})
+    unset(ENV{FNS_ATS_ENDPOINT})
+    unset(ENV{FNS_ATS_ACCOUNT})
+    unset(ENV{FNS_ATS_PROFILE})
+    chain_run(NAME chain_nocred GH gh-nocred TAGS tags-nocred EXPECT_ANY OUT nocred_out)
+    if(nocred_out MATCHES "pwsh 不在 PATH")
+        set(ENV{PATH} "${saved_path}")
+        message(FATAL_ERROR "无凭据也出黄列＝告警无条件打印: ${nocred_out}")
+    endif()
+    # 阶段横幅在＝sign(binary) 确实跑过并被有意静默（可降级＋无凭据），不是夹具没跑到位。
+    if(NOT nocred_out MATCHES "\\[sign\\(binary\\)\\]")
+        set(ENV{PATH} "${saved_path}")
+        message(FATAL_ERROR "无凭据案连 sign(binary) 阶段都没到＝夹具未生效: ${nocred_out}")
+    endif()
+
+    set(ENV{PATH} "${saved_path}")
 endif()
 
 message(STATUS "test_cli_release_exec: all cases passed")
