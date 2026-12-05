@@ -222,7 +222,7 @@ class Window {
 | `export_pdf(path, cb = {})` | 直接导出 PDF 到指定路径，不弹打印对话框 |
 | `print` | 默认执行 `window.print()` |
 | `resize` | 与宿主窗口客户区同步 |
-| `on_navigation_completed(cb(bool))` / `on_message(cb(string_view))` | 后注册覆盖先注册 |
+| `on_navigation_completed(cb(bool))` / `on_message(cb(string_view))` | 后注册覆盖先注册；宿主注册 `on_message` 会顶掉该窗口的内核 IPC 桥（见下「消息通道鉴别与归属」） |
 | `on_crashed(cb())` | 渲染进程异常退出；不支持的后端静默忽略 |
 | `set_file_drop_handler(cb(paths))` | 拖入文件时回传真实绝对路径；Windows 同时向页面 post `file_drop` JSON；不支持返回 `NotSupported` |
 | `perform_standard_edit(command)` | 走原生编辑通道执行撤销/剪切/复制/粘贴/全选等 |
@@ -234,6 +234,27 @@ class Window {
 | `set_tab_cycle` | Tab 焦点在页面内首尾循环，关闭时使用原生绕出 |
 
 回调类型：`NavigationCallback`、`MessageCallback`、`CrashCallback`、`EvalCallback`、`PdfExportCallback`、`FileDropCallback`。
+
+#### 消息通道鉴别与归属（宿主责任，#14）
+
+`on_message` 是**共享的裸文本通道**：内核不鉴别来源、不提供消息的 source/frame URL，也不保证只投递页面消息。同一条通道上已知存在这些书写者：
+
+| 书写者 | 形态 | 归属 |
+| ------ | ---- | ---- |
+| 官方前端客户端 `fns/frontend/ipc_client.h` | Base64 编码的 IPC 帧（魔数 `FNS1`，`include/fns/ipc/frame.h:8`） | 内核消费；非帧文本走 `reject()`（`src/kernel/ipc_bridge.cpp:268-272`，回 `bad_request`＋warn） |
+| `eval_with_result` 回传（**仅 Windows**） | `fnsEval:<id>:ok:` / `:err:`，由脚本自身 postMessage（`src/platform/windows/win32_webview_eval.cpp:36-40`） | 平台层先吃掉（`win32_webview_eval.cpp:45-52`，`win32_webview.cpp:229-236`），不投递宿主。macOS/Linux 走原生异步回调，不占通道（`src/platform/macos/cocoa_webview_eval.mm:29`、`src/platform/linux/x11_webview_eval.cpp:9`） |
+| CSP 违规上报 | `fnsCsp:<json>`（`src/platform/webview_csp.h:34-38`） | Windows 与页面消息**共用**通道，平台层先归一化为诊断事件；macOS 走独立的 `fnsDiag` handler（注册 `src/platform/macos/cocoa_webview.mm:36`，消费 `:61-63`），不混流 |
+| 页面无前缀 `postMessage` | 任意文本 | **全部投递给宿主回调**——页面自身、页面里的第三方脚本、以及宿主自己注入的探针脚本，三者不可区分 |
+
+拖放不是本通道的书写者：原生 drop 走 `set_file_drop_handler` 回调，同时向页面 `PostWebMessageAsJson`（`src/platform/windows/win32_webview_drop.cpp:173-179`）；只有页面自己把它回传时，才以上表最后一行的形态出现。
+
+**单订阅者硬约束**（比命名空间更要紧）：`WebView::on_message` 每个实例只有一个回调槽（`include/fns/kernel/webview.h:106`；四后端一律 `message_cb_ = std::move(callback)`——`src/platform/windows/win32_webview.cpp:116`、`src/platform/macos/cocoa_webview.mm:115`、`src/platform/linux/x11_webview.cpp:72`、`src/platform/null/null_platform.cpp:43`），即后注册覆盖先注册。而 `Runtime` 每个窗口无条件建内核 IPC 桥，桥在构造函数里就占住这个槽（`src/kernel/runtime.cpp:326-333`、`src/kernel/ipc_bridge.cpp:50-52`）。因此宿主注册自己的 `on_message` ＝**静默顶掉该窗口的内核 IPC**：不报错、不告警，只是 `ipc_client` 的调用全部无响应（mote 与 xiaotu 站点外壳都是有意选择「只要裸通道、不用内核 IPC」）；反过来，页面消息若先被内核桥收到，只会命中 `reject()`，宿主拿不到。两者要兼得，目前只能在宿主回调里自行按前缀分流并手动转喂，框架未提供该原语。
+
+所以**宿主必须自带命名空间与序号（代际）守卫**，否则任意来源、任意页面、任意时刻迟到的消息都能推进宿主状态机。两种已实测形态，按宿主的会话语义选择：**代际守卫**（长会话应用）`<app-ns>:<generation>:<payload>`，代际不符即丢弃——参照 mote `Shell::onRawMessage`（`mote` 仓 `shell/fenestra_win/mote_fenestra_win_window.inc:156-179`，注册点同文件 `:17`，发送侧 `mote_fenestra_win_page.cpp:35`）；**阶段序号守卫**（一次性验证/自测流程）`<app-ns>:<seq>:<payload>`，序号与宿主预期严格相等才推进，并把拒收条数落进报告——参照 xiaotu 站点外壳（`site` 仓 `fenestra-desktop` 分支 `desktop/src/main.cpp` 的 `probe_message()` 与 `desktop/README.md`「消息通道鉴别契约」节，含金路＋两条变异实测）。
+
+两条纪律：其一，序号解析要连**位数**一起限（页内输入一律按攻击面处理），否则超长数字串在整型解析处溢出——mote 靠 `std::stoull` 抛 `out_of_range` 兜住（`mote_fenestra_win_window.inc:166-173`），站点外壳靠显式 9 位上限。其二，页侧发送按平台分支：Windows 走 `chrome.webview.postMessage`，macOS/Linux 走 `webkit.messageHandlers.fns.postMessage`（handler 注册见 `src/platform/macos/cocoa_webview.mm:31`、`src/platform/linux/x11_webview.cpp:17`）；只写 `chrome.webview` 的宿主在 macOS/Linux 上一条回执都收不到，症状是「页面没跑」而不是报错（实测判例）。
+
+**为什么不收进框架**（#14 评估结论）：命名空间与代际语义属于应用（有的宿主就是要接收页面自定的任意消息），内核无法代答「哪些消息合法」；真正的缺口是**通道单订阅**而非缺前缀过滤——加一个 `on_message(namespace)` 重载只会把「两个注册者互相遮蔽」变成更难查的新坑。故本轮只收口契约与参照实现；后续按「先定设计再实现」另立设计条目，议题＝多订阅/复用原语（注册返回可反注册句柄＋内核保留前缀 `fnsEval:`／`fnsCsp:`／IPC 帧不参与复用＋与 `KernelIpcBridge` 的共存次序）。
 
 ### Platform（`fns/kernel/platform.h`）
 
