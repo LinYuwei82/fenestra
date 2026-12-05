@@ -383,6 +383,13 @@ class Runtime {
     // 注册内置 window.set_drag_regions / start_drag / maximize / unmaximize
     // 命令（capability 同名，默认拒绝；exec_on=Main）。
     void register_frameless_commands();
+    // ---------- 受控外部进程命令集（#9 WP1，runtime_shell.cpp）----------
+    // Fenestra.toml [shell] 声明非空时注册 shell.execute/spawn/kill 并展开
+    // $APPDIR；为空＝命令面不存在（网关 NotFound）。
+    void register_shell_commands();
+    // 内置命令注册统一编排（runtime_commands.cpp）：按依赖序调用上述
+    // register_*_commands（必须先于窗口创建，页面首帧即可调用）。
+    void register_builtin_commands();
     // 统一外部事件发布管线（instance_runtime.cpp）：目标选择（external_open_target_window）
     // → activate_on_forward 激活 → 定向投递既有主题 → pending 缓冲（drained 前）。
     // topic/payload 形状保持前端契约不变（deep_link.opened 裸串、file.opened/instance.forwarded

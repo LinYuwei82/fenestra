@@ -9,6 +9,7 @@
 #include "fns/kernel/about.h"
 #include "fns/kernel/accessibility.h"
 #include "fns/kernel/asset.h"
+#include "fns/kernel/config.h"
 #include "fns/kernel/csp.h"
 #include "fns/kernel/window.h"
 
@@ -150,6 +151,11 @@ struct RuntimeConfig {
     // window_state_file 非空仍会在退出/关窗时积累快照，应用可择机经
     // window.apply_state 内置命令自行恢复。
     bool restore_on_start = true;
+    // ---- 受控外部进程命令集（#9 WP1，docs/shell-http-commands.md §2 D1）----
+    // Fenestra.toml [shell] 声明透传：allowed 为空＝shell.* 命令面整体不存在
+    // （网关 NotFound，"未声明＝不注册"）；非空时 Runtime 装配期注册并逐条目
+    // 展开 $APPDIR 前缀。应用侧直接调 register_shell_commands 不受此限。
+    ShellConfig shell;
 };
 
 }  // namespace fns::kernel

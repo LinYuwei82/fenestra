@@ -1,5 +1,6 @@
 #include "fns/kernel/config.h"
 
+#include <algorithm>
 #include <cctype>
 #include <fstream>
 #include <iterator>
@@ -47,6 +48,7 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
     std::size_t plugins_policy_line = 0;
     std::size_t plugins_section_line = 0;
     bool plugins_declared = false;
+    std::vector<std::size_t> shell_entry_lines;
 
     std::size_t start = 0;
     while (start <= text.size()) {
@@ -58,6 +60,22 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
 
         const std::string_view line = trim(raw);
         if (line.empty() || line.front() == '#') {
+            continue;
+        }
+        // 表数组头（#9 首个新语法）：仅 [[shell.allowed]]，每头起一条白名单条目。
+        if (line.starts_with("[[")) {
+            if (line.size() < 4 || !line.ends_with("]]")) {
+                return std::unexpected(
+                    make_error(ConfigErrorKind::Syntax, line_number, "表数组头未闭合"));
+            }
+            const std::string array_name(trim(line.substr(2, line.size() - 4)));
+            if (array_name != "shell.allowed") {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownSection, line_number,
+                                                  "未知表数组 [[ shell." + array_name + "]]"));
+            }
+            config.shell.allowed.emplace_back();
+            shell_entry_lines.push_back(line_number);
+            section = "shell.allowed";
             continue;
         }
         if (line.front() == '[') {
@@ -348,6 +366,61 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
                                                   "runtime 未知键 " + key_name));
             }
+        } else if (section == "shell") {
+            if (key == "max_output_bytes") {
+                if (!parse_int(value, config.shell.max_output_bytes) ||
+                    config.shell.max_output_bytes <= 0) {
+                    return invalid("需要正整数");
+                }
+            } else if (key == "timeout_ms") {
+                if (!parse_int(value, config.shell.timeout_ms) || config.shell.timeout_ms <= 0) {
+                    return invalid("需要正整数");
+                }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "shell 未知键 " + key_name));
+            }
+        } else if (section == "shell.allowed") {
+            ShellProgramConfig& entry = config.shell.allowed.back();
+            if (key == "name") {
+                entry.name = unquote(value);
+                if (!is_identifier_valid(entry.name)) {
+                    return invalid("name 只允许字母、数字、'.'、'_'、'-'");
+                }
+            } else if (key == "path") {
+                entry.path = unquote(value);
+            } else if (key == "resolve") {
+                entry.resolve = unquote(value);
+                if (entry.resolve != "fixed" && entry.resolve != "path") {
+                    return invalid("只允许 fixed 或 path");
+                }
+            } else if (key == "args") {
+                std::string_view inner = value;
+                if (inner.front() == '[') {
+                    if (inner.size() < 2 || inner.back() != ']') {
+                        return invalid("args 数组未闭合");
+                    }
+                    inner = trim(inner.substr(1, inner.size() - 2));
+                }
+                entry.args_template = parse_list(inner);
+                // 占位段形态固定为 {非负整数}；其余段视为字面量逐字比对。
+                for (const std::string& segment : entry.args_template) {
+                    if (segment.size() >= 2 && segment.front() == '{' && segment.back() == '}') {
+                        const std::string_view digits =
+                            trim(std::string_view(segment).substr(1, segment.size() - 2));
+                        const bool numeric = !digits.empty() &&
+                                             std::all_of(digits.begin(), digits.end(), [](char c) {
+                                                 return c >= '0' && c <= '9';
+                                             });
+                        if (!numeric) {
+                            return invalid("参数模板占位 '" + segment + "' 需为 {非负整数}");
+                        }
+                    }
+                }
+            } else {
+                return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                                  "shell.allowed 未知键 " + key_name));
+            }
         }
     }
 
@@ -381,6 +454,25 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
         return std::unexpected(
             make_error(ConfigErrorKind::MissingRequired, line,
                        "plugins.signature_policy = \"require\" 需要同时配置 public_key"));
+    }
+    // [shell] 跨条目校验：name/path 必填、name 唯一（重复名会静默遮蔽前条）。
+    for (std::size_t i = 0; i < config.shell.allowed.size(); ++i) {
+        const ShellProgramConfig& entry = config.shell.allowed[i];
+        const std::size_t entry_line = shell_entry_lines[i];
+        if (entry.name.empty()) {
+            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, entry_line,
+                                              "[[shell.allowed]] 条目缺 name"));
+        }
+        if (entry.path.empty()) {
+            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, entry_line,
+                                              "shell.allowed name='" + entry.name + "' 缺 path"));
+        }
+        for (std::size_t j = 0; j < i; ++j) {
+            if (config.shell.allowed[j].name == entry.name) {
+                return std::unexpected(make_error(ConfigErrorKind::InvalidValue, entry_line,
+                                                  "shell.allowed name 重复 '" + entry.name + "'"));
+            }
+        }
     }
     return config;
 }

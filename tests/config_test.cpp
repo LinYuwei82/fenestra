@@ -316,6 +316,57 @@ ipc_workers = 4
         CHECK(!policy.is_allowed("fs.write"));
     }
 
+    // [shell] 白名单声明（#9 D1）：[[shell.allowed]] 表数组条目、args 模板、
+    // resolve 枚举与跨条目校验（缺名/重复名/非法占位整体拒绝）。
+    const auto shell_sample = parse_app_config(
+        "[shell]\nmax_output_bytes = 65536\ntimeout_ms = 5000\n"
+        "[[shell.allowed]]\nname = \"git\"\npath = \"git\"\nresolve = \"path\"\n"
+        "args = \"fetch, {0}\"\n"
+        "[[shell.allowed]]\nname = \"foo-cli\"\npath = \"$APPDIR/bin/foo-cli\"\n");
+    CHECK(shell_sample.has_value());
+    if (shell_sample.has_value()) {
+        CHECK(shell_sample->shell.max_output_bytes == 65536);
+        CHECK(shell_sample->shell.timeout_ms == 5000);
+        CHECK(shell_sample->shell.allowed.size() == 2);
+        if (shell_sample->shell.allowed.size() == 2) {
+            CHECK(shell_sample->shell.allowed[0].name == "git");
+            CHECK(shell_sample->shell.allowed[0].resolve == "path");
+            CHECK(shell_sample->shell.allowed[0].args_template.size() == 2);
+            CHECK(shell_sample->shell.allowed[0].args_template[0] == "fetch");
+            CHECK(shell_sample->shell.allowed[0].args_template[1] == "{0}");
+            CHECK(shell_sample->shell.allowed[1].resolve == "fixed");
+            CHECK(shell_sample->shell.allowed[1].args_template.empty());
+            CHECK(shell_sample->shell.allowed[1].path == "$APPDIR/bin/foo-cli");
+        }
+        fns::kernel::RuntimeConfig runtime;
+        apply_runtime_options(*shell_sample, runtime);
+        CHECK(runtime.shell.allowed.size() == 2);
+    }
+
+    const auto shell_missing_name = parse_app_config("[[shell.allowed]]\npath = \"x\"\n");
+    CHECK(!shell_missing_name.has_value());
+    CHECK(!shell_missing_name.has_value() &&
+          shell_missing_name.error().kind == ConfigErrorKind::MissingRequired);
+    const auto shell_duplicate = parse_app_config(
+        "[[shell.allowed]]\nname = \"a\"\npath = \"x\"\n"
+        "[[shell.allowed]]\nname = \"a\"\npath = \"y\"\n");
+    CHECK(!shell_duplicate.has_value());
+    CHECK(!shell_duplicate.has_value() && shell_duplicate.error().line == 4);
+    const auto shell_bad_placeholder =
+        parse_app_config("[[shell.allowed]]\nname = \"a\"\npath = \"x\"\nargs = \"run, {1x}\"\n");
+    CHECK(!shell_bad_placeholder.has_value());
+    CHECK(!shell_bad_placeholder.has_value() &&
+          shell_bad_placeholder.error().kind == ConfigErrorKind::InvalidValue);
+    const auto shell_bad_resolve =
+        parse_app_config("[[shell.allowed]]\nname = \"a\"\npath = \"x\"\nresolve = \"magic\"\n");
+    CHECK(!shell_bad_resolve.has_value());
+    const auto shell_unknown_array = parse_app_config("[[tools.run]]\nname = \"a\"\n");
+    CHECK(!shell_unknown_array.has_value());
+    CHECK(!shell_unknown_array.has_value() &&
+          shell_unknown_array.error().kind == ConfigErrorKind::UnknownSection);
+    const auto shell_zero_output = parse_app_config("[shell]\nmax_output_bytes = 0\n");
+    CHECK(!shell_zero_output.has_value());
+
     std::printf("config_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
 }

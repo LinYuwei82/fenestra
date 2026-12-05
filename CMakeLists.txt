@@ -318,10 +318,14 @@ if(WIN32)
     set(FNS_SINGLE_INSTANCE_CHANNEL src/kernel/single_instance_win32.cpp)
     # 插件宿主进程：匿名管道 + CreateProcessW。
     set(FNS_PLUGIN_HOST_TRANSPORT src/kernel/plugin_host_transport_win32.cpp)
+    # shell 命令执行半段（#9）：CreateProcessW + MSVCRT 引号。
+    set(FNS_SHELL_EXEC src/kernel/shell_commands_exec_win32.cpp)
 else()
     set(FNS_SINGLE_INSTANCE_CHANNEL src/kernel/single_instance_posix.cpp)
     # 插件宿主进程：socketpair + posix_spawn。
     set(FNS_PLUGIN_HOST_TRANSPORT src/kernel/plugin_host_transport_posix.cpp)
+    # shell 命令执行半段（#9）：fork/exec 数组参数＋双 fork 脱管。
+    set(FNS_SHELL_EXEC src/kernel/shell_commands_exec_posix.cpp)
 endif()
 
 add_library(fns_kernel STATIC
@@ -335,6 +339,8 @@ add_library(fns_kernel STATIC
     src/kernel/runtime_hotkey.cpp
     src/kernel/runtime_autostart.cpp
     src/kernel/runtime_window_state.cpp
+    src/kernel/runtime_commands.cpp
+    src/kernel/runtime_shell.cpp
     src/kernel/window_state.cpp
     src/kernel/window_frameless.cpp
     src/kernel/runtime_frameless.cpp
@@ -387,6 +393,8 @@ add_library(fns_kernel STATIC
     src/kernel/fs_commands_io.cpp
     src/kernel/fs_commands_guard.cpp
     src/kernel/fs_scope.cpp
+    src/kernel/shell_commands.cpp
+    ${FNS_SHELL_EXEC}
     src/kernel/menu.cpp
     src/kernel/notification.cpp
     src/kernel/protocol_registration.cpp
@@ -802,6 +810,19 @@ add_executable(window_frameless_test tests/window_frameless_test.cpp)
 target_link_libraries(window_frameless_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(window_frameless_test)
 add_test(NAME window_frameless COMMAND window_frameless_test)
+
+# shell 命令集（#9 WP1）：命令面＋守卫（shell_commands_test）与真进程用例
+# （shell_exec_test：echo 捕获／注入回环／超时杀无孤儿／kill 注册表三态）分
+# 两文件守 500 行门，桩＝测试可执行文件自身（--fns-shell-stub）。
+add_executable(shell_commands_test tests/shell_commands_test.cpp)
+target_link_libraries(shell_commands_test PRIVATE fns_kernel)
+fns_apply_warnings(shell_commands_test)
+add_test(NAME shell_commands COMMAND shell_commands_test)
+
+add_executable(shell_exec_test tests/shell_exec_test.cpp)
+target_link_libraries(shell_exec_test PRIVATE fns_kernel)
+fns_apply_warnings(shell_exec_test)
+add_test(NAME shell_exec COMMAND shell_exec_test)
 
 # 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
 add_executable(asset_bundle_test tests/asset_bundle_test.cpp)

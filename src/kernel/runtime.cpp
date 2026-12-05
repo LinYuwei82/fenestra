@@ -163,21 +163,10 @@ bool Runtime::initialize() {
     assets_ = make_about_asset_provider(assets_, about_);
     assets_ = make_csp_asset_provider(assets_, config_.content_security_policy);
 
-    // 内置关窗命令（狗粮 #19）：前端收到 window.close_requested 确认后经此
-    // 放行关闭。必须先于窗口创建注册，页面首帧即可调用。
-    register_window_commands();
-    // 内置关于页命令：about.info 取数据，about.open 打开默认/自定义页面。
-    register_about_commands();
-    // 内置热键命令（#8 WP1）：hotkey.register / unregister / list，
-    // 命中经 hotkey.pressed 主题回传（payload {"id","combo"}）。
-    register_hotkey_commands();
-    // 内置自启命令（#8 WP2）：app.autostart_set / app.autostart_get，
-    // 查询一律回读系统真状态（内存缓存在企业策略/手动删除场景会说谎）。
-    register_autostart_commands();
-    // 内置窗口状态命令（WP3 window.get_state/apply_state＋WP4 无边框四命令）；
-    // 装配期恢复与退出快照见 load_window_state_snapshot / restore_window_state。
-    register_window_state_commands();
-    register_frameless_commands();
+    // 内置命令注册统一编排（window/about/hotkey/autostart/window_state/
+    // frameless/shell，见 runtime_commands.cpp）。必须先于窗口创建注册，
+    // 页面首帧即可调用。
+    register_builtin_commands();
 
     // 最后窗口关闭即退出（狗粮实测：macOS 默认驻留 Dock 违背普通用户预期；
     // 托盘常驻类应用经 RuntimeConfig 关闭此语义）。

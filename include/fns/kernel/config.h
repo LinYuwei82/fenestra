@@ -52,6 +52,27 @@ struct UpdateConfig {
     std::string public_key;
 };
 
+// shell 白名单条目（#9，docs/shell-http-commands.md §2 D1/D2）：
+// name＝IPC 调用键（payload.program）；path＝绝对路径、$APPDIR 前缀（应用目录
+// 锚定，sidecar）或裸命令名（须 resolve = "path" 显式开通 PATH 解析）；
+// args_template＝参数模板：字面段逐字相等，"{n}" 段接受任意单 token。
+struct ShellProgramConfig {
+    std::string name;
+    std::string path;
+    // "fixed"（默认）＝path 原样解析；"path"＝允许 PATH 查找。
+    std::string resolve = "fixed";
+    std::vector<std::string> args_template;
+};
+
+// [shell] 节：白名单为空＝shell 命令不注册（默认拒绝且零破坏）。
+struct ShellConfig {
+    std::vector<ShellProgramConfig> allowed;
+    // stdout/stderr 各自捕获上限（字节）。
+    int max_output_bytes = 262144;
+    // 缺省执行超时；payload 的 timeout_ms 可覆盖，框架上限 600000。
+    int timeout_ms = 30000;
+};
+
 // 插件声明：是否启用独立宿主、宿主路径、重建与超时策略、签名校验策略。
 // host 为空表示在应用可执行文件同目录查找 fns_plugin_host。
 struct PluginConfig {
@@ -123,6 +144,7 @@ struct AppConfig {
     PermissionConfig permissions;
     PackageConfig package;
     UpdateConfig update;
+    ShellConfig shell;
     PluginConfig plugins;
     HostConfig host;
     InstanceConfig instance;

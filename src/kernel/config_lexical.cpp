@@ -90,8 +90,9 @@ ConfigError make_error(ConfigErrorKind kind, std::size_t line, std::string messa
 bool is_known_section(std::string_view section) {
     return section == "app" || section == "window" || section == "build" || section == "security" ||
            section == "permissions" || section == "package" || section == "update" ||
-           section == "plugins" || section == "host" || section == "instance" ||
-           section == "crash" || section == "webview" || section == "runtime";
+           section == "shell" || section == "plugins" || section == "host" ||
+           section == "instance" || section == "crash" || section == "webview" ||
+           section == "runtime";
 }
 
 // 公钥为 32 字节 Ed25519 公钥的十六进制表示（64 个十六进制字符）。
