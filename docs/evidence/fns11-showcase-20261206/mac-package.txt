@@ -1,0 +1,17 @@
+# fns package 实拍（macOS 本机，2026-12-06 00:31）
+
+命令序列：
+  cmake --build build-showcase --target fns_cli
+  mkdir -p /tmp/sc-pkg-demo/proj/build /tmp/sc-pkg-demo/dist
+  cp examples/showcase_clipboard/Fenestra.toml /tmp/sc-pkg-demo/proj/
+  cp build-showcase/showcase_clipboard /tmp/sc-pkg-demo/proj/build/
+  ./build-showcase/fns package --dir /tmp/sc-pkg-demo/proj --out /tmp/sc-pkg-demo/dist --targets zip
+
+输出（节选）：
+  fns: cd "/tmp/sc-pkg-demo/dist/.stage-zip" && cmake -E tar cf "/tmp/sc-pkg-demo/dist/showcase_clipboard-0.1.0-macos-arm64.zip" --format=zip -- .
+  fns: packaged /tmp/sc-pkg-demo/dist/showcase_clipboard-0.1.0-macos-arm64.zip
+  pkg-exit=0
+
+产物清单：
+  showcase_clipboard-0.1.0-macos-arm64.zip  (907,820 B)
+  unzip -l: showcase_clipboard 5,175,616 B（[app] version 0.1.0 注入产物名＝版本链路生效）

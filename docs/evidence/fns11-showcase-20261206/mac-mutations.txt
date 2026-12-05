@@ -1,0 +1,20 @@
+# 变异必红实测（macOS 本机，2026-12-06，会话内逐笔执行；还原后终验绿＝mac-e2e.txt）
+
+## MUTATION-A 断事件投递与捕获（app.h post_tick 内 `if (false && ...)`）
+判定行：
+  showcase_clipboard e2e: FAIL (js="timeout" persisted=0 captures=0)
+退出码（无管道直测）：binary-exit=1
+＝看门狗有界收口（~25s，非挂死），双路判定同红。
+
+## 断言补强判例（A 轮副产物）
+发现 move-to-top 断言漏「长度」：删去重 erase_if 也能过＝变异存活。
+补 `e.length !== 2` 锚后重测。
+
+## MUTATION-B 破坏 move-to-top 去重（app.h capture 内注释 erase_if）
+判定行：
+  showcase_clipboard e2e: FAIL (js="fail:move-to-top" persisted=0 captures=3)
+＝快红路径（剧本内断言，非超时）。
+
+## 还原核验
+- 两处 MUTATION 标记 grep 计数＝0（app.h/ui.h/commands.cpp/main.cpp 全部）。
+- 还原后重编译 ctest -R e2e_showcase_clipboard Passed 2.41s（后又 Passed 2.13s，见 mac-e2e.txt）。
