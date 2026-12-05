@@ -1490,6 +1490,34 @@ if(WIN32)
     set_property(TEST e2e_showcase_clipboard PROPERTY SKIP_RETURN_CODE 77)
 endif()
 
+# ---- #11 WP-C showcase：mini 编辑器（docs/catchup-showcase.md） ----
+# 文档型示教应用：file.opened（含启动期 pending 队列补齐）＋内置 fs roots＋
+# 对话框同形逐文件临时放行＋编辑置脏/同步保存＋quit_guard 接线（headless）。
+# 同 WP-B：需要传参（含启动文档位置参数，Linux/Windows 面驱动冷启动队列），
+# 不走 fns_add_e2e_test，手工登记（属性与该函数逐字同形）。
+add_executable(showcase_editor
+               examples/showcase_editor/main.cpp
+               examples/showcase_editor/commands.cpp)
+target_link_libraries(showcase_editor PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(showcase_editor)
+if(WIN32)
+    fns_copy_webview2_loader(showcase_editor)
+endif()
+
+set(se_e2e_env "FNS_STRICT_CSP=1")
+if(UNIX AND NOT APPLE)
+    list(APPEND se_e2e_env "WEBKIT_DISABLE_COMPOSITING_MODE=1" "WEBKIT_DISABLE_DMABUF_RENDERER=1")
+endif()
+add_test(NAME e2e_showcase_editor
+         COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:showcase_editor> --e2e
+                 --state ${CMAKE_CURRENT_BINARY_DIR}/showcase-editor-e2e
+                 ${CMAKE_CURRENT_BINARY_DIR}/showcase-editor-e2e/doc/startup.md)
+set_tests_properties(e2e_showcase_editor PROPERTIES
+    TIMEOUT 90 ENVIRONMENT "${se_e2e_env}" LABELS "e2e;gui")
+if(WIN32)
+    set_property(TEST e2e_showcase_editor PROPERTY SKIP_RETURN_CODE 77)
+endif()
+
 # 里程碑 1 人工验收样例与系统集成样例依赖 Windows 桌面能力，保持仅 Windows 构建。
 if(WIN32)
     add_executable(hello_window examples/hello_window/main.cpp)
