@@ -1400,8 +1400,12 @@ if(WIN32)
     fns_copy_webview2_loader(system_smoke)
 
     # 资源泄漏探针：句柄/GDI/USER/内存曲线，供本地核对与回归排查。
-    add_executable(leak_probe examples/leak_probe/main.cpp)
-    target_link_libraries(leak_probe PRIVATE fns_kernel fns_platform psapi)
+    # cmds 模式（#9 WP4）复用 updater 测试的环回 HTTP 服务（Winsock）。
+    add_executable(leak_probe
+        examples/leak_probe/main.cpp
+        updater/tests/local_http_server.cpp)
+    target_include_directories(leak_probe PRIVATE updater/tests)
+    target_link_libraries(leak_probe PRIVATE fns_kernel fns_platform psapi ws2_32)
     fns_apply_warnings(leak_probe)
     fns_copy_webview2_loader(leak_probe)
 
@@ -1433,6 +1437,13 @@ if(WIN32)
         COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:leak_probe> recreate 16)
     set_tests_properties(e2e_webview_leak PROPERTIES
         TIMEOUT 240 ENVIRONMENT "FNS_STRICT_CSP=1" LABELS "e2e;gui" SKIP_RETURN_CODE 77)
+
+    # 回归（#9 WP4）：shell.execute/spawn/kill＋http.fetch 混合循环后，子进程数、
+    # 内核句柄与私有字节回稳态（纯进程面，不建窗口）。
+    add_test(NAME e2e_cmd_plane_leak
+        COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:leak_probe> cmds 20)
+    set_tests_properties(e2e_cmd_plane_leak PROPERTIES
+        TIMEOUT 240 LABELS "e2e" SKIP_RETURN_CODE 77)
 endif()
 endif()
 

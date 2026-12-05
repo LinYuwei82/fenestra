@@ -2,7 +2,9 @@
 //   1) windows  <N>  重复创建/销毁窗口；
 //   2) ipc      <N>  反复 invoke，混合超时与取消，检查请求表与线程池回收；
 //   3) reload   <N>  同一 WebView 反复加载（重载循环）；
-//   4) recreate <N>  反复重建 WebView（等价崩溃重启，检查环境/控制器释放）。
+//   4) recreate <N>  反复重建 WebView（等价崩溃重启，检查环境/控制器释放）；
+//   5) cmds     <N>  shell.execute/spawn/kill＋http.fetch（环回 server）混合循环，
+//      检查子进程句柄、kill 注册表与传输句柄不随轮次增长（#9 WP4）。
 // 每次采样输出内核句柄、GDI/USER 对象、私有字节、工作集与子进程数曲线。
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -39,11 +41,14 @@
 #include "fns/kernel/command.h"
 #include "fns/kernel/command_executor.h"
 #include "fns/kernel/event.h"
+#include "fns/kernel/http_commands.h"
 #include "fns/kernel/ipc.h"
 #include "fns/kernel/platform.h"
 #include "fns/kernel/runtime.h"
 #include "fns/kernel/security.h"
+#include "fns/kernel/shell_commands.h"
 #include "fns/kernel/webview.h"
+#include "local_http_server.h"
 
 namespace {
 
@@ -251,6 +256,83 @@ int mode_ipc(int iterations) {
     return executor.pending_count() == 0 ? 0 : 2;
 }
 
+// cmds 模式（#9 WP4）：每轮 execute＋fetch＋spawn→kill，采样看子进程数、
+// 内核句柄与私有字节的稳态；kill 注册表残留直接以 children 不回基线暴露。
+int mode_cmds(int iterations) {
+    constexpr const char* kCmd = "C:\\Windows\\System32\\cmd.exe";
+    fns::kernel::CommandRegistry registry;
+    fns::kernel::ShellOptions shell_options;
+    shell_options.programs.push_back(fns::kernel::ShellProgram{
+        .name = "echo", .path = kCmd, .arg_template = {"/c", "echo", "{0}"}});
+    shell_options.programs.push_back(fns::kernel::ShellProgram{
+        .name = "hold", .path = kCmd, .arg_template = {"/c", "ping", "-n", "6", "127.0.0.1"}});
+    (void)fns::kernel::register_shell_commands(registry, shell_options);
+
+    updater_test::LocalHttpServer server;
+    if (!server.ok()) {
+        std::fprintf(stderr, "local http server failed to listen\n");
+        return 1;
+    }
+    updater_test::RouteSpec route;
+    route.body = std::string(4096, 'p');
+    server.add_route("/ping", route);
+    fns::kernel::HttpCommandOptions http_options;
+    http_options.allowed_hosts = {"http://127.0.0.1:" + std::to_string(server.port())};
+    (void)fns::kernel::register_http_commands(registry, http_options);
+
+    const std::string fetch_payload = "{\"url\":\"" + server.url("/ping") + "\"}";
+    const Sample base = take_sample(0);
+    print_sample(base, base);
+    const int step = iterations <= 10 ? 1 : iterations / 10;
+    for (int i = 1; i <= iterations; ++i) {
+        auto echo = registry.invoke("shell.execute", R"({"program":"echo","args":["ok"]})");
+        if (!echo.has_value()) {
+            std::fprintf(stderr, "shell.execute failed at %d\n", i);
+            return 1;
+        }
+        auto fetch = registry.invoke("http.fetch", fetch_payload);
+        if (!fetch.has_value()) {
+            std::fprintf(stderr, "http.fetch failed at %d\n", i);
+            return 1;
+        }
+        auto spawn = registry.invoke("shell.spawn", R"({"program":"hold","args":[]})");
+        if (!spawn.has_value()) {
+            std::fprintf(stderr, "shell.spawn failed at %d\n", i);
+            return 1;
+        }
+        const std::size_t pid_at = spawn->find("\"pid\":");
+        long long pid = 0;
+        if (pid_at != std::string::npos) {
+            pid = std::strtoll(spawn->c_str() + pid_at + 6, nullptr, 10);
+        }
+        auto kill = registry.invoke("shell.kill", "{\"pid\":" + std::to_string(pid) + "}");
+        if (!kill.has_value()) {
+            std::fprintf(stderr, "shell.kill failed at %d\n", i);
+            return 1;
+        }
+        if (i % step == 0 || i == iterations) {
+            sleep_ms(500);  // 让被杀子进程退出回执与句柄回收落定。
+            print_sample(take_sample(i), base);
+        }
+    }
+    sleep_ms(1500);
+    const Sample last = take_sample(iterations + 1);
+    print_sample(last, base);
+    const long handles_delta =
+        static_cast<long>(last.handles) - static_cast<long>(base.handles);
+    const long long byte_growth = static_cast<long long>(last.private_bytes) -
+                                  static_cast<long long>(base.private_bytes);
+    const long children_delta =
+        static_cast<long>(last.children) - static_cast<long>(base.children);
+    std::printf("cmds steady: handles=%+ld children=%+ld private=%+lld bytes\n", handles_delta,
+                children_delta, byte_growth);
+    if (children_delta != 0 || handles_delta > 32 || byte_growth > 24LL * 1024 * 1024) {
+        std::printf("leak_probe: FAIL (cmd plane growth)\n");
+        return 2;
+    }
+    return 0;
+}
+
 const char* kProbeHtml =
     "<!doctype html><html><head><meta charset=\"utf-8\"><title>probe</title></head>"
     "<body><h1>leak probe</h1></body></html>";
@@ -347,7 +429,7 @@ int run_webview_mode(int iterations, bool recreate) {
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: leak_probe <windows|ipc|reload|recreate> <iterations>\n");
+        std::fprintf(stderr, "usage: leak_probe <windows|ipc|reload|recreate|cmds> <iterations>\n");
         return 64;
     }
     const std::string mode = argv[1];
@@ -363,6 +445,9 @@ int main(int argc, char** argv) {
     }
     if (mode == "recreate") {
         return run_webview_mode(iterations, true);
+    }
+    if (mode == "cmds") {
+        return mode_cmds(iterations);
     }
     std::fprintf(stderr, "unknown mode: %s\n", mode.c_str());
     return 64;
