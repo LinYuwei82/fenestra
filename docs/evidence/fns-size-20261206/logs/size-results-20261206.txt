@@ -1,0 +1,13 @@
+# fenestra vs Tauri 2 尺寸实测原始读数（2026-12-06，macOS 15.8.3 arm64，Apple clang 17.0.0 / rustc 1.100.1 / cmake 4.4.2）
+# 路径相对 /tmp；__text 为 size -m 的 Section __text 字节数
+
+fns-vs-tauri/minimal/target/release/minimal           10253824 B  sha256=1fd83199a0855c337b05d3c270f35feb96782c81246d466aa55be1dee6478f81  __text=4544104
+tauri-default.bin                                      7038544 B  sha256=5a8c938a82b2a6803b2f03031fde03f38abb05ed378948df740398ab07feb852  __text=4544104
+tauri-opt/release/minimal                              3220800 B  sha256=98d8fe55f7a90a92e48f22af1d320e8a8d46741fc4f74358d2b326bc7445ad9c  __text=2419424
+tauri-z/release/minimal                                2418864 B  sha256=188a4638973c9e05a82e0f8a4a67417f24a38d4d9f1491925111173b204ebac7  __text=1605168
+fns-relsize/asset_smoke                                1094440 B  sha256=579caa85d082a9a61304dad9ffa8cd8d378fd22f2d011372664759fdd1c0fc67  __text=474088
+fns-relsize/ipc_smoke                                  1096744 B  sha256=7d71c3b7655b9811449e0330b54d0eb18cdd18eb8bdbae8eea870634ff8fdd3e  __text=473584
+fns-oz-stripped                                         705008 B  sha256=0a6fd83f41ac3a1ddafa5959b1c84a2ce2705578e3faffa5b2d45e2fdd7f75f0  __text=431916
+fns-relsize-oz/asset_smoke                             1034568 B  sha256=0b5776cb30e6a4dcbf9ece6ac5a3f08e198382ac2ac532af14e9bbce29612e2c  __text=288056
+fns-relsize-oz/ipc_smoke                               1035592 B  sha256=7709d8c45216eb89e41bfe20705de227bcac62f9aa8cf1e3e5a2f7e6ba994e0e  __text=288156
+fns-oz2-stripped                                        563968 B  sha256=ebb37801ba4f45f5b9713109f6aea57824cadd4545c4feea8e7600cc90fbdbb5  __text=288056
