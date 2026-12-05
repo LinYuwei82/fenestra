@@ -84,6 +84,7 @@
 | 诊断与日志 | 未用（非 Fenestra） | **在用**（日志 + 崩溃；诊断事件未消费） | **部分用**（仅崩溃配置；日志自研） |
 | 菜单与命令表 | 未用（非 Fenestra） | **部分用**（命令表在用；菜单未主动用） | **部分用**（菜单在用；命令表自研） |
 | 深链接 / 文件关联 | 未用 | **部分用**（文件关联/文件打开；深链接未用） | **部分用**（macOS 文件打开；Windows 关联自研） |
+| 全局快捷键 | 未用 | 未用（框架侧 #8 WP1 新落地，接线未启动） | 未用 |
 
 ## 3. 逐项证据
 
@@ -331,6 +332,29 @@ D1–D3d，判据"恰一次/定向/双击不双开"全绿）；§6 矩阵各格�
 | `mdpad` | 部分用 | 文件关联：Windows `src/main.cpp:118-130` 调 `register_file_association`（`.md` → `Mdpad.Markdown` → HKCU）；文件打开事件：`src/main.cpp:103` `enable_file_open_events`，`src/commands.cpp:129-140` `take_pending_documents`。Windows H255 真机 PASS：`DOGFOODING.md` 第 4 项（提交 `6679308`、`56b54ed`），#25 再次验证中文路径。**深链接 URL scheme 未用**（未设置 `deep_link_scheme`） |
 | `mote` | 部分用 | macOS Fenestra 外壳：`shell/fenestra_mac/main.mm:317` `enable_file_open_events`，`:96` `take_pending_documents`，`shell/fenestra_mac/Info.plist.in` 声明 `CFBundleDocumentTypes`；Windows 关联由自己的 Inno Setup 注册（`packaging/mote.iss`、`docs/技术方案.md:106`），不是框架 `file_association`。**深链接 URL scheme 未用**；Fenestra 外壳的关联链路无真机验收记录 |
 
+### 3.12 全局快捷键（#8 WP1）
+
+**框架侧证据**：`include/fns/kernel/hotkey.h`＋`src/kernel/hotkey.cpp`（组合解析/归一，
+表驱动 `tests/hotkey_combo_test.cpp`）；Runtime 注册表与命令面
+`src/kernel/runtime_hotkey.cpp`（`hotkey.register|unregister|list`，`exec_on=Main`，
+capability 同名；命中经派发闭包 post 回 UI 线程＋`hotkey.pressed`）；后端
+`win32_hotkey.*`（message-only sink＋`RegisterHotKey`）、`cocoa_hotkey.*`（会话级
+CGEventTap 旁路）、`x11_hotkey_gtk.*`（root 窗四变体 `XGrabKey`＋BadAccess 收口）。
+实现 `0caedeb`，设计口径 `docs/catchup-window-system.md` §3.1/§4，API 契约
+`docs/api.md` §5「全局快捷键」。
+
+**验证层级（如实）**：契约测试 `tests/hotkey_test.cpp`（FakePlatform 记录序、
+Conflict/Forbidden 透传、WrongThread 拒绝、A② 线程收口、析构全量注销）＋mac 真触试
+`tests/hotkey_cocoa_tap_test.mm`（HID 自注入，本机实跑 Passed＝有辅助功能权限环境；
+按本文档口径属 e2e，**不构成真机验收**）。物理实按、Win200/H255 跨进程占用对撞、
+Debian13 Xvfb grab＋xdotool 注入均未跑；Win/X11 编译档自推送起由 CI 复验。
+
+| 应用 | 使用情况 | 证据 |
+| --- | --- | --- |
+| `xiaotu-inventory` | 未用 | 非 Fenestra |
+| `mdpad` | 未用 | 无 `hotkey.register` 调用与 `hotkey.pressed` 订阅（#8 WP1 落地评论后接线另计） |
+| `mote` | 未用 | 快捷键为外壳自研菜单加速器，非框架全局热键 |
+
 ## 4. 三段结论
 
 ### 4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）
@@ -369,6 +393,11 @@ D1–D3d，判据"恰一次/定向/双击不双开"全绿）；§6 矩阵各格�
    - 只有未跟踪单测 `native/tests/update_fenestra_tests.cpp`（keyring/验签/用途隔离）；
      没有提交哈希，没有真机或 e2e 记录。这是“框架更新模块被真实应用采纳”的第一条
      路径，但当前只停在未提交工作树。
+
+8. **全局快捷键（#8 WP1，2026-12-05 落地）**
+   - 框架侧契约测试＋mac tap 自注入实跑绿（`0caedeb`，见 §3.12）；三端物理/真人真机档
+     均未跑，应用零接线。狗粮优先级：Win200/H255 跨进程占用对撞、Debian13 Xvfb 注入、
+     mac 物理实按，随后 mdpad 接线。
 
 ### 4.2 多个应用各写了一份（重复实现风险）
 

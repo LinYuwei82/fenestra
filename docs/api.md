@@ -113,6 +113,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `show_file_dialog(options, callback, index = 0)` | 文件对话框（打开/多选/保存/选目录）；**必须在 UI 线程调用**，Worker 线程调用会返回 `false` 并记录 `dialog.wrong_thread`，命令应标注 `FNS_COMMAND_ARGS(thread = "main")`；选项非法、窗口不存在或平台不支持返回 `false` 且不触发回调；受理后回调在平台 UI 线程恰触发一次，取消时 `confirmed=false`。诊断需求用下行 |
 | `request_file_dialog(options, callback, index = 0)` | 诊断版对话框入口，返回 `std::expected<void, CommandError>`：线程误用回独立错误码 `wrong_thread`（detail 给出改法），非法选项/空回调 `invalid_argument`、窗口缺失 `not_found`、平台不支持 `not_supported`，各带发生了什么+具体值+改哪里的三要素 detail。Worker 命令等待用户应答配合 `interactive = true` 豁免超时。确认（`confirmed=true`）时 `result.paths` 先逐条登记进 `fs_temporary_scope()` 再回调应用，见「对话框逐文件临时放行」 |
 | `dialog_supported()` | 文件对话框能力是否可用 |
+| `hotkey_supported() / register_hotkey(id, combo, on_hit) / unregister_hotkey(id) / hotkeys()` | 全局快捷键注册表（#8 WP1）：UI 亲和，非 UI 线程注册回 `WrongThread`；命中回调与 `hotkey.pressed` 统一 post 回 UI 线程；语法/平台边界/命令面见 §5「全局快捷键」 |
 | `print_page()` | 打印首个窗口页面 |
 | `set_secret() / secret() / delete_secret()` | 系统钥匙串读写，不支持的平台返回 `false` / `nullopt` |
 | `set_menu_bar(Menu) / menu_bar()` | 为全部窗口安装应用菜单栏 |
@@ -460,6 +461,27 @@ std::unique_ptr<AboutPage> make_default_about_page();
 - 诊断复制：`about_diagnostics_text` 包含框架字段、`extra_fields`、链接与动作标识（id/命令），只读数据、不执行动作，复制结果自包含。
 - 品牌与诊断路径属于应用配置：`app_version` / `build_number` / `diagnostics_path` 为空时页面如实显示「未提供」「未配置」。
 
+### 全局快捷键（`fns/kernel/hotkey.h`，内置命令 `hotkey.*`）
+
+应用级全局热键注册（#8 WP1）：组合文本解析、Runtime 注册表、命中派发与三后端原生实现。
+
+- C++ 入口：`Runtime::hotkey_supported()`、`register_hotkey(id, combo, on_hit)`、`unregister_hotkey(id)`、`hotkeys()`（`[{id, 规范化 combo}]` 快照）。**UI 亲和**：注册表只在平台 UI 线程读写，非 UI 线程直调返回 `WrongThread`（detail 给出改法），Worker 场景改走内置命令或自行 `platform().post`。`on_hit` 在 UI 线程恰触发一次；`unregister_hotkey` 返回后该 id 不再触发；重复 id＝替换（先卸后装）；Runtime 析构前全量注销。
+- 内置命令（均 `exec_on = Main`，capability 与命令同名，默认拒绝、应用显式 allow）：
+
+| 命令 | payload | 返回 |
+| ---- | ---- | ---- |
+| `hotkey.register` | `{"id":"show_main","combo":"Ctrl+Alt+M"}` | `"true"`；失败带三要素 detail |
+| `hotkey.unregister` | `{"id":"show_main"}` | `"true"`；未注册回 `"false"`（幂等，不报错） |
+| `hotkey.list` | `{}` | `[{"id":"..","combo":".."}]`（combo 为规范化文本） |
+
+- 命中事件：`hotkey.pressed`，payload `{"id":"..","combo":".."}`（EventBus + IPC 回传，UI 线程派发，裁决点 A②）。
+- 组合语法（大小写不敏感，`+` 分隔，token 两侧允许空白）：修饰键 `Ctrl / Alt / Shift / Super`（`Win`/`Cmd` 为 Super 别名）至少一个；主键恰好一个——单个字母/数字、`F1..F24`、`Space / Enter / Tab / Esc / Left / Right / Up / Down`（`Return`、`Escape`、`Arrow*` 为别名）。裸键（无修饰键）直接判 `InvalidArgument`。`parse_hotkey_combo` / `format_hotkey_combo` 满足 `parse(format(c)) == c`（修饰键按 Ctrl→Alt→Shift→Super 定序）；表驱动用例 `tests/hotkey_combo_test.cpp`。
+- 平台语义与边界（如实分档，总览见 `docs/capability-matrix.md` §3.12）：
+  - **Windows**：message-only 宿主窗口 + `RegisterHotKey`；被其他进程占用回 `Conflict`（`ERROR_HOTKEY_ALREADY_REGISTERED`）；系统 auto-repeat 直透（重复触发即重复回调）。
+  - **macOS**：会话级 `CGEventTap` **旁路监听**（不吞键）。注册前提是辅助功能/输入监控权限：未授权回 `Forbidden`（detail 指授权路径），绝不假成功。**已知差异**：旁路监听探测不到其他进程的同组合，多应用注册同一组合会同时触发，与 Win/X11 抓取式语义不同；跨进程「被占」在 mac 上不构成错误。tap 回调现场禁止阻塞（超时会遭系统自动禁用，实现已自动重挂）；autorepeat 在回调内过滤，重复不触发；`F21..F24` 无标准键码回 `NotSupported`。
+  - **Linux/X11**：root 窗 `XGrabKey`，每组合抓 4 个修饰键变体（裸/Lock/Mod2/Lock+Mod2）屏蔽大小写与数字键盘态差异；任一 `BadAccess` 整组回滚并回 `Conflict`，不半注册；KeyPress 未见 KeyRelease 即判 auto-repeat 去抖。**Wayland 会话不做**：`hotkey_supported()` 为 false、注册回 `NotSupported`（XWayland 抓取语义不完整，宁可不提供也不假支持）。
+- 冲突文案三要素（发生了什么 + 具体值 + 改哪里）：本进程内同 combo 被其他 id 占用 → `Conflict` 指占用者 id；后端注册失败 → 按后端语义给建议（换组合/释放占用/授权路径）。Ctrl+Alt+F1..F6 等系统保留组合由占用方语义决定，报错口径同上。
+
 ### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）
 
 - 20 字节定长头：magic `"FNS1"`、version 1、type、flags、id、method 长度、payload 长度，全部小端。
@@ -542,7 +564,7 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 - 日志（`log.h`）：`LogLevel`、`LogRecord`、`set_log_sink`、`set_log_level`、`log_info/log_warn/log_error`；`format_log_record` 生成单行 JSON。`install_file_log_sink(path, max_bytes, max_files)` 安装滚动文件出口（JSON Lines，按大小轮转）。
 - 崩溃（`crash.h`）：`CrashReport`、`format_crash_report`、`install_crash_handler(app_id, dump_dir)`、`uninstall_crash_handler()`；`set_crash_context` / `set_crash_window` / `record_recent_command` 由 Runtime 填充版本、平台、当前窗口与最近命令。报告写到 `crash-<app_id>-<pid>.json`（同一进程多次进入处理器时追加，不覆盖），Windows 额外生成同名 `.dmp` minidump。报告包含应用标识、版本、平台、当前窗口、时间、异常/信号码、最近 16 条 IPC 命令与可用的堆栈帧地址（Windows minidump 可还原符号栈）。处理器捕获宿主进程的未处理异常与致命信号，不做渲染进程隔离；渲染侧崩溃走 `webview.crashed`。
 - 重启读取：`read_last_crash(dump_dir, app_id)` 返回最新的 `crash-<app_id>-*.json`；Runtime 在 `initialize` 时读取并通过 `last_crash()` 暴露，同时发布 `crash.recovered` 事件（payload 为原始 JSON）。该事件在 `initialize` 期间发布，需要在启动时处理的订阅者应在调用 `initialize` 之前订阅 `events()`。`crash_dump_dir` 为空时只写 stderr，不会读取或发布恢复事件；`crash_app_id` 为空会禁用处理器，`crash_app_version` 为空回退 `kVersionString`。
-- 内核事件主题：`webview.crashed`（窗口索引）、`crash.recovered`（原始 JSON）、`instance.forwarded`（参数 JSON 数组）、`deep_link.opened`（原始 URL）、`file.opened`（路径 JSON 数组）、`window.close_requested`（`{"index":N}`）、`window.closed`（`{"index":N}`，窗口真实关闭）、`app.quit_requested`（`{}`）、`app.session_end`（`{"phase","reason","source","cancelable","critical","proceeding"}`）、`accessibility.changed`（偏好 JSON）、`menu.command`（命令 id）。
+- 内核事件主题：`webview.crashed`（窗口索引）、`crash.recovered`（原始 JSON）、`instance.forwarded`（参数 JSON 数组）、`deep_link.opened`（原始 URL）、`file.opened`（路径 JSON 数组）、`window.close_requested`（`{"index":N}`）、`window.closed`（`{"index":N}`，窗口真实关闭）、`app.quit_requested`（`{}`）、`app.session_end`（`{"phase","reason","source","cancelable","critical","proceeding"}`）、`accessibility.changed`（偏好 JSON）、`menu.command`（命令 id）、`hotkey.pressed`（`{"id","combo"}`，UI 线程派发，见 §5「全局快捷键」）。
 
 ## 8. 配置、状态与国际化
 
@@ -657,6 +679,7 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 | `secret_store.h` | `Secret{service, account, secret}`、`validate_secret`；读写经 `Runtime` / `Platform` |
 | `single_instance.h` | `SingleInstance(app_id)`：`acquire()` → `Primary / Secondary / Failed / Disabled`，`is_primary()`、`listen(handler)`、`forward(args)`、`release()`（让位：停监听 + 放锁，幂等，§13.1） |
 | `file_association.h` | `validate_file_association`、`plan_file_association`、`register/unregister_file_association(..., dry_run = true)` |
+| `hotkey.h` | `HotkeyModifier`、`HotkeyKey`、`HotkeyCombo`、`parse_hotkey_combo`、`format_hotkey_combo`、`hotkey_key_name`、`hotkey_modifier_name`：全局快捷键组合文本的纯函数解析/归一（语法与平台边界见 §5「全局快捷键」，能力状态见 `capability-matrix.md` §3.12） |
 | `protocol_registration.h` | `validate_protocol_registration`、`plan_protocol_registration`、`register/unregister_protocol(..., dry_run = true)`；默认 dry-run，macOS 注册需安装包 Info.plist |
 | `system.h` | 另含 `deep_link_from_arguments(args, scheme)`：从命令行提取深链接 URL（Windows/Linux 协议启动方式） |
 | `accessibility.h` | `AccessibleRole`、`AccessibilitySupport`、`AccessibilityPreferences`、`accessibility_preferences_json`、`accessible_name_script`、`tab_cycle_script`、`accessibility_bootstrap_script` |
