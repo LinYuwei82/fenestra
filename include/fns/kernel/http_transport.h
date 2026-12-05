@@ -29,7 +29,7 @@
 namespace fns::kernel {
 
 struct HttpHeaderEntry {
-    std::string name;   // 原样大小写（响应侧按平台返回，比较需不区分大小写）。
+    std::string name;  // 原样大小写（响应侧按平台返回，比较需不区分大小写）。
     std::string value;
 };
 
@@ -39,9 +39,9 @@ struct HttpRequest {
     std::vector<HttpHeaderEntry> headers;  // 追加式请求头（UA 单列，勿混入）。
     std::string body;                      // 仅带体方法需要；空＝不携带体。
     std::string user_agent = "fenestra-http/1.0";
-    int timeout_ms = 30000;                // 总时限；连接时限沿用实现固定值（15 s）。
-    int max_redirects = 0;                 // 0＝不自动跟随（fetch 逐跳环）；>0＝自动。
-    std::size_t max_response_bytes = 0;    // 0＝不设限（send 路径的截断闸门）。
+    int timeout_ms = 30000;              // 总时限；连接时限沿用实现固定值（15 s）。
+    int max_redirects = 0;               // 0＝不自动跟随（fetch 逐跳环）；>0＝自动。
+    std::size_t max_response_bytes = 0;  // 0＝不设限（send 路径的截断闸门）。
 };
 
 // 字段顺序保持 status/body 在前＝updater 侧 `HttpResponse{200, body}` 聚合构造不破。
@@ -53,9 +53,9 @@ struct HttpResponse {
 };
 
 enum class HttpError : std::uint8_t {
-    Network,             // 连接/发送/读取/超时失败。
-    Cancelled,           // stream 取消（sink 返回 false 或 stop 命中）。
-    UnsupportedPlatform, // 当前平台没有可用实现（libcurl 缺失等）。
+    Network,              // 连接/发送/读取/超时失败。
+    Cancelled,            // stream 取消（sink 返回 false 或 stop 命中）。
+    UnsupportedPlatform,  // 当前平台没有可用实现（libcurl 缺失等）。
 };
 
 constexpr std::string_view to_string(HttpError code) noexcept {

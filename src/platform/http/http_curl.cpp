@@ -117,12 +117,12 @@ class CurlTransport final : public HttpTransport {
 
     std::expected<HttpResponse, HttpError> send(const HttpRequest& request) override {
         HttpResponse response;
-        auto sink = [&response](std::span<const std::byte> chunk) {
+        const HttpChunkSink accumulator = [&response](std::span<const std::byte> chunk) {
             response.body.append(reinterpret_cast<const char*>(chunk.data()), chunk.size());
             return true;
         };
         StreamState state;
-        state.sink = &sink;
+        state.sink = &accumulator;
         state.headers = &response.headers;
         state.max_bytes = request.max_response_bytes;
         auto status = perform(request, state);

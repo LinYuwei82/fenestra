@@ -84,9 +84,8 @@ std::string wide_to_utf8(std::wstring_view text) {
     if (text.empty()) {
         return {};
     }
-    const int length =
-        WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0,
-                            nullptr, nullptr);
+    const int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                                           nullptr, 0, nullptr, nullptr);
     if (length <= 0) {
         return {};
     }
@@ -96,27 +95,28 @@ std::string wide_to_utf8(std::wstring_view text) {
     return out;
 }
 
-// 全响应头采集：WINHTTP_QUERY_ALL_HEADERS 以 \r\n 分隔，逐行拆 name: value。
+// 全响应头采集：WINHTTP_QUERY_RAW_HEADERS_CRLF 以 \r\n 分隔，逐行拆 name: value。
 void collect_headers(HINTERNET request, std::vector<HttpHeaderEntry>& out) {
     DWORD size = 0;
-    WinHttpQueryHeaders(request, WINHTTP_QUERY_ALL_HEADERS, WINHTTP_HEADER_NAME_BY_INDEX, nullptr,
-                        &size, WINHTTP_NO_HEADER_INDEX);
+    WinHttpQueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX,
+                        nullptr, &size, WINHTTP_NO_HEADER_INDEX);
     if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || size <= 2) {
         return;
     }
     std::wstring buffer(size / sizeof(wchar_t), L'\0');
-    if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_ALL_HEADERS, WINHTTP_HEADER_NAME_BY_INDEX,
+    if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX,
                              buffer.data(), &size, WINHTTP_NO_HEADER_INDEX)) {
         return;
     }
     std::wstring_view lines(buffer.data(), size / sizeof(wchar_t));
     while (!lines.empty()) {
         const std::size_t end = lines.find(L'\r');
-        const std::wstring_view line = end == std::wstring_view::npos ? lines : lines.substr(0, end);
+        const std::wstring_view line =
+            end == std::wstring_view::npos ? lines : lines.substr(0, end);
         const std::size_t colon = line.find(L':');
         if (colon != std::wstring_view::npos) {
-            out.push_back({wide_to_utf8(line.substr(0, colon)),
-                           wide_to_utf8(line.substr(colon + 1))});
+            out.push_back(
+                {wide_to_utf8(line.substr(0, colon)), wide_to_utf8(line.substr(colon + 1))});
         }
         if (end == std::wstring_view::npos) {
             break;
@@ -135,8 +135,8 @@ class WinHttpTransport final : public HttpTransport {
         };
         int status = 0;
         bool truncated = false;
-        auto performed = perform(request, sink, std::stop_token{}, status, truncated,
-                                 &response.headers, false);
+        auto performed =
+            perform(request, sink, std::stop_token{}, status, truncated, &response.headers, false);
         if (!performed) {
             return std::unexpected(performed.error());
         }
@@ -194,9 +194,8 @@ class WinHttpTransport final : public HttpTransport {
             return std::unexpected(HttpError::Network);
         }
         // 重定向＝请求级开关：0 交命令层逐跳；>0 自动跟随（WinHTTP 内部上限 10 跳）。
-        const DWORD redirect_policy =
-            request.max_redirects > 0 ? WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS
-                                      : WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+        DWORD redirect_policy = request.max_redirects > 0 ? WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS
+                                                          : WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
         if (!WinHttpSetOption(session.get(), WINHTTP_OPTION_REDIRECT_POLICY, &redirect_policy,
                               sizeof(redirect_policy))) {
             return std::unexpected(HttpError::Network);
@@ -204,12 +203,10 @@ class WinHttpTransport final : public HttpTransport {
         // 解析/连接/发送/接收超时，避免手动检查时无限阻塞；总时限随请求。
         const DWORD receive_timeout =
             request.timeout_ms > 0 ? static_cast<DWORD>(request.timeout_ms) : 30000;
-        WinHttpSetTimeouts(session.get(), 15000, 15000, 15000,
-                           static_cast<DWORD>(receive_timeout));
+        WinHttpSetTimeouts(session.get(), 15000, 15000, 15000, static_cast<DWORD>(receive_timeout));
 
         const std::wstring host(components.lpszHostName, components.dwHostNameLength);
-        InternetHandle connection(
-            WinHttpConnect(session.get(), host.c_str(), components.nPort, 0));
+        InternetHandle connection(WinHttpConnect(session.get(), host.c_str(), components.nPort, 0));
         if (!connection) {
             return std::unexpected(HttpError::Network);
         }
@@ -219,11 +216,10 @@ class WinHttpTransport final : public HttpTransport {
             target.append(components.lpszExtraInfo, components.dwExtraInfoLength);
         }
 
-        const DWORD flags =
-            (components.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
-        InternetHandle request_handle(WinHttpOpenRequest(
-            connection.get(), wide_method->c_str(), target.c_str(), nullptr, WINHTTP_NO_REFERER,
-            WINHTTP_DEFAULT_ACCEPT_TYPES, flags));
+        const DWORD flags = (components.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
+        InternetHandle request_handle(
+            WinHttpOpenRequest(connection.get(), wide_method->c_str(), target.c_str(), nullptr,
+                               WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags));
         if (!request_handle) {
             return std::unexpected(HttpError::Network);
         }
@@ -254,10 +250,9 @@ class WinHttpTransport final : public HttpTransport {
 
         DWORD code = 0;
         DWORD code_size = sizeof(code);
-        if (!WinHttpQueryHeaders(request_handle.get(),
-                                 WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                                 WINHTTP_HEADER_NAME_BY_INDEX, &code, &code_size,
-                                 WINHTTP_NO_HEADER_INDEX)) {
+        if (!WinHttpQueryHeaders(
+                request_handle.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                WINHTTP_HEADER_NAME_BY_INDEX, &code, &code_size, WINHTTP_NO_HEADER_INDEX)) {
             return std::unexpected(HttpError::Network);
         }
         status = static_cast<int>(code);
