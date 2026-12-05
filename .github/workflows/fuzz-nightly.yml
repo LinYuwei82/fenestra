@@ -1,0 +1,91 @@
+name: Fuzz nightly
+
+# #12 WP-A：帧编解码 / base64 / cmdgen 解析的 libFuzzer 长跑（判据 ≥1h 无 crash）。
+# 语料从 tests/fuzz/seeds/ 起步，跑出的新兴趣输入只进工件；crash 工件必须固化成
+# seeds/ 回归用例（由常开 ctest fuzz_seed_replay 三平台把关）后才能收账。
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      max_total_time:
+        description: '每个平台的 fuzz 时长上限（秒）'
+        required: false
+        default: '3600'
+
+jobs:
+  fuzz:
+    # libFuzzer 只随 Clang 提供；Windows 面回归走 seed 回放（ctest fuzz_seed_replay）。
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install fuzzer toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-rt-18-dev
+
+      - name: Install fuzzer toolchain (macOS)
+        if: runner.os == 'macOS'
+        # Apple clang 不随附 libclang_rt.fuzzer_*，必须用 Homebrew LLVM 的 clang。
+        run: brew install llvm
+
+      - name: Resolve clang
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            llvm_bin="$(brew --prefix llvm)/bin"
+            echo "CC=$llvm_bin/clang" >> "$GITHUB_ENV"
+            echo "CXX=$llvm_bin/clang++" >> "$GITHUB_ENV"
+          else
+            echo "CC=clang" >> "$GITHUB_ENV"
+            echo "CXX=clang++" >> "$GITHUB_ENV"
+          fi
+
+      - name: Toolchain
+        shell: bash
+        run: "$CXX" --version | head -1
+
+      - name: Configure
+        shell: bash
+        run: |
+          cmake -S . -B build-fuzz -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
+            -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_FUZZING=ON
+
+      - name: Build fuzz target
+        shell: bash
+        run: cmake --build build-fuzz --target fns_frame_fuzz --parallel 2
+
+      - name: Fuzz
+        shell: bash
+        run: |
+          mkdir -p build-fuzz/corpus
+          cp tests/fuzz/seeds/* build-fuzz/corpus/
+          secs="${{ github.event.inputs.max_total_time }}"
+          case "$secs" in ''|*[!0-9]*) secs=3600 ;; esac
+          ./build-fuzz/fns_frame_fuzz build-fuzz/corpus \
+            -max_total_time="$secs" -max_len=8192 -rss_limit_mb=4096 \
+            -artifact_prefix=fuzz-crash-
+
+      - name: Upload crashers
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crash-${{ matrix.os }}
+          path: fuzz-crash-*
+          if-no-files-found: warn
+
+      - name: Upload corpus
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-corpus-${{ matrix.os }}
+          path: build-fuzz/corpus
+          if-no-files-found: warn

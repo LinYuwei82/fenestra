@@ -1,0 +1,1 @@
+FNS_COMMAND std::expected<std::vector<std::map<int,int>>, fns::Error> f();

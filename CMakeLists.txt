@@ -147,10 +147,39 @@ add_executable(cmdgen_phase2_test tests/cmdgen_phase2_test.cpp)
 target_link_libraries(cmdgen_phase2_test PRIVATE fns_cmdgen)
 fns_apply_warnings(cmdgen_phase2_test)
 
+# #12 WP-A：seed 语料回放（不带 sanitizer，任意编译器），三平台常开回归门禁。
+add_executable(fns_frame_fuzz_replay
+    tests/fuzz/fuzz_harness.cpp
+    tests/fuzz/fuzz_replay_main.cpp)
+target_link_libraries(fns_frame_fuzz_replay PRIVATE fns_ipc fns_cmdgen)
+fns_apply_warnings(fns_frame_fuzz_replay)
+
 enable_testing()
 add_test(NAME frame_codec COMMAND frame_codec_test)
 add_test(NAME cmdgen COMMAND cmdgen_test)
 add_test(NAME cmdgen_phase2 COMMAND cmdgen_phase2_test)
+add_test(NAME fuzz_seed_replay
+    COMMAND fns_frame_fuzz_replay ${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz/seeds)
+endif()
+
+# ---------- Fuzz（#12 WP-A，默认关闭，仅 Clang） ----------
+# libFuzzer 目标须在专用构建目录开启：sanitizer 标志会打到本目录的
+# fns_ipc/fns_cmdgen 目标文件，与不带 sanitizer 链接的常规目标互斥。
+option(FENESTRA_ENABLE_FUZZING "Build libFuzzer fuzz targets (requires Clang)" OFF)
+if(FENESTRA_ENABLE_FUZZING)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR
+            "FENESTRA_ENABLE_FUZZING 需要 Clang（libFuzzer），当前编译器: ${CMAKE_CXX_COMPILER_ID}")
+    endif()
+    target_compile_options(fns_ipc PRIVATE -fsanitize=fuzzer-no-link,address)
+    target_compile_options(fns_cmdgen PRIVATE -fsanitize=fuzzer-no-link,address)
+    add_executable(fns_frame_fuzz
+        tests/fuzz/fuzz_harness.cpp
+        tests/fuzz/fuzz_libfuzzer_main.cpp)
+    target_link_libraries(fns_frame_fuzz PRIVATE fns_ipc fns_cmdgen)
+    target_compile_options(fns_frame_fuzz PRIVATE -fsanitize=fuzzer,address)
+    target_link_options(fns_frame_fuzz PRIVATE -fsanitize=fuzzer,address)
+    fns_apply_warnings(fns_frame_fuzz)
 endif()
 
 # ---------- 性能基准（默认关闭，CI 与本地性能核对时开启） ----------
@@ -1327,6 +1356,12 @@ add_executable(async_ipc_smoke examples/async_ipc_smoke/main.cpp)
 target_link_libraries(async_ipc_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(async_ipc_smoke)
 
+# #8 真机验收驱动程序（hotkey/autostart/state/frameless/focus/instance 六模式）。
+# 刻意不注册 ctest：真机档由剧本注入＋探针对拍，证据落 docs/evidence/。
+add_executable(system_showcase examples/system_showcase/main.cpp)
+target_link_libraries(system_showcase PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(system_showcase)
+
 if(FENESTRA_ENABLE_UPDATER)
     add_executable(update_smoke examples/update_smoke/main.cpp)
     target_link_libraries(update_smoke PRIVATE fns_kernel fns_platform fns_updater)
@@ -1335,7 +1370,8 @@ endif()
 
 if(WIN32)
     foreach(target webview_smoke ipc_smoke generated_smoke asset_smoke session_end_smoke
-                   multi_window_smoke directory_smoke not_found_smoke async_ipc_smoke)
+                   multi_window_smoke directory_smoke not_found_smoke async_ipc_smoke
+                   system_showcase)
         fns_copy_webview2_loader(${target})
     endforeach()
     if(FENESTRA_ENABLE_UPDATER)

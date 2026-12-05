@@ -1,0 +1,3 @@
+#define X FNS_COMMAND
+X void f();
+// trailing
