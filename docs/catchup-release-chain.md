@@ -164,6 +164,10 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 - **Windows 执行链绿账另开一行**：判据＝Windows 注册的 `cli_release_exec` 在 CI Windows runner 与 Win200 真机
   双双 Passed（含交互门停止断言），钉新 HEAD；在该行写下之前，不得据 a34037b 推断 Windows 执行链已验证，
   亦不得发版。
+- **未注册 ≠ 通过（Windows 面专用口径）**：`cli_release_exec` 用 `if(TARGET fns-sign)` 守卫注册，而 CI 的
+  第一次 ctest（`ci.yml` windows job 的 `build`）**未开** `FENESTRA_ENABLE_UPDATER`，该用例在其中根本不存在；
+  唯一覆盖点＝带 `-DFENESTRA_ENABLE_UPDATER=ON` 的 `build-pack` 那一次 ctest。故 Windows 绿账只认
+  run 级日志里的 `cli_release_exec ... Passed` 行，不认 job 的 `success` 结论。
 
 ### 11.1 Windows 执行链移植（2026-12-05 晚，用户裁「按建议全处理」）
 
@@ -186,5 +190,43 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 判修三（测试桩自身，非产品）＝PowerShell 变量名**大小写不敏感**：`$A`（assets 目录）被同区块的
 `$a = @($args)` 覆盖成数组，`$T`（tag 清单文件）被 `$t`（解析出的 tag 名）覆盖，表现为 upload 报
 `Destination` 类型转换失败、download 拼出相对路径。桩内一律改用不相交的名字并全量扫描冲突。
+
+### 11.2 digest 面第三层根因＝桩摘要 cmdlet 随环境缺失（2026-12-05 夜，`488eade` 自诊断哨兵实锚）
+
+| sha | 日期 | 面 | 判据 | 边界 |
+|---|---|---|---|---|
+| `9b63422d22fe9128b5b3cfecdb99b0c346bd6ded` | 2026-12-05 | Windows 发布执行链（真机，新桩 certutil 摘要） | Win200 `D:\fns10f`＝`488eade` 树＋同步本笔 `scripts/test_cli_release_exec.cmake`（无 C++ 差异），`ctest -C Release -R cli_release_exec` **Passed 26.75s**；另单测 `HexOf`＝certutil 主路对 `fns-digest-probe` 产出 `fb4c2b87…`＝本机 `shasum -a 256` 独立值，VALID/MATCH/EXPECT 全 True；证据 `docs/evidence/fns10-win-stub-20261205/win200-9b63422-ctest-cli.log` · `…-hexof-probe.log` | **CI Windows runner 面仍未定账**（被下述 configure 红遮住，非本笔判据） |
+
+哨兵兑现＝`488eade` 埋的产生侧自诊断在 CI windows 直接吐出真因：
+
+```
+fns: upload-assets: 远端 digest 格式无法解析（预期 sha256: 前缀，§4：不覆盖，停手）
+name=stub-linux-9.9.9.zip raw=digest-fail:stub-linux-9.9.9.zip:The term 'Get-FileHash' is not
+recognized as the name of a cmdlet, function, script file, or operable program.
+```
+
+三层链至此收口：**①`python3` Store 别名退 9009 → ②`cmd /c` 剥首尾引号 → ③桩摘要 cmdlet 缺失**。
+第③层是**测试桩对 PowerShell 模块自动加载的隐依赖**，不是产品码——`cli_release_exec` 上 Windows 的
+第一笔（`3e33c58`）在 Win200 真机绿、在 hosted runner 红，症状同为「digest 面拿不到摘要」。
+根修＝`HexOf` 改 **certutil 主／Get-FileHash 后备**（certutil 是系统 exe，且与产品
+`release_remote.cpp::local_sha256` 同口径），两路皆失仍落 `digest-fail:` 哨兵，永不再伪装成半发布冲突。
+
+- **`488eade` 的产品侧格式守卫已 mutation 实测**：删守卫 ⇒ mac `cli_release_exec` 在 `:404`
+  `[chain_bad] output lacks marker /远端 digest 格式无法解析/` 红；还原＋`touch` ⇒ `cli_` 7/7。
+- **CI 面在 `9b63422` 全 job 早退红＝与执行链无关的 configure 阻塞**：`d43ccbc` 往 `CMakeLists.txt:1361`
+  加了 `add_executable(system_showcase examples/system_showcase/main.cpp)` 却漏 `git add` 该源文件，
+  干净检出（`git archive HEAD`）configure 即 `Cannot find source file` 红，CI 各 job 停在 ~150 行的
+  配置步（无 ctest 输出）。判据教训＝**引用路径必须核 tracked**（工作树里有、仓里没有＝本地全绿而 CI 全红）。
+  并行会话已自行补提 `2754735`。**故 Windows CI 绿账须以包含 `2754735` 的已推 HEAD 重开**，
+  `9b63422` 两本 run（CI #47522027786 · Release #47522027815）不作数、不写绿。
+- **`async_ipc` 间歇红（非本链，仅锚定不阻断）**：同一断言对 `:202 / :204`（`timed->type == Error`／
+  payload `{"code":"timed_out"}`，而 `:203 id == 12` 过）已出现**三处**＝`6ee7ef2`、CI@`3c49ba6`、
+  Release@`488eade`（第三处本轮直读 per-job 日志实锚），均 macos job；`9b63422` 批**未新增**锚点
+  （该批 macos job 停在 configure，根本没跑到 ctest）。**未能在本机复现**＝40 个 `yes` 过载 × 30 轮原用例 0/30；把
+  deadline 收到 1ms 让 timer 与 handler 只差 1ms 亦 0/30。最合理解释＝CI 上 timer 线程被饿过 handler
+  睡眠（`finish()` 在任务未终结时不复查 deadline，迟到的成功结果便赢过时限），但该机制**未证明**，
+  故本轮**不提任何内核改动**（曾写的 `finish()` deadline 复查在两组对照实验里都不改变结果，已回退）。
+  Windows/Linux 面结论不受此行影响。
+
 
 
