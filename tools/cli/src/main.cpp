@@ -20,6 +20,7 @@
 #include "dev_server.h"
 #include "embed.h"
 #include "icon.h"
+#include "package_resources.h"
 #include "templates.h"
 #include "templates_project.h"
 
@@ -216,6 +217,21 @@ int build_project(const fs::path& project) {
     if (run_build_command(build) != 0) {
         fail("build failed");
         return 1;
+    }
+    // [package] resources 落盘（#9 WP3）：产物目录＝运行期 $APPDIR 锚点。
+    {
+        std::string toml_error;
+        const auto resources = fns::cli::parse_package_resources(project / "Fenestra.toml",
+                                                                 toml_error);
+        if (!toml_error.empty()) {
+            fail("Fenestra.toml " + toml_error);
+            return 1;
+        }
+        if (!resources.empty() &&
+            fns::cli::copy_package_resources(project, project_binary(project).parent_path(),
+                                             resources) != 0) {
+            return 1;
+        }
     }
     std::cout << "fns: built " << project_binary(project).string() << "\n";
     return 0;

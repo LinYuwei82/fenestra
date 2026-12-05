@@ -408,6 +408,43 @@ ipc_workers = 4
     CHECK(!http_unknown_key.has_value() &&
           http_unknown_key.error().kind == ConfigErrorKind::UnknownKey);
 
+    // [[package.resources]]（#9 WP3）：多条目装配＋路径形态守卫＋遮蔽检测。
+    {
+        const auto pkgres = parse_app_config(
+            "[package]\nname = \"demo\"\n[[package.resources]]\nsrc = \"tools/foo-cli\"\n"
+            "dest = \"bin/foo-cli\"\n[[package.resources]]\nsrc = \"assets/icon.png\"\n"
+            "dest = \"share/icon.png\"\n");
+        CHECK(pkgres.has_value());
+        if (pkgres) {
+            CHECK(pkgres->package.resources.size() == 2);
+            CHECK(pkgres->package.resources.size() == 2 &&
+                  pkgres->package.resources[0].src == "tools/foo-cli" &&
+                  pkgres->package.resources[0].dest == "bin/foo-cli" &&
+                  pkgres->package.resources[1].dest == "share/icon.png");
+        }
+    }
+    const auto pkgres_unknown = parse_app_config("[[package.resources]]\nsrc = \"a\"\nmode = 1\n");
+    CHECK(!pkgres_unknown.has_value() &&
+          pkgres_unknown.error().kind == ConfigErrorKind::UnknownKey);
+    const auto pkgres_abs = parse_app_config("[[package.resources]]\nsrc = \"/bin/sh\"\ndest = \"x\"\n");
+    CHECK(!pkgres_abs.has_value());
+    const auto pkgres_dotdot = parse_app_config("[[package.resources]]\nsrc = \"../x\"\ndest = \"y\"\n");
+    CHECK(!pkgres_dotdot.has_value());
+    CHECK(!pkgres_dotdot.has_value() &&
+          pkgres_dotdot.error().kind == ConfigErrorKind::InvalidValue);
+    const auto pkgres_missing = parse_app_config("[[package.resources]]\nsrc = \"a\"\n");
+    CHECK(!pkgres_missing.has_value() &&
+          pkgres_missing.error().kind == ConfigErrorKind::MissingRequired);
+    const auto pkgres_dup = parse_app_config(
+        "[[package.resources]]\nsrc = \"a\"\ndest = \"b\"\n[[package.resources]]\nsrc = \"c\"\ndest = \"b\"\n");
+    CHECK(!pkgres_dup.has_value());
+    const auto pkgres_empty_entry = parse_app_config("[package]\n[[package.resources]]\n");
+    CHECK(!pkgres_empty_entry.has_value() &&
+          pkgres_empty_entry.error().kind == ConfigErrorKind::MissingRequired);
+    const auto unknown_array = parse_app_config("[[app.extra]]\nx = 1\n");
+    CHECK(!unknown_array.has_value() &&
+          unknown_array.error().kind == ConfigErrorKind::UnknownSection);
+
     std::printf("config_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
 }

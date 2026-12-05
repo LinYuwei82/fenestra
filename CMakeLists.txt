@@ -88,7 +88,8 @@ add_executable(fns_cli
     tools/cli/src/templates_common.cpp
     tools/cli/src/templates_extra.cpp
     tools/cli/src/templates_project.cpp
-    tools/cli/src/dev_server.cpp)
+    tools/cli/src/dev_server.cpp
+    tools/cli/src/package_resources.cpp)
 target_link_libraries(fns_cli PRIVATE fns_cmdgen fns_icon)
 # init 模板直接引用 include/fns/frontend/ipc_client.h 的 kIpcClientJs。
 target_include_directories(fns_cli PRIVATE include)
@@ -958,6 +959,13 @@ add_test(NAME cli_build_errors
         -DCLI=$<TARGET_FILE:fns_cli>
         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli-build-errors
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_build_errors.cmake)
+
+# CLI [package] resources：构建期落盘＋可执行位＋逃逸拒绝（#9 WP3）。
+add_test(NAME cli_package_resources
+    COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:fns_cli>
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/pkgres_probe
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_package_resources.cmake)
 
 # 图标生成：一张源图产出多尺寸 ico/icns/png。
 add_executable(icon_test tests/icon_test.cpp)

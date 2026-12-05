@@ -194,4 +194,99 @@ std::expected<void, ConfigError> parse_http_section(std::string_view key, std::s
         make_error(ConfigErrorKind::UnknownKey, line_number, "http 未知键 " + std::string(key)));
 }
 
+namespace {
+
+// [package] resources 路径形态：项目/产物内相对路径——禁绝对路径、盘符、UNC
+// 与 `..` 段（src 越出项目根或 dest 越出应用目录都是注入面）。
+bool is_inside_relative_path(std::string_view path) {
+    if (path.empty() || path.front() == '/' || path.front() == '\\') {
+        return false;
+    }
+    if (path.size() >= 2 && path[1] == ':') {
+        return false;
+    }
+    std::size_t start = 0;
+    while (start <= path.size()) {
+        const std::size_t sep = path.find_first_of("/\\", start);
+        const std::string_view segment = path.substr(
+            start, sep == std::string_view::npos ? std::string_view::npos : sep - start);
+        if (segment == "..") {
+            return false;
+        }
+        if (sep == std::string_view::npos) {
+            break;
+        }
+        start = sep + 1;
+    }
+    return true;
+}
+
+}  // namespace
+
+std::expected<void, ConfigError> parse_package_resource_entry(std::string_view key,
+                                                              std::string_view value,
+                                                              std::size_t line_number,
+                                                              PackageResourceConfig& entry) {
+    if (key != "src" && key != "dest") {
+        return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
+                                          "package.resources 未知键 " + std::string(key)));
+    }
+    std::string path = unquote(value);
+    if (!is_inside_relative_path(path)) {
+        return std::unexpected(make_error(
+            ConfigErrorKind::InvalidValue, line_number,
+            std::string(key) + " '" + path + "' 需为相对路径（禁绝对路径/盘符/`..` 段）"));
+    }
+    (key == "src" ? entry.src : entry.dest) = std::move(path);
+    return {};
+}
+
+std::expected<void, ConfigError> validate_shell_entries(
+    const ShellConfig& shell, const std::vector<std::size_t>& entry_lines) {
+    for (std::size_t i = 0; i < shell.allowed.size(); ++i) {
+        const ShellProgramConfig& entry = shell.allowed[i];
+        const std::size_t entry_line = i < entry_lines.size() ? entry_lines[i] : 0;
+        if (entry.name.empty()) {
+            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, entry_line,
+                                              "[[shell.allowed]] 条目缺 name"));
+        }
+        if (entry.path.empty()) {
+            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, entry_line,
+                                              "shell.allowed name='" + entry.name + "' 缺 path"));
+        }
+        for (std::size_t j = 0; j < i; ++j) {
+            if (shell.allowed[j].name == entry.name) {
+                return std::unexpected(make_error(ConfigErrorKind::InvalidValue, entry_line,
+                                                  "shell.allowed name 重复 '" + entry.name + "'"));
+            }
+        }
+    }
+    return {};
+}
+
+std::expected<void, ConfigError> validate_package_resources(
+    const std::vector<PackageResourceConfig>& resources,
+    const std::vector<std::size_t>& entry_lines) {
+    for (std::size_t i = 0; i < resources.size(); ++i) {
+        const PackageResourceConfig& entry = resources[i];
+        const std::size_t entry_line = i < entry_lines.size() ? entry_lines[i] : 0;
+        if (entry.src.empty()) {
+            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, entry_line,
+                                              "[[package.resources]] 条目缺 src"));
+        }
+        if (entry.dest.empty()) {
+            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, entry_line,
+                                              "package.resources src='" + entry.src + "' 缺 dest"));
+        }
+        for (std::size_t j = 0; j < i; ++j) {
+            if (resources[j].dest == entry.dest) {
+                return std::unexpected(
+                    make_error(ConfigErrorKind::InvalidValue, entry_line,
+                               "package.resources dest 重复 '" + entry.dest + "'"));
+            }
+        }
+    }
+    return {};
+}
+
 }  // namespace fns::kernel::detail

@@ -29,4 +29,19 @@ bool is_format_valid(std::string_view format);
 std::expected<void, ConfigError> parse_http_section(std::string_view key, std::string_view value,
                                                     std::size_t line_number, AppConfig& config);
 
+// [[package.resources]] 条目键解析（#9 WP3）：仅 src/dest，路径形态即时校验
+// （两侧均须项目内相对路径：禁绝对路径、盘符、`..` 段）。
+std::expected<void, ConfigError> parse_package_resource_entry(std::string_view key,
+                                                              std::string_view value,
+                                                              std::size_t line_number,
+                                                              PackageResourceConfig& entry);
+
+// 跨条目校验自 config.cpp 迁入（500 行门槛）：shell.allowed 必填/唯一；
+// package.resources src/dest 必填＋同 dest 遮蔽检测。
+std::expected<void, ConfigError> validate_shell_entries(
+    const ShellConfig& shell, const std::vector<std::size_t>& entry_lines);
+std::expected<void, ConfigError> validate_package_resources(
+    const std::vector<PackageResourceConfig>& resources,
+    const std::vector<std::size_t>& entry_lines);
+
 }  // namespace fns::kernel::detail

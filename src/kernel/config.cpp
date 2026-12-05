@@ -49,6 +49,7 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
     std::size_t plugins_section_line = 0;
     bool plugins_declared = false;
     std::vector<std::size_t> shell_entry_lines;
+    std::vector<std::size_t> resource_entry_lines;
 
     std::size_t start = 0;
     while (start <= text.size()) {
@@ -62,20 +63,24 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
         if (line.empty() || line.front() == '#') {
             continue;
         }
-        // 表数组头（#9 首个新语法）：仅 [[shell.allowed]]，每头起一条白名单条目。
+        // 表数组头（#9 新语法）：[[shell.allowed]] 与 [[package.resources]]，每头起一条条目。
         if (line.starts_with("[[")) {
             if (line.size() < 4 || !line.ends_with("]]")) {
                 return std::unexpected(
                     make_error(ConfigErrorKind::Syntax, line_number, "表数组头未闭合"));
             }
             const std::string array_name(trim(line.substr(2, line.size() - 4)));
-            if (array_name != "shell.allowed") {
+            if (array_name == "shell.allowed") {
+                config.shell.allowed.emplace_back();
+                shell_entry_lines.push_back(line_number);
+            } else if (array_name == "package.resources") {
+                config.package.resources.emplace_back();
+                resource_entry_lines.push_back(line_number);
+            } else {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownSection, line_number,
-                                                  "未知表数组 [[ shell." + array_name + "]]"));
+                                                  "未知表数组 [[ " + array_name + " ]]"));
             }
-            config.shell.allowed.emplace_back();
-            shell_entry_lines.push_back(line_number);
-            section = "shell.allowed";
+            section = array_name;
             continue;
         }
         if (line.front() == '[') {
@@ -427,6 +432,13 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
                                                   "shell.allowed 未知键 " + key_name));
             }
+        } else if (section == "package.resources") {
+            // [[package.resources]] 条目解析落 config_lexical（500 行门槛先例）。
+            if (auto parsed = detail::parse_package_resource_entry(key, value, line_number,
+                                                                   config.package.resources.back());
+                !parsed) {
+                return std::unexpected(parsed.error());
+            }
         }
     }
 
@@ -461,24 +473,14 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
             make_error(ConfigErrorKind::MissingRequired, line,
                        "plugins.signature_policy = \"require\" 需要同时配置 public_key"));
     }
-    // [shell] 跨条目校验：name/path 必填、name 唯一（重复名会静默遮蔽前条）。
-    for (std::size_t i = 0; i < config.shell.allowed.size(); ++i) {
-        const ShellProgramConfig& entry = config.shell.allowed[i];
-        const std::size_t entry_line = shell_entry_lines[i];
-        if (entry.name.empty()) {
-            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, entry_line,
-                                              "[[shell.allowed]] 条目缺 name"));
-        }
-        if (entry.path.empty()) {
-            return std::unexpected(make_error(ConfigErrorKind::MissingRequired, entry_line,
-                                              "shell.allowed name='" + entry.name + "' 缺 path"));
-        }
-        for (std::size_t j = 0; j < i; ++j) {
-            if (config.shell.allowed[j].name == entry.name) {
-                return std::unexpected(make_error(ConfigErrorKind::InvalidValue, entry_line,
-                                                  "shell.allowed name 重复 '" + entry.name + "'"));
-            }
-        }
+    // 表数组跨条目校验（实现随 500 行门槛落 config_lexical）。
+    if (auto checked = detail::validate_shell_entries(config.shell, shell_entry_lines); !checked) {
+        return std::unexpected(checked.error());
+    }
+    if (auto checked =
+            detail::validate_package_resources(config.package.resources, resource_entry_lines);
+        !checked) {
+        return std::unexpected(checked.error());
     }
     return config;
 }

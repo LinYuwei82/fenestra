@@ -36,12 +36,20 @@ struct PermissionConfig {
 };
 
 // 打包声明：产物名、厂商、图标源图与目标格式。
+// [package] resources 条目（#9 WP3）：fns build 期把 src（项目根相对）拷到
+// 产物目录的 dest（可执行旁落盘，供 shell 白名单 $APPDIR 引用）。运行期仅解析校验。
+struct PackageResourceConfig {
+    std::string src;
+    std::string dest;
+};
+
 struct PackageConfig {
     std::string name;
     std::string vendor;
     std::string icon;
     std::string formats;  // 逗号分隔：zip, tgz, deb, dmg, msi, appimage
     bool appimage = false;
+    std::vector<PackageResourceConfig> resources;
 };
 
 // 更新声明：清单地址、发布渠道与签名公钥。
