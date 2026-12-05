@@ -355,6 +355,28 @@ Conflict/Forbidden 透传、WrongThread 拒绝、A② 线程收口、析构全�
 `tests/hotkey_cocoa_tap_test.mm`（HID 自注入，本机实跑 Passed＝有辅助功能权限环境；
 按本文档口径属 e2e，**不构成真机验收**）。物理实按、Win200/H255 跨进程占用对撞、
 Debian13 Xvfb grab＋xdotool 注入均未跑；Win/X11 编译档自推送起由 CI 复验。
+（该段＝2026-12-05 上午口径，真机档见下。）
+
+**2026-12-05 真机档（#8 追赶轮，驱动 `examples/system_showcase/main.cpp`，
+证据 `docs/evidence/fns8-real-20261205/`）**：
+
+- **Win200（console 会话 1，注入档＝脚本 `keybd_event`）**：`REGISTER status=ok`＋
+  `LIST count=1`；注入 `Ctrl+Alt+F12` 一次 → `HIT seq=1`＋`SUMMARY hits=1`（恰一次）
+  ＋框架行 `hotkey.pressed`；**重叠**双进程同组合 → `status=conflict`／RC=3；
+  异组合（F12＋F11）并存双 ok；主进程退出后重注册 ok。**会话 0（ssh 服务会话）
+  `RegisterHotKey` 失败 gle=1459（`net helpmsg`＝需交互式窗口站）→ 映射
+  `Status::Failed`，属窗口站约束非产品**（PS P/Invoke 同配置反证，见
+  `win200/` 与本文档 §6 注）。物理实按档＝待真人。
+- **mac（本机，同进程 HID 注入档）**：`ctest -R hotkey_cocoa_tap` #80 Passed 1.11s
+  （命中恰一次＋autorepeat 过滤＋回调落主线程＋注销后静默）。跨进程 osascript
+  `CGEventPost(kCGHIDEventTap)` 不达会话 tap（合成事件路由限制，非产品）。物理按键
+  档＝待真人。
+- **Debian13（Xvfb）**：`XGrabKey` 注册 ok；重叠同组合 → `status=conflict`／RC=3
+  （BadAccess 收口生效）；异组合并存 ok；退出后重注册 ok。**触发面本轮不可证**：
+  `xdotool`（XTEST）注入下 F12 的 KeyPress 未作为事件送达，且**独立纯 C
+  `XGrabKey`＋同注入探针亦不触发**（同配置反证）⇒归因 Xvfb/xdotool 键路，
+  非 fenestra 派发路径；真 X 会话（`:0`＝lightdm greeter，xauth root 属主）从 ssh
+  不可用 ⇒ 触发档留待真人/真桌面。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -379,7 +401,24 @@ app_id 注入/回退、幂等覆盖写、真状态回读锚——缓存变异实
 严格解析、WrongThread 拒绝、null 后端零破坏）；单测零触碰真实注册表/登录项/家目录。
 三后端真机档（Win `reg query` 回读＋重启拉起、mac 系统设置登录项读数、Debian13
 会话实拉起）均未跑，仅 mac 本机编译＋契约测试实跑；Win/X11 编译档自推送起由 CI
-复验。按本文档口径＝**契约测试绿，非真机验收**。
+复验。按本文档口径＝**契约测试绿，非真机验收**。（该段＝2026-12-05 上午口径，
+真机档见下。）
+
+**2026-12-05 真机档（#8 追赶轮，同上证据目录）**：
+
+- **Win200**：`SET action=on status=ok`＋`GET enabled=1`，外部探针
+  `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 实读
+  `fns-system-showcase    REG_SZ    "D:\fns8r\build\Release\system_showcase.exe"`；
+  `off` 后该值消失（`reg query /v` 回报不存在）＋`GET enabled=0`。**重启拉起档＝待
+  真人**（需重启该机，会打断并行会话）。
+- **mac**：`on` → `GET enabled=1`（`SMAppService.mainApp` 状态真回读，裸二进制亦可
+  注册）；再跑一次 `get` 仍 1（跨进程读＝非内存缓存）；`off` → `GET enabled=0`。
+  系统设置登录项观感＝待真人（`sfltool dumpbtm` 需 root，本机未取）。
+- **Debian13**：`on` → `~/.config/autostart/fns-system-showcase.desktop` 落盘，逐字
+  含 `Exec=/home/lin/fns8r/build/system_showcase --restored`（`--args` 透传到位）、
+  `X-GNOME-Autostart-enabled=true`、`Hidden=false`；跨进程 `GET enabled=1`；
+  `off` → 文件删除＋`GET enabled=0`。**会话实拉起＝待真人桌面会话**（该机当前
+  无用户 X 会话，仅 lightdm greeter）。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -405,7 +444,28 @@ app_id 注入/回退、幂等覆盖写、真状态回读锚——缓存变异实
 损坏整体回落、命令面与 null 后端零破坏）；mac 本机 ctest 实跑绿。三端真机档
 （真实多屏/任务栏几何下恢复、跨 DPI 反推、X11 无 EWMH WM 回落）均未跑；Win/X11
 编译档自推送起由 CI 复验（X11 TU mac 不编译，推前已走 Debian13 `-fsyntax-only`
-序检）。按本文档口径＝**契约测试绿，非真机验收**。
+序检）。按本文档口径＝**契约测试绿，非真机验收**。（该段＝2026-12-05 上午口径，
+真机档见下。）
+
+**2026-12-05 真机档（#8 追赶轮，同上证据目录；三端均＝日志行＋落盘文件逐字对拍）**：
+
+- **Win200**：首次默认落位 26,26 → `MOVE_APPLY applied=1 clamped=0 to=300,260`＋
+  `GEOMETRY_AFTER_MOVE x=300 y=260`，退出快照文件逐字
+  `{"x":300,"y":260,"width":640,"height":420,"maximized":false,"version":1}`；
+  重跑 `RESTORED_GEOMETRY x=300 y=260`（恢复精确）；离屏预写 (90000,90000) →
+  回落 640,306（工作区居中）；损坏 `{"x":1}` → 框架行
+  `window.state_corrupted reason=entry_invalid`＋默认几何回落 104,104；
+  `--maximize` → `max=1` 且文件 `"maximized":true`。
+- **mac**：`window.state_restored clamped:false`＋`x=300 y=260` 逐字；离屏 →
+  `clamped:true` 1600,834；损坏 → `entry_invalid`＋默认回落 1280,324；
+  `--maximize` → `max=1`、快照文件 `"maximized":true` 且几何 3840×1930＝Retina
+  物理像素减菜单栏（顺带证 `WindowState` 物理像素口径在 mac 侧成立）。
+- **Debian13**：restore `x=300 y=260`；离屏 → 320,190（1280×800 居中）；损坏 →
+  `entry_invalid`＋默认回落；**maximize 时序注记**：`gtk_window_maximize` 异步，
+  调用同拍读到的仍是 `max=0`，但退出快照文件为 `"maximized":true` 且恢复几何
+  1280×776（＝xfwm4 扣除 24px 标题栏后的最大化尺寸）⇒标志位经 WM 处理后正确持久，
+  「即时读数 max=0」属驱动探针时序而非产品。**裸 Xvfb 无 WM 时最大化几何不生效**
+  （WM 职责，环境档）。跨 DPI／双屏拔线 clamp＝待真人（H255）。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -434,7 +494,24 @@ null 后端零破坏）；mac 本机 ctest 实跑绿。三端真机档（无边�
 透明镂空观感、mac 形态偏差复核、X11 各 WM 拒绝 resize 的降级档）均未跑；Win/X11
 编译档自推送起由 CI 复验（X11 TU 已走 Debian13 `-fsyntax-only`，其中
 `gtk_window_begin_resize` 误名即该序检翻红后改 `gtk_window_begin_resize_drag`）。
-按本文档口径＝**契约测试绿，非真机验收**。
+按本文档口径＝**契约测试绿，非真机验收**。（该段＝2026-12-05 上午口径，真机档见下。）
+
+**2026-12-05 真机档（#8 追赶轮，同上证据目录；均含驱动内可见面板 HTML 以留观感图）**：
+
+- **Win200（console 会话 1）**：日志 `WINDOW_SHOWN open=1 frameless=1 transparent=1`
+  ＋`DRAG_REGIONS/MAXIMIZE/UNMAXIMIZE status=ok`；外部 P/Invoke 探针
+  `GetWindowLongW`＝`style 0x96040000`（逐位解码＝`WS_POPUP|WS_VISIBLE|
+  WS_CLIPSIBLINGS|WS_CLIPCHILDREN|WS_THICKFRAME`，**caption 位 0**）＋
+  `exstyle 0x00080100`（**`WS_EX_LAYERED` 在位**，透明基座）＋`IsWindowVisible=1`；
+  `CopyFromScreen` 观感图 `win200/res/wp4b-screen.png`。拖动/贴边吸附手感＝待真人。
+- **mac**：同日志行绿＋圆角半透明面板实拍 `mac/frameless-transparent.png`（无 OS
+  标题栏＋圆角外透出桌面）。`performWindowDragWithEvent` 拖动手感与 §3.4 形态偏差
+  复核＝待真人。
+- **Debian13（Xvfb）**：外部探针 `xprop _MOTIF_WM_HINTS = 0x2, 0x0, 0x0, 0x0, 0x0`
+  （＝`MWM_HINTS_DECORATIONS` 且 decorations=0 ⇒ 无装饰）＋`xwininfo Depth: 32`
+  （RGBA visual 已选）＋`Map State: IsViewable`（不崩）＋同日志行。**Xvfb 截图全白**
+  为既有判例 ⇒观感与合成器透明降级为「样式＋深度＋存活」三料；真实 WM 下
+  resize 拒绝降级档＝待真人。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -545,12 +622,18 @@ NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 `Locat
    - 框架侧契约测试＋mac tap 自注入实跑绿（`0caedeb`，见 §3.12）；三端物理/真人真机档
      均未跑，应用零接线。狗粮优先级：Win200/H255 跨进程占用对撞、Debian13 Xvfb 注入、
      mac 物理实按，随后 mdpad 接线。
+   - 2026-12-05 真机档追加：Win200 console 会话注入＋占用对撞绿；mac tap 用例绿；
+     Debian13 注册/冲突/并存绿但**触发面因 Xvfb 键路不可证**（纯 C 同配置反证）。
+     余＝物理实按（三端）与应用接线。
 
 9. **开机自启（#8 WP2，2026-12-05 落地）**
    - 框架侧契约测试绿＋真状态回读锚变异必红（`84b72f7`，见 §3.13）；三后端真机档
      （Win 注册表回读＋重启拉起、mac 登录项读数、Debian 会话拉起）均未跑，应用零接线。
      狗粮优先级：H255 `reg query` 回读＋真人重启、mac 系统设置登录项、Debian13 桌面项
      内容断言，随后 mdpad 接线。
+   - 2026-12-05 真机档追加：Win `reg query` 回读＋值消失、mac SMAppService 开关回读、
+     Debian13 `.desktop` 内容与删除断言全绿。余＝重启/会话实拉起（需真人，会打断机器）
+     与应用接线。
 
 ### 4.2 多个应用各写了一份（重复实现风险）
 

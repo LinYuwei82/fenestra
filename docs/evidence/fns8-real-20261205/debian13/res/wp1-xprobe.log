@@ -1,0 +1,24 @@
++ cc -o /tmp/fns8r-xprobe /tmp/fns8r-xprobe.c -lX11
++ tail -3
++ P=57061
++ /tmp/fns8r-xprobe
++ sleep 2
++ xdotool key --clearmodifiers ctrl+alt+F12
++ sleep 2
++ xdotool key ctrl+alt+F12
++ sleep 1
++ kill 57061
++ cat /tmp/xprobe.log
+KEYCODE=96
+GRABBED
+OTHER type=34
+KEYPRESS state=0x0 keycode=37 window=0x21f
+KEYPRESS state=0x4 keycode=64 window=0x21f
+KEYRELEASE keycode=37
+KEYRELEASE keycode=64
+KEYRELEASE keycode=96
+KEYPRESS state=0x0 keycode=37 window=0x21f
+KEYPRESS state=0x4 keycode=64 window=0x21f
+KEYRELEASE keycode=37
+KEYRELEASE keycode=64
+KEYRELEASE keycode=96

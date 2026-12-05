@@ -115,3 +115,56 @@ virtual Status start_drag();                          // 前端 mousedown 兜底
   `-fsyntax-only` 全序绿（其中 `gtk_window_begin_resize` 误名由该序检翻红后修正）。
   §4 所列真机档（拔屏 clamp、透明回落观感、无边框拖拽/吸附实按）与 Win/mac/X11 行为
   CI 档均未跑——推送后按 per-job 复核，能力矩阵按「契约测试绿，非真机验收」记档。
+
+## 7. 真机档执行结果（2026-12-05 深夜，dated 追加）
+
+**驱动与同源**：`examples/system_showcase/main.cpp`（argv 六模式
+`hotkey|autostart|state|frameless|focus|instance`，判据行 `SHOWCASE <TAG>` 落 stdout、
+框架 JSONL 落 stderr；**故意不注册 ctest**，由剧本调用）。三平台同一份源码
+（git 工作树 tar 同步，`main.cpp` sha256 前缀 `b639bed6`；mac 另跑仓内
+`tests/hotkey_cocoa_tap_test.mm`）；构建目录＝mac `build-8r`、Win200
+`D:\fns8r`（VS 17 2022 Release，`FENESTRA_BUILD_TESTS=ON` 才有该目标）、
+Debian13 `~/fns8r`（Makefiles Release）。证据树
+`docs/evidence/fns8-real-20261205/{mac,win200,debian13}/`。
+
+**结论（按 §4 判据逐条，注入档与物理档分开，不合并称「真机全绿」）**：
+
+- WP1 热键：注入/对撞＝Win200 console 会话全绿（命中恰一次＋重叠双进程
+  `conflict`/RC=3＋异组合并存＋退出后重注册）；mac＝tap 自注入用例 #80 Passed；
+  Debian13＝grab 侧三判据绿、**触发面未证**（见下环境注记 2）。
+- WP2 自启：三端写入/回读/清除全绿，外部探针分别＝`reg query HKCU\...\Run` 值出现与
+  消失、mac `autostart_enabled()` 跨进程读数、`~/.config/autostart/*.desktop` 逐字内容
+  与删除。
+- WP3 状态：三端恢复逐字（`x=300 y=260`）、离屏 clamp（Win 640,306／mac
+  `clamped:true`／Debian 320,190＝1280×800 居中）、损坏 `state_corrupted
+  entry_invalid` 整体回落、maximize 落盘 `"maximized":true`（mac 顺带证物理像素口径）。
+- WP4 无边框/透明：三端 `WINDOW_SHOWN open=1 frameless=1 transparent=1` ＋
+  `DRAG_REGIONS/MAXIMIZE/UNMAXIMIZE ok`；外部探针＝Win style 位解码（caption 0、
+  `WS_EX_LAYERED` 在位）＋截图、mac 圆角半透明实拍、Debian `_MOTIF_WM_HINTS`
+  decorations=0 ＋ `Depth: 32` ＋存活（Xvfb 截图全白＝既有判例，降级三料）。
+- #26 残差：**多窗焦点回调三端全绿**（`FOCUS index=0/1` 交替，Win console／
+  Debian Xvfb／mac）；**二实例定向**＝转发链路真机绿（Secondary RC=0、Primary
+  `FORWARDED payload=["deep://demo"]` 逐字保留），目标窗选择在契约层已锚
+  （`tests/event_forwarding_test.cpp:217` 起），页面级「只达该窗」的双窗页订阅档
+  本轮未跑＝证据缺口，不写成已验。
+
+**环境/测设判例（后续复跑照此避坑）**：
+
+1. **Win ssh 会话（session 0）不能注册全局热键**：`RegisterHotKey` 返回
+   gle=1459（`net helpmsg`＝需交互式窗口站）→ 框架如实映射 `Status::Failed`。
+   热键真机档**必须**走 `schtasks /SC ONCE /RL HIGHEST` 落 console 会话 1。
+2. **Xvfb＋xdotool 的 passive grab 触发不可信**：`xdotool key`/`keydown` 序列下
+   F12 的 `KeyPress` 不作为事件送达 grabbing client，且**独立纯 C
+   `XGrabKey`＋同注入探针同配置反证亦不触发** ⇒ 归因 Xvfb/XTEST 键路，
+   不得据此判 X11 后端红；Linux 触发档需真键盘或真 X 会话（该机 `:0`＝lightdm
+   greeter，xauth root 属主，ssh 不可用）。
+3. **GTK maximize 是异步的**：调用同拍 `gtk_window_is_maximized` 仍 FALSE（驱动读到
+   `max=0`），但退出快照读到 `"maximized":true` 且几何＝WM 扣除 frame 后的
+   1280×776 ⇒ 断言要分「即时读数」与「落盘读数」，勿据即时读数报产品红；裸 Xvfb
+   无 WM 时最大化几何根本不生效（起 `xfwm4 --replace` 才有桌面档）。
+4. **冲突类用例必须重叠跑**：先让主进程退出再启第二进程 ⇒ 必然双 `ok`（假阴）。
+   本轮首版即栽在此，改成主进程 `--hold 16000` 期间启对撞进程后 Win 侧翻出
+   `conflict`。
+
+**待真人清单**：mac 物理实按热键；Win200（或 H255）重启后自启拉起；H255 双屏拔线
+clamp 与跨 DPI 反推；Win/Debian 真实桌面的透明观感与无边框拖拽/贴边手感；mdpad 接线。

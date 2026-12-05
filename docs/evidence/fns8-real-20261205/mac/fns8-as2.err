@@ -1,0 +1,2 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"app.autostart_set","fields":{"enable":true,"app_id":"fns-system-showcase"}}
