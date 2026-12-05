@@ -1,6 +1,7 @@
 #include "cli_common.h"
 
 #include <cctype>
+#include <cstdlib>
 #include <system_error>
 
 namespace fns::cli {
@@ -45,6 +46,22 @@ bool target_supported_here(const std::string& target) {
     return target == "zip" || target == "dmg";
 #else
     return target == "zip" || target == "deb" || target == "appimage";
+#endif
+}
+
+std::string get_env(const char* name) {
+#if defined(_MSC_VER)
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr) {
+        return {};
+    }
+    std::string text(value);
+    std::free(value);
+    return text;
+#else
+    const char* raw = std::getenv(name);
+    return raw == nullptr ? std::string() : std::string(raw);
 #endif
 }
 

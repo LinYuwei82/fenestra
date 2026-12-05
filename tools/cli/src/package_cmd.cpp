@@ -41,8 +41,8 @@ std::string platform_token() {
 
 std::string arch_token() {
 #if defined(_WIN32)
-    const char* raw = std::getenv("PROCESSOR_ARCHITECTURE");
-    return raw != nullptr && *raw != '\0' ? lower(raw) : "x64";
+    const std::string raw = get_env("PROCESSOR_ARCHITECTURE");
+    return !raw.empty() ? lower(raw) : "x64";
 #else
     const Captured probe = run_capture("uname -m 2>/dev/null", false);
     std::string out = probe.code == 0 ? probe.output : "";
@@ -279,9 +279,9 @@ int package_appimage(const fs::path& project, const fs::path& dist, const std::s
     error = "appimage 仅在 Linux 产出（Q1 已标灰，不应到达此处）";
     return 1;
 #endif
-    const char* hint = std::getenv("LINUXDEPLOY");
-    std::string tool = hint != nullptr && *hint != '\0' ? hint : "linuxdeploy";
-    if (hint == nullptr || *hint == '\0') {
+    const std::string hint = get_env("LINUXDEPLOY");
+    std::string tool = !hint.empty() ? hint : "linuxdeploy";
+    if (hint.empty()) {
         if (!tool_on_path("linuxdeploy")) {
             error =
                 "AppImage 需要 linuxdeploy（或设 LINUXDEPLOY=路径）。修复：安装 linuxdeploy，或 "

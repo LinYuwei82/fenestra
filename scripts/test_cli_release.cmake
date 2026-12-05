@@ -11,16 +11,25 @@ set(HEX128 "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123
 # release_run(NAME x [EXPECT_ZERO] [EXPECT_CODE re] [ARGS ...] [ENVIRONMENT k=v] [OUT var])
 function(release_run)
     cmake_parse_arguments(RR "EXPECT_ZERO" "NAME;EXPECT_CODE;OUT" "ARGS;ENVIRONMENT" ${ARGN})
-    set(env_args)
-    if(DEFINED RR_ENVIRONMENT)
-        list(APPEND env_args ENVIRONMENT ${RR_ENVIRONMENT})
-    endif()
+    # execute_process 的 ENVIRONMENT＝CMake 4.4 新增（runner 3.28 报 unknown argument）；
+    # 改为临时 set(ENV{})（子进程默认继承，3.x 可用），跑完 unset 还原（测试专用变量）。
+    foreach(kv IN LISTS RR_ENVIRONMENT)
+        string(FIND "${kv}" "=" eq_pos)
+        math(EXPR val_at "${eq_pos} + 1")
+        string(SUBSTRING "${kv}" 0 ${eq_pos} env_k)
+        string(SUBSTRING "${kv}" ${val_at} -1 env_v)
+        set(ENV{${env_k}} "${env_v}")
+    endforeach()
     execute_process(
         COMMAND "${CLI}" release ${RR_ARGS} --dir "${OUT}/${RR_NAME}"
         RESULT_VARIABLE result
         OUTPUT_VARIABLE output
-        ERROR_VARIABLE error
-        ${env_args})
+        ERROR_VARIABLE error)
+    foreach(kv IN LISTS RR_ENVIRONMENT)
+        string(FIND "${kv}" "=" eq_pos)
+        string(SUBSTRING "${kv}" 0 ${eq_pos} env_k)
+        unset(ENV{${env_k}})
+    endforeach()
     set(all "${output}${error}")
     string(REPLACE "\n" " | " all "${all}")
     if(RR_EXPECT_ZERO)

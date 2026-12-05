@@ -15,16 +15,25 @@ endif()
 
 function(pack_run)
     cmake_parse_arguments(PR "EXPECT_ZERO" "NAME;EXPECT_CODE;OUT" "ARGS;ENVIRONMENT" ${ARGN})
-    set(env_args)
-    if(DEFINED PR_ENVIRONMENT)
-        list(APPEND env_args ENVIRONMENT ${PR_ENVIRONMENT})
-    endif()
+    # execute_process 的 ENVIRONMENT＝CMake 4.4 新增（runner 3.28 不认）；同 test_cli_release
+    # 手法：临时 set(ENV{})（子进程继承），跑完 unset 还原。
+    foreach(kv IN LISTS PR_ENVIRONMENT)
+        string(FIND "${kv}" "=" eq_pos)
+        math(EXPR val_at "${eq_pos} + 1")
+        string(SUBSTRING "${kv}" 0 ${eq_pos} env_k)
+        string(SUBSTRING "${kv}" ${val_at} -1 env_v)
+        set(ENV{${env_k}} "${env_v}")
+    endforeach()
     execute_process(
         COMMAND "${CLI}" package ${PR_ARGS} --dir "${OUT}/${PR_NAME}"
         RESULT_VARIABLE result
         OUTPUT_VARIABLE output
-        ERROR_VARIABLE error
-        ${env_args})
+        ERROR_VARIABLE error)
+    foreach(kv IN LISTS PR_ENVIRONMENT)
+        string(FIND "${kv}" "=" eq_pos)
+        string(SUBSTRING "${kv}" 0 ${eq_pos} env_k)
+        unset(ENV{${env_k}})
+    endforeach()
     set(all "${output}${error}")
     string(REPLACE "\n" " | " all "${all}")
     if(PR_EXPECT_ZERO)

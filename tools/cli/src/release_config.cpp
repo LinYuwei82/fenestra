@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "cli_common.h"
 #include "proc.h"
 
 namespace fns::cli {
@@ -105,13 +106,12 @@ fs::path expand_home(std::string_view raw) {
         return {};
     }
     if (raw.front() == '~' && (raw.size() == 1 || raw[1] == '/' || raw[1] == '\\')) {
-        const char* home = nullptr;
 #if defined(_WIN32)
-        home = std::getenv("USERPROFILE");
+        const std::string home = get_env("USERPROFILE");
 #else
-        home = std::getenv("HOME");
+        const std::string home = get_env("HOME");
 #endif
-        if (home != nullptr) {
+        if (!home.empty()) {
             return fs::path(home) / fs::path(std::string(raw.substr(2)));
         }
     }
@@ -186,8 +186,8 @@ SecretRefState probe_secret_ref(const std::string& ref, const fs::path& project,
             note = "env: 后缺变量名";
             return SecretRefState::kBadRef;
         }
-        const char* raw = std::getenv(var.c_str());
-        if (raw == nullptr || *raw == '\0') {
+        const std::string raw = get_env(var.c_str());
+        if (raw.empty()) {
             note = "env:" + var + " 未设置";
             return SecretRefState::kMissing;
         }
