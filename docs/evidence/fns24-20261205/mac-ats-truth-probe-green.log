@@ -1,0 +1,9 @@
+ok   无凭据 -> no-credential (want absent)
+ok   只有 PFX -> credential-present (want present)
+ok   只有 ATS 三件套（#24 漂移案） -> credential-present (want present)
+ok   ATS 缺 profile -> no-credential (want absent)
+ok   ATS 缺 account+profile -> no-credential (want absent)
+ok   PFX 空串＋ATS 齐 -> credential-present (want present)
+ok   ATS 三件套全空串 -> no-credential (want absent)
+ALL-MATCH
+exit=0
