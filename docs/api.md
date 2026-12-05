@@ -422,6 +422,23 @@ class FsTemporaryScope {  // 进程级、线程安全；不可复制，经 share
 - 调度：五条命令均为 `Worker` + `serial = true`，但串行许可按命令名隔离，因此它只能避免**同一命令**并发执行，不能让 `fs.read`、`fs.write`、`fs.write_atomic`、`fs.stat`、`fs.list` 彼此串行，也不构成跨命令的文件事务或锁。写侧守卫同样不构成锁——它把「检查＋写入」收进同一命令处理器消除两步窗口，但外部程序在守卫通过后、写入点前的改动仍可能漏检（`expect_mtime` 粒度口径见上一条）。
 - 路径编码：命令边界约定 UTF-8；Windows 上实现用 `MultiByteToWideChar` / `WideCharToMultiByte` 在原生宽字符与 UTF-8 之间显式转换，绝不把 `path::string()` 的 ACP 窄串直接当 UTF-8。现象、根因与修法见 [上手教程 · Windows 中文路径](getting-started.md#windows-chinese-path) 与 [故障排查 · Windows 中文路径](troubleshooting.md#windows-chinese-path)。
 
+### 内置 shell 命令集（`fns/kernel/shell_commands.h`，内置命令 `shell.execute` / `shell.spawn` / `shell.kill`）
+
+- 配置唯一来源（fenestra#9，设计见 `docs/shell-http-commands.md`）：白名单以 Fenestra.toml `[shell]` 节为**唯一生效来源**。`Runtime` 仅在存在 `[[shell.allowed]]` 声明时注册命令面——**配置没写＝命令不存在＝网关回 `not_found`（未注册语义），而不是注册后逐次校验的 `forbidden`**。应用代码直调 `register_shell_commands(CommandRegistry&, ShellOptions)` 只是库级逃生门（自建宿主/无配置文件场景）；走 `Runtime` 装配时以配置为准，**不与代码侧选项 merge**，防止静默扩权——不要以为代码里声明了就能用。
+- 白名单条目 `[[shell.allowed]] = { name, path, args, resolve }`：`name` 即 payload 的 `program` 调用键；`path` 为绝对路径、`$APPDIR` 前缀（注册期展开为应用目录，配 `[package] resources` 捆绑的 sidecar 用）或裸命令名（须显式 `resolve = "path"` 允许 PATH 查找，默认 `fixed`＝按 `path` 原样定位，拒绝 PATH 逃逸）；`args` 为参数模板：字面段逐字相等，`{n}` 占位段（`n` 为非负整数）接受任意单个 argv token。**任何平台都不拼 shell 命令行字符串**——Windows 走 `CreateProcessW` ＋ MSVCRT 宽字符引号转义，POSIX 走 fork＋exec argv 数组；空格/中文/引号/反斜杠注入样例是常驻用例。
+- 命令与线格式：`shell.execute {"program","args"[,"timeout_ms"]}` → `{program,exit_code,stdout,stderr,stdout_truncated,stderr_truncated,timed_out}`（stdout/stderr 各自截断于 `shell.max_output_bytes`，默认 256 KiB）；`shell.spawn {"program","args"}` → `{program,pid}`（detached 后台进程，输出丢弃到 `NUL`/`/dev/null`——**只用于后台常驻进程**，需要看输出的场景用 `shell.execute`，`shell.output` 事件是后续账）；`shell.kill {"pid"}` → `{pid,state}`，`state` 为 `killed`（SIGTERM→有界等待→SIGKILL 升级）/ `already-exited`（已回收，返回码不可得）/ `not-managed`（不在本进程 spawn 登记表）。只能 kill 本进程 spawn 登记过的 pid（进程内注册表，重启即失效），杜绝 pid 撞号杀用户进程。
+- 超时＝主动杀：handler 自持 deadline（默认 `shell.timeout_ms` 30 s，payload 可覆盖），到点先终止子进程再返回 `timed_out: true`——不是命令执行器「弃迟到结果不杀进程」的契约；`shell.execute` 返回时**直接子进程已杀并回收**（Win `TerminateProcess`＋有界等待；POSIX SIGTERM→有界等待→SIGKILL 逐进程升级，子进程 `setsid` 自持会话）。孙代层后裔（如 `cmd /c` 再派生的进程）不在击杀范围，spawn 侧同理。
+- 能力对接：capability 与命令同名，`CapabilityPolicy` 默认拒绝，需在 `[permissions] allow` 显式授予。payload 守卫照 fs 纪律：非法 JSON／未知字段／类型错＝`invalid_argument`，白名单外程序／参数模板不匹配＝`forbidden`，detail 均三要素并点名 `Fenestra.toml [[shell.allowed]] name=...`。
+- 调度：三条命令均为 `Worker` + `serial = false`（进程间无共享态，与 fs 的 `serial = true` 不同）。
+
+### 内置 HTTP 命令集（`fns/kernel/http_commands.h`，内置命令 `http.fetch`）
+
+- 配置唯一来源纪律与 shell 完全一致：`[http] allowed_hosts` 为**唯一生效来源**，配置没写＝`http.fetch` 不存在＝网关未注册语义；`register_http_commands(...)` 仅作库级逃生门，与配置不 merge。`allowed_hosts` 逐项按 `normalize_connect_origin` 校验为 `scheme://host[:port]` 精确 origin（http/https，不含路径/查询/凭据）。
+- 命令与线格式：`http.fetch {"url"[,"method","headers","body","timeout_ms"]}` → `{status,headers,body,truncated}`。`headers` 须为字符串值的 JSON 对象；响应 headers 同名多值（如 `set-cookie`）合并为数组、其余为字符串（透传不裁 cookie，代理语义不归框架裁定）；`body` 截断于 `[http] max_response_bytes`（默认 2 MiB）并置 `truncated: true`；响应体非法 UTF-8＝`failed`（`response body is not valid UTF-8`，MVP 边界如实）。User-Agent 默认 `fenestra-http/1.0`，payload headers 可覆盖。
+- 重定向逐跳校验：三平台传输后端（WinHTTP/curl/NSURLSession）的平台自动跟随已全部关闭，重定向环由命令层驱动——每跳的 `Location` 按 base URL 解析为绝对 URL 后重新过 origin 白名单，≤5 跳；命中未声明 host 或超跳＝`forbidden` 三要素，且不发出对端请求。
+- 与 CSP 的关系（必须分清）：`http.fetch` 的 `[http] allowed_hosts` 管**框架代理出站**，`[security].allowed_connect_origins` 管 **webview 页内直连**，是两条独立闸，互不隐含——允许 fetch 不代表放开 CSP，反之亦然。
+- 调度：`Worker` + `serial = false`（http 并发是常态）；超时语义同 shell——handler 自持 deadline（payload `timeout_ms` 合法域 1..600000，钳位后生效），到点断连返回 `failed`（detail 点名 `timeout_ms` 与调法），不等执行器弃结果。
+
 ### 关于页（`fns/kernel/about.h`）
 
 ```cpp
@@ -672,15 +689,35 @@ allowed_connect_origins = "https://api.example.com, https://cdn.example.com:8443
 
 [permissions]
 default_allow = false
-allow = "app.greet, fs.read"
+allow = "app.greet, fs.read, shell.execute, http.fetch"
 deny = "fs.write"
+
+[shell]
+max_output_bytes = 262144        # 默认 256 KiB（stdout/stderr 各自上限）
+timeout_ms = 30000               # 默认 30 s，payload 可覆盖（上限 10 min）
+[[shell.allowed]]
+name = "git"
+path = "git"
+resolve = "path"                 # 裸命令名必须显式 path（默认 fixed＝按 path 原样定位）
+args = ["log", "-1", "--format=%h"]
+[[shell.allowed]]
+name = "foo-cli"
+path = "$APPDIR/bin/foo-cli"     # sidecar：捆绑资源，$APPDIR 注册期展开为应用目录
+args = ["--json", "{0}"]         # {n} 占位段接受任意单个 argv token
+
+[http]
+allowed_hosts = ["https://api.example.com:8443"]  # 精确 origin，逐跳重定向也过此表
+max_response_bytes = 2097152     # 默认 2 MiB，超限截断置 truncated
 
 [package]
 name = "demo"
 vendor = "Example"
 icon = "assets/icon.png"
-formats = "zip, tgz, deb"
+formats = "zip, tgz, deb"        # 也接受 TOML 数组：formats = ["zip", "deb"]
 appimage = true
+[[package.resources]]
+src = "tools/foo-cli"            # 相对项目根（禁绝对路径/盘符/`..` 段）
+dest = "bin/foo-cli"             # 相对应用目录（同守卫；POSIX 自动置可执行位）
 
 [update]
 enabled = true
@@ -736,7 +773,11 @@ user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平�
 - `update.enabled = true` 时必须提供 `http(s)` 的 `endpoint`，`channel` 只允许 `stable/beta`；
 - `plugins.signature_policy` 只允许 `require/allow-unsigned`；`public_key` 必须是 64 位十六进制（可带 `ed25519:` 前缀），显式声明 `[plugins]` 且 `enabled = true` 时 `require` 策略必须同时给出公钥；
 - `plugins.max_restarts` / `host.max_memory_mb` / `host.max_cpu_seconds` / `host.heartbeat_ms` 为非负整数，`startup_timeout_ms` / `command_timeout_ms` 为正整数；
-- `identifier` 只允许字母、数字、`.`、`_`、`-`。
+- `identifier` 只允许字母、数字、`.`、`_`、`-`；
+- `shell.max_output_bytes` / `shell.timeout_ms` 为正整数；`[[shell.allowed]]` 每条必须有 `name`（字母、数字、`.`、`_`、`-`）与 `path`，`resolve` 只接受 `fixed`/`path`，`args` 数组须闭合，占位段必须写成 `{非负整数}`；
+- `[http] allowed_hosts` 逐项须为 `http(s)://host[:port]` 精确 origin（拒绝路径、查询、凭据、通配符与非法端口），`max_response_bytes` 为正整数；
+- `[[package.resources]]` 每条必须有 `src`，且 `src` 带出时 `dest` 必填；两者都须为相对路径（拒绝绝对路径、盘符、UNC 与 `..` 段，`src` 越出项目根/`dest` 越出应用目录都是注入面），条目间 `dest` 不得重复；
+- 列表键（`permissions.allow/deny`、`security.allowed_connect_origins`、`package.formats`、`[[shell.allowed]].args`、`[http].allowed_hosts`）统一接受逗号分隔串（裸串或整体引号包裹的旧形态）与 TOML 数组两种写法；数组形态按引号感知拆分，带引号项内的逗号原样保留在项中。
 - `StateStore`（`state.h`）：JSON 键值状态，`load / save / get / set / erase / size / path`；保存写临时文件后原子替换。
 - `Translator`（`i18n.h`）：`add_messages`、`load_file(locale, key=value 文件)`、`set_locale`、`set_fallback`、`tr(key)`；查找顺序为当前语言 → 回退语言 → key。
 

@@ -436,6 +436,54 @@ null 后端零破坏）；mac 本机 ctest 实跑绿。三端真机档（无边�
 | `mdpad` | 未用 | 无 `frameless`/`window.start_drag` 调用（#14 CSS 拖拽另计） |
 | `mote` | 未用 | 无边框为壳自研窗型，非框架能力 |
 
+### 3.16 shell 命令集 / sidecar（#9 WP1–WP4）
+
+**框架侧证据**：命令面 `include/fns/kernel/shell_commands.h`＋`src/kernel/shell_commands.cpp`
+（`shell.execute/spawn/kill`，payload 严格守卫、参数模板字面段＋`{n}` 占位匹配、进程内
+kill 注册表）；执行半段 `shell_commands_exec_{win32,posix}.cpp`——Win＝`CreateProcessW`＋
+MSVCRT 宽参数引号、超时 `TerminateProcess`、spawn `DETACHED_PROCESS`，POSIX＝fork＋exec
+argv 数组（子进程 `setsid` 自持会话）＋逐进程 SIGTERM→SIGKILL 升级，**任何平台不拼 shell 命令行字符串**；配置 `[[shell.allowed]]`
+（表数组＝自定义解析器首个净新增语法，`args` 引号感知拆分）＋装配 `runtime_shell.cpp`
+（未声明＝不注册＝网关 `not_found`；`$APPDIR` 注册期展开）；捆绑面 `fns build`
+`[[package.resources]]` 落盘（`tools/cli/src/package_resources.*` 与内核词法同步纪律）＋
+`fns init` 随带注释态 Fenestra.toml 样例。测试：`tests/shell_commands_test.cpp`（守卫表驱动）
+＋`tests/shell_exec_test.cpp`（真进程＝测试自身 `--fns-shell-stub` 桩：echo/stderr/pidsleep/
+chatter，超时杀、无孤儿、截断旗）＋`leak_probe cmds` 稳态回归（`e2e_cmd_plane_leak`）。
+
+**验证层级（如实）**：mac 本机 ctest 92/92 实跑绿（含 shell_exec 真进程桩）；Windows 真进程
+桩档与 `e2e_cmd_plane_leak` 自 CI 复验起在途（CI windows 档红→CommandLineToArgvW 修复判例
+入注），leak_probe cmds 为 windows 首编面；Linux/sidecar 真机档（Win200/H255 空格/中文/引号
+注入样例、三平台 `$APPDIR` 端到端）未跑。内核半段 TU Debian13 `-fsyntax-only` 档已落
+（WP1–WP4 电池）。按本文档口径＝**契约测试绿，非真机验收**。
+
+| 应用 | 使用情况 | 证据 |
+| --- | --- | --- |
+| `xiaotu-inventory` | 未用 | 无 `[[shell.allowed]]`/`shell.*` 调用 |
+| `mdpad` | 未用 | sidecar 走自研 dev-server 进程，非框架命令面 |
+| `mote` | 未用 | 无 shell 白名单声明 |
+
+### 3.17 http.fetch 框架代理（#9 WP2）
+
+**框架侧证据**：传输层自 updater 抽取为 kernel 公共层（`include/fns/kernel/http_transport.h`
+＋`src/platform/http/{winhttp,curl,apple}.cpp`，updater 薄别名转发不破 API）；三后端平台
+自动重定向全部关闭（curl `FOLLOWLOCATION 0`、WinHTTP `REDIRECT_POLICY_NEVER`、
+NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 `Location` 过 origin 白名单（≤5
+跳）；命令面 `src/kernel/http_commands.cpp`（非法 UTF-8＝`failed`、`max_response_bytes`
+截断置 `truncated`、UA 默认 `fenestra-http/1.0`）；配置 `[http]` 节复用标量＋列表语法零
+新增解析面；与 `[security].allowed_connect_origins`（CSP 页内直连）两条独立闸。测试：
+`tests/http_commands_test.cpp`（Fake 传输守卫＋环回真传输重定向环，复用
+`updater/tests/local_http_server`）。
+
+**验证层级（如实）**：mac 本机 ctest 环回档绿；unix(curl)/windows(winhttp) 传输选型首编
+与环回档自 CI 复验起在途（RouteSpec NSDMI gcc 判例已修）；三平台真机外网档未跑。按本文档
+口径＝**契约测试绿，非真机验收**。
+
+| 应用 | 使用情况 | 证据 |
+| --- | --- | --- |
+| `xiaotu-inventory` | 未用 | 无 `[http]` 声明 |
+| `mdpad` | 未用 | 更新走 updater，非 fetch 命令面 |
+| `mote` | 未用 | 无 `[http]` 声明 |
+
 ## 4. 三段结论
 
 ### 4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）

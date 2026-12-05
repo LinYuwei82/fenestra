@@ -343,3 +343,56 @@ SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(),
   `tests/window_frameless_test.cpp` 的 create 记账表）。
 
 相关：[API 参考 · 无边框窗口与透明](api.md) · 能力矩阵 §3.15 · 设计稿 §3.4
+
+## shell.*/http.fetch 回 not_found：不是白名单没命中，是命令面不存在（#9）
+
+### 症状
+
+- 前端调 `shell.execute`/`http.fetch` 回 **`not_found`**；换成已在白名单里的程序也一样；
+- 应用代码里明明调用了 `register_shell_commands(...)`，运行时却查无此命令。
+
+### 根因
+
+- 白名单以 **Fenestra.toml 为唯一生效来源**：`Runtime` 只在存在 `[[shell.allowed]]` /
+  `[http] allowed_hosts` 声明时才注册命令——**配置没写＝命令不存在**，网关回 `not_found`。
+  代码直调 `register_*` 只是库级逃生门（自建宿主场景），走 `Runtime` 装配时与配置
+  **不 merge**，「代码声明了就能用」是误解。
+- 与 `forbidden` 分界：命令已注册、但 `program` 不在白名单或参数不匹配模板＝`forbidden`
+  （detail 点名条目 name）；整条命令未注册＝`not_found`。回错码说明查错了层。
+
+### 修法
+
+1. 工程根 `Fenestra.toml` 补声明（`fns init` 新工程已随带注释态样例，解注释即可）；
+2. 单独授予能力：`[permissions] allow = "shell.execute, http.fetch"`（默认拒绝，
+   白名单命中不等于 capability 已授）；
+3. 无配置文件的宿主直接调 `register_shell_commands/register_http_commands`，并自行
+   `security().allow(...)`。
+
+## shell 参数总被拒 / http.fetch 重定向被拦（#9）
+
+### 症状
+
+- 白名单条目在，但常规调用仍回 `forbidden`「参数不匹配模板」；
+- Windows 上裸命令名（`git`、`where`）回「不存在或不可执行」；
+- `http.fetch` 对已放开的 host 发起请求，却因一跳 `Location` 被 `forbidden`。
+
+### 根因
+
+- **参数模板是全等匹配**：字面段须逐字相等、段数一致，`{n}` 只接受一个 argv token；
+  多传/少传/字面段大小写不同都会拒。占位必须写成 `{非负整数}`（`{}`、`{a}` 在配置期
+  就报错）。
+- **裸命令名默认拒绝**：`resolve` 默认 `fixed`＝`path` 原样定位；要 PATH 查找必须显式
+  `resolve = "path"`（防 PATH 逃逸是设计口径）。`$APPDIR` 前缀须配
+  `[[package.resources]]` 让 `fns build` 真正把 sidecar 落盘，否则执行期 NotFound。
+- **重定向逐跳复验**：三平台传输层的自动跟随已关闭，`http.fetch` 每跳 `Location` 都按
+  `[http] allowed_hosts` 的精确 origin（scheme://host[:port]）复验，未声明即断环并回
+  `forbidden`（≤5 跳）。这是代理白名单，与 `[security].allowed_connect_origins`
+  （CSP 页内直连）互不隐含——放开一边不影响另一边。
+
+### 验证
+
+- 拒绝 detail 是三要素形态（哪个键、什么状态、怎么改），可直接对回配置行；
+- 行为判据用例：`tests/shell_commands_test.cpp`（模板匹配全分支表驱动）与
+  `tests/http_commands_test.cpp`（逐跳拦截环）。
+
+相关：[API 参考 · 内置 shell/HTTP 命令集](api.md) · 能力矩阵 §3.16/§3.17 · 设计稿 `docs/shell-http-commands.md`
