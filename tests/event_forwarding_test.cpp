@@ -2,8 +2,10 @@
 // 前端 window.__fns.onEvent 才能订阅到。
 #include <chrono>
 #include <cstdio>
+#include <deque>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -38,6 +40,8 @@ using fns::kernel::WindowOptions;
 
 class FakePlatform final : public Platform {
    public:
+    FakePlatform() : main_thread_(std::this_thread::get_id()) {}
+
     class FakeWindow final : public Window {
        public:
         void show() override { open_ = true; }
@@ -76,8 +80,32 @@ class FakePlatform final : public Platform {
     }
     int run() override { return 0; }
     void quit() override {}
+    // 真实平台契约：post 可能在非 UI 线程（single-instance 监听线程）被调，任务
+    // 必须经队列在 UI 线程执行；内联执行会让 instance.forwarded 与派生事件在
+    // 监听线程逐帧追加，主线程 wait 屏障只能看到前缀（CI flake 根因）。
     void post(std::function<void()> task) override {
-        if (task) {
+        if (!task) {
+            return;
+        }
+        if (std::this_thread::get_id() == main_thread_) {
+            task();
+            return;
+        }
+        std::lock_guard<std::mutex> lock(tasks_mutex_);
+        tasks_.push_back(std::move(task));
+    }
+    // 在 UI 线程（测试主线程）抽干跨线程队列，等价真实平台 run() 的任务泵。
+    void drain() {
+        for (;;) {
+            std::function<void()> task;
+            {
+                std::lock_guard<std::mutex> lock(tasks_mutex_);
+                if (tasks_.empty()) {
+                    return;
+                }
+                task = std::move(tasks_.front());
+                tasks_.pop_front();
+            }
             task();
         }
     }
@@ -101,6 +129,9 @@ class FakePlatform final : public Platform {
     std::function<void(std::string_view)> deep_link_;
     fns::test::FakeWebView* webview_ = nullptr;
     std::vector<fns::test::FakeWebView*> webviews_;
+    std::thread::id main_thread_;
+    std::mutex tasks_mutex_;
+    std::deque<std::function<void()>> tasks_;
 };
 
 // 统计页面已收到的指定主题事件帧（即前端 onEvent 的输入）。
@@ -115,14 +146,17 @@ std::size_t event_count(fns::test::FakeWebView& view, std::string_view topic) {
     return count;
 }
 
-bool wait_for_events(fns::test::FakeWebView& view, std::string_view topic, std::size_t count) {
+bool wait_for_events(FakePlatform& platform, fns::test::FakeWebView& view, std::string_view topic,
+                     std::size_t count) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (std::chrono::steady_clock::now() < deadline) {
+        platform.drain();
         if (event_count(view, topic) >= count) {
             return true;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
+    platform.drain();
     return event_count(view, topic) >= count;
 }
 
@@ -161,7 +195,7 @@ int main() {
 
     // 运行期深链接：EventBus 订阅者与前端事件帧都应收到。
     raw_platform->fire_deep_link("fenestra://open/first");
-    CHECK(wait_for_events(*raw_platform->webview(), "deep_link.opened", 1));
+    CHECK(wait_for_events(*raw_platform, *raw_platform->webview(), "deep_link.opened", 1));
 
     // 第二实例转发命令行：首实例必须同时回传 instance.forwarded 与转发参数里的深链接。
     {
@@ -177,8 +211,8 @@ int main() {
         CHECK(secondary.instance_state() == fns::kernel::InstanceState::Secondary);
     }
 
-    CHECK(wait_for_events(*raw_platform->webview(), "instance.forwarded", 1));
-    CHECK(wait_for_events(*raw_platform->webview(), "deep_link.opened", 2));
+    CHECK(wait_for_events(*raw_platform, *raw_platform->webview(), "instance.forwarded", 1));
+    CHECK(wait_for_events(*raw_platform, *raw_platform->webview(), "deep_link.opened", 2));
 
     // 多窗口：每个桥知道自己的 index；外部 argv 只到活动窗口；关闭请求与
     // 省略 index 的 close/set_dirty 都作用于调用方窗口。
@@ -202,7 +236,7 @@ int main() {
     const auto dl_before0 = event_count(*view0, "deep_link.opened");
     const auto dl_before1 = event_count(*view1, "deep_link.opened");
     raw_platform->fire_deep_link("fenestra://targeted-only");
-    CHECK(wait_for_events(*view1, "deep_link.opened", dl_before1 + 1));
+    CHECK(wait_for_events(*raw_platform, *view1, "deep_link.opened", dl_before1 + 1));
     CHECK(event_count(*view0, "deep_link.opened") == dl_before0);
 
     // self_info 是公开只读命令，无需授权；另外两个窗口命令需要显式 allow。
@@ -232,7 +266,7 @@ int main() {
         CHECK(!secondary.initialize());
         CHECK(secondary.instance_state() == fns::kernel::InstanceState::Secondary);
     }
-    CHECK(wait_for_events(*view1, "instance.forwarded", 1));
+    CHECK(wait_for_events(*raw_platform, *view1, "instance.forwarded", 1));
     CHECK(event_count(*view0, "instance.forwarded") == 1);
     CHECK(event_count(*view0, "file.opened") == 0);
     CHECK(event_count(*view1, "file.opened") == 0);
@@ -277,7 +311,7 @@ int main() {
             CHECK(secondary_b.instance_state() == fns::kernel::InstanceState::Secondary);
         }
         // instance.forwarded：原始批仍恰一次，含全部四参数（相对/非匹配也保留）。
-        CHECK(wait_for_events(*view_b, "instance.forwarded", 1));
+        CHECK(wait_for_events(*raw_b, *view_b, "instance.forwarded", 1));
         const auto forwarded = event_payloads(*view_b, "instance.forwarded");
         CHECK(forwarded.size() == 1 && forwarded[0].find("relative.md") != std::string::npos);
         // deep_link.opened：scheme 命中，定向一份，payload 为原始 URL 裸串。
@@ -316,7 +350,7 @@ int main() {
             fns::kernel::Runtime secondary_c(std::move(c3), std::move(p3));
             CHECK(!secondary_c.initialize());
         }
-        CHECK(wait_for_events(*view_b, "file.opened", 2));
+        CHECK(wait_for_events(*raw_b, *view_b, "file.opened", 2));
         auto pending_after =
             primary_b.take_pending_external_events(fns::kernel::ExternalEventKind::FileOpen);
         CHECK(pending_after.empty());
