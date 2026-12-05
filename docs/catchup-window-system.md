@@ -91,3 +91,27 @@ virtual Status start_drag();                          // 前端 mousedown 兜底
 - **持久化损坏与漂移**：半写/版本不匹配/跨 DPI 跨缩放恢复＝尺寸语义漂移；DPI 变更后按创建时刻 DPI 反推的既有语义（`win32_window.h:323-328`）意味着跨屏 apply 需按目标屏重算外框——WP3 批准时补 `apply_state` DPI 换算细则。
 - **X11 grab 与 Wayland 缺席**：XWayland 下 grab 语义不完整不可靠，Linux 口径＝原生 X11；Wayland 会话检测后 `hotkey_supported()=false`＋文档明写不做，避免「配置了没反应」的假支持。
 - **追加字段回归面**：默认值全保现状（frameless/transparent=false、window_state_file 空＝关闭），既有测试逐字节不动为锚；`platform.h` 新增虚函数对 null/stub 后端零改动（默认实现体例，`platform.h:165-171` 注释即此纪律）。
+
+## 6. WP3/WP4 落地状态（2026-12-05 夜，dated 追加）
+
+- **WP3 已落码**：`window_state.h`/`window_state.cpp`（clamp 纯函数＋serialize/parse＋
+  `Window::apply_state` 统一入口）、`runtime_window_state.cpp`（装配期 restore/关窗与
+  退出快照/`window.get_state|apply_state` 命令）、`RuntimeConfig.window_state_file|
+  restore_on_start`、`MonitorInfo.work_*` 三端填充（Win `rcWork`、mac `visibleFrame`
+  经新 ObjC++ TU `system_monitors_macos.mm`、X11 `_NET_WORKAREA` 采信前与 CRTC 求交
+  兜底）。§3.3 判据逐条对应；`apply_state` 的目标屏 DPI 反推细则（§5 尾注遗留）已落
+  Win `monitor_dpi_for_point`＋`AdjustWindowRectExForDpi`（mac/X11 按各自口径两段近似，
+  见后端注释）。
+- **WP4 已落码**：`WindowOptions.frameless|transparent`、`window_frameless.h/.cpp`
+  单一真源（`Rect`/`FramelessHit`/`hit_test_frameless`/`parse_drag_regions`）、
+  `runtime_frameless.cpp` 四命令；Win `win32_frameless.*`、mac
+  `cocoa_frameless_style.*`——**勘正：mac 采「透明标题栏＋全尺寸内容」形态，偏离
+  §3.4 字面 borderless**（保 Cmd+W/菜单键路由，Tauri 同款；偏差随本笔进
+  capability-matrix §3.15 与 troubleshooting）、X11 decorated/RGBA＋button-press
+  hit-test。CSS px×devicePixelRatio 换算示例已按 §3.4 要求写进 api.md §5。
+- **验证档（如实）**：mac 本机 ctest 88/88（含 `window_state` / `window_state_serialize`
+  / `window_frameless` 三新用例）；变异必红两处＝hit-test 边框闸（还原前 8 FAIL）与
+  超限截断接受（3 FAIL，`out` 快照不变＋size 双锚）；Debian13 x11 TU
+  `-fsyntax-only` 全序绿（其中 `gtk_window_begin_resize` 误名由该序检翻红后修正）。
+  §4 所列真机档（拔屏 clamp、透明回落观感、无边框拖拽/吸附实按）与 Win/mac/X11 行为
+  CI 档均未跑——推送后按 per-job 复核，能力矩阵按「契约测试绿，非真机验收」记档。

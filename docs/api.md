@@ -181,7 +181,7 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 ### Window（`fns/kernel/window.h`）
 
 ```cpp
-struct WindowOptions { std::string title = "Fenestra"; int width = 1280; int height = 800; bool resizable = true; };
+struct WindowOptions { std::string title = "Fenestra"; int width = 1280; int height = 800; bool resizable = true; bool frameless = false; bool transparent = false; };
 struct Extent { int width = 0; int height = 0; };
 
 class Window {
@@ -191,6 +191,8 @@ class Window {
     virtual bool is_open() const = 0;
     virtual void set_title(std::string_view) = 0;
     virtual Extent client_size() const;
+    virtual WindowState get_state() const;   // 物理像素几何（WP3，默认由 client_size 派生）
+    WindowStateApplyResult apply_state(const WindowState&);  // 先 clamp 再交后端（非虚，落点在 apply_state_raw）
     virtual void focus();
     virtual void set_close_request_handler(std::function<void()> handler);  // armed 后用户关闭被悬置
     virtual void set_focus_handler(std::function<void()> handler);  // 窗口成为关键/前台窗口
@@ -198,6 +200,11 @@ class Window {
     virtual bool set_modal(bool modal);
     virtual Status set_accessible_name(std::string_view);  // 不支持返回 NotSupported
     virtual Status set_accessible_role(AccessibleRole);    // Window/Dialog/Alert/Application
+    virtual Status set_drag_regions(std::vector<Rect>);    // WP4：替换语义，空表＝全客户区不可拖
+    virtual Status start_drag();   // 前端 mousedown 兜底拖拽，不支持返回 NotSupported
+    virtual Status maximize();     // WP4：绿钮/ShowWindow 语义，不支持返回 NotSupported
+    virtual Status unmaximize();
+    const std::vector<Rect>& drag_regions() const;  // 命令面回读与后端 hit-test 事件流共用
 };
 ```
 
@@ -504,6 +511,51 @@ std::unique_ptr<AboutPage> make_default_about_page();
   - **macOS**：`SMAppService.mainApp` 登录项，仅 macOS 13+（12 及以下 `NotSupported`，无 SMLoginItem/LaunchAgent legacy 回落）。**`extra_args` 被忽略**——SMAppService 对主应用无带参拉起能力，如实分档不假装有参数。状态映射：`Enabled`→true；`RequiresApproval`→true（已登记、待用户在「系统设置→登录项」批准，能否拉起以批准为准）；`NotRegistered`/`NotFound`→false；`unregister` 未注册项（POSIX `ENOENT`）视为幂等成功。
   - **Linux/X11**：XDG autostart 桌面项 `$XDG_CONFIG_HOME/autostart/<app_id>.desktop`（回退 `$HOME/.config`），临时文件＋rename 原子替换不留半写；`Exec`＝本 exe 绝对路径（含空白按规范加引号）＋原样 args。`app_id` 过路径安全闸（空/超长/`..`/分隔符/控制字符拒绝）。回读＝文件存在且 `Exec` 首 token 指向当前 `/proc/self/exe`。**Wayland 会话不做**：口径＝X11 桌面会话；非桌面环境（无 HOME/XDG_CONFIG_HOME）`set` 回 Failed、`enabled` 答 nullopt。
 - 错误文案三要素（发生了什么 + 具体值 + 改哪里）：`Forbidden` 指 GPO/MDM 排查与安装器代写路径；`InvalidArgument` 指 `[app].identifier` 配置位；`NotSupported` 指受支持桌面会话清单。日志键：`app.autostart_set`（成功记录 enable/app_id）。
+
+### 窗口状态持久化（`fns/kernel/window_state.h`，内置命令 `window.get_state` / `window.apply_state`）
+
+窗口几何持久化（#8 WP3，裁决 C＝框架自带读写、路径由应用给）：装配期恢复、关窗/退出快照与内置命令面。设计契约见 [catchup-window-system.md](catchup-window-system.md) §3.3。
+
+- 配置：`RuntimeConfig.window_state_file`（建议 userData 目录下，如 `%APPDATA%\<app-id>\window_state.json`）。**空＝关闭该特性**：不恢复、不快照、命令仍可显式读写几何。`restore_on_start`（默认 true）关闭时仍积累快照，应用可择机经 `window.apply_state` 自行恢复。
+- 文件形状＝框架私有 JSON（应用不解析）：复用 `StateStore` 原子写（临时文件＋rename），键 `"window.<index>"`，值＝单条 `WindowState` 序列化串。`WindowState`：`{x, y, width, height, maximized, version}`——**物理像素**、`width/height` 为客户区（#18 §4 口径）、`x/y` 为外框左上角、主屏原点锚定（不做副屏 id 匹配）。
+- 损坏容错（绝不半应用）：`version` 不符 / 任一记录解析失败 / 文件整体非法＝**整体回落默认**（一条都不应用）＋ `window.state_corrupted` 日志（reason 区分 store_load_failed / entry_invalid）。首启无文件静默。
+- 恢复时序：`initialize` 内、首个 `add_window` 之前读文件；装配期逐窗在 `create_window` 之后 apply（先 clamp 再 Move/Resize）。成功时发布 `window.state_restored`，payload `{"index":N,"clamped":bool}`——此刻页面尚未加载，事件只达 EventBus/既有桥，如实不回补。
+- 快照时序：`close_window` 瞬间记入关窗表并落盘（原生窗口销毁后读不回几何）；`run()` 收尾全量重写（未关窗读当前几何、已关窗用关窗瞬间记录）。非 UI 线程触发持久化＝跳过并记 `window.state_persist_skipped`（几何读写收口 UI 线程，三后端原生查询线程约束）。
+- clamp 判据（`clamp_window_state` 纯函数，三端共用一段）：恢复矩形与任一 monitor **work area**（`MonitorInfo.work_*`，后端答不上时回落全屏几何）交集高度 ≥ 64px（标题栏可抓条）→ 保留；否则平移主屏 work area 中央，`maximized` 标志保留。`MonitorInfo` 扩展了 `work_x/work_y/work_width/work_height`（Win=`GetMonitorInfo.rcWork`、mac=`visibleFrame`、X11=`_NET_WORKAREA` 缺失保持 0 回落全屏）。
+- 内置命令（均 `exec_on = Main`，capability 与命令同名，默认拒绝、应用显式 allow）：
+
+| 命令 | payload | 返回 |
+| ---- | ---- | ---- |
+| `window.get_state` | `{"index":N}` 可省（缺省取调用窗口上下文） | `WindowState` JSON（实时几何，非快照） |
+| `window.apply_state` | 完整 `WindowState` JSON＋可选 `"index":N` | `{"applied":bool,"clamped":bool}`；非法 payload / version 不符回 `InvalidArgument`（不静默吞） |
+
+- 表驱动用例 `tests/window_state_serialize_test.cpp`（clamp 边界/serialize 往返）＋ `tests/window_state_test.cpp`（FakePlatform 时序/损坏整体回落/命令面）。
+
+### 无边框窗口与透明（内置命令 `window.set_drag_regions` / `start_drag` / `maximize` / `unmaximize`）
+
+无边框＋拖拽区＋透明（#8 WP4，裁决 D②＝显式 API，不做 CSS `-webkit-app-region` 兼容层；CSS 拖拽随 #14）。设计契约见 [catchup-window-system.md](catchup-window-system.md) §3.4，平台分档见 `docs/capability-matrix.md` §3.15。
+
+- 建窗：`WindowOptions.frameless` / `transparent`（默认 false＝今日行为逐字节不变）。Win＝`WS_POPUP` 基座按需保留 `WS_THICKFRAME`＋DWM 在位才 `WS_EX_LAYERED`（alpha 255 基座，WebView2 背景改全透）；mac＝**「透明标题栏＋全尺寸内容」形态**（Tauri 同款，保 Cmd+W/菜单键路由——偏离 §3.4 字面 borderless，如实档）；X11＝`gtk_window_set_decorated(FALSE)`＋RGBA visual（无合成器不透明回落）。
+- 拖拽区（客户区物理像素，左上原点）：C++ `Window::set_drag_regions(std::vector<Rect>)` 替换语义；命中判据＝`hit_test_frameless` 纯函数（外圈缩放条恒优先于拖拽区；表序首个包含矩形＝Drag；空表＝全客户区不可拖；区内按钮由前端**拆洞提交**——探针落洞即客户区）。
+- **px × devicePixelRatio 换算**：前端 `getBoundingClientRect()` 给 CSS 像素，须乘 `window.devicePixelRatio` 并取整后提交（物理像素契约）。示例：
+  ```js
+  const r = el.getBoundingClientRect();
+  const d = window.devicePixelRatio;
+  await invoke("window.set_drag_regions", [{
+    x: Math.round(r.left * d), y: Math.round(r.top * d),
+    width: Math.round(r.width * d), height: Math.round(r.height * d),
+  }]);
+  ```
+- WebView 吞掉的指针事件到不了原生窗口/事件流——前端在可拖元素的 `mousedown` 上调 `window.start_drag` 兜底（Win=`SC_MOVE` 模态环；mac=`performWindowDragWithEvent`；X11=`begin_move_drag`）。
+- 内置命令（均 `exec_on = Main`，capability 与命令同名，默认拒绝）：
+
+| 命令 | payload | 返回 |
+| ---- | ---- | ---- |
+| `window.set_drag_regions` | `[{x,y,width,height},…]` 或 `{"regions":[…]}` | `"true"`；任一元素非法/超 64 条＝整体拒绝 `InvalidArgument`（不半应用） |
+| `window.start_drag` | `{"index":N}` 可省 | `"true"`；后端不支持回带三要素 detail |
+| `window.maximize` / `window.unmaximize` | `{"index":N}` 可省 | `"true"`；`unmaximize` 幂等（未最大化即成功） |
+
+- 表驱动用例 `tests/window_frameless_test.cpp`（21 例命中表＋解析快照不变＋命令面；超限截断变异必红锚）。
 
 ### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）
 

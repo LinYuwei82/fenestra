@@ -522,5 +522,48 @@ SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(),
 | Windows 拖文件进窗口毫无反应（红色禁止光标） | 多为只在父窗口注册了 `IDropTarget`，被渲染子窗口的 Chromium 目标接管；见 [Windows 文件拖放](#windows-file-drop) |
 | Windows 中文文件名打开失败/乱码 | 路径边界没有显式 UTF-8 ↔ 原生宽字符转换；见 [Windows 中文路径](#windows-chinese-path) |
 | 另存为预填中文名乱码或为空 | 预填用了 `filename().string()`；改用 `filename().native()`；见 [Windows 中文路径](#windows-chinese-path) |
+| 无边框窗按住内容区拖不动 | WebView 吞掉指针事件到不了原生 hit-test——前端在可拖元素 `mousedown` 调 `window.start_drag` 兜底；见 [无边框与窗口状态](#frameless-window-state) |
+| 透明窗在不透明与镂空间漂移 | Win 需 DWM 合成开启、X11 需合成器在位，否则平台侧不透明回落（可观察、不崩）；见 [无边框与窗口状态](#frameless-window-state) |
+| 重启后窗口位置没恢复 | `RuntimeConfig.window_state_file` 未配置（空＝特性关闭）或快照被判损坏整体回落（查 `window.state_corrupted` 日志）；见 [无边框与窗口状态](#frameless-window-state) |
 
 更多接口细节见 [API 参考](api.md)。
+
+## 13. 无边框窗口与窗口状态持久化 {#frameless-window-state}
+
+WP3/WP4 两项能力的最小接线（完整契约见 [API 参考](api.md) 与
+[catchup-window-system.md](catchup-window-system.md) §3.3/§3.4；能力默认全部拒绝，
+用到的命令须显式 allow）。
+
+C++ 侧：
+
+```cpp
+RuntimeConfig config;
+config.window_state_file = data_dir / "window_state.json";  // 空＝关闭持久化
+config.restore_on_start = true;                              // 默认即 true
+config.window.frameless = true;      // 无边框（拖拽/缩放归事件流）
+config.window.transparent = true;    // 透明镂空（无 DWM/合成器＝不透明回落）
+Runtime app(config);
+app.security().allow("window.set_drag_regions");
+app.security().allow("window.start_drag");
+app.security().allow("window.get_state");
+app.security().allow("window.apply_state");
+```
+
+前端侧（拖拽区＝客户区**物理像素**，CSS  rect 须乘 `devicePixelRatio`；按钮位从矩形里拆洞提交）：
+
+```js
+const d = window.devicePixelRatio;
+const rects = [...document.querySelectorAll("[data-drag]")].map((el) => {
+  const r = el.getBoundingClientRect();
+  return { x: Math.round(r.left * d), y: Math.round(r.top * d),
+           width: Math.round(r.width * d), height: Math.round(r.height * d) };
+});
+await invoke("window.set_drag_regions", rects);          // 替换语义，整体生效
+
+// WebView 吞事件时的兜底通道：按住即拖（Win 走 SC_MOVE 模态环，等价按住标题栏）。
+titlebar.addEventListener("mousedown", () => invoke("window.start_drag", {}));
+```
+
+窗口状态无需前端参与：`initialize` 装配期自动恢复（clamp 后落位，成功发
+`window.state_restored`），关窗与退出时自动快照落盘。需要显式读写时用
+`window.get_state` / `window.apply_state`（payload/返回形状见 api.md）。

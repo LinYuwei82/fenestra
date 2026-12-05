@@ -381,6 +381,61 @@ app_id 注入/回退、幂等覆盖写、真状态回读锚——缓存变异实
 | `mdpad` | 未用 | 无 `app.autostart_*` 调用（#8 WP2 落地评论后接线另计） |
 | `mote` | 未用 | 自启为安装器/壳自研，非框架能力 |
 
+### 3.14 窗口状态持久化（#8 WP3）
+
+**框架侧证据**：`WindowState`/clamp/序列化纯函数段 `include/fns/kernel/window_state.h` ＋
+`src/kernel/window_state.cpp`（`Window::apply_state` 统一入口：先 clamp 再交后端
+`apply_state_raw`）；Runtime 侧 `src/kernel/runtime_window_state.cpp`（装配期恢复、
+关窗/退出快照、`window.get_state|apply_state` 命令，`exec_on=Main`、capability 同名）；
+配置 `RuntimeConfig.window_state_file|restore_on_start`（空路径＝特性关闭，裁决 C）；
+`MonitorInfo` 扩展 work area 四字段（Win=`GetMonitorInfo.rcWork`、mac=`visibleFrame`
+（枚举迁 ObjC++ TU `src/kernel/system_monitors_macos.mm`，物理像素换算）、X11=
+`_NET_WORKAREA` 采信前与 CRTC 几何求交兜底、缺失保持 0 回落全屏）。设计契约
+`docs/catchup-window-system.md` §3.3，API 契约 `docs/api.md` §5。
+
+**验证层级（如实）**：契约测试两份——`tests/window_state_serialize_test.cpp`（clamp
+64px 边界/完全离屏/跨屏负坐标/work area 语义/空列表透传＋serialize 往返与非法形态）
+与 `tests/window_state_test.cpp`（FakePlatform restore 时序、退出/关窗快照写盘、
+损坏整体回落、命令面与 null 后端零破坏）；mac 本机 ctest 实跑绿。三端真机档
+（真实多屏/任务栏几何下恢复、跨 DPI 反推、X11 无 EWMH WM 回落）均未跑；Win/X11
+编译档自推送起由 CI 复验（X11 TU mac 不编译，推前已走 Debian13 `-fsyntax-only`
+序检）。按本文档口径＝**契约测试绿，非真机验收**。
+
+| 应用 | 使用情况 | 证据 |
+| --- | --- | --- |
+| `xiaotu-inventory` | 未用 | 非 Fenestra |
+| `mdpad` | 未用 | 无 `window.get_state/apply_state` 调用与 `window_state_file` 配置（接线另计） |
+| `mote` | 未用 | 窗口位置由壳自存，非框架能力 |
+
+### 3.15 无边框窗口 / 拖拽区 / 透明（#8 WP4）
+
+**框架侧证据**：单一真源纯函数段 `include/fns/kernel/window_frameless.h`＋
+`src/kernel/window_frameless.cpp`（`Rect`/`FramelessHit`/`hit_test_frameless`/
+`parse_drag_regions`，超限与非法元素整体拒绝不半应用）；`WindowOptions.frameless/
+transparent` 与 `Window::set_drag_regions|start_drag|maximize|unmaximize`（默认后端
+只记账，三实后端覆写）；命令面 `src/kernel/runtime_frameless.cpp`（四命令，
+`exec_on=Main`、capability 同名）。后端：Win=`win32_frameless.*`（`WS_POPUP`＋按需
+`WS_THICKFRAME`、`WM_NCHITTEST`→HT 码、DWM 在位才 `WS_EX_LAYERED` alpha255 基座＋
+WebView2 `Controller2` 背景全透）；mac=`cocoa_frameless_style.*`（**透明标题栏＋
+全尺寸内容**形态，非 §3.4 字面 borderless——保 Cmd+W/菜单键路由，偏差如实）＋
+`performWindowDragWithEvent`/`zoom:`；X11=`x11_window.h` button-press 过滤→
+`begin_move_drag`/`begin_resize_drag`＋`set_decorated(FALSE)`＋RGBA visual（无合成器
+不透明回落）。设计契约 `docs/catchup-window-system.md` §3.4，API 契约 `docs/api.md` §5。
+
+**验证层级（如实）**：契约测试 `tests/window_frameless_test.cpp`（21 例命中表、
+payload 严格解析与快照不变锚、64/65 上限边界——截断变异实测必红 3 FAIL、命令面与
+null 后端零破坏）；mac 本机 ctest 实跑绿。三端真机档（无边框拖动/贴边吸附/缩放条、
+透明镂空观感、mac 形态偏差复核、X11 各 WM 拒绝 resize 的降级档）均未跑；Win/X11
+编译档自推送起由 CI 复验（X11 TU 已走 Debian13 `-fsyntax-only`，其中
+`gtk_window_begin_resize` 误名即该序检翻红后改 `gtk_window_begin_resize_drag`）。
+按本文档口径＝**契约测试绿，非真机验收**。
+
+| 应用 | 使用情况 | 证据 |
+| --- | --- | --- |
+| `xiaotu-inventory` | 未用 | 非 Fenestra |
+| `mdpad` | 未用 | 无 `frameless`/`window.start_drag` 调用（#14 CSS 拖拽另计） |
+| `mote` | 未用 | 无边框为壳自研窗型，非框架能力 |
+
 ## 4. 三段结论
 
 ### 4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）

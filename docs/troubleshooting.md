@@ -250,3 +250,96 @@ SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(),
 - 手动删除系统侧登记（reg delete / 登录项关 / rm 桌面项）后，下一次 `app.autostart_get` 必须立即翻为 `false`——回读锚点见 `tests/autostart_test.cpp`（缓存变异必红）。
 
 相关：[API 参考 · 开机自启](api.md) · 能力矩阵 §3.13
+
+## 窗口重启后位置没恢复 / 恢复到屏幕外（WP3）
+
+### 症状
+
+- 配置了窗口状态持久化，重启后位置仍是创建参数默认值；
+- 恢复后窗口标题栏完全不可见；
+- 或事件里出现 `window.state_restored {"clamped":true}` 且窗口被挪到屏幕中央。
+
+### 根因
+
+- **路径未配置**：`RuntimeConfig.window_state_file` 为空＝整个特性关闭（裁决 C：
+  路径由应用给），不恢复也不快照，且完全静默。
+- **损坏整体回落**：`version` 不符 / 任一记录非法 / 文件解析失败＝一条都不应用
+  （绝不半应用），日志 `window.state_corrupted`（`reason` 区分
+  `store_load_failed` / `entry_invalid`）。外部工具改过该文件、或降级安装了
+  旧版框架，都会命中此档。
+- **clamped=true 是预期行为不是失败**：快照矩形在所有显示器 work area 上的
+  可抓条交集都 < 64px（拔掉副屏、改分辨率后常见），框架平移到主屏 work area
+  中央重新落位。
+- **快照没写成**：非 UI 线程触发退出/关窗持久化会跳过（日志
+  `window.state_persist_skipped` `wrong_thread`）；全量重写要求至少一条有效
+  几何，一条都读不到时保留旧文件。
+
+### 修法
+
+1. 先确认 `window_state_file` 落在应用可写目录（建议 userData 下），文件已生成
+   且退出后有 `window.0` 键。
+2. 出现 `window.state_corrupted`：删除该文件即回默认；跨版本升级注意
+   `version` 字段（当前 =1），框架绝不静默兼容旧版形状。
+3. 多屏/远程桌面场景「每次都被居中」＝work area 读数与真实布局不符（X11 无
+   EWMH WM 时 `work_*` 保持 0、回落全屏几何），属如实降级；需要更严格判据时
+   由应用侧经 `window.apply_state` 自行控制落位。
+4. 关闭装配期恢复但保留快照：`restore_on_start=false`，应用在页面就绪后调
+   `window.get_state` 无意义（那是实时几何），应自行读文件不可行（框架私有）——
+   正确做法是应用记下上次 `window.state_restored` 的时机语义，或经
+   `window.apply_state` 显式恢复自有状态。
+
+### 验证
+
+- 起窗→移动→退出：状态文件更新（`window.state_saved`）；重启→`window.state_restored`
+  且位置复现。
+- 往文件里写一条 `"version":99` 再启动：整体回落默认＋`window.state_corrupted`
+  日志，一条都不应用。
+
+相关：[API 参考 · 窗口状态持久化](api.md) · 能力矩阵 §3.14 · 设计稿 §3.3
+
+## 无边框窗拖不动 / 缩放条失灵 / 透明不生效（WP4）
+
+### 症状
+
+- `frameless` 窗按住任何区域都拖不动，或只有边缘能拖；
+- 透明配置后窗口仍不透明；Win 上出现「黑底」而不是镂空；
+- 无边框后无法贴边吸附（Win）或无法缩放（X11）。
+
+### 根因
+
+- **拖拽区未提交或提交坐标口径错**：`window.set_drag_regions` 的矩形＝客户区
+  **物理像素**；前端直接提交 `getBoundingClientRect()`（CSS 像素）在高 DPI 下会
+  整体偏小，命中不到。须乘 `window.devicePixelRatio`。
+- **事件被 WebView 吞掉**：`-webkit-app-region` 不被支持（裁决 D②），指针事件
+  落在 WebView 子窗/网页区域时到不了原生 hit-test——前端须在可拖元素 `mousedown`
+  调 `window.start_drag` 兜底（三端都走平台模态拖环）。
+- **空表＝全客户区不可拖**（只有外圈缩放条可用）：这是替换语义下的设计口径，
+  不是 bug；可拖区域必须显式提交。
+- **透明回落分档**：Win 需 DWM 合成开启（RDP/老系统常关闭）才套 `WS_EX_LAYERED`；
+  X11 需合成器在位才有 RGBA visual；不满足时保持不透明——可观察、不崩。
+  Win 上 WebView2 运行时过旧（无 `Controller2`）时控制器背景不透明，页面未绘区
+  透出的是 WebView 底色而非桌面。
+- **mac 形态是「透明标题栏」**：非字面 borderless（保 Cmd+W/菜单键路由），
+  标题栏区域仍在（视觉透明），`movableByWindowBackground` 对 WebView 区域无效，
+  拖动同样走 `start_drag`。
+- **X11 部分 WM 拒绝无边框 resize**：`begin_resize_drag` 无效果＝如实降级档；
+  Win 侧贴边吸附依赖保留的 `WS_THICKFRAME`（`resizable=false` 时不保留，无吸附
+  属预期）。
+
+### 修法
+
+1. 用 `window.set_drag_regions` 回读语义排查：先提交单条覆盖全窗的矩形确认链路
+   通，再收回真实工具栏区域；按钮位置从矩形中拆洞。
+2. 透明不生效先查平台前提（DWM/合成器），再查 WebView 背景链路；框架不假装
+   成功——回落形态就是最终形态。
+3. 无边框窗仍要可缩放：`WindowOptions.resizable=true`（Win 保留 `WS_THICKFRAME`
+   判据源），缩放条宽度取系统边框厚度（Win）/ 6px 窄抓手（X11）。
+
+### 验证
+
+- 提交拖拽区后按住工具栏拖动＝整窗移动；按住网页区域＝`start_drag` 生效；
+  按住 6px/系统厚度边缘＝八向缩放。
+- `frameless:false, transparent:false` 默认形态与旧版行为逐字节一致（回归锚＝
+  `tests/window_frameless_test.cpp` 的 create 记账表）。
+
+相关：[API 参考 · 无边框窗口与透明](api.md) · 能力矩阵 §3.15 · 设计稿 §3.4
