@@ -1,0 +1,147 @@
+# 验证 fns release WP-B（#10）：[release] 解析、密钥引用口径（§5.1/§5.2）、dry-run
+# 计划表与 Q1 标灰、参数纪律。全部只读本地判定，不触网（远端探测走真机轮）。
+# 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录> -P test_cli_release.cmake
+
+file(REMOVE_RECURSE "${OUT}")
+file(MAKE_DIRECTORY "${OUT}")
+
+set(PUB64 "0000000000000000000000000000000000000000000000000000000000000000")
+set(HEX128 "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+
+# release_run(NAME x [EXPECT_ZERO] [EXPECT_CODE re] [ARGS ...] [ENVIRONMENT k=v] [OUT var])
+function(release_run)
+    cmake_parse_arguments(RR "EXPECT_ZERO" "NAME;EXPECT_CODE;OUT" "ARGS;ENVIRONMENT" ${ARGN})
+    set(env_args)
+    if(DEFINED RR_ENVIRONMENT)
+        list(APPEND env_args ENVIRONMENT ${RR_ENVIRONMENT})
+    endif()
+    execute_process(
+        COMMAND "${CLI}" release ${RR_ARGS} --dir "${OUT}/${RR_NAME}"
+        RESULT_VARIABLE result
+        OUTPUT_VARIABLE output
+        ERROR_VARIABLE error
+        ${env_args})
+    set(all "${output}${error}")
+    string(REPLACE "\n" " | " all "${all}")
+    if(RR_EXPECT_ZERO)
+        if(NOT result EQUAL 0)
+            message(FATAL_ERROR "[${RR_NAME}] exit ${result} != 0: ${all}")
+        endif()
+    else()
+        if(result EQUAL 0)
+            message(FATAL_ERROR "[${RR_NAME}] expected failure but exit 0: ${all}")
+        endif()
+    endif()
+    if(DEFINED RR_EXPECT_CODE AND NOT all MATCHES "${RR_EXPECT_CODE}")
+        message(FATAL_ERROR "[${RR_NAME}] output lacks marker /${RR_EXPECT_CODE}/: ${all}")
+    endif()
+    set(${RR_OUT} "${all}" PARENT_SCOPE)
+endfunction()
+
+function(write_fixture dir_name toml_body)
+    file(MAKE_DIRECTORY "${OUT}/${dir_name}")
+    file(WRITE "${OUT}/${dir_name}/Fenestra.toml" "${toml_body}")
+endfunction()
+
+# 1) 缺 [release] 段：invalid＋修复字段清单（§3 不猜默认）。
+write_fixture(no_release "[app]\nname = \"x\"\nversion = \"1.0.0\"\n")
+release_run(NAME no_release EXPECT_CODE "\\[release\\]" ARGS --dry-run)
+
+# 2) 合法 [release]＋[app] version→tag 推导；引号值尾注释同源生效（e065073 判例：
+#    channel 若没剥尾注释则值非法，exit 0 本身即同源证明）。
+write_fixture(good "
+[app]
+name = \"good\"
+version = \"9.9.9\"
+
+[release]
+targets = [\"zip\", \"dmg\", \"nsis\", \"msi\", \"deb\", \"appimage\"]  # Q1 平台裁剪
+channel = \"stable\"   # 尾注释必须被剥掉
+secret_key_ref = \"env:FNS_TEST_RELEASE_KEY\"
+public_key = \"${PUB64}\"  # 尾注释若不剥，64-hex 长度校验必红＝同源变异判据
+tag_prefix = \"v\"
+")
+release_run(NAME good EXPECT_ZERO EXPECT_CODE "env:FNS_TEST_RELEASE_KEY"
+    ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=${HEX128}" OUT dry_out)
+if(NOT dry_out MATCHES "v9\\.9\\.9")
+    message(FATAL_ERROR "tag 未按 <prefix><version> 推导: ${dry_out}")
+endif()
+if(NOT dry_out MATCHES "128-hex")
+    message(FATAL_ERROR "env 直接值形态未标注: ${dry_out}")
+endif()
+
+# 3) Q1 标灰（按平台断言 skipped 与 planned 并存）。
+if(APPLE)
+    set(SKIP_HINT "nsis")
+    set(KEEP_HINT "dmg")
+elseif(WIN32)
+    set(SKIP_HINT "dmg")
+    set(KEEP_HINT "nsis")
+else()
+    set(SKIP_HINT "dmg")
+    set(KEEP_HINT "appimage")
+endif()
+foreach(hint_target "${SKIP_HINT}" "${KEEP_HINT}")
+    if(NOT dry_out MATCHES "target ${hint_target}: ")
+        message(FATAL_ERROR "缺少 target ${hint_target} 行: ${dry_out}")
+    endif()
+endforeach()
+string(FIND "${dry_out}" "标灰跳过" skip_at)
+if(skip_at LESS 0)
+    message(FATAL_ERROR "Q1 标灰未出现（应含 ${SKIP_HINT}）: ${dry_out}")
+endif()
+string(FIND "${dry_out}" "计划产出" plan_at)
+if(plan_at LESS 0)
+    message(FATAL_ERROR "planned 标注未出现（应含 ${KEEP_HINT}）: ${dry_out}")
+endif()
+
+# 4) env 未设置：dry-run 仍 0（探测只报告不终止），行内标未设置。
+release_run(NAME good EXPECT_ZERO EXPECT_CODE "未设置"
+    ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=")
+
+# 5) 禁内联明文：hex 形态值直接拒绝（§5.1）。
+write_fixture(inline_key "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"${HEX128}\"\npublic_key = \"${PUB64}\"\n")
+release_run(NAME inline_key EXPECT_CODE "secret_key_ref" ARGS --dry-run)
+
+# 6) 仓内私钥门禁（§5.2）：file: 指向项目目录内。
+write_fixture(inrepo_key "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"file:keys/inside.hex\"\npublic_key = \"${PUB64}\"\n")
+file(MAKE_DIRECTORY "${OUT}/inrepo_key/keys")
+file(WRITE "${OUT}/inrepo_key/keys/inside.hex" "${HEX128}\n")
+release_run(NAME inrepo_key EXPECT_CODE "仓内" ARGS --dry-run)
+
+# 7) 未知 target／未知键／public_key 非 64-hex：逐条报错。
+write_fixture(bad_target "[release]\ntargets = [\"zip\", \"msix\"]\nchannel = \"s\"\nsecret_key_ref = \"env:NOPE\"\npublic_key = \"${PUB64}\"\n")
+release_run(NAME bad_target EXPECT_CODE "release.targets" ARGS --dry-run)
+write_fixture(bad_key "[release]\ntargets = [\"zip\"]\nchannel = \"s\"\nsecret_key_ref = \"env:NOPE\"\npublic_key = \"abc\"\n")
+release_run(NAME bad_key EXPECT_CODE "64-hex" ARGS --dry-run)
+write_fixture(bad_unknown "[release]\ntargets = [\"zip\"]\nfoo = 1\nchannel = \"s\"\nsecret_key_ref = \"env:NOPE\"\npublic_key = \"${PUB64}\"\n")
+release_run(NAME bad_unknown EXPECT_CODE "release.foo" ARGS --dry-run)
+
+# 8) 同源互引：[release] 之后 [[package.resources]]/[[shell.allowed]] 的键不得被
+#    当成 release 未知键（段切换纪律，同 parse_list 判例面）。
+write_fixture(mixed "
+[app]
+version = \"0.3.0\"
+[release]
+targets = [\"zip\"]
+channel = \"stable\"
+secret_key_ref = \"env:FNS_TEST_RELEASE_KEY\"
+public_key = \"${PUB64}\"
+[[package.resources]]
+src = \"tools/foo\"
+dest = \"bin/foo\"  # 注释
+[[shell.allowed]]
+name = \"git\"
+args = [\"log\", \"-1\", \"--format=%h\"]
+")
+release_run(NAME mixed EXPECT_ZERO
+    ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=${HEX128}")
+
+# 9) 执行链未接线（WP-D）：无 --dry-run/status 一律拒绝。
+release_run(NAME good EXPECT_CODE "WP-D" ENVIRONMENT "FNS_TEST_RELEASE_KEY=${HEX128}")
+
+# 10) status：github_repo 非法形态先于任何网络/gh 依赖报错（确定性）。
+write_fixture(bad_repo "[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"env:NOPE\"\npublic_key = \"${PUB64}\"\ngithub_repo = \"norepo\"\n")
+release_run(NAME bad_repo EXPECT_CODE "github_repo" ARGS status)
+
+message(STATUS "test_cli_release: all cases passed")

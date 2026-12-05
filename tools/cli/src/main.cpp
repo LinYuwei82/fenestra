@@ -21,6 +21,7 @@
 #include "embed.h"
 #include "icon.h"
 #include "package_resources.h"
+#include "release.h"
 #include "templates.h"
 #include "templates_project.h"
 
@@ -355,7 +356,10 @@ void print_usage() {
            "  fns icon <source.png> [outdir]       生成 icon.ico / icon.icns 与 PNG 集\n"
            "  fns build --dir <project>            嵌入资源并构建\n"
            "  fns dev --dir <project>              启动内置 Vite（127.0.0.1）并运行应用\n"
-           "  dev 选项: --port <n> --host <loopback> --strict-csp --no-vite\n";
+           "  dev 选项: --port <n> --host <loopback> --strict-csp --no-vite\n"
+           "  fns release --dir <project> --dry-run\n"
+           "                                       发布计划表＋只读探测（零写；执行链 WP-D 接线）\n"
+           "  fns release status --dir <project>   线上 tag/Release/资产/清单验签实况复查\n";
 }
 
 }  // namespace
@@ -448,6 +452,9 @@ int main(int argc, char** argv) {
             return command_dev(project, dev);
         }
         return command_build(project, false);
+    }
+    if (command == "release") {
+        return fns::cli::command_release(argc, argv);
     }
 
     print_usage();

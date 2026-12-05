@@ -89,7 +89,10 @@ add_executable(fns_cli
     tools/cli/src/templates_extra.cpp
     tools/cli/src/templates_project.cpp
     tools/cli/src/dev_server.cpp
-    tools/cli/src/package_resources.cpp)
+    tools/cli/src/package_resources.cpp
+    tools/cli/src/release_config.cpp
+    tools/cli/src/release.cpp
+    tools/cli/src/proc.cpp)
 target_link_libraries(fns_cli PRIVATE fns_cmdgen fns_icon)
 # init 模板直接引用 include/fns/frontend/ipc_client.h 的 kIpcClientJs。
 target_include_directories(fns_cli PRIVATE include)
@@ -966,6 +969,13 @@ add_test(NAME cli_package_resources
         -DCLI=$<TARGET_FILE:fns_cli>
         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/pkgres_probe
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_package_resources.cmake)
+
+# CLI [release] 解析＋dry-run＋参数纪律（#10 WP-B；远端探测走真机轮，单测不触网）。
+add_test(NAME cli_release
+    COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:fns_cli>
+        -DOUT=${CMAKE_CURRENT_BINARY_DIR}/release_probe
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_release.cmake)
 
 # 图标生成：一张源图产出多尺寸 ico/icns/png。
 add_executable(icon_test tests/icon_test.cpp)

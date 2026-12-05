@@ -146,6 +146,18 @@ default_allow = false
 # [[package.resources]]
 # src = "tools/foo-cli"
 # dest = "bin/foo-cli"
+
+# —— fns release 一条龙（#10；口径 docs/catchup-release-chain.md §3/§5）——
+# [release]
+# targets = ["dmg", "zip", "nsis", "deb", "appimage"]  # 非当前平台项标灰跳过（Q1）
+# channel = "stable"
+# secret_key_ref = "env:FNS_SIGNING_KEY_FILE"           # env:VAR | file:PATH；禁内联明文私钥
+# public_key = "0000000000000000000000000000000000000000000000000000000000000000"  # 64-hex 钉扎公钥，可入库
+# github_repo = "owner/name"                            # 缺省取 git remote 探测
+# tag_prefix = "v"
+# notarize_profile = "fns-notary"                       # 可选；mac 公证 keychain-profile
+# notes_file = "CHANGELOG.md"                           # 可选；Release 正文
+# 私钥放仓外；若就近存放，.gitignore 追加：*.key.hex 与 secrets/
 )TOML";
 
 }  // namespace
