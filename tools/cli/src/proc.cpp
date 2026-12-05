@@ -14,6 +14,23 @@
 #include <iostream>
 
 namespace fns::cli {
+namespace {
+
+// cmd /c 对「首字符是引号」的命令串会剥掉首尾两个引号，程序名尾巴带残引号＝ERROR_INVALID_NAME，
+// 子进程根本不启动（Win 真机判例：sign(manifest)/verify/build/package 全部以引号包程序路径）。
+// 整串再包一层引号＝cmd 官方兼容形态；首 token 未加引号的命令保持原样，不动既有绿路径。
+std::string spawnable(const std::string& command) {
+#if defined(_WIN32)
+    if (!command.empty() && command.front() == '"') {
+        return "\"" + command + "\"";
+    }
+#else
+    static_cast<void>(command);
+#endif
+    return command;
+}
+
+}  // namespace
 
 Captured run_capture(const std::string& command, bool echo) {
     Captured result;
@@ -21,9 +38,9 @@ Captured run_capture(const std::string& command, bool echo) {
         std::cout << "fns: " << command << "\n";
     }
 #if defined(_WIN32)
-    std::FILE* pipe = _popen(command.c_str(), "r");
+    std::FILE* pipe = _popen(spawnable(command).c_str(), "r");
 #else
-    std::FILE* pipe = ::popen(command.c_str(), "r");
+    std::FILE* pipe = ::popen(spawnable(command).c_str(), "r");
 #endif
     if (pipe == nullptr) {
         result.code = 1;
@@ -45,7 +62,7 @@ Captured run_capture(const std::string& command, bool echo) {
 
 int run_passthrough(const std::string& command) {
     std::cout << "fns: " << command << "\n";
-    const int raw = std::system(command.c_str());
+    const int raw = std::system(spawnable(command).c_str());
 #if defined(_WIN32)
     return raw;
 #else

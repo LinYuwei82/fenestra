@@ -4,7 +4,7 @@
 # 远端＝桩：gh/git 走 ${OUT}/stubbin（零真实网络/远端写，写操作一律记 journal.log 供零写断言）。
 # 真件＝fns-sign（-DSIGNER）与 scripts/gen_release_manifest.py（-DROOT）——签名/清单口径为实物证据。
 # 用法: cmake -DCLI=<fns> -DSIGNER=<fns-sign> -DROOT=<repo> -DOUT=<dir> -P test_cli_release_exec.cmake
-# 注册＝非 WIN32（桩为 POSIX sh；Windows 面由真机轮覆盖）。
+# 注册＝全平台：桩 POSIX 面＝sh，Windows 面＝.cmd(CRLF)＋PowerShell（CI windows runner 有 pwsh）。
 
 if(NOT DEFINED CLI OR NOT DEFINED SIGNER OR NOT DEFINED ROOT OR NOT DEFINED OUT)
     message(FATAL_ERROR "usage: cmake -DCLI=<fns> -DSIGNER=<fns-sign> -DROOT=<repo> -DOUT=<dir> -P this.cmake")
@@ -23,6 +23,124 @@ file(WRITE "${OUT}/keys/exec.hex" "${SEED}${PUB64}\n")
 configure_file("${ROOT}/scripts/gen_release_manifest.py"
                "${OUT}/fake-root/scripts/gen_release_manifest.py" COPYONLY)
 
+if(WIN32)
+    # —— Windows 桩＝.cmd 转发 PowerShell（产品侧 rel_quote＝双引号、cmd 解析天然兼容）。
+    #    判例＝.cmd 必须 CRLF：LF 版批处理在 Win200 真机实测「零报错零产物」静默失效。——
+    file(WRITE "${OUT}/stubbin/gh.cmd"
+         "@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0gh.ps1\" %*\r\n")
+    file(WRITE "${OUT}/stubbin/git.cmd"
+         "@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0git.ps1\" %*\r\n")
+    file(WRITE "${OUT}/stubbin/gh.ps1" [==[
+$ErrorActionPreference = 'Stop'
+$S = $env:GH_STUB_DIR
+if (-not $S) { exit 2 }
+$assetDir = Join-Path $S 'assets'
+New-Item -ItemType Directory -Force -Path $assetDir | Out-Null
+$a = @($args)
+if ($a.Count -lt 3 -or $a[0] -ne 'release') { exit 2 }
+$op = [string]$a[1]
+$tag = [string]$a[2]
+$json = ''; $jq = ''; $dir = ''; $pattern = ''; $file = ''
+$i = 3
+while ($i -lt $a.Count) {
+    $k = [string]$a[$i]
+    if ($k -eq '--json') { $json = [string]$a[$i + 1]; $i += 2 }
+    elseif ($k -eq '--jq') { $jq = [string]$a[$i + 1]; $i += 2 }
+    elseif ($k -eq '--dir') { $dir = [string]$a[$i + 1]; $i += 2 }
+    elseif ($k -eq '--pattern') { $pattern = [string]$a[$i + 1]; $i += 2 }
+    elseif ($k -eq '--repo' -or $k -eq '--target' -or $k -eq '--title' -or $k -eq '--notes-file') { $i += 2 }
+    elseif ($k -eq '--draft') { $i += 1 }
+    elseif ($k -eq '--draft=false') { $i += 1 }
+    elseif ($k.StartsWith('-')) { $i += 1 }
+    else { $file = $k; $i += 1 }
+}
+function HexOf($p) { return (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
+function Journal($line) { Add-Content -LiteralPath (Join-Path $S 'journal.log') -Value $line }
+if ($op -eq 'view') {
+    if (-not (Test-Path -LiteralPath (Join-Path $S 'exists'))) { Write-Output 'HTTP 404: Not Found'; exit 1 }
+    if ($json -eq 'tagName') { Write-Output $tag }
+    elseif ($json -eq 'isDraft') {
+        if (Test-Path -LiteralPath (Join-Path $S 'draft')) { Write-Output 'true' } else { Write-Output 'false' }
+    } elseif ($json -eq 'assets') {
+        foreach ($f in (Get-ChildItem -LiteralPath $assetDir -File | Sort-Object Name)) {
+            if ($jq -eq '.assets[].digest') { Write-Output ('sha256:' + (HexOf $f.FullName)) }
+            else { Write-Output $f.Name }
+        }
+    } else { exit 2 }
+    exit 0
+}
+if ($op -eq 'create') {
+    New-Item -ItemType File -Force -Path (Join-Path $S 'exists') | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path $S 'draft') | Out-Null
+    Journal ('create ' + $tag)
+    Write-Output ('stub-gh: created draft ' + $tag)
+    exit 0
+}
+if ($op -eq 'upload') {
+    if (-not $file -or -not (Test-Path -LiteralPath $file)) { exit 1 }
+    Copy-Item -LiteralPath $file -Destination $assetDir -Force
+    Journal ('upload ' + $tag + ' ' + (Split-Path -Leaf $file))
+    exit 0
+}
+if ($op -eq 'edit') {
+    Remove-Item -LiteralPath (Join-Path $S 'draft') -Force -ErrorAction SilentlyContinue
+    Journal ('publish ' + $tag)
+    Write-Output ('stub-gh: published ' + $tag)
+    exit 0
+}
+if ($op -eq 'download') {
+    if (-not $pattern -or -not $dir) { exit 1 }
+    $src = Join-Path $assetDir $pattern
+    if (-not (Test-Path -LiteralPath $src)) { exit 1 }
+    Copy-Item -LiteralPath $src -Destination $dir -Force
+    Write-Output $pattern
+    exit 0
+}
+exit 2
+]==])
+    file(WRITE "${OUT}/stubbin/git.ps1" [==[
+$ErrorActionPreference = 'Stop'
+$T = $env:STUB_TAGS_FILE
+$S = $env:GH_STUB_DIR
+if (-not $T -or -not $S) { exit 2 }
+if (-not (Test-Path -LiteralPath $T)) { New-Item -ItemType File -Force -Path $T | Out-Null }
+$a = @($args)
+if ($a.Count -ge 3 -and $a[0] -eq '-C') { $a = @($a[2..($a.Count - 1)]) }
+$op = [string]$a[0]
+if ($op -eq 'ls-remote') {
+    $want = ''
+    if ($a.Count -ge 4) { $want = ([string]$a[3]).Trim() }
+    foreach ($raw in (Get-Content -LiteralPath $T)) {
+        $name = ([string]$raw).Trim()
+        if (-not $name) { continue }
+        $line = 'refs/tags/' + $name
+        if ($want -and $line -ne $want) { continue }
+        Write-Output ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' + "`t" + $line)
+        if ($name -eq 'v1.0.0') {
+            Write-Output ('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' + "`t" + $line + '^{}')
+        }
+    }
+    exit 0
+}
+if ($op -eq 'rev-parse') {
+    if ($a.Count -ge 2 -and $a[1] -eq 'HEAD') {
+        Write-Output '1111111111111111111111111111111111111111'
+        exit 0
+    }
+    exit 1
+}
+if ($op -eq 'push') {
+    $refspec = ''
+    if ($a.Count -ge 3) { $refspec = [string]$a[2] }
+    $idx = $refspec.LastIndexOf(':')
+    $tag = if ($idx -ge 0) { $refspec.Substring($idx + 1) } else { $refspec }
+    Add-Content -LiteralPath (Join-Path $S 'journal.log') -Value ('push ' + $tag)
+    Add-Content -LiteralPath $T -Value $tag
+    exit 0
+}
+exit 0
+]==])
+else()
 # —— 桩 gh：只实现发布链用到的 5 个子命令，远端模型＝exists/draft/assets 目录 ——
 file(WRITE "${OUT}/stubbin/gh" [==[#!/bin/sh
 set -u
@@ -125,8 +243,15 @@ case "$1" in
 esac
 ]==])
 
-execute_process(COMMAND chmod +x "${OUT}/stubbin/gh" "${OUT}/stubbin/git")
+    execute_process(COMMAND chmod +x "${OUT}/stubbin/gh" "${OUT}/stubbin/git")
+endif()
 # 框架 scripts 的 mac 签名脚本＝无凭据 no-op（§5.3 黄列降级路径）。
+if(WIN32)
+    # Windows 面同形 no-op：sign(binary) 在 windows 令牌下只走 pwsh 分支（§5.4），
+    # 回显 signed 会触发重跑 package（夹具无真 build 目录）＝故意走 skipped(no-credential)。
+    file(WRITE "${OUT}/fake-root/scripts/sign_windows.ps1"
+         "Write-Output 'sign_windows: status: skipped(no-credential)'\r\nexit 0\r\n")
+endif()
 file(WRITE "${OUT}/fake-root/scripts/sign_macos.sh" "#!/bin/sh
 echo 'sign_macos: status: skipped(no-credential)'
 exit 0
@@ -197,17 +322,33 @@ function(chain_run)
     set(ENV{FNS_EXEC_KEY} "${OUT}/keys/exec.hex")
     set(ENV{FNS_SIGN_PATH} "${SIGNER}")
     set(ENV{FENESTRA_ROOT} "${OUT}/fake-root")
+    # 临时私钥目录锚定＝POSIX 读 TMPDIR，Windows 的 temp_directory_path 读 TMP/TEMP（判残件的前提）。
     set(ENV{TMPDIR} "${OUT}/tmp")
+    if(WIN32)
+        set(ENV{TMP} "${OUT}/tmp")
+        set(ENV{TEMP} "${OUT}/tmp")
+    endif()
     if(NOT "$ENV{PATH}" MATCHES "stubbin")
-        set(ENV{PATH} "${OUT}/stubbin:$ENV{PATH}")
+        if(WIN32)
+            set(ENV{PATH} "${OUT}/stubbin;$ENV{PATH}")
+        else()
+            set(ENV{PATH} "${OUT}/stubbin:$ENV{PATH}")
+        endif()
     endif()
     file(WRITE "${OUT}/.cap-out" "")
     file(WRITE "${OUT}/.cap-err" "")
-    # INPUT_FILE /dev/null＝确定性非交互终端（交互门安全侧判据不依赖 ctest 的 stdin 实况）。
+    # INPUT_FILE /dev/null＝确定性非交互终端（交互门安全侧判据不依赖 ctest 的 stdin 实况）；
+    # Windows 无 /dev/null＝同效空文件。
+    if(WIN32)
+        set(stdin_dev "${OUT}/.stdin-empty")
+        file(WRITE "${stdin_dev}" "")
+    else()
+        set(stdin_dev "/dev/null")
+    endif()
     execute_process(
         COMMAND "${CLI}" release ${CR_ARGS} --dir "${OUT}/${CR_NAME}"
         RESULT_VARIABLE result
-        INPUT_FILE "/dev/null"
+        INPUT_FILE "${stdin_dev}"
         OUTPUT_FILE "${OUT}/.cap-out"
         ERROR_FILE "${OUT}/.cap-err")
     file(READ "${OUT}/.cap-out" output)
@@ -272,8 +413,11 @@ foreach(marker "sign\\(manifest\\): manifest-macos\\.json 已生成"
         message(FATAL_ERROR "门前尾段缺少标记: ${marker}")
     endif()
 endforeach()
-if(APPLE AND NOT gate_out MATCHES "黄列：§5\\.3 分级降级")
-    message(FATAL_ERROR "mac 无凭据未走 §5.3 黄列降级: ${gate_out}")
+# 无凭据降级面＝mac 走 codesign/notarize 分支、Windows 走 pwsh authenticode 分支（§5.3/§5.4 同文案）。
+if(APPLE OR WIN32)
+    if(NOT gate_out MATCHES "黄列：§5\\.3 分级降级")
+        message(FATAL_ERROR "无凭据未走 §5.3/§5.4 黄列降级: ${gate_out}")
+    endif()
 endif()
 journal_lines(gh-main j1)
 if(NOT j1 EQUAL 0)

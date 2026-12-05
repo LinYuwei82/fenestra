@@ -27,6 +27,20 @@ std::string package_command(const ReleaseCtx& ctx) {
            " 2>&1";
 }
 
+// Windows 的 Store 应用执行别名让 where python3 恒真、执行却退 9009，故选中判据＝实际跑通一次。
+std::string usable_python() {
+    for (const std::string& cand : {std::string("python3"), std::string("python")}) {
+        if (!tool_on_path(cand)) {
+            continue;
+        }
+        const Captured probe = run_capture(cand + " -c \"print(1)\" 2>&1", false);
+        if (probe.code == 0) {
+            return cand;
+        }
+    }
+    return {};
+}
+
 // 签名脚本的 status 行如实回显（skipped/unsigned＝黄列，不冒充绿，§5.3/§5.4）。
 void report_sign_status(const std::string& label, const Captured& out) {
     std::string status = "未回显";
@@ -300,8 +314,7 @@ void stage_sign_binary(ReleaseCtx& ctx) {
 
 // —— manifest：gen_release_manifest.py 只出 payload（未签），信封由下一阶段生成 ——
 bool stage_manifest(ReleaseCtx& ctx) {
-    const std::string python =
-        tool_on_path("python3") ? "python3" : (tool_on_path("python") ? "python" : "");
+    const std::string python = usable_python();
     if (python.empty()) {
         fail("manifest: 未找到 python3/python（gen_release_manifest.py 前置）");
         return false;
