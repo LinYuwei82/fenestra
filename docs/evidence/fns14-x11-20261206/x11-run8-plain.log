@@ -1,0 +1,2 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"end","reason":"sigterm","source":"sigterm","cancelable":false,"critical":false,"proceeding":true}}}

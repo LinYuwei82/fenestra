@@ -1,0 +1,7 @@
+EXITCODE=0
+ELAPSED_SEC=4
+DRIVER=xdotool mousemove+click1 (合成 X 指针事件，非物理鼠标)
+READY=1 PAGE_COORD=[150 80 app://localhost/index.html] WIN=2097155
+GEOM=[Window 2097155   Position: 0,0 (screen: 0)   Geometry: 1280x800 ]
+WIN_ORIGIN=0,0 ABS_TARGET=150,80
+CLICK_RC=0
