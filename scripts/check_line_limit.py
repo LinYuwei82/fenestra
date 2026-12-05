@@ -2,6 +2,7 @@
 """质量闸门：第一方 C/C++ 源文件不得超过 500 行。
 
 第三方 vendored 代码（如 TweetNaCl）豁免，但需在目录说明中注明。
+docs/evidence/ 亦豁免：该树是真机取证原件的逐字节归档，改写即毁证据（不适用源文件行数约束）。
 """
 
 from pathlib import Path
@@ -9,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSIONS = {".h", ".hpp", ".c", ".cc", ".cpp", ".mm"}
-EXEMPT_PREFIXES = ("updater/third_party/", "third_party/")
+EXEMPT_PREFIXES = ("updater/third_party/", "third_party/", "docs/evidence/")
 LIMIT = 500
 
 
