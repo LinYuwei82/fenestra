@@ -140,7 +140,8 @@ bool plan_uploads(const ReleaseCtx& ctx, const RemoteRelease& rel, std::vector<f
             std::cout << "fns: upload-assets: " << name << " 同内容跳过（digest 判等）\n";
             continue;
         }
-        error = "远端已有 " + name + " 且内容不同＝半发布冲突（§4：不覆盖，停手）";
+        error = "远端已有 " + name + " 且内容不同＝半发布冲突（§4：不覆盖，停手） local=sha256:" +
+                hex + " remote=" + remote_digest;
         return false;
     }
     return true;

@@ -477,6 +477,33 @@ file(COPY "${OUT}/chain/.fns-release/9.9.9/assets"
           "${OUT}/chain/.fns-release/9.9.9/manifests"
      DESTINATION "${OUT}/chain_skip/.fns-release/9.9.9")
 seed_state(chain_skip 3 "plan,build,package,sign(binary),manifest,sign(manifest),verify" 0)
+# 判等前置夹具完整性断言＝本地件与桩内已存件必须逐字节同（判据分诊：此断言绿而 CLI 报冲突＝红在
+# 判等/摘要侧；此断言红＝红在夹具复制侧）。
+foreach(pair "assets/stub-macos-9.9.9.zip" "assets/stub-linux-9.9.9.zip"
+               "manifests/manifest-macos.json" "manifests/manifest-linux.json"
+               "manifests/manifest-macos.payload.json" "manifests/manifest-linux.payload.json")
+    string(REPLACE "/" ";" segs "${pair}")
+    list(GET segs 0 sub)
+    list(GET segs 1 leaf)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E md5sum "${OUT}/gh-main/assets/${leaf}"
+                    OUTPUT_VARIABLE stored OUTPUT_STRIP_TRAILING_WHITESPACE
+                    RESULT_VARIABLE stored_rc ERROR_QUIET)
+    string(REGEX REPLACE "^([0-9a-f]+).*$" "\\1" stored_h "${stored}")
+    if(NOT stored_rc EQUAL 0 OR stored_h STREQUAL "")
+        message(FATAL_ERROR "桩内已存件缺失或不可读（${leaf}）: rc=${stored_rc}")
+    endif()
+    foreach(dir "${OUT}/chain/.fns-release/9.9.9/${sub}"
+                "${OUT}/chain_skip/.fns-release/9.9.9/${sub}")
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E md5sum "${dir}/${leaf}"
+                        OUTPUT_VARIABLE sum OUTPUT_STRIP_TRAILING_WHITESPACE
+                        RESULT_VARIABLE sum_rc ERROR_QUIET)
+        string(REGEX REPLACE "^([0-9a-f]+).*$" "\\1" sum_h "${sum}")
+        if(NOT sum_rc EQUAL 0 OR sum_h STREQUAL "" OR NOT sum_h STREQUAL stored_h)
+            message(FATAL_ERROR "夹具复制与桩内已存件不一致（${leaf} vs ${dir}）: "
+                                "local=${sum_h} stub=${stored_h}")
+        endif()
+    endforeach()
+endforeach()
 chain_run(NAME chain_skip GH gh-main TAGS tags-main EXPECT_ZERO ARGS --yes OUT skip_out)
 string(REGEX MATCHALL "同内容跳过（digest 判等）" skips "${skip_out}")
 list(LENGTH skips skip_count)
