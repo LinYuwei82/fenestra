@@ -212,12 +212,20 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
             } else if (key == "icon") {
                 config.package.icon = unquote(value);
             } else if (key == "formats") {
-                for (const std::string& format : parse_list(value)) {
+                const auto formats = parse_list(value);
+                for (const std::string& format : formats) {
                     if (!is_format_valid(format)) {
                         return invalid("未知格式 " + format);
                     }
                 }
-                config.package.formats = unquote(value);
+                std::string joined;
+                for (const std::string& format : formats) {
+                    if (!joined.empty()) {
+                        joined += ", ";
+                    }
+                    joined += format;
+                }
+                config.package.formats = std::move(joined);
             } else if (key == "appimage") {
                 if (!parse_bool(value, config.package.appimage)) {
                     return invalid("需要 true/false");
@@ -406,14 +414,11 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                     return invalid("只允许 fixed 或 path");
                 }
             } else if (key == "args") {
-                std::string_view inner = value;
-                if (inner.front() == '[') {
-                    if (inner.size() < 2 || inner.back() != ']') {
-                        return invalid("args 数组未闭合");
-                    }
-                    inner = trim(inner.substr(1, inner.size() - 2));
+                const std::string_view list = trim(value);
+                if (!list.empty() && list.front() == '[' && list.back() != ']') {
+                    return invalid("args 数组未闭合");
                 }
-                entry.args_template = parse_list(inner);
+                entry.args_template = parse_list(list);
                 // 占位段形态固定为 {非负整数}；其余段视为字面量逐字比对。
                 for (const std::string& segment : entry.args_template) {
                     if (segment.size() >= 2 && segment.front() == '{' && segment.back() == '}') {

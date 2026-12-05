@@ -343,6 +343,44 @@ ipc_workers = 4
         CHECK(runtime.shell.allowed.size() == 2);
     }
 
+    // parse_list 根修（#9 WP4 顺带）：TOML 数组形态在全部列表键统一生效，引号内
+    // 逗号归条目；每项各自带引号不再被截坏。
+    const auto shell_args_array = parse_app_config(
+        "[[shell.allowed]]\nname = \"git\"\npath = \"git\"\n"
+        "args = [\"fetch\", \"{0}\", \"--opt=1,2\"]\n");
+    CHECK(shell_args_array.has_value());
+    if (shell_args_array.has_value() && shell_args_array->shell.allowed.size() == 1) {
+        const auto& args = shell_args_array->shell.allowed[0].args_template;
+        CHECK(args.size() == 3);
+        CHECK(args.size() == 3 && args[0] == "fetch" && args[1] == "{0}" &&
+              args[2] == "--opt=1,2");
+    }
+    const auto shell_args_unclosed =
+        parse_app_config("[[shell.allowed]]\nname = \"a\"\npath = \"x\"\nargs = [\"b\"\n");
+    CHECK(!shell_args_unclosed.has_value());
+    const auto perm_array =
+        parse_app_config("[permissions]\nallow = [\"fs.read\", \"fs.list\"]\ndeny = [\"fs.write\"]\n");
+    CHECK(perm_array.has_value());
+    if (perm_array.has_value()) {
+        CHECK(perm_array->permissions.allow.size() == 2);
+        CHECK(perm_array->permissions.allow.size() == 2 && perm_array->permissions.allow[0] == "fs.read");
+        CHECK(perm_array->permissions.deny.size() == 1);
+    }
+    const auto origins_array = parse_app_config(
+        "[security]\nallowed_connect_origins = [\"https://a.example\", \"https://b.example:8443\"]\n");
+    CHECK(origins_array.has_value());
+    if (origins_array.has_value()) {
+        CHECK(origins_array->allowed_connect_origins.size() == 2);
+    }
+    const auto formats_array =
+        parse_app_config("[package]\nformats = [\"zip\", \"deb\"]\n");
+    CHECK(formats_array.has_value());
+    if (formats_array.has_value()) {
+        CHECK(formats_array->package.formats == "zip, deb");
+    }
+    const auto formats_array_bad = parse_app_config("[package]\nformats = [\"zip\", \"rpm\"]\n");
+    CHECK(!formats_array_bad.has_value());
+
     const auto shell_missing_name = parse_app_config("[[shell.allowed]]\npath = \"x\"\n");
     CHECK(!shell_missing_name.has_value());
     CHECK(!shell_missing_name.has_value() &&

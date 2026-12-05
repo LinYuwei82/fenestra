@@ -62,25 +62,33 @@ std::string_view strip_comment(std::string_view value) {
     return hash == std::string_view::npos ? value : trim(value.substr(0, hash));
 }
 
-// 逗号分隔列表：先去掉整体引号，再逐项去空白与可选引号，忽略空项。
+// 逗号分隔列表，兼容三形态：裸 `a, b`／整体字符串 `"a, b"`／TOML 数组 `["a", "b"]`。
+// 拆逗点只认引号外（引号内逗号归条目自身，如 `["a,b", "c"]`）；整体字符串形沿用
+// 旧语义＝先剥外层引号再逐逗点拆。旧实现的「整体剥引号」会把每项各自带引号的
+// 列表截坏（parse_http_section 判例的同坑根修，全列表键统一走这里）。
 std::vector<std::string> parse_list(std::string_view value) {
-    std::vector<std::string> items;
-    if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
-        value = value.substr(1, value.size() - 2);
+    std::string_view body = trim(value);
+    if (body.size() >= 2 && body.front() == '[' && body.back() == ']') {
+        body = trim(body.substr(1, body.size() - 2));
+    } else if (body.size() >= 2 && body.front() == '"' && body.back() == '"') {
+        body = body.substr(1, body.size() - 2);
     }
+    std::vector<std::string> items;
     std::size_t start = 0;
-    while (start <= value.size()) {
-        const std::size_t comma = value.find(',', start);
-        const std::string_view item =
-            trim(comma == std::string_view::npos ? value.substr(start)
-                                                 : value.substr(start, comma - start));
+    bool in_quotes = false;
+    for (std::size_t pos = 0; pos <= body.size(); ++pos) {
+        if (pos < body.size() && body[pos] == '"') {
+            in_quotes = !in_quotes;
+        }
+        const bool boundary = pos == body.size() || (!in_quotes && body[pos] == ',');
+        if (!boundary) {
+            continue;
+        }
+        const std::string_view item = trim(body.substr(start, pos - start));
         if (!item.empty()) {
             items.push_back(unquote(item));
         }
-        if (comma == std::string_view::npos) {
-            break;
-        }
-        start = comma + 1;
+        start = pos + 1;
     }
     return items;
 }
@@ -145,40 +153,20 @@ std::expected<void, ConfigError> parse_http_section(std::string_view key, std::s
             make_error(kind, line_number, std::string(key) + ": " + std::string(why)));
     };
     if (key == "allowed_hosts") {
-        std::string_view inner = value;
-        if (!inner.empty() && inner.front() == '[') {
-            if (inner.size() < 2 || inner.back() != ']') {
-                return invalid(ConfigErrorKind::InvalidValue, "allowed_hosts 数组未闭合");
-            }
-            inner = trim(inner.substr(1, inner.size() - 2));
-        } else {
-            // 字符串形整体去引号后逐项拆分（parse_list 的整体去引号对
-            // 「每项各自带引号」的列表会截错，这里逐 token unquote）。
-            inner = trim(inner);
-            if (inner.size() >= 2 && inner.front() == '"' && inner.back() == '"') {
-                inner = trim(inner.substr(1, inner.size() - 2));
-            }
+        const std::string_view list = trim(value);
+        if (!list.empty() && list.front() == '[' && list.back() != ']') {
+            return invalid(ConfigErrorKind::InvalidValue, "allowed_hosts 数组未闭合");
         }
         std::vector<std::string> hosts;
-        std::size_t start = 0;
-        while (!inner.empty() && start <= inner.size()) {
-            const std::size_t comma = inner.find(',', start);
-            const std::string_view item = trim(inner.substr(
-                start, comma == std::string_view::npos ? std::string_view::npos : comma - start));
-            if (!item.empty()) {
-                const auto origin = normalize_connect_origin(unquote(item));
-                if (!origin) {
-                    return invalid(ConfigErrorKind::InvalidValue,
-                                   "'" + std::string(unquote(item)) +
-                                       "' 需为 scheme://host[:port] 精确 origin（http/https，"
-                                       "不含路径/查询/凭据）");
-                }
-                hosts.push_back(*origin);
+        for (const std::string& host : parse_list(list)) {
+            const auto origin = normalize_connect_origin(host);
+            if (!origin) {
+                return invalid(ConfigErrorKind::InvalidValue,
+                               "'" + host +
+                                   "' 需为 scheme://host[:port] 精确 origin（http/https，"
+                                   "不含路径/查询/凭据）");
             }
-            if (comma == std::string_view::npos) {
-                break;
-            }
-            start = comma + 1;
+            hosts.push_back(*origin);
         }
         config.http.allowed_hosts = std::move(hosts);
         return {};
