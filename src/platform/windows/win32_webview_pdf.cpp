@@ -34,4 +34,16 @@ bool Win32WebView::export_pdf(std::string_view path, PdfExportCallback callback)
     return SUCCEEDED(webview7->PrintToPdf(target.c_str(), nullptr, handler.Get()));
 }
 
+bool Win32WebView::print() {
+    if (webview_ == nullptr) {
+        return false;
+    }
+    Microsoft::WRL::ComPtr<ICoreWebView2_16> webview16;
+    if (FAILED(webview_.As(&webview16)) || webview16 == nullptr) {
+        // 运行时低于 1.0.1901.177 时没有 ShowPrintUI：保持旧行为。
+        return WebViewAccessibilityBase::print();
+    }
+    return SUCCEEDED(webview16->ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER));
+}
+
 }  // namespace fns::kernel::detail

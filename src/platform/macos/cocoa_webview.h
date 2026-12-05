@@ -39,6 +39,9 @@ class CocoaWebView final : public WebViewAccessibilityBase {
 
     bool export_pdf(std::string_view path, PdfExportCallback callback) override;
 
+    // 原生打印面板：WKWebView 不实现 window.print()，必须走 NSPrintOperation。
+    bool print() override;
+
     Status set_file_drop_handler(FileDropCallback callback) override;
 
     Status perform_standard_edit(StandardEditCommand command) override;

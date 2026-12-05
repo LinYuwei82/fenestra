@@ -52,6 +52,9 @@ class Win32WebView final : public WebViewAccessibilityBase {
 
     bool export_pdf(std::string_view path, PdfExportCallback callback) override;
 
+    // 原生打印面板：WebView2 的 ShowPrintUI；旧运行时回退到基类 window.print()。
+    bool print() override;
+
     Status perform_standard_edit(StandardEditCommand command) override;
 
     void resize(int width, int height) override;

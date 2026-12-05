@@ -41,4 +41,23 @@ bool CocoaWebView::export_pdf(std::string_view path, PdfExportCallback callback)
     }
 }
 
+bool CocoaWebView::print() {
+    if (webview_ == nil) {
+        return false;
+    }
+    @autoreleasepool {
+        if (@available(macOS 11.0, *)) {
+            // 复制共享设置，避免本次纸张/边距留在进程级单例里影响后续打印。
+            NSPrintInfo* info = [[NSPrintInfo sharedPrintInfo] copy];
+            NSPrintOperation* operation = [webview_ printOperationWithPrintInfo:info];
+            if (operation == nil) {
+                return false;
+            }
+            [operation runOperation];
+            return true;
+        }
+        return false;
+    }
+}
+
 }  // namespace fns::kernel::detail
