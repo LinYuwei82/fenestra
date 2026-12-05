@@ -88,5 +88,27 @@ if(NOT "${bad_output}${bad_error}" MATCHES "dest")
     message(FATAL_ERROR "rejection must name the offending field: ${bad_output}${bad_error}")
 endif()
 
+# 引号值＋行尾内联注释＝api.md §8 样例同词法形态（kernel e065073 判据同步）：
+# 须按闭引号剥注释；旧「引号开头＝原样返回」会把 src/dest 连引号和注释一起当路径。
+# 先删上轮落盘产物，让本块的存在性断言对旧实现必红（防 round-1 残留假绿）。
+file(REMOVE "${COPIED}")
+file(WRITE "${OUT}/Fenestra.toml"
+    "[package]\n"
+    "name = \"pkgres_probe\"\n"
+    "[[package.resources]]\n"
+    "src = \"${SIDEAR_SRC}\"   # quoted value, inline comment\n"
+    "dest = \"bin/echo-cli\"   # same lexical shape as kernel rule\n")
+execute_process(
+    COMMAND "${CLI}" build --dir "${OUT}" --compress=none
+    RESULT_VARIABLE qc_result
+    OUTPUT_VARIABLE qc_output
+    ERROR_VARIABLE qc_error)
+if(NOT qc_result EQUAL 0)
+    message(FATAL_ERROR "quoted+comment resource form must build: ${qc_output}${qc_error}")
+endif()
+if(NOT EXISTS "${COPIED}")
+    message(FATAL_ERROR "quoted+comment dest must land at ${COPIED}")
+endif()
+
 file(REMOVE_RECURSE "${OUT}")
 message(STATUS "CLI package resources verified")

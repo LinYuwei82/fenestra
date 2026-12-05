@@ -36,8 +36,20 @@ std::string unquote(std::string_view value) {
     return std::string(value);
 }
 
+// 引号值按闭引号剥行尾注释（kernel e065073 同口径同步）：旧「引号开头＝原样返回」
+// 会把 `dest = "bin/x"  # 注` 的尾注释连引号一起当路径落盘。闭引号后仍有杂项＝
+// 原样交下游报错；引号未闭合＝原样。调用方须先 trim 再传入（kernel config.cpp 同形，
+// 否则前导空白令引号分支永不命中）——变异判例：不 trim 时新旧实现行为全同＝假绿。
 std::string_view strip_comment(std::string_view value) {
     if (!value.empty() && value.front() == '"') {
+        const std::size_t close = value.find('"', 1);
+        if (close == std::string_view::npos) {
+            return value;
+        }
+        const std::string tail = trim(value.substr(close + 1));
+        if (tail.empty() || tail.front() == '#') {
+            return value.substr(0, close + 1);
+        }
         return value;
     }
     const std::size_t hash = value.find('#');
@@ -134,7 +146,7 @@ std::vector<PackageResource> parse_package_resources(const fs::path& toml_path,
             return resources;
         }
         if (!set_field(resources.back(), trim(std::string_view(trimmed).substr(0, equals)),
-                       strip_comment(std::string_view(trimmed).substr(equals + 1)))) {
+                       strip_comment(trim(std::string_view(trimmed).substr(equals + 1))))) {
             return resources;
         }
     }
