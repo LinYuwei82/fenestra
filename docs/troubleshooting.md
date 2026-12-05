@@ -91,6 +91,7 @@ No mapping for the Unicode character exists in the target multi-byte code page
 
 - Windows（MSVC + WebView2）路径；macOS / Linux 的 `path::string()` 本身就是 UTF-8，通常不暴露问题。
 - 覆盖位置：内置 `fs_commands`（`fs.read` / `fs.write` / `fs.list`）、`win32_dialog.cpp` 的文件名与父目录预填、`dialog.cpp` 的选项校验。
+- 后续判例（2026-12-05，#9 WP4）：`fns build` 的 `[package] resources` 打包同样踩入站方向——TOML UTF-8 窄串直接承接 `fs::path`，非 ASCII dest 目录段按 ACP 解码双重编码落盘（`中文`→`涓枃`，Win200 真机实证），`package_resources.cpp` 已按本守则改为先 `MultiByteToWideChar(CP_UTF8)` 再进 path；`cli_package_resources` 增加非 ASCII dest 回归用例。
 
 ### 根因
 

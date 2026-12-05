@@ -23,6 +23,12 @@
 > 不带守卫字段行为不变。下方「`fs.write_atomic` 无任何应用使用，也无真机验证」一行维持
 > 原始快照口径，mdpad 接线与真机验收随 #19 WP3 另行回填。
 >
+> **#9（2026-12-05）后续补充**：命令面 WP1–WP4 的三平台真机档已落 §3.16/§3.17——
+> macOS＋Debian13 真机全量绿、Win200 relay 真机判据组绿；两处红均在测试/工具侧并已根修
+> （`leak_probe cmds` payload 模板字面段 `72fafd3`；`fns build` 资源打包 UTF-8→宽字符路径
+> `601ef4d`）。Windows 侧该修复以 CI windows job 回归为收账判据，未收账前勿按「Windows
+> 全档绿」引用。
+>
 > 原始写作范围：`/Users/lin/Projects/fenestra` 的框架能力，对照三个真实应用
 > `xiaotu-inventory`、`mdpad`、`mote`。
 >
@@ -450,11 +456,20 @@ argv 数组（子进程 `setsid` 自持会话）＋逐进程 SIGTERM→SIGKILL �
 ＋`tests/shell_exec_test.cpp`（真进程＝测试自身 `--fns-shell-stub` 桩：echo/stderr/pidsleep/
 chatter，超时杀、无孤儿、截断旗）＋`leak_probe cmds` 稳态回归（`e2e_cmd_plane_leak`）。
 
-**验证层级（如实）**：mac 本机 ctest 92/92 实跑绿（含 shell_exec 真进程桩）；Windows 真进程
-桩档与 `e2e_cmd_plane_leak` 自 CI 复验起在途（CI windows 档红→CommandLineToArgvW 修复判例
-入注），leak_probe cmds 为 windows 首编面；Linux/sidecar 真机档（Win200/H255 空格/中文/引号
-注入样例、三平台 `$APPDIR` 端到端）未跑。内核半段 TU Debian13 `-fsyntax-only` 档已落
-（WP1–WP4 电池）。按本文档口径＝**契约测试绿，非真机验收**。
+**验证层级（如实，2026-12-05 真机轮收档）**：mac 本机 ctest 92/92 实跑绿（含 shell_exec
+真进程桩）基础上，**macOS＋Debian13 真机全量绿**——Debian13 隔离全新构建 0 error＋xvfb
+ctest 80/80（由 WP 期 `-fsyntax-only` 档升级）；sidecar 端到端判据组（PARSE→`$APPDIR`
+展开→EXEC_GIT 真跑→空格/中文/引号注入逐字→EVIL/TEMPLATE `forbidden`→MISSING
+`not_found`）mac/Debian 两线逐字一致。**Win200 真机（relay 实机）**：内核侧全链路绿＝同
+判据组实测逐字（`%PATH%` 未展开、元字符未逃逸、ARGV 原样入子进程），26 件证据留
+`D:\fns9-wp4-evidence\`；两处红均在测试/工具侧且已根修——① `leak_probe cmds` payload 漏
+模板字面段（`72fafd3`，＝windows CI 四连红同源，非产品缺陷）；② `fns build` 资源打包把
+TOML UTF-8 narrow 串直接构造 `fs::path`，Windows 按 ANSI 代码页双重编码（中文→涓枃
+落盘，`601ef4d` 改宽字符路径；旧红实证＝Win200 落盘目录实拍，回归判据＝
+`cli_package_resources` 非 ASCII dest 用例于 windows runner）。Windows 真进程桩/首编档＝
+CI windows runner 实跑定账（@`80aedc1` 全绿；`e2e_cmd_plane_leak` 修后待 CI 复验）。三平台
+外网档与 H255 真机档未跑。按本文档口径＝**契约＋三平台真机判据组已验，Windows 打包
+修复待 CI 回归收账**。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -474,9 +489,12 @@ NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 `Locat
 `tests/http_commands_test.cpp`（Fake 传输守卫＋环回真传输重定向环，复用
 `updater/tests/local_http_server`）。
 
-**验证层级（如实）**：mac 本机 ctest 环回档绿；unix(curl)/windows(winhttp) 传输选型首编
-与环回档自 CI 复验起在途（RouteSpec NSDMI gcc 判例已修）；三平台真机外网档未跑。按本文档
-口径＝**契约测试绿，非真机验收**。
+**验证层级（如实，2026-12-05 收档）**：mac 本机 ctest 环回档绿；unix(curl)/windows(winhttp)
+传输选型首编与环回档＝CI 真 runner 实跑定账（@`80aedc1` 全绿，含 RouteSpec NSDMI gcc
+判例修复）；**Debian13 真机**＝隔离全新构建＋xvfb ctest 80/80 全绿（含
+`http_commands_test` 真 curl 传输环回重定向环）。Win200 未单测 fetch 探针——环回 fetch
+＋传输句柄稳态档＝windows CI `e2e_cmd_plane_leak`（探针修复 `72fafd3` 后待 CI 复验）；
+三平台外网真机档未跑。按本文档口径＝**契约＋环回真传输三档已验，外网档未跑**。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
