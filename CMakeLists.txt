@@ -332,8 +332,10 @@ add_library(fns_kernel STATIC
     src/kernel/runtime_menu.cpp
     src/kernel/runtime_window.cpp
     src/kernel/runtime_about.cpp
+    src/kernel/runtime_hotkey.cpp
     src/kernel/runtime_accessibility.cpp
     src/kernel/accessibility.cpp
+    src/kernel/hotkey.cpp
     src/kernel/instance_runtime.cpp
     src/kernel/external_event.cpp
     src/kernel/asset.cpp
@@ -495,6 +497,7 @@ if(WIN32)
         src/platform/windows/win32_system.cpp
         src/platform/windows/win32_system_clipboard.cpp
         src/platform/windows/win32_dialog.cpp
+        src/platform/windows/win32_hotkey.cpp
         src/platform/windows/win32_accessibility.cpp
         src/platform/windows/webview2_asset.cpp)
     # 第三方头整体按 SYSTEM 处理，抑制其内部告警，同时不放松本工程 /W4 /WX。
@@ -534,7 +537,8 @@ elseif(APPLE)
         src/platform/macos/cocoa_webview_edit.mm
         src/platform/macos/cocoa_system.mm
         src/platform/macos/cocoa_deeplink.mm
-        src/platform/macos/cocoa_dialog.mm)
+        src/platform/macos/cocoa_dialog.mm
+        src/platform/macos/cocoa_hotkey.mm)
     set_source_files_properties(
         src/platform/macos/cocoa_platform.mm
         src/platform/macos/cocoa_window.mm
@@ -628,6 +632,7 @@ int main() {
             src/platform/linux/x11_webview_edit.cpp
             src/platform/linux/x11_system_gtk.cpp
             src/platform/linux/x11_dialog_gtk.cpp
+            src/platform/linux/x11_hotkey_gtk.cpp
             src/platform/linux/x11_accessibility_gtk.cpp)
         target_include_directories(fns_platform_x11 PRIVATE
             ${CMAKE_BINARY_DIR}/generated
@@ -740,6 +745,17 @@ add_executable(main_thread_dispatch_test tests/main_thread_dispatch_test.cpp)
 target_link_libraries(main_thread_dispatch_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(main_thread_dispatch_test)
 add_test(NAME main_thread_dispatch COMMAND main_thread_dispatch_test)
+
+# 全局快捷键（#8 WP1）：纯解析器表驱动 + 内核契约/线程收口（FakePlatform）。
+add_executable(hotkey_combo_test tests/hotkey_combo_test.cpp)
+target_link_libraries(hotkey_combo_test PRIVATE fns_kernel)
+fns_apply_warnings(hotkey_combo_test)
+add_test(NAME hotkey_combo COMMAND hotkey_combo_test)
+
+add_executable(hotkey_test tests/hotkey_test.cpp)
+target_link_libraries(hotkey_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(hotkey_test)
+add_test(NAME hotkey COMMAND hotkey_test)
 
 # 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
 add_executable(asset_bundle_test tests/asset_bundle_test.cpp)
@@ -1053,6 +1069,14 @@ if(APPLE)
     fns_apply_warnings(cocoa_quit_threading_test)
     add_test(NAME cocoa_quit_threading COMMAND cocoa_quit_threading_test)
     set_tests_properties(cocoa_quit_threading PROPERTIES TIMEOUT 60)
+
+    # 全局快捷键真触试（#8 WP1）：CGEventTap + HID 自注入；无辅助功能权限
+    # 返回 77 跳过（真机授予后为验收档）。
+    add_executable(hotkey_cocoa_tap_test tests/hotkey_cocoa_tap_test.mm)
+    target_link_libraries(hotkey_cocoa_tap_test PRIVATE fns_kernel fns_platform_cocoa)
+    fns_apply_warnings(hotkey_cocoa_tap_test)
+    add_test(NAME hotkey_cocoa_tap COMMAND hotkey_cocoa_tap_test)
+    set_tests_properties(hotkey_cocoa_tap PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
 
 if(WIN32)

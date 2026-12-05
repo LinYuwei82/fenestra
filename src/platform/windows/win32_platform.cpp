@@ -29,6 +29,7 @@
 #include "webview2_environment.h"
 #include "win32_accessibility.h"
 #include "win32_dpi.h"
+#include "win32_hotkey.h"
 #include "win32_system.h"
 #include "win32_task_queue.h"
 #include "win32_util.h"
@@ -317,6 +318,14 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
         return system_.show_file_dialog(win32_window->hwnd(), options, std::move(callback));
     }
 
+    // ---------- 全局快捷键（#8 WP1，win32_hotkey.h）----------
+    bool hotkey_supported() const override { return hotkeys_.supported(); }
+    Status register_hotkey(std::string_view id, std::string_view combo,
+                           std::function<void()> on_hit) override {
+        return hotkeys_.register_hotkey(id, combo, std::move(on_hit));
+    }
+    bool unregister_hotkey(std::string_view id) override { return hotkeys_.unregister_hotkey(id); }
+
    private:
     // WM_DESTROY 回拨（UI 线程）：先摘登记再做末窗判定，与销毁栈解耦。
     void on_window_destroyed(win32_detail::Win32Window* window) {
@@ -355,6 +364,9 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     std::atomic<bool> quit_requested_{false};
     win32_detail::TaskQueue tasks_;
     win32_detail::SystemIntegration system_;
+    // 热键宿主（message-only sink）：随平台构造/析构；析构即全量
+    // UnregisterHotKey。Runtime 侧另有析构前全量注销纪律。
+    win32_detail::HotkeyHub hotkeys_;
     SessionEndHandler session_end_handler_;
     bool end_notified_ = false;
     // #21：存活框架顶层窗集合（仅 UI 线程读写）与末窗退出开关。

@@ -17,6 +17,7 @@
 #include "cocoa_app_terminate.h"
 #include "cocoa_deeplink.h"
 #include "cocoa_dialog.h"
+#include "cocoa_hotkey.h"
 #include "cocoa_quit_alert.h"
 #include "cocoa_system.h"
 #include "cocoa_text.h"
@@ -425,6 +426,16 @@ class CocoaPlatform final : public Platform {
             return false;
         }
         return cocoa_detail::show_file_dialog(cocoa_window->handle(), options, std::move(callback));
+    }
+
+    // ---------- 全局快捷键（#8 WP1，实现见 cocoa_hotkey.mm）----------
+    bool hotkey_supported() const override { return cocoa_detail::hotkey_supported(); }
+    Status register_hotkey(std::string_view id, std::string_view combo,
+                           std::function<void()> on_hit) override {
+        return cocoa_detail::register_hotkey(id, combo, std::move(on_hit));
+    }
+    bool unregister_hotkey(std::string_view id) override {
+        return cocoa_detail::unregister_hotkey(id);
     }
 
    private:

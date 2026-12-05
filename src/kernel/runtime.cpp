@@ -95,6 +95,10 @@ Runtime::~Runtime() {
     // 先关闭析构令牌，再停各类回调源：主线程队列里尚未执行的
     // window.closed 拆除块据此跳过，不再触碰悬空 this。
     window_teardown_alive_->store(false);
+    // 热键生命周期纪律：析构前全量注销，平台触发源先于注册表静默；
+    // 令牌置假后在途命中块直接丢弃（runtime_hotkey.cpp 派发收口）。
+    hotkey_alive_->store(false);
+    unregister_all_hotkeys();
     // 先停单实例监听，避免转发回调进入正在销毁的窗口与平台。
     if (single_instance_) {
         single_instance_.reset();
@@ -164,6 +168,9 @@ bool Runtime::initialize() {
     register_window_commands();
     // 内置关于页命令：about.info 取数据，about.open 打开默认/自定义页面。
     register_about_commands();
+    // 内置热键命令（#8 WP1）：hotkey.register / unregister / list，
+    // 命中经 hotkey.pressed 主题回传（payload {"id","combo"}）。
+    register_hotkey_commands();
 
     // 最后窗口关闭即退出（狗粮实测：macOS 默认驻留 Dock 违背普通用户预期；
     // 托盘常驻类应用经 RuntimeConfig 关闭此语义）。

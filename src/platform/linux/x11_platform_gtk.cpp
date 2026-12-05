@@ -13,6 +13,7 @@
 
 #include "fns/kernel/platform.h"
 #include "x11_accessibility_gtk.h"
+#include "x11_hotkey_gtk.h"
 #include "x11_session.h"
 #include "x11_system_gtk.h"
 #include "x11_webview.h"
@@ -234,6 +235,14 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
         return system_.show_file_dialog(gtk_window->handle(), options, std::move(callback));
     }
 
+    // ---------- 全局快捷键（#8 WP1，实现见 x11_hotkey_gtk.cpp）----------
+    bool hotkey_supported() const override { return hotkeys_.supported(); }
+    Status register_hotkey(std::string_view id, std::string_view combo,
+                           std::function<void()> on_hit) override {
+        return hotkeys_.register_hotkey(id, combo, std::move(on_hit));
+    }
+    bool unregister_hotkey(std::string_view id) override { return hotkeys_.unregister_hotkey(id); }
+
    private:
     static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
         auto* self = static_cast<X11Platform*>(user_data);
@@ -261,6 +270,8 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
     std::vector<GtkWindow*> windows_;
     gtk_detail::SessionIntegration session_;
     gtk_detail::SystemIntegration system_;
+    // 热键抓取器：随平台构造/析构；构造时非 X11 display（Wayland）自然不支持。
+    gtk_detail::X11HotkeyManager hotkeys_;
 };
 
 }  // namespace

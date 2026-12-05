@@ -217,6 +217,24 @@ class Platform {
     virtual bool show_file_dialog(Window&, const FileDialogOptions&, FileDialogCallback) {
         return false;
     }
+
+    // ---------- 全局快捷键（可选能力，#8 WP1，见 fns/kernel/hotkey.h）----------
+    // 默认实现表示"当前后端不支持"，无头/占位后端零破坏。
+    // combo 文本（"Ctrl+Alt+M"）由后端经 parse_hotkey_combo 归一为原生编码；
+    // 重复 id＝替换（后端内部先卸后装）；combo 被其他进程占用返回
+    // Status::Conflict（Win ERROR_HOTKEY_ALREADY_REGISTERED / X11 BadAccess）。
+    // macOS 为旁路监听（CGEventTap），系统层面探测不到跨进程占用，同组合
+    // 多应用并存同时触发——后端只在进程内同组合重复挂载时返回 Conflict。
+    // macOS 未授辅助功能权限返回 Status::Forbidden，不得假成功。
+    // on_hit 契约：可在平台原生触发现场同步调用（Win32 WM_HOTKEY、
+    // CGEventTap 回调、X11 GDK 事件过滤），回调现场必须轻量且禁止阻塞；
+    // Runtime 侧统一经 Platform::post 切 UI 线程后再触发应用回调与
+    // hotkey.pressed（裁决点 A②）。unregister 返回后不得再触发该 id。
+    virtual bool hotkey_supported() const { return false; }
+    virtual Status register_hotkey(std::string_view, std::string_view, std::function<void()>) {
+        return Status::NotSupported;
+    }
+    virtual bool unregister_hotkey(std::string_view) { return false; }
 };
 
 // 无副作用平台：供测试与无头环境使用。
