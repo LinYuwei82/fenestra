@@ -110,13 +110,53 @@ if(WIN32)
 endif()
 )CMAKE";
 
+// #9 WP4：脚手架随带 Fenestra.toml 样例。安全面（shell/http/permissions）全部
+// 注释态出场——「配置没写＝命令不存在」是默认拒绝的一部分，模板不替应用开闸。
+constexpr std::string_view kProjectTomlTemplate = R"TOML(# Fenestra.toml — 应用声明式配置（解析子集，全键参考 docs/api.md §8）。
+# 未知 section/键、未闭合数组都会带行号报错；未写的键用框架默认值。
+
+[app]
+name = "@NAME@"
+
+[build]
+frontend_dir = "frontend"
+entry = "index.html"
+
+[permissions]
+default_allow = false
+# allow = "fs.read, shell.execute, http.fetch"   # 能力按命令名逐条授予（deny 在后覆盖）
+
+# —— shell 外部程序/sidecar（不声明＝shell.* 命令不存在；参数不拼 shell 命令行）——
+# [[shell.allowed]]
+# name = "git"
+# path = "git"
+# resolve = "path"                # 裸命令名必须显式允许 PATH 解析
+# args = ["log", "-1", "--format=%h"]
+# [[shell.allowed]]
+# name = "foo-cli"
+# path = "$APPDIR/bin/foo-cli"    # sidecar＝捆绑资源，$APPDIR＝应用目录（注册期展开）
+# args = ["--json", "{0}"]        # 字面段逐字比对；{n} 占位段接受任意单个参数
+
+# —— http.fetch 框架代理（独立于 [security] CSP 白名单；重定向逐跳复验）——
+# [http]
+# allowed_hosts = ["https://api.example.com"]    # scheme://host[:port] 精确 origin
+# max_response_bytes = 2097152                   # 超限截断置 truncated
+
+# —— fns build 捆绑资源＝$APPDIR 落盘（src 相对项目根，dest 相对应用目录）——
+# [[package.resources]]
+# src = "tools/foo-cli"
+# dest = "bin/foo-cli"
+)TOML";
+
 }  // namespace
 
 bool scaffold_project(const std::string& app_name, const fs::path& dir, std::string& error) {
     const std::string main_cpp = replace_all(kProjectMainTemplate, "@NAME@", app_name);
     const std::string cmake = replace_all(kProjectCMakeTemplate, "@NAME@", app_name);
+    const std::string toml = replace_all(kProjectTomlTemplate, "@NAME@", app_name);
     if (!write_text(dir / "CMakeLists.txt", cmake) ||
-        !write_text(dir / "src" / "main.cpp", main_cpp)) {
+        !write_text(dir / "src" / "main.cpp", main_cpp) ||
+        !write_text(dir / "Fenestra.toml", toml)) {
         error = "cannot scaffold " + dir.string();
         return false;
     }
