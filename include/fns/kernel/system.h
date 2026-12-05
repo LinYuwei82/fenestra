@@ -26,13 +26,20 @@ std::string_view platform_name() noexcept;
 // 当前系统快照。
 SystemSnapshot system_snapshot();
 
-// 显示器几何信息（像素）。主屏排在首位。
+// 显示器几何信息（物理像素）。主屏排在首位。
+// work_*＝工作区（扣除任务栏/菜单栏/Dock 的可放窗区域）；后端答不上时
+// work_width/work_height 保持 0，调用方回落全屏几何（见 window_state.h
+// work_area_of——X11 部分 WM 不写 _NET_WORKAREA，如实回落不硬造）。
 struct MonitorInfo {
     int x = 0;
     int y = 0;
     int width = 0;
     int height = 0;
     bool primary = false;
+    int work_x = 0;
+    int work_y = 0;
+    int work_width = 0;
+    int work_height = 0;
 };
 
 // 枚举显示器；平台暂不支持时返回空列表。

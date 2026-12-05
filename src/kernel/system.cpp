@@ -13,11 +13,17 @@
 #define NOMINMAX
 #include <windows.h>
 #elif defined(__APPLE__)
-// CoreGraphics 纯 C API：显示器枚举不需要 AppKit/ObjC++。
-#include <CoreGraphics/CoreGraphics.h>
+// work area（visibleFrame）需要 AppKit；枚举实现走 ObjC++ TU，本 TU 只留声明。
+namespace fns::kernel::macos_detail {
+std::vector<MonitorInfo> list_monitors_native();
+}
 #elif defined(__linux__) && !defined(FNS_NO_X11)
 // XRandR 枚举走 X 连接（Xwayland 下同样可用）；构建期缺 x11/xrandr
 // 开发库时定义 FNS_NO_X11，回退为空列表。
+// Xlib 纪律（本仓 CI 真实教训）：本 TU 不得包含 fns/kernel/status.h——
+// Xlib 的 `#define Status int` 会污染其后的一切；如需 status.h，收口序＝
+// status.h 先 → Xlib → Xutil 吃守卫 → #undef Status（见记忆卡）。
+#include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/extensions/Xrandr.h>
 #else
@@ -129,12 +135,75 @@ BOOL CALLBACK collect_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
     info.cbSize = sizeof(info);
     if (GetMonitorInfoW(monitor, &info) != FALSE) {
         const RECT& area = info.rcMonitor;
-        monitors->push_back(MonitorInfo{static_cast<int>(area.left), static_cast<int>(area.top),
-                                        static_cast<int>(area.right - area.left),
-                                        static_cast<int>(area.bottom - area.top),
-                                        (info.dwFlags & MONITORINFOF_PRIMARY) != 0});
+        // work area＝rcWork（GetMonitorInfo 提供的每显示器工作区，扣除任务栏；
+        // 比 SPI_GETWORKAREA 只答主屏更准，主屏两者一致）。
+        const RECT& work = info.rcWork;
+        monitors->push_back(MonitorInfo{
+            static_cast<int>(area.left), static_cast<int>(area.top),
+            static_cast<int>(area.right - area.left), static_cast<int>(area.bottom - area.top),
+            (info.dwFlags & MONITORINFOF_PRIMARY) != 0, static_cast<int>(work.left),
+            static_cast<int>(work.top), static_cast<int>(work.right - work.left),
+            static_cast<int>(work.bottom - work.top)});
     }
     return TRUE;
+}
+#endif
+
+#if defined(__linux__) && !defined(FNS_NO_X11)
+// _NET_WORKAREA（EWMH 根窗口属性，CARDINAL×4n，虚拟桌面物理像素，按 screen
+// 序号分组）：写入方是 WM，部分 WM（无 WM 会话、Xvfb、老式非 EWMH WM）缺省
+// → 保持 work 字段为 0，调用方回落全屏几何（如实，不猜）。screen 序号与
+// XRandR CRTC 枚举顺序没有规范保证一一对应，因此只在条目数恰与显示器数
+// 一致、或全局仅一组（多数单屏 WM）时采信，且逐项与 CRTC 几何求交兜底。
+void fill_net_workarea(Display* display, std::vector<MonitorInfo>& monitors) {
+    if (monitors.empty() || display == nullptr) {
+        return;
+    }
+    Atom actual_type = 0;
+    int actual_format = 0;
+    unsigned long nitems = 0;
+    unsigned long bytes_after = 0;
+    unsigned char* data = nullptr;
+    const Atom property = XInternAtom(display, "_NET_WORKAREA", False);
+    const int status =
+        XGetWindowProperty(display, DefaultRootWindow(display), property, 0, 4096, False,
+                           XA_CARDINAL, &actual_type, &actual_format, &nitems, &bytes_after, &data);
+    if (status != Success || data == nullptr || actual_format != 32 || nitems % 4 != 0) {
+        if (data != nullptr) {
+            XFree(data);
+        }
+        return;
+    }
+    const long* values = reinterpret_cast<const long*>(data);
+    const std::size_t groups = nitems / 4;
+    if (groups != 1 && groups != monitors.size()) {
+        XFree(data);
+        return;
+    }
+    for (std::size_t i = 0; i < monitors.size(); ++i) {
+        const std::size_t group = groups == 1 ? 0 : i;
+        const MonitorInfo full = monitors[i];
+        const int wx = static_cast<int>(values[group * 4 + 0]);
+        const int wy = static_cast<int>(values[group * 4 + 1]);
+        const int ww = static_cast<int>(values[group * 4 + 2]);
+        const int wh = static_cast<int>(values[group * 4 + 3]);
+        if (ww <= 0 || wh <= 0) {
+            continue;
+        }
+        // 与全屏几何求交兜底：WM 给出越界值时不放大 work area。
+        const int left = wx > full.x ? wx : full.x;
+        const int top = wy > full.y ? wy : full.y;
+        const int right = wx + ww < full.x + full.width ? wx + ww : full.x + full.width;
+        const int bottom = wy + wh < full.y + full.height ? wy + wh : full.y + full.height;
+        if (right - left > 0 && bottom - top > 0) {
+            MonitorInfo& monitor = monitors[i];
+            monitor.work_x = left;
+            monitor.work_y = top;
+            monitor.work_width = right - left;
+            monitor.work_height = bottom - top;
+        }
+    }
+    XFree(data);
 }
 #endif
 
@@ -166,34 +235,27 @@ std::vector<MonitorInfo> list_monitors() {
     std::stable_partition(monitors.begin(), monitors.end(),
                           [](const MonitorInfo& monitor) { return monitor.primary; });
     if (monitors.empty()) {
-        // 无物理显示器（远程会话/无头环境）时退回虚拟桌面度量。
+        // 无物理显示器（远程会话/无头环境）时退回虚拟桌面度量；work area 取
+        // SPI_GETWORKAREA（主屏工作区，物理像素）。
         const int width = GetSystemMetrics(SM_CXSCREEN);
         const int height = GetSystemMetrics(SM_CYSCREEN);
         if (width > 0 && height > 0) {
-            monitors.push_back(MonitorInfo{0, 0, width, height, true});
+            RECT work{};
+            const BOOL has_work = SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0) != FALSE &&
+                                  work.right > work.left && work.bottom > work.top;
+            monitors.push_back(
+                MonitorInfo{0, 0, width, height, true, has_work ? static_cast<int>(work.left) : 0,
+                            has_work ? static_cast<int>(work.top) : 0,
+                            has_work ? static_cast<int>(work.right - work.left) : 0,
+                            has_work ? static_cast<int>(work.bottom - work.top) : 0});
         }
     }
     return monitors;
 #elif defined(__APPLE__)
-    constexpr std::uint32_t kMaxDisplays = 16;
-    CGDirectDisplayID ids[kMaxDisplays] = {};
-    std::uint32_t count = 0;
-    if (CGGetActiveDisplayList(kMaxDisplays, ids, &count) != kCGErrorSuccess || count == 0) {
-        return {};
-    }
-    const CGRect main_bounds = CGDisplayBounds(CGMainDisplayID());
-    std::vector<MonitorInfo> monitors;
-    monitors.reserve(count);
-    for (std::uint32_t i = 0; i < count; ++i) {
-        const CGRect bounds = CGDisplayBounds(ids[i]);
-        monitors.push_back(
-            MonitorInfo{static_cast<int>(bounds.origin.x), static_cast<int>(bounds.origin.y),
-                        static_cast<int>(bounds.size.width), static_cast<int>(bounds.size.height),
-                        CGRectEqualToRect(bounds, main_bounds)});
-    }
-    std::stable_partition(monitors.begin(), monitors.end(),
-                          [](const MonitorInfo& monitor) { return monitor.primary; });
-    return monitors;
+    // mac 显示器枚举需要 AppKit（work area＝visibleFrame，物理像素换算），
+    // 实现拆到 ObjC++ TU src/kernel/system_monitors_macos.mm（CMake 在 APPLE
+    // 下把它并入 fns_kernel）。
+    return macos_detail::list_monitors_native();
 #elif defined(__linux__) && !defined(FNS_NO_X11)
     // 每个 CRTC 对应一台物理显示器（多输出克隆共享 CRTC，天然去重）；
     // 主屏判定：CRTC 携带的输出包含根窗口的 primary output。
@@ -230,6 +292,8 @@ std::vector<MonitorInfo> list_monitors() {
         }
         XRRFreeCrtcInfo(crtc);
     }
+    // work area：趁连接在手读 _NET_WORKAREA（缺失保持 0，回落全屏几何）。
+    fill_net_workarea(display, monitors);
     XRRFreeScreenResources(resources);
     XCloseDisplay(display);
     std::stable_partition(monitors.begin(), monitors.end(),

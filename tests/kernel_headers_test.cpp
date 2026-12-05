@@ -24,5 +24,7 @@
 #include "fns/kernel/version.h"
 #include "fns/kernel/webview.h"
 #include "fns/kernel/window.h"
+#include "fns/kernel/window_frameless.h"
+#include "fns/kernel/window_state.h"
 
 int main() { return 0; }

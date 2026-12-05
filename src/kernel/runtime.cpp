@@ -174,6 +174,10 @@ bool Runtime::initialize() {
     // 内置自启命令（#8 WP2）：app.autostart_set / app.autostart_get，
     // 查询一律回读系统真状态（内存缓存在企业策略/手动删除场景会说谎）。
     register_autostart_commands();
+    // 内置窗口状态命令（WP3 window.get_state/apply_state＋WP4 无边框四命令）；
+    // 装配期恢复与退出快照见 load_window_state_snapshot / restore_window_state。
+    register_window_state_commands();
+    register_frameless_commands();
 
     // 最后窗口关闭即退出（狗粮实测：macOS 默认驻留 Dock 违背普通用户预期；
     // 托盘常驻类应用经 RuntimeConfig 关闭此语义）。
@@ -212,6 +216,10 @@ bool Runtime::initialize() {
     // 开机自启应用标识（#8 WP2）：与用户数据目录同源解析，后端据此定
     // Run 值名 / autostart 桌面项文件名；mac 后端 bundle 身份自带，忽略。
     platform_->configure_autostart(config_.app_id.empty() ? config_.crash_app_id : config_.app_id);
+
+    // 窗口状态恢复源：必须在首个 add_window 之前读文件（装配序＝create_window
+    // 之后逐窗 apply，restore 时机早于前端就绪，见 §3.3 裁决点 C③ 否决理由）。
+    load_window_state_snapshot();
 
     if (!add_window(config_.window, config_.start_url, config_.start_html)) {
         return false;
@@ -299,6 +307,11 @@ bool Runtime::add_window(const WindowOptions& options, std::string_view url,
         }
     });
 
+    // 窗口状态持久化（WP3）：create_window 之后、WebView 导航之前逐窗 apply
+    // 启动快照（含 clamp）；事件 window.state_restored 此刻页面可能未就绪，
+    // 只发 EventBus + 既有桥（如实，形态照 hotkey.pressed 派发）。
+    restore_window_state(index);
+
     // WebView 可能不可用（例如运行时未安装）：窗口仍然保留，行为与 initialize 一致。
     (void)attach_webview(windows_.back(), index, url, html);
     (void)apply_accessibility(windows_.back().accessibility, index);
@@ -384,7 +397,11 @@ int Runtime::run() {
             slot.window->show();
         }
     }
-    return platform_->run();
+    const int code = platform_->run();
+    // 退出快照（WP3）：主循环结束即落盘，未关闭的窗口读当前几何，已关闭的
+    // 用关窗瞬间记录（原生窗口销毁后读不回）。window_state_file 为空时静默。
+    persist_window_state_snapshot();
+    return code;
 }
 
 void Runtime::quit() {

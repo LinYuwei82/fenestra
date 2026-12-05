@@ -40,11 +40,26 @@ class CocoaWindow final : public Window {
     Status set_accessible_role(AccessibleRole role) override;
     Extent client_size() const override;
     void focus() override;
+    // 窗口状态持久化（WP3）：物理像素、主屏左上角锚定（AppKit 全局坐标为
+    // 主屏左下、y 向上，换算见 .mm）。maximized 用「外框与所在屏 frame 或
+    // visibleFrame 重合」判据（NSWindow 无公开 zoomed 态，如实）。
+    WindowState get_state() const override;
     bool set_parent(Window* parent) override;
     // 使用 macOS 原生 sheet 呈现模态窗口。
     bool set_modal(bool modal) override;
 
     NSWindow* handle() const { return window_; }
+
+    // 无边框 WP4：start_drag 走 performWindowDragWithEvent（取当前 NSEvent，
+    // 无需前端坐标）；maximize/unmaximize 走 performZoom（绿钮语义＝zoom 态，
+    // 与 get_state 的 maximized 判据对称）。
+    Status start_drag() override;
+    Status maximize() override;
+    Status unmaximize() override;
+
+   protected:
+    // 应用已 clamp 的矩形：px→pt 按目标屏 scale 反推（两段近似见 .mm）。
+    bool apply_state_raw(const WindowState& state) override;
 
    private:
     NSWindow* window_;

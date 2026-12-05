@@ -14,14 +14,38 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "fns/kernel/platform.h"
 #include "fns/kernel/window.h"
+#include "fns/kernel/window_frameless.h"
+#include "win32_frameless.h"
 #include "win32_util.h"
 
 namespace fns::kernel::win32_detail {
 
 constexpr wchar_t kWindowClass[] = L"FenestraWindow";
+
+// 目标屏有效 DPI（跨 DPI 反推外框用）：shcore.GetDpiForMonitor 动态解析
+// （缺导出的老系统回落到系统 DPI，姿势同 enable_dpi_awareness 的先例）。
+inline UINT monitor_dpi_for_point(POINT pt) {
+    using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static const GetDpiForMonitorFn get_dpi = [] {
+        HMODULE shcore = LoadLibraryW(L"shcore.dll");
+        if (shcore == nullptr) {
+            return static_cast<GetDpiForMonitorFn>(nullptr);
+        }
+        return reinterpret_cast<GetDpiForMonitorFn>(GetProcAddress(shcore, "GetDpiForMonitor"));
+    }();
+    const HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    UINT dpi_x = 0;
+    UINT dpi_y = 0;
+    // MDT_EFFECTIVE_DPI = 0。
+    if (get_dpi != nullptr && SUCCEEDED(get_dpi(monitor, 0, &dpi_x, &dpi_y)) && dpi_x > 0) {
+        return dpi_x;
+    }
+    return GetDpiForSystem();
+}
 
 // 最小 Win32 窗口：只负责句柄生命周期、显示、标题与菜单命令转发。
 class Win32Window final : public Window {
@@ -145,6 +169,122 @@ class Win32Window final : public Window {
             SetForegroundWindow(hwnd_);
             open_ = true;
         }
+    }
+
+    // 窗口状态持久化（WP3）：物理像素，位置＝外框左上角（GetWindowRect），
+    // 尺寸＝客户区（GetClientRect，#18 §4 口径）。最大化/最小化态下
+    // GetWindowRect 给的是折叠框，取 GetWindowPlacement 的还原矩形换算为
+    // 绝对像素（rcNormalPosition 相对所在屏工作区原点，需加回 rcWork 原点）。
+    WindowState get_state() const override {
+        WindowState state;
+        if (hwnd_ == nullptr) {
+            return state;
+        }
+        RECT frame{};
+        if (GetWindowRect(hwnd_, &frame) == FALSE) {
+            return state;
+        }
+        state.x = static_cast<int>(frame.left);
+        state.y = static_cast<int>(frame.top);
+        RECT client{};
+        if (GetClientRect(hwnd_, &client) != FALSE) {
+            state.width = static_cast<int>(client.right - client.left);
+            state.height = static_cast<int>(client.bottom - client.top);
+        }
+        state.maximized = IsZoomed(hwnd_) != FALSE;
+        if (state.maximized || IsIconic(hwnd_) != FALSE) {
+            // 最大化/最小化下 GetWindowRect/GetClientRect 都不是还原态读数：
+            // 统一换成 rcNormalPosition（还原外框），客户区尺寸按当前 DPI 的
+            // NC 边框厚度反扣（同建窗路径的 AdjustWindowRectExForDpi 口径）。
+            WINDOWPLACEMENT place{};
+            place.length = sizeof(place);
+            if (GetWindowPlacement(hwnd_, &place) != FALSE) {
+                MONITORINFO info{};
+                info.cbSize = sizeof(info);
+                const HMONITOR monitor = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
+                const BOOL has_info = GetMonitorInfoW(monitor, &info) != FALSE;
+                state.x = static_cast<int>(place.rcNormalPosition.left) +
+                          (has_info ? static_cast<int>(info.rcWork.left) : 0);
+                state.y = static_cast<int>(place.rcNormalPosition.top) +
+                          (has_info ? static_cast<int>(info.rcWork.top) : 0);
+                const DWORD style = static_cast<DWORD>(GetWindowLongPtrW(hwnd_, GWL_STYLE));
+                const DWORD ex_style = static_cast<DWORD>(GetWindowLongPtrW(hwnd_, GWL_EXSTYLE));
+                // 空客户矩形 → 调整后即为纯边框增量（宽高即 NC 厚度合计）。
+                RECT delta{0, 0, 0, 0};
+                if (AdjustWindowRectExForDpi(&delta, style, FALSE, ex_style,
+                                             GetDpiForWindow(hwnd_)) != FALSE) {
+                    state.width = static_cast<int>(place.rcNormalPosition.right -
+                                                   place.rcNormalPosition.left) -
+                                  static_cast<int>(delta.right - delta.left);
+                    state.height = static_cast<int>(place.rcNormalPosition.bottom -
+                                                    place.rcNormalPosition.top) -
+                                   static_cast<int>(delta.bottom - delta.top);
+                }
+            }
+        }
+        return state;
+    }
+
+    // 应用（已 clamp）矩形：先脱离最大化态让 SetWindowPos 生效，按目标屏
+    // 有效 DPI 反推 NC 外框（客户区像素→窗口外框，姿势同建窗路径的
+    // AdjustWindowRectExForDpi），最后按需重新最大化——最大化时保存的是
+    // 还原矩形（get_state 同口径），恢复链对称。
+    bool apply_state_raw(const WindowState& state) override {
+        if (hwnd_ == nullptr || state.width <= 0 || state.height <= 0) {
+            return false;
+        }
+        if (IsZoomed(hwnd_) != FALSE) {
+            ShowWindow(hwnd_, SW_RESTORE);
+        }
+        const DWORD style = static_cast<DWORD>(GetWindowLongPtrW(hwnd_, GWL_STYLE));
+        const DWORD ex_style = static_cast<DWORD>(GetWindowLongPtrW(hwnd_, GWL_EXSTYLE));
+        const UINT dpi = monitor_dpi_for_point(POINT{state.x, state.y});
+        RECT rect{0, 0, state.width, state.height};
+        if (!AdjustWindowRectExForDpi(&rect, style, FALSE, ex_style, dpi)) {
+            return false;
+        }
+        if (SetWindowPos(hwnd_, nullptr, state.x, state.y, static_cast<int>(rect.right - rect.left),
+                         static_cast<int>(rect.bottom - rect.top),
+                         SWP_NOZORDER | SWP_NOACTIVATE) == FALSE) {
+            return false;
+        }
+        if (state.maximized) {
+            ShowWindow(hwnd_, SW_SHOWMAXIMIZED);
+        }
+        return true;
+    }
+
+    // 无边框 WP4：拖拽/透明标记（建窗路径写入，命令面与 WebView 背景消费）。
+    bool frameless() const noexcept { return frameless_; }
+    bool transparent() const noexcept { return transparent_; }
+
+    // 拖拽区表：基类已整体覆盖记账（替换语义），后端事件流经 drag_regions() 读取。
+
+    // 前端 mousedown 兜底通道：等价按住标题栏拖动（SC_MOVE 模态环，见
+    // win32_frameless.cpp）。右键语义不在此口径。
+    Status start_drag() override {
+        if (hwnd_ == nullptr) {
+            return Status::Failed;
+        }
+        return post_move_loop(hwnd_);
+    }
+
+    Status maximize() override {
+        if (hwnd_ == nullptr) {
+            return Status::Failed;
+        }
+        return ShowWindow(hwnd_, SW_SHOWMAXIMIZED) || IsZoomed(hwnd_) != FALSE ? Status::Ok
+                                                                               : Status::Failed;
+    }
+
+    Status unmaximize() override {
+        if (hwnd_ == nullptr) {
+            return Status::Failed;
+        }
+        if (IsZoomed(hwnd_) == FALSE) {
+            return Status::Ok;  // 幂等：未最大化即成功。
+        }
+        return ShowWindow(hwnd_, SW_RESTORE) != FALSE ? Status::Ok : Status::Failed;
     }
 
     // 通过所有者窗口（GWLP_HWNDPARENT）建立父子层级。
@@ -273,6 +413,16 @@ class Win32Window final : public Window {
                     self->hwnd_ = nullptr;
                 }
                 break;
+            case WM_NCHITTEST: {
+                // 无边框命中（WP4）：判据在 win32_frameless.cpp 与三端共用纯函数。
+                if (self != nullptr && self->frameless()) {
+                    const LRESULT hit = frameless_nc_hit_test(self, hwnd, lparam);
+                    if (hit != 0) {
+                        return hit;
+                    }
+                }
+                break;
+            }
             case WM_SIZE:
                 // TODO(milestone-3): 按客户区尺寸同步 WebView。
                 break;
@@ -287,6 +437,8 @@ class Win32Window final : public Window {
     HWND owner_ = nullptr;
     bool open_ = false;
     bool closing_ = false;
+    bool frameless_ = false;    // WP4：建窗路径按 options.frameless 写入。
+    bool transparent_ = false;  // WP4：DWM 可用且 options.transparent 时为 true。
     std::function<void()> close_request_;
     std::function<void()> closed_handler_;
     std::function<void()> destroy_notify_;
@@ -316,20 +468,28 @@ inline bool register_window_class() {
 // 回填句柄仍由调用方在 CreateWindowExW 返回后执行 attach()。
 inline HWND create_top_level_window(const WindowOptions& options, Win32Window& window) {
     const std::wstring title = utf8_to_utf16(options.title);
-    DWORD style = WS_OVERLAPPEDWINDOW;
-    if (!options.resizable) {
-        style &= ~static_cast<DWORD>(WS_THICKFRAME | WS_MAXIMIZEBOX);
-    }
+    const FramelessStyleBits bits = frameless_style_bits(options);
     // 按客户区尺寸反推窗口外框，保证内容区域与调用方要求一致。
     // DPI 显式取系统值：PMv2 进程下与 AdjustWindowRectEx 的线程默认上下文读数
     // 一致（H255 100%/150% 实测等价），改显式传参消除隐式线程上下文依赖，
     // 并为后续线程 DPI 上下文切换留正口（狗粮 #18③）。
     RECT rect{0, 0, options.width, options.height};
-    AdjustWindowRectExForDpi(&rect, style, FALSE, 0, GetDpiForSystem());
+    AdjustWindowRectExForDpi(&rect, bits.style, FALSE, bits.ex_style, GetDpiForSystem());
     const int width = static_cast<int>(rect.right - rect.left);
     const int height = static_cast<int>(rect.bottom - rect.top);
-    return CreateWindowExW(0, kWindowClass, title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT,
-                           width, height, nullptr, nullptr, GetModuleHandleW(nullptr), &window);
+    HWND hwnd = CreateWindowExW(bits.ex_style, kWindowClass, title.c_str(), bits.style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, width, height, nullptr, nullptr,
+                                GetModuleHandleW(nullptr), &window);
+    if (hwnd != nullptr) {
+        if (bits.frameless_applied) {
+            window.frameless_ = true;
+        }
+        // layered 基座成功＝透明通道生效标记（WebView 背景与 get_state 消费）。
+        if (bits.layered_applied && apply_layered_base(hwnd)) {
+            window.transparent_ = true;
+        }
+    }
+    return hwnd;
 }
 
 }  // namespace fns::kernel::win32_detail

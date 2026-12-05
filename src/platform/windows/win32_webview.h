@@ -38,7 +38,9 @@ namespace fns::kernel::detail {
 // 拖放、PDF、求值回传与标准编辑按能力分布在不同翻译单元中实现。
 class Win32WebView final : public WebViewAccessibilityBase {
    public:
-    explicit Win32WebView(HWND hwnd);
+    // transparent＝宿主已开分层通道（WP4）：控制器背景改透明，页面未绘区
+    // 透出桌面；false 保持默认不透明画刷，行为与今日逐字节一致。
+    explicit Win32WebView(HWND hwnd, bool transparent = false);
     ~Win32WebView() override;
 
     bool load_url(std::string_view url) override;
@@ -111,6 +113,7 @@ class Win32WebView final : public WebViewAccessibilityBase {
     void notify_crash();
 
     HWND hwnd_ = nullptr;
+    bool transparent_ = false;
     bool ready_ = false;
     // 异步创建回调的存活标记：析构后回调只做清理，不再触碰对象成员。
     struct Lifetime {

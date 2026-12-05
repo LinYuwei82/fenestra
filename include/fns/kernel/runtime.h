@@ -3,6 +3,7 @@
 #include <atomic>
 #include <expected>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -364,6 +365,24 @@ class Runtime {
     // 自启应用标识解析：RuntimeConfig.app_id 优先，空回退 crash_app_id
     // （与 WebView2 用户数据目录同源）；两者皆空返回空串，set 判 InvalidArgument。
     std::string resolved_autostart_app_id() const;
+    // ---------- 窗口状态持久化（WP3，runtime_window_state.cpp）----------
+    // 注册内置 window.get_state / window.apply_state 命令（capability 同名，
+    // 默认拒绝；exec_on=Main：几何读写都要求在平台 UI 线程）。
+    void register_window_state_commands();
+    // initialize 里、首个 add_window 之前读文件到 window_state_restore_；
+    // version 不符/解析失败＝整体回落（清空）＋ window.state_corrupted 日志。
+    void load_window_state_snapshot();
+    // 装配期逐窗恢复：create_window 之后 apply（Window::apply_state 内置
+    // clamp），成功时发布 window.state_restored {"index":N,"clamped":bool}。
+    void restore_window_state(std::size_t index);
+    // 关窗收尾：趁原生窗口仍可读把 get_state 记入 closed 表并立即落盘。
+    void record_window_state(std::size_t index);
+    // 退出快照：未关窗读当前几何、已关窗用 closed 表记录，合并写文件。
+    void persist_window_state_snapshot();
+    // ---------- 无边框窗口（WP4，runtime_frameless.cpp）----------
+    // 注册内置 window.set_drag_regions / start_drag / maximize / unmaximize
+    // 命令（capability 同名，默认拒绝；exec_on=Main）。
+    void register_frameless_commands();
     // 统一外部事件发布管线（instance_runtime.cpp）：目标选择（external_open_target_window）
     // → activate_on_forward 激活 → 定向投递既有主题 → pending 缓冲（drained 前）。
     // topic/payload 形状保持前端契约不变（deep_link.opened 裸串、file.opened/instance.forwarded
@@ -425,6 +444,12 @@ class Runtime {
     unsigned about_refresh_sequence_ = 0;
     // 最近获得焦点的窗口槽位；仅用于外部打开路由，不是持久窗口身份。
     std::size_t active_window_index_ = 0;
+    // 启动时从 window_state_file 读回的恢复记录（index→WindowState）；
+    // 空＝无文件 / 特性关闭 / 损坏整体回落。仅 initialize 线程读写。
+    std::map<std::size_t, WindowState> window_state_restore_;
+    // 已关闭槽位的关窗瞬间快照（原生窗口销毁后读不回几何，退出合并时优先
+    // 采用本表）。见 record_window_state / persist_window_state_snapshot。
+    std::map<std::size_t, WindowState> window_state_closed_;
     // 启动阶段收到的外部事件（深链接/文档/转发批），供前端就绪后补齐；取走后不再缓冲。
     // 取代原 pending_documents_ + documents_drained_（无锁、无界、只覆盖文档）。见 §4。
     ExternalEventPending pending_external_;

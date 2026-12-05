@@ -42,6 +42,14 @@ CocoaWebView::CocoaWebView(NSWindow* window) {
 
     webview_ = [[FnsDragWebView alloc] initWithFrame:window.contentView.bounds
                                        configuration:config];
+    // WP4 透明链：宿主窗口非 opaque（apply_transparent_window 生效）时 WKWebView
+    // 自身层改透明，页面未绘区才透出桌面；macOS 无 backgroundColor 属性，走
+    // layer 通道。默认不透明形态不动。
+    if (window.opaque == NO && CGColorGetAlpha(window.backgroundColor.CGColor) == 0) {
+        webview_.wantsLayer = YES;
+        webview_.layer.opaque = NO;
+        webview_.layer.backgroundColor = [NSColor clearColor].CGColor;
+    }
     webview_.navigationDelegate = navigation_delegate_;
     [window.contentView addSubview:webview_];
 

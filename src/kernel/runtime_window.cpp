@@ -247,6 +247,9 @@ bool Runtime::close_window(std::size_t index) {
     if (target == nullptr || windows_[index].closed) {
         return false;
     }
+    // 窗口状态持久化（WP3）：趁原生窗口仍可读，先把几何记入关窗快照并落盘
+    // （真关闭后 Win32/X11 已无处读矩形）。
+    record_window_state(index);
     target->close();
     return true;
 }

@@ -18,6 +18,7 @@
 #include "cocoa_autostart.h"
 #include "cocoa_deeplink.h"
 #include "cocoa_dialog.h"
+#include "cocoa_frameless_style.h"
 #include "cocoa_hotkey.h"
 #include "cocoa_quit_alert.h"
 #include "cocoa_system.h"
@@ -265,6 +266,11 @@ class CocoaPlatform final : public Platform {
                 return std::unexpected(Status::Failed);
             }
             window.title = to_ns(options.title);
+            // WP4：frameless/transparent 默认 false＝两调用皆空操作（行为不变锚）。
+            cocoa_detail::apply_frameless_window(window, options);
+            if (options.transparent) {
+                cocoa_detail::apply_transparent_window(window);
+            }
             [window center];
             return std::make_unique<CocoaWindow>(window);
         }

@@ -32,7 +32,7 @@ void log_webview_init_failure(std::string_view event, HRESULT hr) {
 
 }  // namespace
 
-Win32WebView::Win32WebView(HWND hwnd) : hwnd_(hwnd) {
+Win32WebView::Win32WebView(HWND hwnd, bool transparent) : hwnd_(hwnd), transparent_(transparent) {
     environment_host().with_environment([this, life = life_](ICoreWebView2Environment* env) {
         // 环境回调异步到达：析构可能已经发生，先确认对象仍存活再访问成员。
         if (!life->alive.load()) {
@@ -188,6 +188,16 @@ void Win32WebView::attach(ICoreWebView2Controller* controller) {
     GetClientRect(hwnd_, &bounds);
     (void)controller_->put_Bounds(bounds);
     (void)controller_->put_IsVisible(TRUE);
+
+    // 透明窗（WP4）：宿主 layered 通道已开时，控制器默认背景改全透 alpha，
+    // 页面未绘区域透出桌面；Controller2 缺失（老 Runtime）保持默认不透明。
+    if (transparent_) {
+        Microsoft::WRL::ComPtr<ICoreWebView2Controller2> controller2;
+        if (SUCCEEDED(controller_->QueryInterface(IID_PPV_ARGS(&controller2)))) {
+            const COREWEBVIEW2_COLOR clear{0, 0, 0, 0};
+            (void)controller2->put_DefaultBackgroundColor(clear);
+        }
+    }
 
     // 外链默认交给系统浏览器，避免 http(s) 页面顶掉应用界面。
     (void)win32_detail::install_external_navigation_guard(

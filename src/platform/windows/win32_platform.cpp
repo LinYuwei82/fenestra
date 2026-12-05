@@ -82,7 +82,7 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
         if (win32_window == nullptr || win32_window->hwnd() == nullptr) {
             return std::unexpected(Status::InvalidArgument);
         }
-        return std::make_unique<Win32WebView>(win32_window->hwnd());
+        return std::make_unique<Win32WebView>(win32_window->hwnd(), win32_window->transparent());
     }
     void configure_webview_user_data(std::string_view app_id,
                                      std::string_view override_dir) override {

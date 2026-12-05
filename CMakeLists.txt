@@ -334,6 +334,10 @@ add_library(fns_kernel STATIC
     src/kernel/runtime_about.cpp
     src/kernel/runtime_hotkey.cpp
     src/kernel/runtime_autostart.cpp
+    src/kernel/runtime_window_state.cpp
+    src/kernel/window_state.cpp
+    src/kernel/window_frameless.cpp
+    src/kernel/runtime_frameless.cpp
     src/kernel/runtime_accessibility.cpp
     src/kernel/accessibility.cpp
     src/kernel/hotkey.cpp
@@ -398,7 +402,8 @@ if(WIN32)
     # 主题读取通过注册表 API（advapi32）；崩溃时生成 minidump（dbghelp）。
     target_link_libraries(fns_kernel PUBLIC advapi32 dbghelp)
 elseif(APPLE)
-    # 显示器枚举走 CoreGraphics（纯 C API，无需 ObjC++）。
+    # 显示器枚举需要 AppKit（work area＝visibleFrame、物理像素换算），实现
+    # 拆到 ObjC++ TU（system_monitors_macos.mm），在下方 cocoa 段并入本工程。
     target_link_libraries(fns_kernel PUBLIC "-framework CoreGraphics")
 elseif(UNIX)
     # 显示器枚举走 XRandR；缺 x11/xrandr 开发库时回退空列表（FNS_NO_X11）。
@@ -500,6 +505,7 @@ if(WIN32)
         src/platform/windows/win32_dialog.cpp
         src/platform/windows/win32_hotkey.cpp
         src/platform/windows/win32_autostart.cpp
+        src/platform/windows/win32_frameless.cpp
         src/platform/windows/win32_accessibility.cpp
         src/platform/windows/webview2_asset.cpp)
     # 第三方头整体按 SYSTEM 处理，抑制其内部告警，同时不放松本工程 /W4 /WX。
@@ -529,6 +535,12 @@ if(WIN32)
     add_library(fns_platform ALIAS fns_platform_win32)
 elseif(APPLE)
     enable_language(OBJCXX)
+    # mac 显示器枚举（work area＝visibleFrame、物理像素换算）需要 AppKit，
+    # ObjC++ TU 并入 fns_kernel（system.cpp 的 __APPLE__ 分支只留声明）。
+    target_sources(fns_kernel PRIVATE src/kernel/system_monitors_macos.mm)
+    set_source_files_properties(src/kernel/system_monitors_macos.mm
+        PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(fns_kernel PUBLIC "-framework AppKit")
     add_library(fns_platform_cocoa STATIC
         src/platform/macos/cocoa_platform.mm
         src/platform/macos/cocoa_window.mm
@@ -541,7 +553,8 @@ elseif(APPLE)
         src/platform/macos/cocoa_deeplink.mm
         src/platform/macos/cocoa_dialog.mm
         src/platform/macos/cocoa_hotkey.mm
-        src/platform/macos/cocoa_autostart.mm)
+        src/platform/macos/cocoa_autostart.mm
+        src/platform/macos/cocoa_frameless_style.mm)
     set_source_files_properties(
         src/platform/macos/cocoa_platform.mm
         src/platform/macos/cocoa_window.mm
@@ -552,6 +565,7 @@ elseif(APPLE)
         src/platform/macos/cocoa_webview_edit.mm
         # SMAppService 返回对象图，统一 ARC（与 cocoa_platform.mm 对齐）。
         src/platform/macos/cocoa_autostart.mm
+        src/platform/macos/cocoa_frameless_style.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
         "-framework Cocoa" "-framework WebKit" "-framework Security" "-framework CoreServices"
@@ -770,6 +784,24 @@ add_executable(autostart_test tests/autostart_test.cpp)
 target_link_libraries(autostart_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(autostart_test)
 add_test(NAME autostart COMMAND autostart_test)
+
+# 窗口状态持久化（WP3）：FakePlatform 矩形回读契约（restore 时序/损坏 JSON
+# 整体回落/内置命令面），tmp 文件自建自删。
+add_executable(window_state_test tests/window_state_test.cpp)
+target_link_libraries(window_state_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(window_state_test)
+add_test(NAME window_state COMMAND window_state_test)
+
+# WP3 纯函数段（clamp 表驱动＋serialize/parse）拆为独立用例，控制单文件行数。
+add_executable(window_state_serialize_test tests/window_state_serialize_test.cpp)
+target_link_libraries(window_state_serialize_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(window_state_serialize_test)
+add_test(NAME window_state_serialize COMMAND window_state_serialize_test)
+
+add_executable(window_frameless_test tests/window_frameless_test.cpp)
+target_link_libraries(window_frameless_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(window_frameless_test)
+add_test(NAME window_frameless COMMAND window_frameless_test)
 
 # 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
 add_executable(asset_bundle_test tests/asset_bundle_test.cpp)

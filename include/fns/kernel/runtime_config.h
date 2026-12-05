@@ -140,6 +140,16 @@ struct RuntimeConfig {
     AccessibilityOptions accessibility;
     // 是否把系统辅助功能偏好注入 WebView，并在变化时发布 accessibility.changed。
     bool forward_accessibility_preferences = true;
+    // ---- 窗口状态持久化（WP3，docs/catchup-window-system.md §3.3，裁决 C）----
+    // 窗口状态文件路径（框架私有 JSON，应用不解析；建议 userData 目录下，如
+    // %APPDATA%\<app-id>\window_state.json）。空＝关闭该特性：不恢复、不快照。
+    // 读写复用 StateStore（load 容错 + 临时文件原子替换）。
+    std::filesystem::path window_state_file;
+    // 装配期（create_window 之后逐窗）是否应用持久状态。默认开启：本特性的
+    // 存在意义即恢复位置，未显式配置窗口的应用零成本受益；关闭时若
+    // window_state_file 非空仍会在退出/关窗时积累快照，应用可择机经
+    // window.apply_state 内置命令自行恢复。
+    bool restore_on_start = true;
 };
 
 }  // namespace fns::kernel

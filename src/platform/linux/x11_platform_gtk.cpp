@@ -47,10 +47,23 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
         gtk_window_set_title(GTK_WINDOW(window), std::string(options.title).c_str());
         gtk_window_set_default_size(GTK_WINDOW(window), options.width, options.height);
         gtk_window_set_resizable(GTK_WINDOW(window), options.resizable ? TRUE : FALSE);
+        // WP4 无边框：去 WM 装饰，拖拽/缩放归 hit-test 事件流（X11Window 内）。
+        if (options.frameless) {
+            gtk_window_set_decorated(GTK_WINDOW(window), FALSE);
+        }
+        // WP4 透明：合成器在位才有 RGBA visual，取到即设（realize 前）；无
+        // 合成器＝保持不透明回落（可观察、不崩，§3.4 分档契约）。
+        if (options.transparent) {
+            GdkScreen* screen = gtk_widget_get_screen(window);
+            GdkVisual* rgba = gdk_screen_get_rgba_visual(screen);
+            if (rgba != nullptr) {
+                gtk_widget_set_visual(window, rgba);
+            }
+        }
         g_signal_connect(window, "destroy", G_CALLBACK(on_window_destroy), this);
         windows_.push_back(GTK_WINDOW(window));
         session_.add_window(GTK_WINDOW(window));
-        return std::make_unique<X11Window>(window);
+        return std::make_unique<X11Window>(window, options.frameless);
     }
 
     Result<std::unique_ptr<WebView>> create_webview(Window& window) override {
