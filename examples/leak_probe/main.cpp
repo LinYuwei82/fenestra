@@ -285,19 +285,30 @@ int mode_cmds(int iterations) {
     print_sample(base, base);
     const int step = iterations <= 10 ? 1 : iterations / 10;
     for (int i = 1; i <= iterations; ++i) {
-        auto echo = registry.invoke("shell.execute", R"({"program":"echo","args":["ok"]})");
+        // 模板匹配＝调用方逐字带上字面段（match_arg_template 契约，§白名单口径）：
+        // echo 桩模板 {"/c","echo","{0}"}→args 须 3 段且前两段逐字相等。
+        auto echo =
+            registry.invoke("shell.execute", R"({"program":"echo","args":["/c","echo","ok"]})");
         if (!echo.has_value()) {
-            std::fprintf(stderr, "shell.execute failed at %d\n", i);
+            std::fprintf(stderr, "shell.execute failed at %d: code=%s detail=%s\n", i,
+                         std::string(fns::kernel::status_name(echo.error().code)).c_str(),
+                         echo.error().detail.c_str());
             return 1;
         }
         auto fetch = registry.invoke("http.fetch", fetch_payload);
         if (!fetch.has_value()) {
-            std::fprintf(stderr, "http.fetch failed at %d\n", i);
+            std::fprintf(stderr, "http.fetch failed at %d: code=%s detail=%s\n", i,
+                         std::string(fns::kernel::status_name(fetch.error().code)).c_str(),
+                         fetch.error().detail.c_str());
             return 1;
         }
-        auto spawn = registry.invoke("shell.spawn", R"({"program":"hold","args":[]})");
+        // hold 桩模板全字面段（无占位）→args 须逐字给满 5 段。
+        auto spawn = registry.invoke(
+            "shell.spawn", R"({"program":"hold","args":["/c","ping","-n","6","127.0.0.1"]})");
         if (!spawn.has_value()) {
-            std::fprintf(stderr, "shell.spawn failed at %d\n", i);
+            std::fprintf(stderr, "shell.spawn failed at %d: code=%s detail=%s\n", i,
+                         std::string(fns::kernel::status_name(spawn.error().code)).c_str(),
+                         spawn.error().detail.c_str());
             return 1;
         }
         const std::size_t pid_at = spawn->find("\"pid\":");
@@ -307,7 +318,9 @@ int mode_cmds(int iterations) {
         }
         auto kill = registry.invoke("shell.kill", "{\"pid\":" + std::to_string(pid) + "}");
         if (!kill.has_value()) {
-            std::fprintf(stderr, "shell.kill failed at %d\n", i);
+            std::fprintf(stderr, "shell.kill failed at %d: code=%s detail=%s\n", i,
+                         std::string(fns::kernel::status_name(kill.error().code)).c_str(),
+                         kill.error().detail.c_str());
             return 1;
         }
         if (i % step == 0 || i == iterations) {
