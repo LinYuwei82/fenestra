@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -62,6 +63,35 @@ class InternetHandle {
    private:
     HINTERNET handle_;
 };
+
+// 进程级共享 WinHTTP 会话（e2e_cmd_plane_leak 根修，真机二分判例）：winhttp.dll 对
+// 「新建会话＋发出真实请求」每会话每请求永久滞留 ~1 个内核 Event（12s 沉降不回落；
+// 单会话复用 60 请求 k=0.00，仅首轮一次性初始化）。会话开闭因此收敛为整进程一次，
+// UA/超时/重定向策略下沉到请求句柄（Win8+ 支持，仓基线 Win10/11）。connection 与
+// request 仍每请求新建；会话句柄并发创建子句柄按 MSDN 线程安全，懒建自守互斥。
+constexpr wchar_t kSessionUserAgent[] = L"fenestra-http/1.0";
+
+class SharedSession {
+   public:
+    HINTERNET get() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!handle_) {
+            handle_ =
+                InternetHandle(WinHttpOpen(kSessionUserAgent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                           WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+        }
+        return handle_.get();
+    }
+
+   private:
+    std::mutex mutex_;
+    InternetHandle handle_;
+};
+
+SharedSession& shared_session() {
+    static SharedSession session;
+    return session;
+}
 
 std::expected<std::wstring, HttpError> to_wide(std::string_view text) {
     if (text.empty()) {
@@ -188,25 +218,13 @@ class WinHttpTransport final : public HttpTransport {
             return std::unexpected(HttpError::Network);
         }
 
-        InternetHandle session(WinHttpOpen(wide_ua->c_str(), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-                                           WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
-        if (!session) {
+        const HINTERNET session = shared_session().get();
+        if (session == nullptr) {
             return std::unexpected(HttpError::Network);
         }
-        // 重定向＝请求级开关：0 交命令层逐跳；>0 自动跟随（WinHTTP 内部上限 10 跳）。
-        DWORD redirect_policy = request.max_redirects > 0 ? WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS
-                                                          : WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
-        if (!WinHttpSetOption(session.get(), WINHTTP_OPTION_REDIRECT_POLICY, &redirect_policy,
-                              sizeof(redirect_policy))) {
-            return std::unexpected(HttpError::Network);
-        }
-        // 解析/连接/发送/接收超时，避免手动检查时无限阻塞；总时限随请求。
-        const DWORD receive_timeout =
-            request.timeout_ms > 0 ? static_cast<DWORD>(request.timeout_ms) : 30000;
-        WinHttpSetTimeouts(session.get(), 15000, 15000, 15000, static_cast<DWORD>(receive_timeout));
 
         const std::wstring host(components.lpszHostName, components.dwHostNameLength);
-        InternetHandle connection(WinHttpConnect(session.get(), host.c_str(), components.nPort, 0));
+        InternetHandle connection(WinHttpConnect(session, host.c_str(), components.nPort, 0));
         if (!connection) {
             return std::unexpected(HttpError::Network);
         }
@@ -223,6 +241,24 @@ class WinHttpTransport final : public HttpTransport {
         if (!request_handle) {
             return std::unexpected(HttpError::Network);
         }
+        // 会话级三选项下沉到请求句柄（会话现为进程共享，不可再按请求改会话属性）：
+        // 重定向＝0 交命令层逐跳；>0 自动跟随（WinHTTP 内部上限 10 跳）。
+        DWORD redirect_policy = request.max_redirects > 0 ? WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS
+                                                          : WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+        if (!WinHttpSetOption(request_handle.get(), WINHTTP_OPTION_REDIRECT_POLICY,
+                              &redirect_policy, sizeof(redirect_policy))) {
+            return std::unexpected(HttpError::Network);
+        }
+        // UA 非空时逐请求覆盖（空＝沿用会话默认）。MSDN：长度以字符计且须含 NULL 终止符。
+        if (!wide_ua->empty() &&
+            !WinHttpSetOption(request_handle.get(), WINHTTP_OPTION_USER_AGENT, wide_ua->data(),
+                              static_cast<DWORD>(wide_ua->size() + 1))) {
+            return std::unexpected(HttpError::Network);
+        }
+        // 解析/连接/发送/接收超时，避免手动检查时无限阻塞；总时限随请求。
+        const DWORD receive_timeout =
+            request.timeout_ms > 0 ? static_cast<DWORD>(request.timeout_ms) : 30000;
+        WinHttpSetTimeouts(request_handle.get(), 15000, 15000, 15000, receive_timeout);
 
         // 请求头：逐条 "Name: Value" 追加；空值仅发 name。
         for (const auto& header : request.headers) {
