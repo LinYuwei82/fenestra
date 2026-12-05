@@ -31,8 +31,12 @@ int g_failures = 0;
     } while (false)
 
 using namespace std::chrono_literals;
+using fns::test::count_frames_with;
+using fns::test::dump_frames;
 using fns::test::FakeWebView;
 using fns::test::OutcomeLog;
+using fns::test::ReleaseGate;
+using fns::test::wait_frame_with;
 
 void test_worker_thread_and_timeout() {
     using fns::kernel::CommandExecutor;
@@ -62,22 +66,28 @@ void test_worker_thread_and_timeout() {
     CHECK(off_caller.load());
 
     // 超时后任务被标记 TimedOut，晚到的结果不得再次回调。
+    // 处理器被门挡在超时点之后：先后由测设决定，不再取决于 timer 线程的调度运气。
     OutcomeLog timeout_log;
+    ReleaseGate slow_gate;
     executor.submit(
         2, "work.slow",
-        [](std::stop_token) -> fns::kernel::Result<std::string> {
-            std::this_thread::sleep_for(120ms);
+        [&slow_gate](std::stop_token) -> fns::kernel::Result<std::string> {
+            slow_gate.wait();
             return std::string("late");
         },
-        20, false,
+        100, false,
         [&](std::uint32_t, CommandState state, std::string_view payload) {
             timeout_log.push(state, std::string(payload));
         });
-    CHECK(timeout_log.wait_for(1, 1000ms));
-    std::this_thread::sleep_for(250ms);
+    CHECK(timeout_log.wait_for(1, 2000ms));
     const auto timed = timeout_log.take();
     CHECK(timed.size() == 1);
     CHECK(!timed.empty() && timed[0].first == CommandState::TimedOut);
+
+    // 放行后处理器返回的成功结果不得再次回调。
+    slow_gate.open();
+    std::this_thread::sleep_for(200ms);
+    CHECK(timeout_log.take().empty());
 
     executor.stop();
 }
@@ -123,11 +133,13 @@ void test_cancel_running() {
     CommandExecutor executor(2);
     std::atomic<bool> started{false};
     OutcomeLog log;
+    // 处理器停在门后：取消一定落在「运行中」窗口内，不再与处理器自身的睡眠赛跑。
+    ReleaseGate cancel_gate;
     executor.submit(
         7, "work.cancel",
         [&](std::stop_token) -> fns::kernel::Result<std::string> {
             started = true;
-            std::this_thread::sleep_for(100ms);
+            cancel_gate.wait();
             return std::string("late");
         },
         5000, false,
@@ -143,10 +155,14 @@ void test_cancel_running() {
     CHECK(executor.cancel(7));
     CHECK(!executor.cancel(7));
     CHECK(log.wait_for(1, 1000ms));
-    std::this_thread::sleep_for(200ms);
     const auto outcomes = log.take();
     CHECK(outcomes.size() == 1);
     CHECK(!outcomes.empty() && outcomes[0].first == CommandState::Cancelled);
+
+    // 放行后处理器返回的成功结果不得再次回调。
+    cancel_gate.open();
+    std::this_thread::sleep_for(200ms);
+    CHECK(log.take().empty());
     executor.stop();
 }
 
@@ -157,6 +173,8 @@ void test_bridge_async_worker() {
     using fns::kernel::ExecOn;
     using fns::kernel::make_kernel_ipc_bridge;
 
+    // 处理器被门挡在超时之后：超时帧与迟到结果的先后由测设决定，而非 timer 线程的调度运气。
+    ReleaseGate timeout_gate;
     CommandRegistry commands;
     CHECK(commands.add(CommandDescriptor{
         .name = "work.echo",
@@ -174,11 +192,12 @@ void test_bridge_async_worker() {
         CommandDescriptor{.name = "work.timeout",
                           .capability = "",
                           .exec_on = ExecOn::Worker,
-                          .timeout_ms = 30,
+                          .timeout_ms = 100,
                           .one_way = false,
                           .serial = false,
-                          .handler = [](std::string_view) -> fns::kernel::Result<std::string> {
-                              std::this_thread::sleep_for(120ms);
+                          .handler = [&timeout_gate](
+                                         std::string_view) -> fns::kernel::Result<std::string> {
+                              timeout_gate.wait();
                               return std::string("late");
                           }}));
 
@@ -197,11 +216,21 @@ void test_bridge_async_worker() {
     CHECK(echoed && echoed->payload == "hello");
 
     webview.fire_message(fns::test::invoke_text(12, "work.timeout", ""));
-    CHECK(webview.wait_frames(2, 2000ms));
-    const auto timed = fns::test::decode_text(webview.frames()[1]);
-    CHECK(timed && timed->type == fns::ipc::FrameType::Error);
-    CHECK(timed && timed->id == 12);
-    CHECK(timed && timed->payload == "{\"code\":\"timed_out\"}");
+    const auto timed = wait_frame_with(webview, 12, 2000ms);
+    const bool timed_ok = timed && timed->type == fns::ipc::FrameType::Error &&
+                          timed->payload == "{\"code\":\"timed_out\"}";
+    if (!timed_ok) {
+        dump_frames(webview, "async_ipc:work.timeout");
+    }
+    CHECK(timed_ok);
+
+    // 放行后处理器返回的成功结果仍被丢弃：id 12 只有超时那一帧。
+    timeout_gate.open();
+    std::this_thread::sleep_for(200ms);
+    if (count_frames_with(webview, 12) != 1) {
+        dump_frames(webview, "async_ipc:work.timeout:late");
+    }
+    CHECK(count_frames_with(webview, 12) == 1);
 
     executor.stop();
 }

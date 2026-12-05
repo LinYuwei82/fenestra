@@ -31,9 +31,13 @@ int g_failures = 0;
     } while (false)
 
 using namespace std::chrono_literals;
+using fns::test::count_frames_with;
+using fns::test::dump_frames;
 using fns::test::FakeWebView;
 using fns::test::frame_with;
 using fns::test::OutcomeLog;
+using fns::test::ReleaseGate;
+using fns::test::wait_frame_with;
 
 void test_defaults_are_async() {
     using fns::kernel::CommandDescriptor;
@@ -297,6 +301,9 @@ void test_interactive_exempt_and_cancel_token() {
     using fns::kernel::ExecOn;
     using fns::kernel::make_kernel_ipc_bridge;
 
+    // 对照用例的处理器被门挡在超时之后：timed_out 与迟到结果的先后由测设决定，
+    // 而非 timer 线程的调度运气。
+    ReleaseGate plain_gate;
     CommandRegistry commands;
     std::atomic<bool> cancel_seen{false};
     CHECK(commands.add(CommandDescriptor{
@@ -318,9 +325,9 @@ void test_interactive_exempt_and_cancel_token() {
         .name = "plain.wait",
         .capability = "",
         .exec_on = ExecOn::Worker,
-        .timeout_ms = 40,
-        .handler = [](std::string_view) -> fns::kernel::CommandResult {
-            std::this_thread::sleep_for(150ms);
+        .timeout_ms = 100,
+        .handler = [&plain_gate](std::string_view) -> fns::kernel::CommandResult {
+            plain_gate.wait();
             return std::string("late");
         }}));
 
@@ -335,21 +342,35 @@ void test_interactive_exempt_and_cancel_token() {
     CHECK(!webview.wait_frames(1, 200ms));
 
     webview.fire_message(fns::test::encode_text(fns::ipc::FrameType::Cancel, 61, "", ""));
-    CHECK(webview.wait_frames(1, 2000ms));
-    const auto cancelled = frame_with(webview, 61);
-    CHECK(cancelled && cancelled->type == fns::ipc::FrameType::Error &&
-          cancelled->payload == "{\"code\":\"cancelled\"}");
+    const auto cancelled = wait_frame_with(webview, 61, 2000ms);
+    const bool cancelled_ok = cancelled && cancelled->type == fns::ipc::FrameType::Error &&
+                              cancelled->payload == "{\"code\":\"cancelled\"}";
+    if (!cancelled_ok) {
+        dump_frames(webview, "contract:inter.wait:cancel");
+    }
+    CHECK(cancelled_ok);
     const auto until = std::chrono::steady_clock::now() + 2000ms;
     while (!cancel_seen.load() && std::chrono::steady_clock::now() < until) {
         std::this_thread::sleep_for(5ms);
     }
     CHECK(cancel_seen.load());
 
-    // 对照：未标记 interactive 同样耗时仍回 timed_out。
+    // 对照：未标记 interactive 同样耗时仍回 timed_out（处理器被门挡在超时点之后）。
     webview.fire_message(fns::test::invoke_text(62, "plain.wait", ""));
-    CHECK(webview.wait_frames(2, 2000ms));
-    const auto timeout_frame = frame_with(webview, 62);
-    CHECK(timeout_frame && timeout_frame->payload == "{\"code\":\"timed_out\"}");
+    const auto timeout_frame = wait_frame_with(webview, 62, 2000ms);
+    const bool timeout_ok = timeout_frame && timeout_frame->payload == "{\"code\":\"timed_out\"}";
+    if (!timeout_ok) {
+        dump_frames(webview, "contract:plain.wait");
+    }
+    CHECK(timeout_ok);
+
+    // 放行后处理器返回的成功结果仍被丢弃：id 62 只有超时那一帧。
+    plain_gate.open();
+    std::this_thread::sleep_for(200ms);
+    if (count_frames_with(webview, 62) != 1) {
+        dump_frames(webview, "contract:plain.wait:late");
+    }
+    CHECK(count_frames_with(webview, 62) == 1);
     executor.stop();
 }
 
