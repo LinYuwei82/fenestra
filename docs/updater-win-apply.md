@@ -36,7 +36,7 @@
 `NsisStrategy::apply` 在 **Windows 且未注入 `runner`** 时不再走 `std::system`，改为：
 
 1. **执行前确定性拒绝**（新增 `detail::is_pe_executable(path)`，纯文件字节解析、跨平台可单测）：
-   - 扩展名非 `.exe`（大小写不敏感）→ `UpdateError::NotExecutable`；
+   - 扩展名非 `.exe`（大小写不敏感）→ `UpdateError::NotExecutable`；（**2026-12-05 #23 已放宽**：此硬门废除，PE 字节为准、扩展不符仅 warn，见 §11）
    - 读文件头：`MZ`（e_lfanew 合法）＋ `PE\0\0` 签名，Machine 接受 AMD64/ARM64/I386 → 否则 `NotExecutable`。
    - 该判定与 `UpdateError` 的 `error_detail` 配套（面向排查：「包不是可执行安装器（PE 判定失败），疑似平台错配」），与泛 `IoError` 明确区分——issue 要求的「mac zip 投喂不得假成功」由此确定性拦截（zip 头 `PK\x03\x04` 非 PE）。
 2. **`CreateProcessW` 同步执行**：命令行 `quote_windows_arg(package) + " " + utf8_to_wide(silent_args)`（复用 `apply.cpp:392-430` 既有宽字符引号工具，#25 教训口径）；`WaitForSingleObject` 等进程退出，`GetExitCodeProcess` 取真退出码。
@@ -89,7 +89,7 @@ M-E 回读版本 == expected_version？ ──否──→ ApplyVerifyFailed
 
 | 新码 | `to_string` | 语义 |
 | ---- | ---- | ---- |
-| `UpdateError::NotExecutable` | `"not executable"` | 包不是可执行安装器（扩展名/PE 判定失败）或系统拒绝按可执行映像启动 |
+| `UpdateError::NotExecutable` | `"not executable"` | 包不是可执行安装器（PE 判定失败；#23 后扩展名不参与判定）或系统拒绝按可执行映像启动 |
 | `UpdateError::ApplyVerifyFailed` | `"apply verify failed"` | 安装器退出 0 但装后校验不过（未落地/版本不符/未配置校验目标） |
 
 `error_detail` 两条均给修复动作指引（平台错配核对清单 channel 包平台；校验失败提示手动重试）。旧调用方对 `IoError` 的宽泛兜底不受破坏（新码只增不改）。
@@ -156,3 +156,11 @@ NSIS 安装脚本、`/D=` 安装目录约定、`manifest-windows` 平台包对�
 3. **§6 拆分**：Windows 包产出（CI NSIS＋manifest-windows）另立子账、#17 用本地手搓包验收真机判据——是否同意。
 4. **等待超时**：默认 INFINITE（应用层超时兜底）vs 框架侧默认 10 分钟。
 5. **`silent_args` 原样透传**（不逐参数重引号，`/D=C:\Program Files\...` 由调用方自行加引号）：维持现状还是升级为参数数组。
+
+## 11. #23 放宽轮（dated 2026-12-05，fenestra#23 修法①，本节为准）
+
+- **判定序翻正**：`run_silent_installer` 改为 **PE 字节为准**——`is_pe_executable` 未过 → `NotExecutable`（起进程前确定性拒绝，§3.1 第 2 条语义不动）；字节过关而缓存名扩展非 `.exe` → 仅 stderr warn 行（`fns_updater: warn: installer cache name lacks .exe extension …`），不再拒绝。§3.1 第 1 条「扩展名硬门」自本日起作废（原文保留作历史口径）。
+- **动机**：`download_now(info, dest)` 的 `dest` 由调用方任选，扩展名硬门把「本地缓存名」升格为未声明合同项；mdpad Win200 应用级 apply 首跑实证陷阱（合法 `.exe` 包下载完整、缓存名 `pkg.zip` → 起进程前即 `NotExecutable`）。mdpad 侧已按 `pkg.exe` 命名承接（两仓解耦，不回退）。
+- **不动面**：URL 扩展门／`allow_zip` 语义完全不变（WP4 场景②「zip 拒绝」判据不受影响）；`runner` 注入缝语义不变；193（`ERROR_BAD_EXE_FORMAT`）同族映射保留——合成 PE 字节过判定但映像不完整时起进程仍归 `NotExecutable`。
+- **测试档**：`pe_detect_test.cpp` 重构拒绝用例（zip 字节＋.exe 名 → 字节门确定性拒绝；txt＋合成 PE → 字节门放行后交 OS 映像校验，**Win200 实测归 `IoError` 而非 193 族**，契约只钉「绝不假成功」）＋新增成功链用例（真 `cmd.exe` 字节复制为 `pkg.zip`＋`/c exit` → 退出码 0，**Win200 真机实测 PASS**＋warn 行如设计出现）。**对 #23 前代码成功链用例必红**＝红绿配对；变异注记如实：摘 `is_pe_executable` 门后 zip 字节走 CreateProcessW 仍得同族拒绝，CI 合成场景不红——字节门的价值＝起进程前确定性拒绝（不触进程、不依赖 OS 映像校验），真拒绝面见 H255 场景②原件判据。
+- **平台档**＝Windows CI 实跑（`_WIN32` 分支本机 mac 不编译，按包含顺序与窄化自查已过）；文档回写＝本稿 §3.1/§4.3 行内注＋本节；`api.md` 无该错误行不涉及。
