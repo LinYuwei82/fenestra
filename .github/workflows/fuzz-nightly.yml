@@ -17,19 +17,25 @@ on:
 jobs:
   fuzz:
     # libFuzzer 只随 Clang 提供；Windows 面回归走 seed 回放（ctest fuzz_seed_replay）。
+    # Linux 面固定 ubuntu-26.04：其 apt clang 为 21.x（__cpp_concepts≥202002L，libstdc++
+    # <expected> 门开）。ubuntu-24.04 的 clang 18 下 <expected> 整头不可见——Clang 19
+    # 发布说明原文：“This enables <expected> from libstdc++ to work correctly with Clang.”
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        os: [ubuntu-26.04, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Install fuzzer toolchain (Linux)
         if: runner.os == 'Linux'
+        # 运行库版本必须跟 apt clang 主版本对齐，装时动态取，避免镜像升级后再次错配。
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang libclang-rt-18-dev
+          sudo apt-get install -y clang
+          clang_major="$(clang -dumpversion | cut -d. -f1)"
+          sudo apt-get install -y "libclang-rt-${clang_major}-dev"
 
       - name: Install fuzzer toolchain (macOS)
         if: runner.os == 'macOS'
@@ -52,6 +58,9 @@ jobs:
         shell: bash
         run: |
           "$CXX" --version | head -1
+          # 反向锚：本次红根因即 clang<19 的 __cpp_concepts 门关掉 <expected>；
+          # 探测只打印不拦截（信息以 || true 兜底，防 Actions 默认 pipefail 误伤）。
+          { echo | "$CXX" -std=c++23 -dM -E -x c++ - | grep -E '__cplusplus|__cpp_concepts'; } || true
 
       - name: Configure
         shell: bash
