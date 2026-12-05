@@ -1,7 +1,8 @@
 // #8 真机验收驱动：转发域模式（focus / instance / instance-page）。
 // instance-page＝「转发只达目标窗」页面级双窗订阅档（本轮补齐的缺口）：
-// 双窗各载内联采集页，驱动经 Runtime::active_window_index() 只读观测点正向
-// 断言内核目标记录，再 eval_script 独立回读两页 __fns.onEvent 实收帧集。
+// 双窗各载内联采集页，focus_window 回包记录焦点切换请求（active 只读观测点待
+// #14 的 Runtime::active_window_index() 上主干后回加），再 eval_script 独立回读
+// 两页 __fns.onEvent 实收帧集判「转发只达目标窗」。
 #include "../platform_factory.h"
 #include "common.h"
 
@@ -169,11 +170,10 @@ int mode_instance_page(const Argv& v) {
         forwarded = true;
     });
 
-    // 焦点切换与观测点回读同在 UI 线程（线程契约 runtime.h 焦点组注释）。
+    // 焦点切换请求在 UI 线程发出（线程契约 runtime.h 焦点组注释）。
     runtime.platform().post([&runtime, focus_index] {
         const bool ok = runtime.focus_window(static_cast<std::size_t>(focus_index));
-        emit("FOCUS", "request=" + std::to_string(focus_index) + " ok=" + (ok ? "1" : "0") +
-                          " active=" + std::to_string(runtime.active_window_index()));
+        emit("FOCUS", "request=" + std::to_string(focus_index) + " ok=" + (ok ? "1" : "0"));
     });
 
     // 驱动线程：FORWARDED 置旗后留页 JS 消费窗口，再逐窗 post 回读采集数组。
