@@ -62,10 +62,17 @@ if ($op -eq 'view') {
     elseif ($json -eq 'isDraft') {
         if (Test-Path -LiteralPath (Join-Path $S 'draft')) { Write-Output 'true' } else { Write-Output 'false' }
     } elseif ($json -eq 'assets') {
+        # 判据面＝--jq 按「面」匹配，不按整串精确匹配：PowerShell 对 -File 参数的引号处理随版本而变
+        # （hosted runner 5.1 与 Win200 5.1 实测不同形），精确匹配会在引号残留时静默落到名称分支，
+        # 使 digest 面从未被真正调用（＝digest 判等假绿）。两面对不上＝显式红，不再静默给名称。
+        $faces = 0
         foreach ($f in (Get-ChildItem -LiteralPath $assetDir -File | Sort-Object Name)) {
-            if ($jq -eq '.assets[].digest') { Write-Output ('sha256:' + (HexOf $f.FullName)) }
-            else { Write-Output $f.Name }
+            $faces += 1
+            if ($jq -like '*digest*') { Write-Output ('sha256:' + (HexOf $f.FullName)) }
+            elseif ($jq -like '*name*') { Write-Output $f.Name }
+            else { Write-Error ('stub-gh: unknown --jq for --json assets: [' + $jq + ']'); exit 3 }
         }
+        if ($faces -gt 0 -and $jq -notlike '*digest*' -and $jq -notlike '*name*') { exit 3 }
     } else { exit 2 }
     exit 0
 }
@@ -177,11 +184,24 @@ case "$op" in
       tagName) echo "$tag" ;;
       isDraft) if [ -f "$S/draft" ]; then echo true; else echo false; fi ;;
       assets)
+        # 与 Windows 桩同纪律：--jq 按「面」匹配，两面对不上＝红。精确匹配会在引号残留时
+        # 静默落到名称分支＝digest 判等从未被真正调用（假绿），平台两侧都要堵住。
+        faces=0
         for f in "$A"/*; do
           [ -e "$f" ] || continue
-          if [ "$jqexpr" = ".assets[].digest" ]; then echo "sha256:$(hex_of "$f")"
-          else basename "$f"; fi
-        done ;;
+          faces=$((faces + 1))
+          case "$jqexpr" in
+            *digest*) echo "sha256:$(hex_of "$f")" ;;
+            *name*) basename "$f" ;;
+            *) echo "stub-gh: unknown --jq for --json assets: [$jqexpr]" >&2; exit 3 ;;
+          esac
+        done
+        if [ "$faces" -gt 0 ]; then
+          case "$jqexpr" in
+            *digest*|*name*) ;;
+            *) exit 3 ;;
+          esac
+        fi ;;
       *) echo "stub-gh: unsupported --json $json" >&2; exit 2 ;;
     esac ;;
   create)
