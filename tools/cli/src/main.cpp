@@ -330,7 +330,9 @@ void print_usage() {
            "  fns package --dir <project> [--targets zip,dmg,appimage,nsis,msi,deb] [--out DIR]\n"
            "                                       从 build 产物出发布资产（zip 直出/DMG 收编/CPack 转发）\n"
            "  fns release --dir <project> --dry-run\n"
-           "                                       发布计划表＋只读探测（零写；执行链 WP-D 接线）\n"
+           "                                       发布计划表＋只读探测（零写）\n"
+           "  fns release --dir <project> [--yes]  执行链：build→package→sign→manifest→verify→\n"
+           "                                       upload→tag→publish→status（.fns-release/<version>/state.json 续跑）\n"
            "  fns release status --dir <project>   线上 tag/Release/资产/清单验签实况复查\n";
 }
 

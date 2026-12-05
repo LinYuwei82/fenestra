@@ -29,16 +29,6 @@ std::string lower(std::string text) {
     return text;
 }
 
-std::string platform_token() {
-#if defined(_WIN32)
-    return "windows";
-#elif defined(__APPLE__)
-    return "macos";
-#else
-    return "linux";
-#endif
-}
-
 std::string arch_token() {
 #if defined(_WIN32)
     const std::string raw = get_env("PROCESSOR_ARCHITECTURE");

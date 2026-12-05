@@ -92,6 +92,10 @@ add_executable(fns_cli
     tools/cli/src/package_resources.cpp
     tools/cli/src/package_cmd.cpp
     tools/cli/src/release_config.cpp
+    tools/cli/src/release_secret.cpp
+    tools/cli/src/release_remote.cpp
+    tools/cli/src/release_pipeline.cpp
+    tools/cli/src/release_stages.cpp
     tools/cli/src/release.cpp
     tools/cli/src/cli_common.cpp
     tools/cli/src/proc.cpp)
@@ -978,6 +982,19 @@ add_test(NAME cli_release
         -DCLI=$<TARGET_FILE:fns_cli>
         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/release_probe
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_release.cmake)
+
+# CLI fns release 执行链（#10 WP-D）：gh/git 桩零真实远端写＋真 fns-sign/清单脚本，
+# 覆盖交互门安全侧、state.json 续传、digest 判等/半发布冲突、未签禁传、私钥不留残件。
+# 桩脚本＝POSIX sh，故仅非 Windows 注册（Windows 面走真机轮取证）。
+if(NOT WIN32 AND TARGET fns-sign)
+    add_test(NAME cli_release_exec
+        COMMAND ${CMAKE_COMMAND}
+            -DCLI=$<TARGET_FILE:fns_cli>
+            -DSIGNER=$<TARGET_FILE:fns-sign>
+            -DROOT=${CMAKE_CURRENT_SOURCE_DIR}
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/release_exec_probe
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_release_exec.cmake)
+endif()
 
 # CLI fns package：zip 直出／Q1 标灰／前置拒绝／CPack 开关转发（#10 WP-C）。
 add_test(NAME cli_package

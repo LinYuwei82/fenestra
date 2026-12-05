@@ -24,16 +24,23 @@ function(pack_run)
         string(SUBSTRING "${kv}" ${val_at} -1 env_v)
         set(ENV{${env_k}} "${env_v}")
     endforeach()
+    # 捕获口径＝OUTPUT_FILE ＋ file(READ)：Windows 上 execute_process 的 OUTPUT_VARIABLE 会按
+    # 系统 ANSI 码页转码（GBK 真机判例＝产品 UTF-8 中文标记恒不命中，0% 通过率与产品无关），
+    # 经文件中转免转码＝码页无关。CI 判例见 test_cli_release 同名注释。
+    file(WRITE "${OUT}/.cap-out" "")
+    file(WRITE "${OUT}/.cap-err" "")
     execute_process(
         COMMAND "${CLI}" package ${PR_ARGS} --dir "${OUT}/${PR_NAME}"
         RESULT_VARIABLE result
-        OUTPUT_VARIABLE output
-        ERROR_VARIABLE error)
+        OUTPUT_FILE "${OUT}/.cap-out"
+        ERROR_FILE "${OUT}/.cap-err")
     foreach(kv IN LISTS PR_ENVIRONMENT)
         string(FIND "${kv}" "=" eq_pos)
         string(SUBSTRING "${kv}" 0 ${eq_pos} env_k)
         unset(ENV{${env_k}})
     endforeach()
+    file(READ "${OUT}/.cap-out" output)
+    file(READ "${OUT}/.cap-err" error)
     set(all "${output}${error}")
     string(REPLACE "\n" " | " all "${all}")
     if(PR_EXPECT_ZERO)
@@ -51,13 +58,20 @@ function(pack_run)
     set(${PR_OUT} "${all}" PARENT_SCOPE)
 endfunction()
 
-# 最小伪产物项目：fake exe＋[app] name/version。
+# 最小伪产物项目：fake exe＋[app] name/version。exe 落位＝fns package 的查找口径
+# （Windows 多配置生成器＝build/Release/，单配置＝build/）；CI 判例＝只写 build/ 时
+# win runner 报「可执行产物不存在」＝夹具路径错，非产品。
 function(make_app dir_name app_name version)
-    file(MAKE_DIRECTORY "${OUT}/${dir_name}/build")
+    if(WIN32)
+        set(app_dir "${OUT}/${dir_name}/build/Release")
+    else()
+        set(app_dir "${OUT}/${dir_name}/build")
+    endif()
+    file(MAKE_DIRECTORY "${app_dir}")
     file(WRITE "${OUT}/${dir_name}/Fenestra.toml"
         "[app]\nname = \"${app_name}\"\nversion = \"${version}\"\n")
-    file(WRITE "${OUT}/${dir_name}/build/${app_name}${EXE_SUFFIX}" "fake-binary\n")
-    file(CHMOD "${OUT}/${dir_name}/build/${app_name}${EXE_SUFFIX}"
+    file(WRITE "${app_dir}/${app_name}${EXE_SUFFIX}" "fake-binary\n")
+    file(CHMOD "${app_dir}/${app_name}${EXE_SUFFIX}"
         PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
         WORLD_READ WORLD_EXECUTE)
 endfunction()
@@ -129,6 +143,8 @@ if(UNIX AND NOT APPLE)
         "install(TARGETS cproj RUNTIME DESTINATION bin)\n"
         "set(CPACK_GENERATOR \"DEB\")\n"
         "set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)\n"
+        "set(CPACK_PACKAGE_CONTACT \"fns-test@example.com\")\n"
+        "set(CPACK_DEBIAN_PACKAGE_MAINTAINER \"fns-test <fns-test@example.com>\")\n"
         "include(CPack)\n")
     execute_process(COMMAND "${CMAKE_COMMAND}" -S "${OUT}/cproj" -B "${OUT}/cproj/build"
         RESULT_VARIABLE cres)

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdio>
+#include <cstdlib>
 
 #if defined(_WIN32)
 #include <io.h>
@@ -40,6 +41,18 @@ Captured run_capture(const std::string& command, bool echo) {
     result.code = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 #endif
     return result;
+}
+
+int run_passthrough(const std::string& command) {
+    std::cout << "fns: " << command << "\n";
+    const int raw = std::system(command.c_str());
+#if defined(_WIN32)
+    return raw;
+#else
+    // POSIX system() 返回 wait 状态；对外统一报子进程退出码（与 run_capture 同口径），
+    // 否则失败回显会出现 exit 256 这类不可读数字。
+    return WIFEXITED(raw) != 0 ? WEXITSTATUS(raw) : 1;
+#endif
 }
 
 bool tool_on_path(const std::string& program) {

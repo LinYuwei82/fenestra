@@ -26,14 +26,13 @@ struct ReleaseConfig {
 bool parse_release_config(const std::filesystem::path& toml_path, ReleaseConfig& out,
                           std::string& error);
 
-// secret_key_ref 只读探测（§5.1/§5.2）：文法、目标存在性、入库防泄漏门禁。
+// secret_key_ref 只读探测（§5.1/§5.2）：前缀白名单、目标存在性、入库防泄漏门禁。
 // 不读私钥内容、不落任何文件（物化＝WP-D 执行链）。错误文案只提引用名，永不带值。
 enum class SecretRefState {
-    kFileOk,   // 解析为仓外存在的路径
-    kValueOk,  // env 承载 128-hex 直接值（gen_release_manifest 兼容形态，§5.1 约定路径优先）
-    kBadRef,   // 文法非法或疑似明文私钥
-    kMissing,  // env 未设 / 文件不存在
-    kInRepo,   // 路径落在 git 工作树内（§5.2 门禁）
+    kFileOk,   // 解析为存在的路径（项目树内者须被 .gitignore 覆盖，§5.2 兜底）
+    kBadRef,   // 前缀不在白名单（env: | file:）——含任何内联明文形态
+    kMissing,  // env 未设 / 路径不存在
+    kInRepo,   // 落在项目目录内且未被 .gitignore 覆盖（§5.2 门禁，锚点硬编码不调 git）
 };
 SecretRefState probe_secret_ref(const std::string& ref, const std::filesystem::path& project,
                                 std::string& note);
@@ -48,5 +47,10 @@ struct AppMeta {
 // 最小 [app] 段扫描（仅 name/version/identifier）；词法同源纪律同上。
 // 文件不存在或无 [app] 段＝全默认值返回 true（打包可跑，缺省名按目录推导）。
 bool parse_app_meta(const std::filesystem::path& toml_path, AppMeta& out, std::string& error);
+
+// github_repo 解析：配置优先，缺省 git remote 探测（§3）；owner/name 校验。
+// dry-run/status/执行链共用口径（同源，勿复制）。
+bool resolve_github_repo(const ReleaseConfig& cfg, const std::filesystem::path& project,
+                         std::string& repo, std::string& error);
 
 }  // namespace fns::cli

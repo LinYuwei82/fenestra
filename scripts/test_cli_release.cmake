@@ -8,6 +8,12 @@ file(MAKE_DIRECTORY "${OUT}")
 set(PUB64 "0000000000000000000000000000000000000000000000000000000000000000")
 set(HEX128 "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 
+# §5.1 二次裁决（#10 §10.1）：`env:` 的值＝私钥**文件路径**，不再承载 128-hex 明文。
+# 夹具私钥放 ${OUT}/keys，位于任何夹具项目目录之外（§5.2 项目锚点判定不触发）。
+file(MAKE_DIRECTORY "${OUT}/keys")
+file(WRITE "${OUT}/keys/rel.hex" "${HEX128}
+")
+
 # release_run(NAME x [EXPECT_ZERO] [EXPECT_CODE re] [ARGS ...] [ENVIRONMENT k=v] [OUT var])
 function(release_run)
     cmake_parse_arguments(RR "EXPECT_ZERO" "NAME;EXPECT_CODE;OUT" "ARGS;ENVIRONMENT" ${ARGN})
@@ -20,16 +26,24 @@ function(release_run)
         string(SUBSTRING "${kv}" ${val_at} -1 env_v)
         set(ENV{${env_k}} "${env_v}")
     endforeach()
+    # 捕获口径＝OUTPUT_FILE ＋ file(READ)（同 test_cli_package）：Windows 上
+    # execute_process 的 OUTPUT_VARIABLE 按系统 ANSI 码页转码——GBK 真机（12600K，chcp 936）
+    # 实测本用例集在「标灰跳过」处恒不命中（产品字节为 UTF-8，e69caa…，经变量路径被重编码），
+    # 而 windows-2022 runner（ACP 437）侥幸通过＝码页相关，不可依赖。文件中转免转码。
+    file(WRITE "${OUT}/.cap-out" "")
+    file(WRITE "${OUT}/.cap-err" "")
     execute_process(
         COMMAND "${CLI}" release ${RR_ARGS} --dir "${OUT}/${RR_NAME}"
         RESULT_VARIABLE result
-        OUTPUT_VARIABLE output
-        ERROR_VARIABLE error)
+        OUTPUT_FILE "${OUT}/.cap-out"
+        ERROR_FILE "${OUT}/.cap-err")
     foreach(kv IN LISTS RR_ENVIRONMENT)
         string(FIND "${kv}" "=" eq_pos)
         string(SUBSTRING "${kv}" 0 ${eq_pos} env_k)
         unset(ENV{${env_k}})
     endforeach()
+    file(READ "${OUT}/.cap-out" output)
+    file(READ "${OUT}/.cap-err" error)
     set(all "${output}${error}")
     string(REPLACE "\n" " | " all "${all}")
     if(RR_EXPECT_ZERO)
@@ -71,12 +85,12 @@ public_key = \"${PUB64}\"  # 尾注释若不剥，64-hex 长度校验必红＝�
 tag_prefix = \"v\"
 ")
 release_run(NAME good EXPECT_ZERO EXPECT_CODE "env:FNS_TEST_RELEASE_KEY"
-    ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=${HEX128}" OUT dry_out)
+    ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=${OUT}/keys/rel.hex" OUT dry_out)
 if(NOT dry_out MATCHES "v9\\.9\\.9")
     message(FATAL_ERROR "tag 未按 <prefix><version> 推导: ${dry_out}")
 endif()
-if(NOT dry_out MATCHES "128-hex")
-    message(FATAL_ERROR "env 直接值形态未标注: ${dry_out}")
+if(NOT dry_out MATCHES "可用（路径）")
+    message(FATAL_ERROR "env 路径引用未判为可用（§5.1 白名单）: ${dry_out}")
 endif()
 
 # 3) Q1 标灰（按平台断言 skipped 与 planned 并存）。
@@ -108,15 +122,38 @@ endif()
 release_run(NAME good EXPECT_ZERO EXPECT_CODE "未设置"
     ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=")
 
-# 5) 禁内联明文：hex 形态值直接拒绝（§5.1）。
+# 5) 前缀白名单（§5.1 二次裁决）：不带 env:/file: 者一律拒——**与值形状无关**。
+#    5a＝原黑名单判例面（128-hex 明文）仍拒；5b＝非 hex 的普通串同样拒（形状黑名单已删，
+#    若实现回退成「只拦 hex」，5b 会exit 0 而红）。
 write_fixture(inline_key "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"${HEX128}\"\npublic_key = \"${PUB64}\"\n")
-release_run(NAME inline_key EXPECT_CODE "secret_key_ref" ARGS --dry-run)
+release_run(NAME inline_key EXPECT_CODE "白名单" ARGS --dry-run)
+write_fixture(noprefix_ref "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"keys/rel.hex\"\npublic_key = \"${PUB64}\"\n")
+release_run(NAME noprefix_ref EXPECT_CODE "白名单" ARGS --dry-run)
+# 5c）预留前缀（keychain: 已从文法移除）＝同一白名单拒。
+write_fixture(keychain_ref "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"keychain:fns/sign\"\npublic_key = \"${PUB64}\"\n")
+release_run(NAME keychain_ref EXPECT_CODE "白名单" ARGS --dry-run)
+# 5d）env: 的值若是 128-hex 明文而非路径＝kMissing（文件不存在），不再被当成直接值放行。
+write_fixture(env_hex "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"env:FNS_TEST_RELEASE_KEY\"\npublic_key = \"${PUB64}\"\n")
+release_run(NAME env_hex EXPECT_ZERO EXPECT_CODE "不存在"
+    ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=${HEX128}")
 
-# 6) 仓内私钥门禁（§5.2）：file: 指向项目目录内。
+# 6) 项目目录内私钥门禁（§5.2 二次裁决：锚点硬编码＝项目目录，不调 git）。
 write_fixture(inrepo_key "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"file:keys/inside.hex\"\npublic_key = \"${PUB64}\"\n")
 file(MAKE_DIRECTORY "${OUT}/inrepo_key/keys")
 file(WRITE "${OUT}/inrepo_key/keys/inside.hex" "${HEX128}\n")
-release_run(NAME inrepo_key EXPECT_CODE "仓内" ARGS --dry-run)
+release_run(NAME inrepo_key EXPECT_CODE "防泄漏门禁" ARGS --dry-run)
+# 6b）.gitignore 兜底放行：同一位置只要被项目 .gitignore 覆盖即 kFileOk（dry-run 0 ＋ 可用）。
+write_fixture(ign_key "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"file:keys/inside.key.hex\"\npublic_key = \"${PUB64}\"\n")
+file(MAKE_DIRECTORY "${OUT}/ign_key/keys")
+file(WRITE "${OUT}/ign_key/keys/inside.key.hex" "${HEX128}\n")
+file(WRITE "${OUT}/ign_key/.gitignore" "build/\n*.key.hex\n")
+release_run(NAME ign_key EXPECT_ZERO EXPECT_CODE "兜底放行" ARGS --dry-run)
+# 6c）取反规则最后命中者胜出（git 语义）：`!inside.key.hex` 覆盖回不入库者＝门禁仍红。
+write_fixture(neg_key "[app]\nversion = \"1.0.0\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"file:keys/inside.key.hex\"\npublic_key = \"${PUB64}\"\n")
+file(MAKE_DIRECTORY "${OUT}/neg_key/keys")
+file(WRITE "${OUT}/neg_key/keys/inside.key.hex" "${HEX128}\n")
+file(WRITE "${OUT}/neg_key/.gitignore" "*.key.hex\n!inside.key.hex\n")
+release_run(NAME neg_key EXPECT_CODE "防泄漏门禁" ARGS --dry-run)
 
 # 7) 未知 target／未知键／public_key 非 64-hex：逐条报错。
 write_fixture(bad_target "[release]\ntargets = [\"zip\", \"msix\"]\nchannel = \"s\"\nsecret_key_ref = \"env:NOPE\"\npublic_key = \"${PUB64}\"\n")
@@ -144,10 +181,26 @@ name = \"git\"
 args = [\"log\", \"-1\", \"--format=%h\"]
 ")
 release_run(NAME mixed EXPECT_ZERO
-    ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=${HEX128}")
+    ARGS --dry-run ENVIRONMENT "FNS_TEST_RELEASE_KEY=${OUT}/keys/rel.hex")
 
-# 9) 执行链未接线（WP-D）：无 --dry-run/status 一律拒绝。
-release_run(NAME good EXPECT_CODE "WP-D" ENVIRONMENT "FNS_TEST_RELEASE_KEY=${HEX128}")
+# 9) 执行链前置件自检（WP-D）：链已接线，但必需要件缺失＝装配期停（零远端写、零目录创建）。
+#    标记取 ASCII（fns-sign）＝码页无关；断言口径＝先签名字节，故与 gh/私钥是否在位无关。
+write_fixture(exec_pre "
+[app]
+name = \"pre\"
+version = \"9.9.9\"
+[release]
+targets = [\"zip\"]
+channel = \"stable\"
+secret_key_ref = \"env:FNS_TEST_RELEASE_KEY\"
+public_key = \"${PUB64}\"
+github_repo = \"fns-test/stub\"
+")
+release_run(NAME exec_pre EXPECT_CODE "fns-sign" OUT pre_out
+    ENVIRONMENT "FNS_TEST_RELEASE_KEY=${OUT}/keys/rel.hex" "FNS_SIGN_PATH=${OUT}/no-such-fns-sign")
+if(EXISTS "${OUT}/exec_pre/.fns-release")
+    message(FATAL_ERROR "前置件自检失败却已建状态目录＝停手太晚: ${pre_out}")
+endif()
 
 # 10) status：github_repo 非法形态先于任何网络/gh 依赖报错（确定性）。
 write_fixture(bad_repo "[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"env:NOPE\"\npublic_key = \"${PUB64}\"\ngithub_repo = \"norepo\"\n")

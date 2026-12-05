@@ -1,0 +1,406 @@
+# 验证 fns release WP-D 执行链（#10，docs/catchup-release-chain.md §4/§5.2/§5.3）：
+#   交互门安全侧、state.json 断点续传、digest 判等跳过、半发布冲突停手、未签禁传硬断言、
+#   公钥不符红列、私钥物化不留残件。
+# 远端＝桩：gh/git 走 ${OUT}/stubbin（零真实网络/远端写，写操作一律记 journal.log 供零写断言）。
+# 真件＝fns-sign（-DSIGNER）与 scripts/gen_release_manifest.py（-DROOT）——签名/清单口径为实物证据。
+# 用法: cmake -DCLI=<fns> -DSIGNER=<fns-sign> -DROOT=<repo> -DOUT=<dir> -P test_cli_release_exec.cmake
+# 注册＝非 WIN32（桩为 POSIX sh；Windows 面由真机轮覆盖）。
+
+if(NOT DEFINED CLI OR NOT DEFINED SIGNER OR NOT DEFINED ROOT OR NOT DEFINED OUT)
+    message(FATAL_ERROR "usage: cmake -DCLI=<fns> -DSIGNER=<fns-sign> -DROOT=<repo> -DOUT=<dir> -P this.cmake")
+endif()
+
+file(REMOVE_RECURSE "${OUT}")
+file(MAKE_DIRECTORY "${OUT}/keys" "${OUT}/stubbin" "${OUT}/tmp" "${OUT}/fake-root/scripts")
+
+# RFC 8032 §7.1 第 1 组（同 updater/tests/sign_test.cpp）：128-hex＝seed||public。
+set(SEED "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+set(PUB64 "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+set(WRONG64 "1111111111111111111111111111111111111111111111111111111111111111")
+set(SHA40 "1111111111111111111111111111111111111111")
+file(WRITE "${OUT}/keys/exec.hex" "${SEED}${PUB64}\n")
+
+configure_file("${ROOT}/scripts/gen_release_manifest.py"
+               "${OUT}/fake-root/scripts/gen_release_manifest.py" COPYONLY)
+
+# —— 桩 gh：只实现发布链用到的 5 个子命令，远端模型＝exists/draft/assets 目录 ——
+file(WRITE "${OUT}/stubbin/gh" [==[#!/bin/sh
+set -u
+: "${GH_STUB_DIR:?GH_STUB_DIR}"
+S="$GH_STUB_DIR"
+A="$S/assets"
+mkdir -p "$A"
+if [ "$1" != release ]; then echo "stub-gh: unsupported: $*" >&2; exit 2; fi
+op="$2"; tag="$3"; shift 3
+json=""; jqexpr=""; dir=""; pattern=""; file=""; draftflag=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --json) json="${2:-}"; shift 2; continue ;;
+    --jq) jqexpr="${2:-}"; shift 2; continue ;;
+    --dir) dir="${2:-}"; shift 2; continue ;;
+    --pattern) pattern="${2:-}"; shift 2; continue ;;
+    --repo|--target|--title|--notes-file) shift 2; continue ;;
+    --draft) draftflag=true ;;
+    --draft=false) draftflag=false ;;
+    --prerelease) ;;
+    -*) ;;
+    *) file="$1" ;;
+  esac
+  shift
+done
+hex_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+case "$op" in
+  view)
+    if [ ! -f "$S/exists" ]; then echo "HTTP 404: Not Found"; exit 1; fi
+    case "$json" in
+      tagName) echo "$tag" ;;
+      isDraft) if [ -f "$S/draft" ]; then echo true; else echo false; fi ;;
+      assets)
+        for f in "$A"/*; do
+          [ -e "$f" ] || continue
+          if [ "$jqexpr" = ".assets[].digest" ]; then echo "sha256:$(hex_of "$f")"
+          else basename "$f"; fi
+        done ;;
+      *) echo "stub-gh: unsupported --json $json" >&2; exit 2 ;;
+    esac ;;
+  create)
+    : > "$S/exists"; : > "$S/draft"
+    echo "create $tag" >> "$S/journal.log"
+    echo "stub-gh: created draft $tag" ;;
+  upload)
+    if [ ! -f "$file" ]; then echo "stub-gh: missing asset $file" >&2; exit 1; fi
+    cp "$file" "$A/"
+    echo "upload $tag $(basename "$file")" >> "$S/journal.log" ;;
+  edit)
+    rm -f "$S/draft"
+    echo "publish $tag" >> "$S/journal.log"
+    echo "stub-gh: published $tag" ;;
+  download)
+    if [ ! -f "$A/$pattern" ]; then echo "stub-gh: no assets match $pattern" >&2; exit 1; fi
+    cp "$A/$pattern" "$dir/"
+    echo "$pattern" ;;
+  *) echo "stub-gh: unsupported op $op" >&2; exit 2 ;;
+esac
+exit 0
+]==])
+
+# —— 桩 git：ls-remote 读 tag 清单文件，push 落账（＝幂等续跑的依据）——
+file(WRITE "${OUT}/stubbin/git" [==[#!/bin/sh
+set -u
+: "${STUB_TAGS_FILE:?STUB_TAGS_FILE}"
+: "${GH_STUB_DIR:?GH_STUB_DIR}"
+T="$STUB_TAGS_FILE"
+if [ ! -f "$T" ]; then : > "$T"; fi
+if [ "$1" = -C ]; then shift 2; fi
+case "$1" in
+  ls-remote)
+    want="${4:-}"
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      line="refs/tags/$name"
+      if [ -n "$want" ] && [ "$line" != "$want" ]; then continue; fi
+      printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t%s\n' "$line"
+      # v1.0.0 附一行剥皮行＝验证 tag 计数去重（朴素按行计数会多算一个 seq）。
+      if [ "$name" = "v1.0.0" ]; then
+        printf 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\t%s\n' "$line^{}"
+      fi
+    done < "$T"
+    exit 0 ;;
+  rev-parse)
+    case "$2" in
+      HEAD) echo "1111111111111111111111111111111111111111"; exit 0 ;;
+      *) exit 1 ;;
+    esac ;;
+  tag) exit 0 ;;
+  remote) exit 0 ;;
+  push)
+    refspec="${3:-}"
+    echo "push ${refspec##*:}" >> "$GH_STUB_DIR/journal.log"
+    echo "${refspec##*:}" >> "$T"
+    exit 0 ;;
+  *) exit 0 ;;
+esac
+]==])
+
+execute_process(COMMAND chmod +x "${OUT}/stubbin/gh" "${OUT}/stubbin/git")
+# 框架 scripts 的 mac 签名脚本＝无凭据 no-op（§5.3 黄列降级路径）。
+file(WRITE "${OUT}/fake-root/scripts/sign_macos.sh" "#!/bin/sh
+echo 'sign_macos: status: skipped(no-credential)'
+exit 0
+")
+
+# —— 夹具：项目 toml（secret_key_ref 走 §5.1 白名单的 env: 路径形态）——
+function(make_project name public_key)
+    file(MAKE_DIRECTORY "${OUT}/${name}")
+    file(WRITE "${OUT}/${name}/Fenestra.toml"
+"[app]
+name = \"chain\"
+version = \"9.9.9\"
+
+[release]
+targets = [\"zip\"]
+channel = \"stable\"
+secret_key_ref = \"env:FNS_EXEC_KEY\"
+public_key = \"${public_key}\"
+github_repo = \"fns-test/stub\"
+tag_prefix = \"v\"
+")
+endfunction()
+
+# 状态表夹具：done 列表（逗号串）＋ seq；with_assets＝另植两个跨平台资产。
+function(seed_state name seq done_csv with_assets)
+    set(res "${OUT}/${name}/.fns-release/9.9.9")
+    file(MAKE_DIRECTORY "${res}/assets" "${res}/manifests")
+    if(with_assets)
+        file(WRITE "${res}/assets/stub-macos-9.9.9.zip" "stub-macos-artifact-v1\n")
+        file(WRITE "${res}/assets/stub-linux-9.9.9.zip" "stub-linux-artifact-v1\n")
+    endif()
+    set(items "")
+    string(REPLACE "," ";" parts "${done_csv}")
+    foreach(p IN LISTS parts)
+        if(items STREQUAL "")
+            set(items "\"${p}\"")
+        else()
+            set(items "${items}, \"${p}\"")
+        endif()
+    endforeach()
+    file(WRITE "${res}/state.json"
+         "{\"version\": \"9.9.9\", \"tag\": \"v9.9.9\", \"seq\": \"${seq}\", \"sha\": \"${SHA40}\", \"done\": [${items}]}\n")
+endfunction()
+
+function(journal_lines gh_name var)
+    set(path "${OUT}/${gh_name}/journal.log")
+    if(EXISTS "${path}")
+        file(READ "${path}" body)
+        string(STRIP "${body}" body)
+        string(REGEX MATCHALL "[^\n]+" hits "${body}")
+        list(LENGTH hits count)
+    else()
+        set(count 0)
+    endif()
+    set(${var} "${count}" PARENT_SCOPE)
+endfunction()
+
+# chain_run(NAME x GH gh-main TAGS tags-main [EXPECT_ZERO] [EXPECT_CODE re] [ARGS --yes] [OUT var])
+function(chain_run)
+    cmake_parse_arguments(CR "EXPECT_ZERO" "NAME;GH;TAGS;EXPECT_CODE;OUT" "ARGS" ${ARGN})
+    file(MAKE_DIRECTORY "${OUT}/${CR_GH}")
+    if(NOT EXISTS "${OUT}/${CR_TAGS}")
+        file(WRITE "${OUT}/${CR_TAGS}" "")
+    endif()
+    # CMake 3.x 无 execute_process ENVIRONMENT＝临时 set(ENV{})（同 test_cli_release 判例）。
+    set(ENV{GH_STUB_DIR} "${OUT}/${CR_GH}")
+    set(ENV{STUB_TAGS_FILE} "${OUT}/${CR_TAGS}")
+    set(ENV{FNS_EXEC_KEY} "${OUT}/keys/exec.hex")
+    set(ENV{FNS_SIGN_PATH} "${SIGNER}")
+    set(ENV{FENESTRA_ROOT} "${OUT}/fake-root")
+    set(ENV{TMPDIR} "${OUT}/tmp")
+    if(NOT "$ENV{PATH}" MATCHES "stubbin")
+        set(ENV{PATH} "${OUT}/stubbin:$ENV{PATH}")
+    endif()
+    file(WRITE "${OUT}/.cap-out" "")
+    file(WRITE "${OUT}/.cap-err" "")
+    # INPUT_FILE /dev/null＝确定性非交互终端（交互门安全侧判据不依赖 ctest 的 stdin 实况）。
+    execute_process(
+        COMMAND "${CLI}" release ${CR_ARGS} --dir "${OUT}/${CR_NAME}"
+        RESULT_VARIABLE result
+        INPUT_FILE "/dev/null"
+        OUTPUT_FILE "${OUT}/.cap-out"
+        ERROR_FILE "${OUT}/.cap-err")
+    file(READ "${OUT}/.cap-out" output)
+    file(READ "${OUT}/.cap-err" error)
+    set(all "${output}${error}")
+    string(REPLACE "\n" " | " all "${all}")
+    if(CR_EXPECT_ZERO)
+        if(NOT result EQUAL 0)
+            message(FATAL_ERROR "[${CR_NAME}] exit ${result} != 0: ${all}")
+        endif()
+    else()
+        if(result EQUAL 0)
+            message(FATAL_ERROR "[${CR_NAME}] expected failure but exit 0: ${all}")
+        endif()
+    endif()
+    if(DEFINED CR_EXPECT_CODE AND NOT all MATCHES "${CR_EXPECT_CODE}")
+        message(FATAL_ERROR "[${CR_NAME}] output lacks marker /${CR_EXPECT_CODE}/: ${all}")
+    endif()
+    set(${CR_OUT} "${all}" PARENT_SCOPE)
+endfunction()
+
+# 远端已有 2 个 v* tag（v1.0.0 带剥皮行）＝plan 应推导 seq=3。
+file(WRITE "${OUT}/tags-seq" "v1.0.0\nv2.0.0\n")
+file(WRITE "${OUT}/tags-main" "v1.0.0\nv2.0.0\n")
+
+# 0) tag 计数去重＋HEAD 解析＝plan 产出的 seq/sha（桩 git 只给 2 个 tag，其中 1 个带剥皮行）。
+make_project(seqproj "${PUB64}")
+chain_run(NAME seqproj GH gh-seq TAGS tags-seq EXPECT_CODE "fns: plan: tag=v9\\.9\\.9 seq=3 sha=${SHA40}"
+    ARGS --yes OUT seq_out)
+if(NOT seq_out MATCHES "停在 build")
+    message(FATAL_ERROR "build 失败未落状态表续跑提示: ${seq_out}")
+endif()
+if(NOT seq_out MATCHES "已完成: plan")
+    message(FATAL_ERROR "plan 成功未记入状态表: ${seq_out}")
+endif()
+
+# 主链夹具：plan/build/package 走「已完成跳过」，资产由夹具植入（真实 fns build/package 不在本用例面）。
+make_project(chain "${PUB64}")
+seed_state(chain 3 "plan,build,package" 1)
+
+# 1) 交互门＝非交互且未传 --yes 时停（P6 安全侧），远端零写。
+journal_lines(gh-main j0)
+if(NOT j0 EQUAL 0)
+    message(FATAL_ERROR "夹具阶段 gh 桩已有写记录: ${j0}")
+endif()
+chain_run(NAME chain GH gh-main TAGS tags-main EXPECT_CODE "非交互终端且未传 --yes＝停" OUT gate_out)
+if(NOT gate_out MATCHES "私钥已物化为 0600 临时文件")
+    message(FATAL_ERROR "sign(manifest) 未走 §5.2 物化: ${gate_out}")
+endif()
+if(NOT gate_out MATCHES "即将写远端（默认停等确认，§4 安全侧）")
+    message(FATAL_ERROR "门前未打印写入计划: ${gate_out}")
+endif()
+if(NOT gate_out MATCHES "· publish v9\\.9\\.9")
+    message(FATAL_ERROR "写入计划未列出 publish: ${gate_out}")
+endif()
+# 门前的真实尾段（sign/verify 在门之前执行）＝私钥物化＋双平台信封＋本地重验签全绿。
+foreach(marker "sign\\(manifest\\): manifest-macos\\.json 已生成"
+               "sign\\(manifest\\): manifest-linux\\.json 已生成"
+               "verify: manifest-macos\\.json 验签通过＋version 一致（seq=3）"
+               "verify: manifest-linux\\.json 验签通过＋version 一致（seq=3）")
+    if(NOT gate_out MATCHES "${marker}")
+        message(FATAL_ERROR "门前尾段缺少标记: ${marker}")
+    endif()
+endforeach()
+if(APPLE AND NOT gate_out MATCHES "黄列：§5\\.3 分级降级")
+    message(FATAL_ERROR "mac 无凭据未走 §5.3 黄列降级: ${gate_out}")
+endif()
+journal_lines(gh-main j1)
+if(NOT j1 EQUAL 0)
+    message(FATAL_ERROR "交互门停手后仍发生远端写: ${gate_out}")
+endif()
+if(EXISTS "${OUT}/gh-main/exists")
+    message(FATAL_ERROR "交互门停手后远端出现草稿痕迹＝门未在写前置住")
+endif()
+
+# 2) --yes 全链：真件签清单→本地验签→上传草稿资产→推 tag→发布→status 全列通过。
+chain_run(NAME chain GH gh-main TAGS tags-main EXPECT_ZERO ARGS --yes OUT full_out)
+foreach(marker "交互门: --yes 直通"
+               "upload-assets: 新上传 6 项（远端原有 0 项）"
+               "release 链完成（status 全列通过）")
+    if(NOT full_out MATCHES "${marker}")
+        message(FATAL_ERROR "全链缺少标记: ${marker}")
+    endif()
+endforeach()
+if(NOT EXISTS "${OUT}/gh-main/assets/manifest-macos.json")
+    message(FATAL_ERROR "信封未随资产上传（§4 清单必须发布）")
+endif()
+if(EXISTS "${OUT}/gh-main/draft")
+    message(FATAL_ERROR "publish-release 后草稿标记仍在＝发布未落地")
+endif()
+if(NOT full_out MATCHES "\\[gitee\\] 预留")
+    message(FATAL_ERROR "status 缺 Q5 预留列: ${full_out}")
+endif()
+journal_lines(gh-main j2)
+if(NOT j2 EQUAL 9)
+    message(FATAL_ERROR "远端写记录数＝${j2}，预期 6 upload＋1 create＋1 push tag＋1 publish: ${full_out}")
+endif()
+# §5.2 生命周期：临时私钥文件与 public.hex 均不留残件（全链跑完后）。
+file(GLOB leftovers "${OUT}/tmp/T_fns_sign_*")
+if(leftovers)
+    message(FATAL_ERROR "私钥临时文件残留（§5.2 RAII 失效）: ${leftovers}")
+endif()
+if(EXISTS "${OUT}/chain/.fns-release/9.9.9/public.hex")
+    message(FATAL_ERROR "verify 的 public.hex 未删除")
+endif()
+
+# 3) 幂等续跑：同一命令重跑＝全阶段跳过、零新远端写、status 复查通过。
+chain_run(NAME chain GH gh-main TAGS tags-main EXPECT_ZERO ARGS --yes OUT rerun_out)
+foreach(marker "续传: 跳过已完成" "upload-assets\\] 已完成，跳过（幂等续传）" "status 结论: 全列通过")
+    if(NOT rerun_out MATCHES "${marker}")
+        message(FATAL_ERROR "重跑缺少幂等标记: ${marker}")
+    endif()
+endforeach()
+journal_lines(gh-main j3)
+if(NOT j3 EQUAL j2)
+    message(FATAL_ERROR "重跑产生了新的远端写（${j2} -> ${j3}）: ${rerun_out}")
+endif()
+
+# 4) digest 判等＋tag/发布幂等：状态表只到 verify，远端已有同内容 6 项＝全跳过、新上传 0。
+make_project(chain_skip "${PUB64}")
+file(MAKE_DIRECTORY "${OUT}/chain_skip/.fns-release/9.9.9")
+file(COPY "${OUT}/chain/.fns-release/9.9.9/assets"
+          "${OUT}/chain/.fns-release/9.9.9/manifests"
+     DESTINATION "${OUT}/chain_skip/.fns-release/9.9.9")
+seed_state(chain_skip 3 "plan,build,package,sign(binary),manifest,sign(manifest),verify" 0)
+chain_run(NAME chain_skip GH gh-main TAGS tags-main EXPECT_ZERO ARGS --yes OUT skip_out)
+string(REGEX MATCHALL "同内容跳过（digest 判等）" skips "${skip_out}")
+list(LENGTH skips skip_count)
+if(NOT skip_count EQUAL 6)
+    message(FATAL_ERROR "digest 判等跳过数＝${skip_count}，预期 6: ${skip_out}")
+endif()
+foreach(marker "新上传 0 项（远端原有 6 项）" "tag: v9\\.9\\.9 已在远端，跳过（幂等）"
+               "publish-release: 已是发布态，跳过（幂等）")
+    if(NOT skip_out MATCHES "${marker}")
+        message(FATAL_ERROR "全幂等重跑缺少标记: ${marker}")
+    endif()
+endforeach()
+journal_lines(gh-main j4)
+if(NOT j4 EQUAL j2)
+    message(FATAL_ERROR "判等跳过路径仍有远端写（${j2} -> ${j4}）: ${skip_out}")
+endif()
+
+# 5) 半发布冲突：同名异内容＝停手不覆盖（§4），且远端原件字节保持不变。
+file(MAKE_DIRECTORY "${OUT}/gh-conf")
+file(COPY "${OUT}/gh-main/assets" DESTINATION "${OUT}/gh-conf")
+if(EXISTS "${OUT}/gh-main/journal.log")
+    file(COPY "${OUT}/gh-main/journal.log" DESTINATION "${OUT}/gh-conf")
+endif()
+file(TOUCH "${OUT}/gh-conf/exists")
+file(APPEND "${OUT}/gh-conf/assets/stub-linux-9.9.9.zip" "REMOTE-ONLY-BYTES\n")
+make_project(chain_conf "${PUB64}")
+file(MAKE_DIRECTORY "${OUT}/chain_conf/.fns-release/9.9.9")
+file(COPY "${OUT}/chain/.fns-release/9.9.9/assets"
+          "${OUT}/chain/.fns-release/9.9.9/manifests"
+     DESTINATION "${OUT}/chain_conf/.fns-release/9.9.9")
+seed_state(chain_conf 3 "plan,build,package,sign(binary),manifest,sign(manifest),verify" 0)
+chain_run(NAME chain_conf GH gh-conf TAGS tags-main EXPECT_CODE "远端已有 stub-linux-9\\.9\\.9\\.zip 且内容不同＝半发布冲突（§4：不覆盖，停手）"
+    ARGS --yes OUT conf_out)
+file(READ "${OUT}/gh-conf/assets/stub-linux-9.9.9.zip" remote_bytes)
+if(NOT remote_bytes MATCHES "REMOTE-ONLY-BYTES")
+    message(FATAL_ERROR "停手后远端文件被覆盖＝§4 不覆盖判据失效")
+endif()
+if(NOT conf_out MATCHES "停在 upload-assets")
+    message(FATAL_ERROR "冲突停手未落状态表续跑提示: ${conf_out}")
+endif()
+
+# 6) 未签禁传硬断言：payload 在、信封全删＋状态表谎报 sign(manifest) 已完成＝verify 现场红停。
+make_project(chain_zero "${PUB64}")
+file(MAKE_DIRECTORY "${OUT}/chain_zero/.fns-release/9.9.9")
+file(COPY "${OUT}/chain/.fns-release/9.9.9/assets"
+          "${OUT}/chain/.fns-release/9.9.9/manifests"
+     DESTINATION "${OUT}/chain_zero/.fns-release/9.9.9")
+file(REMOVE "${OUT}/chain_zero/.fns-release/9.9.9/manifests/manifest-macos.json"
+            "${OUT}/chain_zero/.fns-release/9.9.9/manifests/manifest-linux.json")
+seed_state(chain_zero 3 "plan,build,package,sign(binary),manifest,sign(manifest)" 0)
+chain_run(NAME chain_zero GH gh-zero TAGS tags-zero EXPECT_CODE "零信封＝未签禁传（§4 硬断言），上传阶段不可达"
+    ARGS --yes OUT zero_out)
+journal_lines(gh-zero j6)
+if(NOT j6 EQUAL 0)
+    message(FATAL_ERROR "未签清单仍走了上传（§4 硬断言失效）: ${zero_out}")
+endif()
+if(NOT zero_out MATCHES "停在 verify")
+    message(FATAL_ERROR "未签停手未落状态表: ${zero_out}")
+endif()
+
+# 7) 公钥不符＝红列不上传（§5.5 单公钥钉扎），真件验签拒掉私钥对应的另一套公钥。
+make_project(chain_pub "${WRONG64}")
+seed_state(chain_pub 3 "plan,build,package" 1)
+chain_run(NAME chain_pub GH gh-pub TAGS tags-pub EXPECT_CODE "公钥重验签不通过（红，不上传）"
+    ARGS --yes OUT pub_out)
+journal_lines(gh-pub j7)
+if(NOT j7 EQUAL 0)
+    message(FATAL_ERROR "验签红列仍发生远端写: ${pub_out}")
+endif()
+
+message(STATUS "test_cli_release_exec: all cases passed")

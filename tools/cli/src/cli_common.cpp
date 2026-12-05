@@ -2,6 +2,9 @@
 
 #include <cctype>
 #include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string_view>
 #include <system_error>
 
 namespace fns::cli {
@@ -49,6 +52,16 @@ bool target_supported_here(const std::string& target) {
 #endif
 }
 
+std::string platform_token() {
+#if defined(_WIN32)
+    return "windows";
+#elif defined(__APPLE__)
+    return "macos";
+#else
+    return "linux";
+#endif
+}
+
 std::string get_env(const char* name) {
 #if defined(_MSC_VER)
     char* value = nullptr;
@@ -63,6 +76,197 @@ std::string get_env(const char* name) {
     const char* raw = std::getenv(name);
     return raw == nullptr ? std::string() : std::string(raw);
 #endif
+}
+
+namespace {
+
+std::string strip_ws(std::string_view text) {
+    std::size_t begin = 0;
+    while (begin < text.size() && std::isspace(static_cast<unsigned char>(text[begin])) != 0) {
+        ++begin;
+    }
+    std::size_t end = text.size();
+    while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1])) != 0) {
+        --end;
+    }
+    return std::string(text.substr(begin, end - begin));
+}
+
+}  // namespace
+
+std::string json_string_field(const std::string& text, const std::string& key) {
+    const std::string pattern = "\"" + key + "\"";
+    const std::size_t key_at = text.find(pattern);
+    if (key_at == std::string::npos) {
+        return {};
+    }
+    const std::size_t colon = text.find(':', key_at + pattern.size());
+    if (colon == std::string::npos) {
+        return {};
+    }
+    const std::size_t open = text.find('"', colon + 1);
+    if (open == std::string::npos) {
+        return {};
+    }
+    const std::size_t close = text.find('"', open + 1);
+    if (close == std::string::npos) {
+        return {};
+    }
+    return text.substr(open + 1, close - open - 1);
+}
+
+std::vector<std::string> json_array_strings(const std::string& text, const std::string& key) {
+    std::vector<std::string> items;
+    const std::string pattern = "\"" + key + "\"";
+    const std::size_t key_at = text.find(pattern);
+    if (key_at == std::string::npos) {
+        return items;
+    }
+    const std::size_t open = text.find('[', key_at + pattern.size());
+    const std::size_t close = text.find(']', open == std::string::npos ? 0 : open);
+    if (open == std::string::npos || close == std::string::npos) {
+        return items;
+    }
+    const std::string body = text.substr(open + 1, close - open - 1);
+    std::size_t at = 0;
+    while ((at = body.find('"', at)) != std::string::npos) {
+        const std::size_t end = body.find('"', at + 1);
+        if (end == std::string::npos) {
+            break;
+        }
+        items.push_back(body.substr(at + 1, end - at - 1));
+        at = end + 1;
+    }
+    return items;
+}
+
+std::string jq_arg(const std::string& expr) {
+#if defined(_WIN32)
+    return "\"" + expr + "\"";
+#else
+    return "'" + expr + "'";
+#endif
+}
+
+std::string git_no_prompt_prefix() {
+#if defined(_WIN32)
+    return "set GIT_TERMINAL_PROMPT=0&& ";
+#else
+    return "GIT_TERMINAL_PROMPT=0 ";
+#endif
+}
+
+std::string read_file_text(const fs::path& path) {
+    std::ifstream file(path);
+    std::stringstream buffer;
+    buffer << file.rdbuf();
+    return buffer.str();
+}
+
+std::vector<std::string> split_nonempty_lines(const std::string& text) {
+    std::vector<std::string> lines;
+    std::istringstream stream(text);
+    std::string line;
+    while (std::getline(stream, line)) {
+        const std::string cut = strip_ws(line);
+        if (!cut.empty()) {
+            lines.push_back(cut);
+        }
+    }
+    return lines;
+}
+
+namespace {
+
+// 粗粒度通配（只认 '*'，可跨 '/'）＝§5.2 兜底子集，非完整 gitignore 引擎。
+bool ignore_glob(std::string_view text, std::string_view pattern) {
+    std::size_t ti = 0;
+    std::size_t pi = 0;
+    std::size_t star = std::string_view::npos;
+    std::size_t mark = 0;
+    while (ti < text.size()) {
+        if (pi < pattern.size() && pattern[pi] == text[ti]) {
+            ++ti;
+            ++pi;
+            continue;
+        }
+        if (pi < pattern.size() && pattern[pi] == '*') {
+            star = pi;
+            mark = ti;
+            ++pi;
+            continue;
+        }
+        if (star != std::string_view::npos) {
+            pi = star + 1;
+            ti = ++mark;
+            continue;
+        }
+        return false;
+    }
+    while (pi < pattern.size() && pattern[pi] == '*') {
+        ++pi;
+    }
+    return pi == pattern.size();
+}
+
+}  // namespace
+
+bool path_covered_by_ignore_file(const fs::path& project, const fs::path& file, std::string& rule) {
+    const std::string body = read_file_text(project / ".gitignore");
+    if (body.empty()) {
+        return false;
+    }
+    std::error_code ec;
+    const fs::path rel = fs::relative(fs::weakly_canonical(file, ec),
+                                      fs::weakly_canonical(project, ec), ec);
+    if (ec) {
+        return false;
+    }
+    std::string path = rel.generic_string();
+    while (path.starts_with("./")) {
+        path.erase(0, 2);
+    }
+    if (path.empty() || path.starts_with("..")) {
+        return false;  // 不在项目树内＝本文件不参与判定（调用方另有硬编码路径门禁）
+    }
+    const std::size_t last_slash = path.rfind('/');
+    const std::string base = last_slash == std::string::npos ? path : path.substr(last_slash + 1);
+    bool ignored = false;
+    for (const std::string& raw : split_nonempty_lines(body)) {
+        std::string pattern = raw;
+        if (pattern.front() == '#') {
+            continue;
+        }
+        const bool negate = pattern.front() == '!';
+        if (negate) {
+            pattern.erase(0, 1);
+        }
+        bool dir_only = false;
+        if (!pattern.empty() && pattern.back() == '/') {
+            pattern.pop_back();
+            dir_only = true;
+        }
+        if (pattern.empty() || pattern == "**") {
+            continue;
+        }
+        bool hit = false;
+        if (pattern.front() == '/') {
+            pattern.erase(0, 1);
+            hit = ignore_glob(path, pattern);
+        } else if (pattern.find('/') == std::string::npos) {
+            hit = ignore_glob(base, pattern);  // 无斜杠＝任意层级按名匹配
+        } else {
+            hit = ignore_glob(path, pattern);
+            if (dir_only && !hit && path.size() > pattern.size() + 1) {
+                hit = path.compare(0, pattern.size() + 1, pattern + "/") == 0;
+            }
+        }
+        if (hit) {
+            ignored = !negate;  // 最后命中的规则胜出（与 git 一致）
+            rule = raw;
+        }
+    }
+    return ignored;
 }
 
 }  // namespace fns::cli

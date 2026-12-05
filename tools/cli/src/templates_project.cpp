@@ -151,13 +151,13 @@ default_allow = false
 # [release]
 # targets = ["dmg", "zip", "nsis", "deb", "appimage"]  # 非当前平台项标灰跳过（Q1）
 # channel = "stable"
-# secret_key_ref = "env:FNS_SIGNING_KEY_FILE"           # env:VAR | file:PATH；禁内联明文私钥
+# secret_key_ref = "env:FNS_SIGNING_KEY_FILE"           # 前缀白名单 env:VAR | file:PATH；env: 的值＝私钥文件路径
 # public_key = "0000000000000000000000000000000000000000000000000000000000000000"  # 64-hex 钉扎公钥，可入库
 # github_repo = "owner/name"                            # 缺省取 git remote 探测
 # tag_prefix = "v"
 # notarize_profile = "fns-notary"                       # 可选；mac 公证 keychain-profile
 # notes_file = "CHANGELOG.md"                           # 可选；Release 正文
-# 私钥放仓外；若就近存放，.gitignore 追加：*.key.hex 与 secrets/
+# 私钥放项目目录外；若就近存放须被 .gitignore 覆盖（追加 *.key.hex 与 secrets/），否则 fns release 停手
 )TOML";
 
 }  // namespace

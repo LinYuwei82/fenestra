@@ -118,20 +118,8 @@ fs::path expand_home(std::string_view raw) {
     return fs::path(std::string(raw));
 }
 
-// git 工作树根探测（§5.2 入库门禁锚点）；不在仓库内＝空路径。
-fs::path worktree_root(const fs::path& project) {
-    const Captured probe = run_capture(
-        "git -C \"" + project.string() + "\" rev-parse --show-toplevel 2>&1", false);
-    if (probe.code != 0) {
-        return {};
-    }
-    const std::string root = trim(probe.output);
-    if (root.empty()) {
-        return {};
-    }
-    return fs::path(root);
-}
-
+// 仓内锚点＝项目目录本身（§5.2 硬编码路径检查，不调 git：git 是否可达、工作树根在哪、
+// 路径大小写与符号链接都属跨平台变量，门禁判据不能建在它上面）。
 bool path_under(const fs::path& candidate, const fs::path& root) {
     const std::string path_str = candidate.string();
     const std::string root_str = root.string();
@@ -142,7 +130,7 @@ bool path_under(const fs::path& candidate, const fs::path& root) {
     return path_str[root_str.size()] == '/' || path_str[root_str.size()] == '\\';
 }
 
-// 路径探测公共尾段：存在性＋仓内门禁。文案不回显完整路径内容。
+// 路径探测公共尾段：存在性＋项目树内门禁（.gitignore 兜底＝明确不入库者放行）。
 SecretRefState probe_ref_path(std::string_view raw, const fs::path& project, std::string& note) {
     std::error_code ec;
     fs::path candidate = expand_home(raw);
@@ -151,17 +139,20 @@ SecretRefState probe_ref_path(std::string_view raw, const fs::path& project, std
     }
     const fs::path canonical = fs::weakly_canonical(candidate, ec);
     if (ec || !fs::exists(canonical, ec)) {
-        note = "secret_key_ref 指向的文件不存在";
+        note = "secret_key_ref 指向的文件不存在（§5.1：env: 的值须为私钥文件路径）";
         return SecretRefState::kMissing;
     }
-    fs::path root = worktree_root(project);
-    if (root.empty()) {
-        root = project;  // 非 git 目录：以项目根为工作树保守判定
-    }
     std::error_code ec2;
-    if (path_under(canonical, fs::weakly_canonical(root, ec2))) {
-        note = "secret_key_ref 指向仓内文件（§5.2 防泄漏门禁）：把私钥移出工作树（仅加 "
-               ".gitignore 不解除本门禁）";
+    const fs::path project_root = fs::weakly_canonical(project, ec2);
+    if (path_under(canonical, project_root)) {
+        std::string rule;
+        if (path_covered_by_ignore_file(project_root, canonical, rule)) {
+            note = "secret_key_ref 落在项目目录内，但被 .gitignore 规则 \"" + rule +
+                   "\" 覆盖（§5.2 兜底放行）";
+            return SecretRefState::kFileOk;
+        }
+        note = "secret_key_ref 指向项目目录内的文件（§5.2 防泄漏门禁）：把私钥移出项目目录，"
+               "或在项目 .gitignore 中覆盖该路径";
         return SecretRefState::kInRepo;
     }
     return SecretRefState::kFileOk;
@@ -176,27 +167,18 @@ SecretRefState probe_secret_ref(const std::string& ref, const fs::path& project,
         note = "secret_key_ref 为空";
         return SecretRefState::kBadRef;
     }
-    if (value.rfind("keychain:", 0) == 0) {
-        note = "keychain: 引用为 v2 预留，当前不支持";
-        return SecretRefState::kBadRef;
-    }
     if (value.rfind("env:", 0) == 0) {
         const std::string var = trim(value.substr(4));
         if (var.empty()) {
             note = "env: 后缺变量名";
             return SecretRefState::kBadRef;
         }
-        const std::string raw = get_env(var.c_str());
-        if (raw.empty()) {
+        const std::string env_value = trim(get_env(var.c_str()));
+        if (env_value.empty()) {
             note = "env:" + var + " 未设置";
             return SecretRefState::kMissing;
         }
-        // 兼容 gen_release_manifest 旧约定（128-hex 直接值）；§5.1 规范形态仍是路径。
-        const std::string env_value = trim(raw);
-        if (env_value.size() == 128 && is_hex(env_value)) {
-            note = "env:" + var + " 为 128-hex 直接值（执行阶段物化 0600 临时文件后删除）";
-            return SecretRefState::kValueOk;
-        }
+        // §5.1 裁决：env: 只承载路径（不再兼容 128-hex 直接值），与 file: 同一探测尾段。
         return probe_ref_path(env_value, project, note);
     }
     if (value.rfind("file:", 0) == 0) {
@@ -207,12 +189,10 @@ SecretRefState probe_secret_ref(const std::string& ref, const fs::path& project,
         }
         return probe_ref_path(path, project, note);
     }
-    // 无 env:/file: 前缀：hex 形态＝疑似明文私钥；错误文案一律不回显值（§5.1）。
-    if (is_hex(value) && value.size() >= 32) {
-        note = "secret_key_ref 疑似明文私钥，禁止内联（须 env:VAR 或 file:PATH）";
-    } else {
-        note = "secret_key_ref 文法非法（须 env:VAR、file:PATH，或 v2 预留 keychain:）";
-    }
+    // §5.1 裁决：前缀白名单取代 hex 形态黑名单——不以值形状判「疑似明文」，
+    // 凡不带 env:/file: 前缀者（含任何形态的明文、keychain: 等未来前缀）一律拒。
+    // 错误文案仍只打印引用名，不回显值（私钥永不进日志）。
+    note = "secret_key_ref 前缀不在白名单（§5.1：只支持 env:VAR（值＝路径）与 file:PATH）";
     return SecretRefState::kBadRef;
 }
 
@@ -406,6 +386,59 @@ bool parse_app_meta(const fs::path& toml_path, AppMeta& out, std::string& error)
         // 其余 [app] 键（window/updater 等）由 kernel 消费，此处静默跳过。
     }
     return true;
+}
+
+namespace {
+
+// owner/name 形态判定（github.com URL 亦接受，剥前后缀）。
+bool parse_owner_repo(const std::string& raw, std::string& repo) {
+    std::string text = raw;
+    const std::size_t host = text.find("github.com");
+    if (host == std::string::npos) {
+        const std::size_t slash = text.find('/');
+        if (slash == std::string::npos || slash == 0 || slash + 1 >= text.size() ||
+            text.find(' ') != std::string::npos) {
+            return false;
+        }
+        repo = trim(text);
+        return true;
+    }
+    text = text.substr(host + std::string_view("github.com").size());
+    while (!text.empty() && (text.front() == ':' || text.front() == '/')) {
+        text.erase(text.begin());
+    }
+    if (text.ends_with(".git")) {
+        text = text.substr(0, text.size() - 4);
+    }
+    const std::size_t slash = text.find('/');
+    if (slash == std::string::npos || slash == 0 || slash + 1 >= text.size()) {
+        return false;
+    }
+    repo = text.substr(0, slash) + "/" + trim(text.substr(slash + 1));
+    return repo.find(' ') == std::string::npos;
+}
+
+}  // namespace
+
+bool resolve_github_repo(const ReleaseConfig& cfg, const fs::path& project, std::string& repo,
+                         std::string& error) {
+    if (!cfg.github_repo.empty()) {
+        if (parse_owner_repo(cfg.github_repo, repo)) {
+            return true;
+        }
+        error = "release.github_repo 非 owner/name 也非 github.com URL: \"" + cfg.github_repo + "\"";
+        return false;
+    }
+    for (const char* remote : {"origin", "github"}) {
+        const Captured probe = run_capture(
+            "git -C \"" + project.string() + "\" remote get-url " + remote + " 2>&1", false);
+        if (probe.code == 0 && parse_owner_repo(trim(probe.output), repo)) {
+            return true;
+        }
+    }
+    error = "未能探测 GitHub 目标仓。修复：在 Fenestra.toml 声明 release.github_repo = "
+            "\"owner/name\"，或为项目配置 origin/github remote";
+    return false;
 }
 
 }  // namespace fns::cli
