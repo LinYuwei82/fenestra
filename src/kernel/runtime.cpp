@@ -448,6 +448,8 @@ bool Runtime::focus_window(std::size_t index) {
     return true;
 }
 
+std::size_t Runtime::active_window_index() const noexcept { return active_window_index_; }
+
 const std::optional<CrashRecord>& Runtime::last_crash() const noexcept { return last_crash_; }
 
 bool Runtime::set_window_parent(Window& child, Window* parent) { return child.set_parent(parent); }

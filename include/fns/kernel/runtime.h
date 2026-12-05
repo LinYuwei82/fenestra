@@ -101,6 +101,11 @@ class Runtime {
 
     // 焦点与层级：request 失败或索引越界返回 false。
     bool focus_window(std::size_t index);
+    // 外部事件目标选择的原始判据（#8 页面级双窗订阅档的只读观测点）：最近一次
+    // 焦点回调 / focus_window 写入的槽位索引，可能指向已关闭槽位；投递实判据是
+    // 「该槽仍打开则用它，否则回退最近创建的打开窗口」。仅平台 UI 线程读取
+    // （与焦点回调同线程写，无同步原语）。
+    std::size_t active_window_index() const noexcept;
     bool set_window_parent(Window& child, Window* parent);
     bool set_window_modal(Window& window, bool modal);
 
