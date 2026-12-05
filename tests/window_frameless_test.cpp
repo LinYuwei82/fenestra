@@ -151,6 +151,9 @@ void test_parse_drag_regions() {
     many += "]";
     CHECK(!parse_drag_regions(many, out));
     // 拒绝形态＝out 不截断半应用（截断变异在此翻红：破 snapshot 且 size 不为上限）。
+    // 超限分支变异实测（12-05）：删整个 if＝2 FAIL 红；`>=`改`>`＝2 FAIL 红；
+    // `return false`改`break`＝绿＝等价变异（循环尾本就 return false，行为逐位
+    // 相同，无用例可判），如实留档不追补。
     CHECK(out == snapshot);
     CHECK(out.size() != kMaxDragRegions);
     // 恰达上限的表（整段去掉最后一个元素）＝合法。
