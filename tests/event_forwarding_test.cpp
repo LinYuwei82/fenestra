@@ -224,9 +224,13 @@ int main() {
     auto* view0 = raw_platform->webview(0);
     auto* view1 = raw_platform->webview(1);
     CHECK(view0 != nullptr && view1 != nullptr);
+    // 只读观测点初始态：无焦点回调、无 focus_window 时为槽位 0。
+    CHECK(primary.active_window_index() == 0);
     const auto before0 = view0->focus_count();
     const auto before1 = view1->focus_count();
     CHECK(primary.focus_window(1));
+    // 正向锚：focus_window 与焦点回调写同一判据字段；双窗皆开时观测点即投递目标。
+    CHECK(primary.active_window_index() == 1);
     // 只把键盘焦点交给活动窗口自己的 WebView，不对其他窗口抢焦点。
     CHECK(view1->focus_count() > before1);
     CHECK(view0->focus_count() == before0);
@@ -281,6 +285,28 @@ int main() {
     CHECK(close1 && close1->type == fns::ipc::FrameType::Response);
     CHECK(!second_window->is_open());
     CHECK(primary.window()->is_open());
+
+    // 观测点原始读数 ≠ 投递实判据：活动槽关闭后原始读数仍留 1（墓碑不回填），
+    // 转发按「回退最近创建的打开槽」投递到 0；activate_on_forward 默认开，
+    // 回退目标随即接管活动记录（读数回到 0）。
+    CHECK(primary.active_window_index() == 1);
+    const auto dl_after_close0 = event_count(*view0, "deep_link.opened");
+    const auto dl_after_close1 = event_count(*view1, "deep_link.opened");
+    {
+        auto p = std::make_unique<FakePlatform>();
+        RuntimeConfig c;
+        c.start_url = "app://localhost/index.html";
+        c.single_instance_id = instance_id;
+        c.deep_link_scheme = "fenestra";
+        c.startup_args = {"fenestra://after-close"};
+        fns::kernel::Runtime sec(std::move(c), std::move(p));
+        CHECK(!sec.initialize());
+        CHECK(sec.instance_state() == fns::kernel::InstanceState::Secondary);
+    }
+    CHECK(wait_for_events(*raw_platform, *view0, "deep_link.opened", dl_after_close0 + 1));
+    // view1 桥已随槽位拆除：同主题帧不再出现在其残余帧里（墓碑不复活）。
+    CHECK(event_count(*view1, "deep_link.opened") == dl_after_close1);
+    CHECK(primary.active_window_index() == 0);
 
     // A-4 / A-3：classify 意图识别 + pending 泛化（独立主实例，openable_extensions 含 md）。
     {

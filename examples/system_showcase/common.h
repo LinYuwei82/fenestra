@@ -121,6 +121,7 @@ inline std::string capture_page_html(std::string_view label) {
     return std::string("<!doctype html><html><head><meta charset=\"utf-8\"><title>") +
            std::string(label) + "</title></head><body><b>" + std::string(label) +
            "</b><script>" + std::string(fns::frontend::kIpcClientJs) +
+           "window.__boot=1;"
            "window.__sc=[];"
            "window.__fns.onEvent(function(t,p){window.__sc.push(t+\"=\"+p);});"
            "</script></body></html>";
