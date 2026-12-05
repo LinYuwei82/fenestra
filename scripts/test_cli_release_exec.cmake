@@ -54,7 +54,16 @@ while ($i -lt $a.Count) {
     elseif ($k.StartsWith('-')) { $i += 1 }
     else { $file = $k; $i += 1 }
 }
-function HexOf($p) { return (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
+function HexOf($p) {
+    # 摘要失败必须显形：PS 错误记录（`+ ~~~~` 之类）混进 digest 面会被产品侧读成「内容不同」＝假冲突。
+    # 失败时返回不带 sha256: 前缀的哨兵串＋压平的异常文本，让 CI 日志一眼看到抛错原因。
+    try { return (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
+    catch {
+        $msg = ($_.Exception.Message -replace '\s+', ' ')
+        if ($msg.Length -gt 120) { $msg = $msg.Substring(0, 120) }
+        return ('digest-fail:' + (Split-Path -Leaf $p) + ':' + $msg)
+    }
+}
 function Journal($line) { Add-Content -LiteralPath (Join-Path $S 'journal.log') -Value $line }
 if ($op -eq 'view') {
     if (-not (Test-Path -LiteralPath (Join-Path $S 'exists'))) { Write-Output 'HTTP 404: Not Found'; exit 1 }
@@ -68,7 +77,12 @@ if ($op -eq 'view') {
         $faces = 0
         foreach ($f in (Get-ChildItem -LiteralPath $assetDir -File | Sort-Object Name)) {
             $faces += 1
-            if ($jq -like '*digest*') { Write-Output ('sha256:' + (HexOf $f.FullName)) }
+            if ($jq -like '*digest*') {
+                if ($env:GH_STUB_BAD_DIGEST) { Write-Output ('gh-stub: digest unavailable: ' + $f.Name); continue }
+                $hv = HexOf $f.FullName
+                if ($hv -match '^[0-9a-f]{64}$') { Write-Output ('sha256:' + $hv) }
+                else { Write-Output $hv }
+            }
             elseif ($jq -like '*name*') { Write-Output $f.Name }
             else { Write-Error ('stub-gh: unknown --jq for --json assets: [' + $jq + ']'); exit 3 }
         }
@@ -191,7 +205,9 @@ case "$op" in
           [ -e "$f" ] || continue
           faces=$((faces + 1))
           case "$jqexpr" in
-            *digest*) echo "sha256:$(hex_of "$f")" ;;
+            *digest*)
+              if [ -n "${GH_STUB_BAD_DIGEST:-}" ]; then echo "gh-stub: digest unavailable: $(basename "$f")"; continue; fi
+              echo "sha256:$(hex_of "$f")" ;;
             *name*) basename "$f" ;;
             *) echo "stub-gh: unknown --jq for --json assets: [$jqexpr]" >&2; exit 3 ;;
           esac
@@ -539,6 +555,33 @@ endforeach()
 journal_lines(gh-main j4)
 if(NOT j4 EQUAL j2)
     message(FATAL_ERROR "判等跳过路径仍有远端写（${j2} -> ${j4}）: ${skip_out}")
+endif()
+
+# 4b) 远端 digest 不可解析＝必须报工具链故障，不得伪装成半发布冲突（判等只认 sha256: 前缀）。
+#     判例＝CI windows 桩 Get-FileHash 抛错，错误记录串被当成摘要读，红看起来像内容冲突。
+file(MAKE_DIRECTORY "${OUT}/gh-bad")
+file(COPY "${OUT}/gh-main/assets" DESTINATION "${OUT}/gh-bad")
+file(TOUCH "${OUT}/gh-bad/exists")
+if(EXISTS "${OUT}/gh-main/journal.log")
+    file(COPY "${OUT}/gh-main/journal.log" DESTINATION "${OUT}/gh-bad")
+endif()
+journal_lines(gh-bad j4b0)
+make_project(chain_bad "${PUB64}")
+file(MAKE_DIRECTORY "${OUT}/chain_bad/.fns-release/9.9.9")
+file(COPY "${OUT}/chain/.fns-release/9.9.9/assets"
+          "${OUT}/chain/.fns-release/9.9.9/manifests"
+     DESTINATION "${OUT}/chain_bad/.fns-release/9.9.9")
+seed_state(chain_bad 3 "plan,build,package,sign(binary),manifest,sign(manifest),verify" 0)
+set(ENV{GH_STUB_BAD_DIGEST} "1")
+chain_run(NAME chain_bad GH gh-bad TAGS tags-main EXPECT_CODE "远端 digest 格式无法解析"
+    ARGS --yes OUT bad_out)
+unset(ENV{GH_STUB_BAD_DIGEST})
+if(bad_out MATCHES "半发布冲突")
+    message(FATAL_ERROR "不可解析的 digest 被读成内容不同＝伪装成半发布冲突: ${bad_out}")
+endif()
+journal_lines(gh-bad j4b)
+if(NOT j4b EQUAL j4b0)
+    message(FATAL_ERROR "判等失败路径产生了远端写（${j4b0} -> ${j4b}）: ${bad_out}")
 endif()
 
 # 5) 半发布冲突：同名异内容＝停手不覆盖（§4），且远端原件字节保持不变。

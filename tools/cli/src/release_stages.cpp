@@ -132,6 +132,13 @@ bool plan_uploads(const ReleaseCtx& ctx, const RemoteRelease& rel, std::vector<f
             error = "远端已有 " + name + " 但服务端 digest 不可用＝无法判等（§4：不覆盖，停手）";
             return false;
         }
+        // digest 只认 gh 的 `sha256:<hex>` 形态：拿不到前缀＝值不是摘要（gh 版本差异/子进程报错串混入），
+        // 此时判「内容不同」会把工具链故障伪装成半发布冲突，必须分开报。
+        if (remote_digest.rfind("sha256:", 0) != 0) {
+            error = "远端 digest 格式无法解析（预期 sha256: 前缀，§4：不覆盖，停手） name=" + name +
+                    " raw=" + remote_digest;
+            return false;
+        }
         std::string hex;
         if (!local_sha256(file, hex, error)) {
             return false;
