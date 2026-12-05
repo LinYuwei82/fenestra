@@ -110,5 +110,26 @@ if(NOT EXISTS "${COPIED}")
     message(FATAL_ERROR "quoted+comment dest must land at ${COPIED}")
 endif()
 
+# 非 ASCII dest 段（Win200 真机判例：narrow 串隐式构造 fs::path 走 ANSI 代码页，
+# 中文→涓枃 双重编码落盘）：Win 下须经宽字符路径同名落盘；POSIX 下 UTF-8 字节即原生路径。
+file(WRITE "${OUT}/Fenestra.toml"
+    "[package]\n"
+    "name = \"pkgres_probe\"\n"
+    "[[package.resources]]\n"
+    "src = \"${SIDEAR_SRC}\"\n"
+    "dest = \"bin/side 中文/echo-cli\"\n")
+execute_process(
+    COMMAND "${CLI}" build --dir "${OUT}" --compress=none
+    RESULT_VARIABLE utf_result
+    OUTPUT_VARIABLE utf_output
+    ERROR_VARIABLE utf_error)
+if(NOT utf_result EQUAL 0)
+    message(FATAL_ERROR "non-ASCII package resource dest must build: ${utf_output}${utf_error}")
+endif()
+set(UTF_COPIED "${APP_DIR}/bin/side 中文/echo-cli${EXE_SUFFIX}")
+if(NOT EXISTS "${UTF_COPIED}")
+    message(FATAL_ERROR "non-ASCII dest must land verbatim (Windows ANSI narrow-path regression): ${UTF_COPIED}")
+endif()
+
 file(REMOVE_RECURSE "${OUT}")
 message(STATUS "CLI package resources verified")

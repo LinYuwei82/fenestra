@@ -7,8 +7,13 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <string>
+#include <string_view>
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <sys/stat.h>
 #endif
 
@@ -54,6 +59,39 @@ std::string_view strip_comment(std::string_view value) {
     }
     const std::size_t hash = value.find('#');
     return hash == std::string_view::npos ? value : value.substr(0, hash);
+}
+
+// UTF-8 字节串→路径：Win 下 narrow 串隐式构造 fs::path 走 ANSI 代码页，
+// TOML（UTF-8）里的非 ASCII 段会被双重编码落盘（中文→涓枃，Win200 真机判例）；
+// 须先转宽字符再进 path。POSIX 下字节串即原生路径，原样透传。
+fs::path utf8_path(std::string_view text) {
+#if defined(_WIN32)
+    if (text.empty()) {
+        return {};
+    }
+    const int size =
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+    std::wstring wide(static_cast<std::size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), size);
+    return fs::path(wide);
+#else
+    return fs::path(std::string(text));
+#endif
+}
+
+std::string utf8_display(const fs::path& path) {
+#if defined(_WIN32)
+    const std::wstring wide = path.wstring();
+    const int size =
+        WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0,
+                            nullptr, nullptr);
+    std::string out(static_cast<std::size_t>(size), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), out.data(), size,
+                        nullptr, nullptr);
+    return out;
+#else
+    return path.string();
+#endif
 }
 
 // 项目/产物内相对路径：禁绝对路径、盘符与 `..` 段（同 kernel 判据）。
@@ -173,17 +211,19 @@ int copy_package_resources(const fs::path& project, const fs::path& app_dir,
     int failures = 0;
     std::error_code ec;
     for (const PackageResource& resource : resources) {
-        fs::path source = project / resource.src;
+        fs::path source = project / utf8_path(resource.src);
         std::string dest_name = resource.dest;
 #if defined(_WIN32)
         // Win 下 cmake 产物带 .exe：无扩展名声明自动命中/补齐（同内容跨平台一份配置）。
-        if (!fs::exists(source, ec) && !source.string().ends_with(".exe")) {
-            const fs::path with_exe = fs::path(source.string() + ".exe");
+        bool source_is_exe = resource.src.ends_with(".exe");
+        if (!fs::exists(source, ec) && !source_is_exe) {
+            const fs::path with_exe = project / utf8_path(resource.src + ".exe");
             if (fs::exists(with_exe, ec)) {
                 source = with_exe;
+                source_is_exe = true;
             }
         }
-        if (source.string().ends_with(".exe") && !dest_name.ends_with(".exe")) {
+        if (source_is_exe && !dest_name.ends_with(".exe")) {
             dest_name += ".exe";
         }
 #endif
@@ -192,11 +232,11 @@ int copy_package_resources(const fs::path& project, const fs::path& app_dir,
             ++failures;
             continue;
         }
-        const fs::path target = app_dir / dest_name;
+        const fs::path target = app_dir / utf8_path(dest_name);
         fs::create_directories(target.parent_path(), ec);
         fs::copy_file(source, target, fs::copy_options::overwrite_existing, ec);
         if (ec) {
-            std::cerr << "fns: package resource 拷贝失败: " << target.string() << "（"
+            std::cerr << "fns: package resource 拷贝失败: " << utf8_display(target) << "（"
                       << ec.message() << "）\n";
             ++failures;
             continue;
@@ -204,7 +244,7 @@ int copy_package_resources(const fs::path& project, const fs::path& app_dir,
 #if !defined(_WIN32)
         ::chmod(target.c_str(), 0755);
 #endif
-        std::cout << "fns: packaged " << dest_name << " -> " << target.string() << "\n";
+        std::cout << "fns: packaged " << dest_name << " -> " << utf8_display(target) << "\n";
     }
     return failures;
 }
