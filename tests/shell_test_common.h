@@ -26,6 +26,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+// CommandLineToArgvW 在 shellapi.h，LEAN_AND_MEAN 不带它。
+#include <shellapi.h>
 #include <io.h>
 #else
 #include <signal.h>
@@ -124,20 +126,43 @@ inline std::string payload(std::initializer_list<std::string_view> args) {
 }
 
 // 桩参数取用：Windows 下 main argv 是 CRT 按 ANSI 码页转的窄串（中文在 CI en-US
-// 码页丢失/GBK 码页变形），产品面走 CreateProcessW 命令行本就无损——桩一律经
-// __wargv 宽→UTF-8 还原，测的是框架传参而非 CRT 转换。
+// 码页丢失/GBK 码页变形），产品面走 CreateProcessW 命令行本就无损——桩一律自取
+// 宽命令行还原 UTF-8，测的是框架传参而非 CRT 转换。**判例（@5663280 CI 红）**：
+// __wargv/__argc 在窄 main 进程不保证可用（GitHub windows runner 实测
+// 全桩模式退化为 unknown→exit 9），改用 GetCommandLineW＋CommandLineToArgvW。
+#if defined(_WIN32)
+inline const std::vector<std::string>& wide_args() {
+    static const std::vector<std::string> args = [] {
+        std::vector<std::string> out;
+        int count = 0;
+        LPWSTR* wide = CommandLineToArgvW(GetCommandLineW(), &count);
+        if (wide == nullptr) {
+            return out;
+        }
+        for (int i = 0; i < count; ++i) {
+            const int size = WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, nullptr, 0, nullptr,
+                                                 nullptr);
+            if (size <= 1) {
+                out.emplace_back();
+                continue;
+            }
+            std::string text(static_cast<std::size_t>(size - 1), '\0');
+            WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, text.data(), size, nullptr, nullptr);
+            out.push_back(std::move(text));
+        }
+        LocalFree(wide);
+        return out;
+    }();
+    return args;
+}
+#endif  // _WIN32
+
 inline std::string stub_arg(int index, char** argv) {
 #if defined(_WIN32)
     (void)argv;
-    if (index >= 0 && index < __argc && __wargv != nullptr) {
-        const wchar_t* wide = __wargv[index];
-        const int size = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
-        if (size <= 1) {
-            return std::string();
-        }
-        std::string out(static_cast<std::size_t>(size - 1), '\0');
-        WideCharToMultiByte(CP_UTF8, 0, wide, -1, out.data(), size, nullptr, nullptr);
-        return out;
+    const auto& args = wide_args();
+    if (index >= 0 && static_cast<std::size_t>(index) < args.size()) {
+        return args[static_cast<std::size_t>(index)];
     }
     return std::string();
 #else
