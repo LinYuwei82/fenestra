@@ -5,7 +5,8 @@ name: Release
 #   - 推送 main：beta 渠道预发布（tag 形如 vX.Y.Z-beta.<run_number>）。
 # 两个渠道各自生成带 release_seq / channel 的更新清单，stable 清单只随正式版发布。
 #
-# 凭据就绪即生效：缺少 Windows/macOS 签名凭据时产物标注 -unsigned；
+# 凭据就绪即生效：Windows 签名优先 Azure Artifact Signing（FNS_ATS_* + AZURE_* 三件套），
+# 其次 legacy PFX（FNS_SIGN_PFX_*）；两者都缺时产物标注 -unsigned。macOS 同理。
 # 缺少 FNS_UPDATE_SIGNING_KEY 时只发布未签名 payload；缺少 GITEE_TOKEN 时跳过 Gitee。
 
 on:
@@ -101,6 +102,12 @@ jobs:
       - name: Sign Windows binaries (credential-ready)
         shell: pwsh
         env:
+          FNS_ATS_ENDPOINT: ${{ secrets.FNS_ATS_ENDPOINT }}
+          FNS_ATS_ACCOUNT: ${{ secrets.FNS_ATS_ACCOUNT }}
+          FNS_ATS_PROFILE: ${{ secrets.FNS_ATS_PROFILE }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           FNS_SIGN_PFX_BASE64: ${{ secrets.FNS_SIGN_PFX_BASE64 }}
           FNS_SIGN_PFX_PASSWORD: ${{ secrets.FNS_SIGN_PFX_PASSWORD }}
         run: ./scripts/sign_windows.ps1 -Path build-rel/Release
@@ -127,6 +134,17 @@ jobs:
         # fenestra#20：默认关＝发布行为与旧版逐字节一致（仅 cpack zip）。
         # 开启途径＝仓库变量 FNS_WINDOWS_NSIS=true，或 dispatch 输入单次试产。
         if: vars.FNS_WINDOWS_NSIS == 'true' || github.event.inputs.windows_nsis == 'true'
+        env:
+          # 此前该步骤未注入签名凭据（env 只在邻近步骤生效），NSIS 包实际恒走 unsigned；
+          # 与上方 Sign 步骤共用同一凭据集。
+          FNS_ATS_ENDPOINT: ${{ secrets.FNS_ATS_ENDPOINT }}
+          FNS_ATS_ACCOUNT: ${{ secrets.FNS_ATS_ACCOUNT }}
+          FNS_ATS_PROFILE: ${{ secrets.FNS_ATS_PROFILE }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          FNS_SIGN_PFX_BASE64: ${{ secrets.FNS_SIGN_PFX_BASE64 }}
+          FNS_SIGN_PFX_PASSWORD: ${{ secrets.FNS_SIGN_PFX_PASSWORD }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
