@@ -168,3 +168,34 @@ Debian13 `~/fns8r`（Makefiles Release）。证据树
 
 **待真人清单**：mac 物理实按热键；Win200（或 H255）重启后自启拉起；H255 双屏拔线
 clamp 与跨 DPI 反推；Win/Debian 真实桌面的透明观感与无边框拖拽/贴边手感；mdpad 接线。
+
+## 8. 页面级双窗订阅档收口（2026-12-06 凌晨，dated 追加）
+
+§7 残项「页面级『只达该窗』双窗页订阅档」已三平台×双向全绿收口
+（证据＝`docs/evidence/fns8-page-20261206/`）。
+
+- **内核只读观测点**（用户明示批准的碰产品码范围）：`Runtime::active_window_index()`
+  纯访问器（零行为变更），`tests/event_forwarding_test.cpp` 三点锚＝初值／
+  `focus_window(1)` 写后／关窗墓碑回退＋`activate_on_forward` 接管后归 0。
+- **驱动改版**：`examples/system_showcase/` 结构性四分文件（500 行闸门内，同 #14
+  判例），`instance-page` 判据链 `CLAIM→FOCUS(active)→PAGESREADY→TRIGGER→FORWARDED→
+  PAGE×2→DIRECT/PROBE→RECHECK→VERDICT only_target=1→EXITED`；Secondary 由驱动
+  页就绪门后自触发（`--selfexec`），三平台同一命令形态。本轮 harness 哈希见
+  证据 README「源码锚」。
+- **Win200 首红定性＝测设时序竞速，非产品缺陷**：旧剧本固定 `ping -n 8` 后外触发
+  Secondary，Win200 上 W1 页监听器装载晚于转发帧下行——`post_text` 帧到达即丢，
+  且 `pending_external_` 契约本就是「实时投递＋应用自取兼容壳、不自动重放」
+  （`include/fns/kernel/external_event.h:50-52`）。判别链＝①探针包
+  `boot=1,cw=1,sc=[]` 排页脚本与通道对象缺位；②页自 invoke 回环 `probe=not_found`
+  证下行通道活；③成熟窗 DIRECT 直投 `probe.direct` 到页证事件腿完好 ⇒ 唯时序可
+  解释。页就绪门（轮询 `__boot` 双页齐后才触发）后 A/B 双向逐字绿。
+
+**测设判例（本档新增，后续复跑照此避坑）**：
+
+1. **平台 eval 包装按表达式求值**（`win32_webview_eval.cpp:33` `var v=(SCRIPT)`）：
+   多语句脚本在包装内语法错＝`ok=0` 且无 JS 副作用，探针脚本必须单表达式
+   （逗号式 `(a.then(...),'inv')`）。
+2. **cmd.exe 串首双引号剥引号怪癖**：`std::system("\"exe路径\" 参数…")` 首尾引号被
+   剥⇒命令行打散 rc=1 且子进程零输出；无空格路径不加引号即可。
+3. **schtasks ghost 自触发再现**：ONCE/ST 任务当晚会自点（前轮 23:58 双跑对撞即此），
+   本轮注册即选不可达 ST＋/Run 手触，收证后立刻 Delete 并回读 0 命中。

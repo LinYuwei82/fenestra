@@ -1,0 +1,9 @@
+# 分诊一之补（探针包版原件，收证时 ssh type 逐字；后被覆写）：boot=1＋cw=1 排除页脚本
+# 与通道对象缺位，sc 仍空＝断在核→帧腿或时序。
+SHOWCASE CLAIM state=1 id="fns8ip-win-a"
+SHOWCASE FOCUS request=1 ok=1 active=1
+SHOWCASE FORWARDED payload=["fenestra://page/only"]
+SHOWCASE PAGE index=0 ok=1 events="{\"sc\":[],\"boot\":1,\"cw\":1,\"wk\":0}"
+SHOWCASE PAGE index=1 ok=1 events="{\"sc\":[],\"boot\":1,\"cw\":1,\"wk\":0}"
+SHOWCASE VERDICT only_target=0 target_hits=0 other_hits=0 pages_read=2
+SHOWCASE EXITED mode="instance-page"
