@@ -171,6 +171,9 @@ bool Runtime::initialize() {
     // 内置热键命令（#8 WP1）：hotkey.register / unregister / list，
     // 命中经 hotkey.pressed 主题回传（payload {"id","combo"}）。
     register_hotkey_commands();
+    // 内置自启命令（#8 WP2）：app.autostart_set / app.autostart_get，
+    // 查询一律回读系统真状态（内存缓存在企业策略/手动删除场景会说谎）。
+    register_autostart_commands();
 
     // 最后窗口关闭即退出（狗粮实测：macOS 默认驻留 Dock 违背普通用户预期；
     // 托盘常驻类应用经 RuntimeConfig 关闭此语义）。
@@ -206,6 +209,9 @@ bool Runtime::initialize() {
     platform_->configure_webview_user_data(
         config_.app_id.empty() ? config_.crash_app_id : config_.app_id,
         config_.webview_user_data_dir);
+    // 开机自启应用标识（#8 WP2）：与用户数据目录同源解析，后端据此定
+    // Run 值名 / autostart 桌面项文件名；mac 后端 bundle 身份自带，忽略。
+    platform_->configure_autostart(config_.app_id.empty() ? config_.crash_app_id : config_.app_id);
 
     if (!add_window(config_.window, config_.start_url, config_.start_html)) {
         return false;

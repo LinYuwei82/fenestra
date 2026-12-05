@@ -333,6 +333,7 @@ add_library(fns_kernel STATIC
     src/kernel/runtime_window.cpp
     src/kernel/runtime_about.cpp
     src/kernel/runtime_hotkey.cpp
+    src/kernel/runtime_autostart.cpp
     src/kernel/runtime_accessibility.cpp
     src/kernel/accessibility.cpp
     src/kernel/hotkey.cpp
@@ -498,6 +499,7 @@ if(WIN32)
         src/platform/windows/win32_system_clipboard.cpp
         src/platform/windows/win32_dialog.cpp
         src/platform/windows/win32_hotkey.cpp
+        src/platform/windows/win32_autostart.cpp
         src/platform/windows/win32_accessibility.cpp
         src/platform/windows/webview2_asset.cpp)
     # 第三方头整体按 SYSTEM 处理，抑制其内部告警，同时不放松本工程 /W4 /WX。
@@ -538,7 +540,8 @@ elseif(APPLE)
         src/platform/macos/cocoa_system.mm
         src/platform/macos/cocoa_deeplink.mm
         src/platform/macos/cocoa_dialog.mm
-        src/platform/macos/cocoa_hotkey.mm)
+        src/platform/macos/cocoa_hotkey.mm
+        src/platform/macos/cocoa_autostart.mm)
     set_source_files_properties(
         src/platform/macos/cocoa_platform.mm
         src/platform/macos/cocoa_window.mm
@@ -547,10 +550,13 @@ elseif(APPLE)
         src/platform/macos/cocoa_webview_pdf.mm
         src/platform/macos/cocoa_webview_eval.mm
         src/platform/macos/cocoa_webview_edit.mm
+        # SMAppService 返回对象图，统一 ARC（与 cocoa_platform.mm 对齐）。
+        src/platform/macos/cocoa_autostart.mm
         PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(fns_platform_cocoa PUBLIC fns_kernel
         "-framework Cocoa" "-framework WebKit" "-framework Security" "-framework CoreServices"
-        "-framework ApplicationServices" "-framework UniformTypeIdentifiers")
+        "-framework ApplicationServices" "-framework UniformTypeIdentifiers"
+        "-framework ServiceManagement")
     fns_apply_warnings(fns_platform_cocoa)
 
     add_library(fns_platform ALIAS fns_platform_cocoa)
@@ -633,6 +639,7 @@ int main() {
             src/platform/linux/x11_system_gtk.cpp
             src/platform/linux/x11_dialog_gtk.cpp
             src/platform/linux/x11_hotkey_gtk.cpp
+            src/platform/linux/x11_autostart_gtk.cpp
             src/platform/linux/x11_accessibility_gtk.cpp)
         target_include_directories(fns_platform_x11 PRIVATE
             ${CMAKE_BINARY_DIR}/generated
@@ -756,6 +763,13 @@ add_executable(hotkey_test tests/hotkey_test.cpp)
 target_link_libraries(hotkey_test PRIVATE fns_kernel fns_platform_null)
 fns_apply_warnings(hotkey_test)
 add_test(NAME hotkey COMMAND hotkey_test)
+
+# 开机自启（#8 WP2）：FakePlatform 记录式契约（幂等/回读真状态/命令面），
+# 不触碰真实注册表/登录项/家目录配置。
+add_executable(autostart_test tests/autostart_test.cpp)
+target_link_libraries(autostart_test PRIVATE fns_kernel fns_platform_null)
+fns_apply_warnings(autostart_test)
+add_test(NAME autostart COMMAND autostart_test)
 
 # 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
 add_executable(asset_bundle_test tests/asset_bundle_test.cpp)

@@ -235,6 +235,29 @@ class Platform {
         return Status::NotSupported;
     }
     virtual bool unregister_hotkey(std::string_view) { return false; }
+
+    // ---------- 开机自启（可选能力，#8 WP2）----------
+    // 默认实现表示"当前后端不支持"，无头/占位后端零破坏。
+    // 应用标识（Win＝Run 值名、Linux＝autostart 桌面项文件名）由
+    // configure_autostart 注入——Runtime::initialize 与 WebView2 用户数据目录
+    // 同源解析后一次性传入（[app].identifier 优先，其次 [crash].app_id）；
+    // macOS 走 SMAppService.mainApp（bundle 身份自带，无需注入）。
+    // set 幂等：enable=true 一律覆盖写（含参数变更），enable=false 删除，
+    // 删除不存在的项返回 Ok 不报错。
+    // autostart_enabled 必须回读注册表/登录项/桌面文件的真实状态，不得用
+    // 内存缓存——用户可能手动删除或被 GPO/MDM 策略关闭，UI 需如实反映；
+    // 后端答不上来返回 nullopt（区别于 false）。set 成功 ≠ 系统一定拉起
+    // （企业策略可能拦截），此为契约的一部分，文案归应用。
+    // extra_args 原样拼进拉起命令行；macOS SMAppService 对主应用无带参拉起
+    // 能力，mac 后端忽略该参数（如实分档）。
+    virtual void configure_autostart(std::string_view app_id) { (void)app_id; }
+    virtual bool autostart_supported() const { return false; }
+    virtual Status set_autostart(bool enable, std::string_view extra_args) {
+        (void)enable;
+        (void)extra_args;
+        return Status::NotSupported;
+    }
+    virtual std::optional<bool> autostart_enabled() const { return std::nullopt; }
 };
 
 // 无副作用平台：供测试与无头环境使用。

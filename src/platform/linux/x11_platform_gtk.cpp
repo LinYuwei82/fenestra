@@ -13,6 +13,7 @@
 
 #include "fns/kernel/platform.h"
 #include "x11_accessibility_gtk.h"
+#include "x11_autostart_gtk.h"
 #include "x11_hotkey_gtk.h"
 #include "x11_session.h"
 #include "x11_system_gtk.h"
@@ -243,6 +244,14 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
     }
     bool unregister_hotkey(std::string_view id) override { return hotkeys_.unregister_hotkey(id); }
 
+    // ---------- 开机自启（#8 WP2，实现见 x11_autostart_gtk.cpp）----------
+    void configure_autostart(std::string_view app_id) override { autostart_.set_app_id(app_id); }
+    bool autostart_supported() const override { return autostart_.supported(); }
+    Status set_autostart(bool enable, std::string_view extra_args) override {
+        return autostart_.set(enable, extra_args);
+    }
+    std::optional<bool> autostart_enabled() const override { return autostart_.enabled(); }
+
    private:
     static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
         auto* self = static_cast<X11Platform*>(user_data);
@@ -272,6 +281,8 @@ class X11Platform final : public gtk_detail::AccessibilityPlatformBase {
     gtk_detail::SystemIntegration system_;
     // 热键抓取器：随平台构造/析构；构造时非 X11 display（Wayland）自然不支持。
     gtk_detail::X11HotkeyManager hotkeys_;
+    // 自启登记（XDG autostart 桌面项）：只存应用标识，状态一律回读文件。
+    gtk_detail::XdgAutostart autostart_;
 };
 
 }  // namespace

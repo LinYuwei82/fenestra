@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "cocoa_app_terminate.h"
+#include "cocoa_autostart.h"
 #include "cocoa_deeplink.h"
 #include "cocoa_dialog.h"
 #include "cocoa_hotkey.h"
@@ -436,6 +437,17 @@ class CocoaPlatform final : public Platform {
     }
     bool unregister_hotkey(std::string_view id) override {
         return cocoa_detail::unregister_hotkey(id);
+    }
+
+    // ---------- 开机自启（#8 WP2，实现见 cocoa_autostart.mm）----------
+    // configure_autostart 不覆盖：SMAppService.mainApp 以 bundle 身份定位，
+    // 无需应用标识注入。
+    bool autostart_supported() const override { return cocoa_detail::autostart_supported(); }
+    Status set_autostart(bool enable, std::string_view extra_args) override {
+        return cocoa_detail::autostart_set(enable, extra_args);
+    }
+    std::optional<bool> autostart_enabled() const override {
+        return cocoa_detail::autostart_enabled();
     }
 
    private:

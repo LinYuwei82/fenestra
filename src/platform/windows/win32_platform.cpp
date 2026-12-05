@@ -28,6 +28,7 @@
 #include "fns/kernel/platform.h"
 #include "webview2_environment.h"
 #include "win32_accessibility.h"
+#include "win32_autostart.h"
 #include "win32_dpi.h"
 #include "win32_hotkey.h"
 #include "win32_system.h"
@@ -326,6 +327,14 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     }
     bool unregister_hotkey(std::string_view id) override { return hotkeys_.unregister_hotkey(id); }
 
+    // ---------- 开机自启（#8 WP2，win32_autostart.h）----------
+    void configure_autostart(std::string_view app_id) override { autostart_.set_app_id(app_id); }
+    bool autostart_supported() const override { return autostart_.supported(); }
+    Status set_autostart(bool enable, std::string_view extra_args) override {
+        return autostart_.set(enable, extra_args);
+    }
+    std::optional<bool> autostart_enabled() const override { return autostart_.enabled(); }
+
    private:
     // WM_DESTROY 回拨（UI 线程）：先摘登记再做末窗判定，与销毁栈解耦。
     void on_window_destroyed(win32_detail::Win32Window* window) {
@@ -367,6 +376,8 @@ class Win32Platform final : public win32_detail::AccessibilityPlatformBase {
     // 热键宿主（message-only sink）：随平台构造/析构；析构即全量
     // UnregisterHotKey。Runtime 侧另有析构前全量注销纪律。
     win32_detail::HotkeyHub hotkeys_;
+    // 自启登记（HKCU Run）：只存应用标识，状态一律回读注册表（无缓存）。
+    win32_detail::AutostartRegistry autostart_;
     SessionEndHandler session_end_handler_;
     bool end_notified_ = false;
     // #21：存活框架顶层窗集合（仅 UI 线程读写）与末窗退出开关。

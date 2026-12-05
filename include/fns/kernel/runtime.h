@@ -254,6 +254,20 @@ class Runtime {
     // 当前已注册热键快照（id + 规范化 combo），按注册顺序。
     std::vector<std::pair<std::string, std::string>> hotkeys() const;
 
+    // ---------- 开机自启（#8 WP2）----------
+    // 平台后端是否具备自启能力（null/无头恒 false）。
+    bool autostart_supported() const noexcept;
+    // 开/关开机自启：enable=true 覆盖写（含 extra_args 变更），enable=false
+    // 删除且对不存在的项幂等。应用标识取 RuntimeConfig.app_id（空回退
+    // crash_app_id），两者皆空返回 InvalidArgument。内置命令
+    // app.autostart_set / app.autostart_get 走 exec_on=Main，与本组方法同线程
+    // 语义（mac 后端 SMAppService 要求主线程）。set 成功 ≠ 系统一定拉起
+    // （GPO/MDM 可拦截），真实状态一律经 autostart_enabled 回读。
+    Status set_autostart(bool enable, std::string_view extra_args = {});
+    // 回读注册表/登录项/桌面文件真状态（绝不内存缓存）；后端无法作答
+    // （未装配、未实现、读取异常或非 UI 线程）返回 nullopt，区别于 false。
+    std::optional<bool> autostart_enabled() const;
+
    private:
     // 单窗口槽位：析构顺序为指标面板 -> IPC 桥 -> WebView -> 窗口，回调不会悬空。
     struct WindowSlot {
@@ -340,6 +354,16 @@ class Runtime {
     void on_hotkey_hit(const std::string& id);
     // Runtime 析构前全量注销（生命周期纪律）。
     void unregister_all_hotkeys();
+    // 注册内置 app.autostart_set / app.autostart_get 命令
+    // （runtime_autostart.cpp）。
+    void register_autostart_commands();
+    // 自启内核侧实现（runtime_autostart.cpp）：detail 版返回可操作的错误
+    // 说明，公开 Status 版丢弃 detail。payload/返回 JSON 组装也在该文件。
+    std::expected<void, CommandError> set_autostart_guarded(bool enable,
+                                                            std::string_view extra_args);
+    // 自启应用标识解析：RuntimeConfig.app_id 优先，空回退 crash_app_id
+    // （与 WebView2 用户数据目录同源）；两者皆空返回空串，set 判 InvalidArgument。
+    std::string resolved_autostart_app_id() const;
     // 统一外部事件发布管线（instance_runtime.cpp）：目标选择（external_open_target_window）
     // → activate_on_forward 激活 → 定向投递既有主题 → pending 缓冲（drained 前）。
     // topic/payload 形状保持前端契约不变（deep_link.opened 裸串、file.opened/instance.forwarded
