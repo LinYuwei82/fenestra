@@ -1,0 +1,5 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+{"level":"info","message":"app.autostart_set","fields":{"enable":false,"app_id":"fns-system-showcase"}}
+SHOWCASE SET action=off status=ok
+SHOWCASE GET enabled=0

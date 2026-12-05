@@ -1,0 +1,22 @@
+时间戳：2026-12-03 20:42:06
+原始日志：/Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/40a7c0045e2fded9e308a8f809d30d19/output.log
+说明：Debian 主机构建并运行 linux_session_removed_test；构建目录 /home/lin/fenestra-session-end-build。
+
+```text
+build_rc=0
+-- zstd asset compression enabled
+-- X11 backend: libsecret keychain enabled
+-- X11 backend: WebKitGTK enabled (webkit2/webkit2.h)
+-- Configuring done (0.1s)
+-- Generating done (0.4s)
+-- Build files have been written to: /home/lin/fenestra-session-end-build
+[100%] Linking CXX executable linux_session_removed_test
+[100%] Built target linux_session_removed_test
+[ 10%] Built target fns_ipc
+[ 10%] Built target fns_crypto
+[ 82%] Built target fns_kernel
+[ 96%] Built target fns_platform_x11
+[ 96%] Linking CXX executable session_end_smoke
+[100%] Built target session_end_smoke
+linux_session_removed_test: ALL PASS
+```

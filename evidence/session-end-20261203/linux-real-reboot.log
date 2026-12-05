@@ -1,0 +1,31 @@
+时间戳：2026-12-03 19:14:39 启动 → 19:15:03 收到 logind 通知 → 19:15:28 新 boot
+原始日志：
+  /Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/0523a2f764228464ad5bb2f7da29aedc/output.log
+    （其中转存的执行记录 9ff65beb5a461d8a078e10422e0e03d9 已不在磁盘上，本文件是该摘录的现存唯一副本）
+  /Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/64b830b6711a50370ca7c508c362f73b/output.log
+    （journal + systemd boot 列表）
+说明：真实重启。应用在壮态 dirty=true，19:15:03 收到 logind_prepare_for_shutdown 并同步保存成功。
+      boot 列表显示 boot -2 结束于 19:15:03、boot -1 开始于 19:15:28。
+      注意：现存摘录在 19:15:03 的 save 之后被截断；本轮 SIGTERM 与第二次保存记录未找到。
+
+```text
+BOOT=2026-12-03 19:15:13
+REPORT
+{"at":"2026-12-03T19:14:39","kind":"start","result":"cancel","pid":398978}
+{"at":"2026-12-03T19:14:39","kind":"before_initialize"}
+{"at":"2026-12-03T19:14:39","kind":"platform_created"}
+{"at":"2026-12-03T19:14:39","kind":"initialized"}
+{"at":"2026-12-03T19:14:39","kind":"ready","dirty":true}
+{"at":"2026-12-03T19:15:03","kind":"bus","payload":{"phase":"end","reason":"shutdown","source":"logind_prepare_for_shutdown","cancelable":false,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T19:15:03","kind":"save","source":"end","ok":true,"error":"Success"}
+{"at":"2
+```
+
+```text
+BOOTS
+ -2 b31a0cb513f446daa7b61a55bfd5fa76 Sun 2026-11-29 19:18:32 CST Thu 2026-12-03 19:15:03 CST
+ -1 fb5ece9a93d3484cbbe1e039d99920dc Thu 2026-12-03 19:15:28 CST Thu 2026-12-03 20:10:17 CST
+  0 f9b4b8c304b244708ae54f7743d0a231 Thu 2026-12-03 20:14:54 CST Thu 2026-12-03 20:15:35 CST
+```
+
+`{"at":"2` 是原始摘录的真实截断位置，不是本文件省略。

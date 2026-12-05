@@ -1,0 +1,5 @@
+SHOWCASE DRAG_REGIONS status=ok
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE UNMAXIMIZE status=ok
+SHOWCASE WINDOW_SHOWN open=1 frameless=1 transparent=1
+SHOWCASE EXITED mode="frameless"

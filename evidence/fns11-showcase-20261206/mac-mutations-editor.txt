@@ -1,0 +1,31 @@
+# fns11 WP-C showcase_editor 变异实拍（macOS, 2026-12-06 00:4x）
+
+判据＝设计稿 §3.3「反向锚：故意断开保存/放行路径时用例必红（变异实测，非推理）」。
+
+## 变异 A：document.change 镜像断供（保存路径断开）
+```
+$ ./build-showcase/showcase_editor --e2e --state build-showcase/showcase-editor-e2e
+showcase_editor e2e: FAIL (js="fail:save-size" a_saved=0 temp=0 blocked_absent=1 saves=1)
+mutA_exit=1
+```
+首轮教训复现＝变异直接删语句时 `-Werror`（unused-parameter/unused-lambda-capture）
+把「红」变成编译错误，且旧二进制仍打 OK——变异改「镜像置空」保编译，并 `touch`
+源重编后才拿到上表行为红（同 #10 判例：变异还原必防 stale .o 假绿）。
+
+## 变异 B：document.save_as 跳过临时放行登记
+```
+$ ./build-showcase/showcase_editor --e2e --state build-showcase/showcase-editor-e2e
+showcase_editor e2e: FAIL (js="fail:exception:路径 '…/escape/outside.txt' 不在 fs.roots
+白名单内，也不在对话框临时放行表中。…" a_saved=0 temp=0 blocked_absent=1 saves=2)
+mutB_exit=1
+```
+红点落位＝放行断开后 roots 外首写即拒（错误文案为 fs_commands 原生诊断）。
+
+## 还原核验
+- `grep -c MUTATION examples/showcase_editor/*` → 全 0。
+- 重编后 ctest：`1/1 Test #86: e2e_showcase_editor … Passed 1.39 sec`。
+
+## 未做变异的面（如实标注）
+- 启动期 pending 队列补齐分支：macOS 自动化面不触发（见 mac-e2e-editor.txt 说明段），
+  变异必红证据归 Linux CI 面（startup.md 位置参数入队），定账前不宣称已验。
+- 单实例转发＋quit_guard 原生确认框：真机档（system_showcase --instance 剧本／人工）。

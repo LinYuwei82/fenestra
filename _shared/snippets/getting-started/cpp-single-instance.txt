@@ -1,0 +1,17 @@
+```cpp
+fns::kernel::RuntimeConfig config;
+// 非空即启用单实例：第二实例把 startup_args 转发给首实例后退出。
+config.single_instance_id = "com.example.mdpad";
+if (argc > 1) {
+    config.startup_args.assign(argv + 1, argv + argc);
+}
+
+fns::kernel::Runtime runtime(config, std::move(platform));
+// macOS：接收 Finder 双击 / open -a 的 kAEOpenDocuments；其他平台返回 NotSupported。
+runtime.enable_file_open_events();
+
+if (!runtime.initialize()) {
+    // Secondary 表示参数已转发给首实例，属正常退出路径。
+    return runtime.instance_state() == fns::kernel::InstanceState::Secondary ? 0 : 1;
+}
+```

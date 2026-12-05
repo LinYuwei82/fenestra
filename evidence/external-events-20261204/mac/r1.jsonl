@@ -1,0 +1,7 @@
+{"t":1796319524191,"pid":11391,"topic":"artifact.deep_link_events","payload":"ok"}
+{"t":1796319524191,"pid":11391,"topic":"artifact.file_open_events","payload":"ok"}
+{"t":1796319524249,"pid":11391,"topic":"deep_link.opened","payload":"fenestra-ee://cold?x=1"}
+{"t":1796319524249,"pid":11391,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796319524261,"pid":11391,"topic":"file.opened","payload":"[\"/tmp/doc.fnsa\"]"}
+{"t":1796319524262,"pid":11391,"topic":"file.opened","payload":"[\"fenestra-ee://cold?x=1\"]"}
+{"t":1796319532334,"pid":11391,"topic":"artifact.quit","payload":"page-timeout"}

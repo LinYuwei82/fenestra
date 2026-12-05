@@ -1,0 +1,18 @@
+```cmake
+add_executable(hello-fns
+    src/main.cpp
+    src/commands.cpp
+    generated/assets.gen.cpp
+    generated/command_registry.gen.cpp)
+
+# 生成的 command_registry.gen.cpp 会 #include "commands.h"
+target_include_directories(hello-fns PRIVATE src)
+target_link_libraries(hello-fns PRIVATE fns_kernel fns_platform)
+
+if(WIN32)
+    # 链接 fns_platform 不会自动复制 DLL；这两个函数由 Fenestra 顶层 CMake 提供。
+    fns_copy_webview2_loader(hello-fns)
+    # 使用 WIN32 子系统并保留标准 main 入口，避免启动时出现控制台黑窗。
+    fns_make_gui_app(hello-fns)
+endif()
+```

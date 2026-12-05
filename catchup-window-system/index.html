@@ -1,0 +1,1414 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/catchup-window-system/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>高频窗口与系统集成能力设计（fenestra#8 追赶项 A） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fenestra8-a" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              高频窗口与系统集成能力设计（fenestra#8 追赶项 A）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 目标与边界
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-main-488fc28" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 现状盘点（证据，对 main 488fc28 复核）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 方案
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 方案">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 全局快捷键
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 开机自启
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 窗口状态持久化
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 无边框窗口＋拖拽区域＋透明/镂空
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 阶段拆解与验收判据
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 风险
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-wp3wp4-2026-12-05-dated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. WP3/WP4 落地状态（2026-12-05 夜，dated 追加）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-2026-12-05-dated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 真机档执行结果（2026-12-05 深夜，dated 追加）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fenestra8-a">高频窗口与系统集成能力设计（fenestra#8 追赶项 A）<a class="headerlink" href="#fenestra8-a" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>状态：<strong>已采纳（2026-12-05 午后，交付轮批量词「把没完工的按优先顺序全做了」；四裁决点按本稿建议案落定＝A② post 收口／B① 安装器卸载段＋回读真状态／C② 框架读写＋应用给路径（较会话早期呈报的「序列化钩子」方案翻案——装配期 restore 早于前端就绪、应用侧 IPC 拿不到该时序，钩子不可行）／D② 显式 drag_regions API）</strong>。原「草案（未批准）」状态行保留作历史口径。行号锚点已对本会话读到的 main <code>488fc28</code> 源码逐条复核；未核实项标「待核」。体例对齐 <code>docs/window-lifetime-quit.md</code> / <code>docs/fs-write-guard.md</code> / <code>docs/about-window-win-dual-dpi.md</code>。
+issue 复核注记（silent updater 检测侧）：按名检索 <code>wake_for_updates</code> / <code>update_now</code> / <code>fns:check-updates</code> 在 fenestra 与 mdpad 两仓工作树均未命中；注记所指 <code>5ec8df8</code> 实为 <strong>mdpad</strong> 的 docs 笔（残差⑥/⑦台账回填，正文含「可注入状态回归半边已归 fenestra#8」），两仓实际检测侧落面＝mdpad 应用层 <code>update_check</code> 命令（mdpad <code>src/commands.cpp:190</code>）＋fenestra <code>Updater::check_now()</code>（<code>updater/include/fns/updater/updater.h:87</code>）。检测侧不属本稿范围，仅如实引用；注记与仓内检索的出入留关账对账（待核）。</p>
+</blockquote>
+<h2 id="1">1. 目标与边界<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p><strong>目标（四块各一句）</strong>：全局快捷键＝框架级注册/注销＋命中回调进事件循环（注册即生效、注销即失效）；开机自启＝跨平台开关＋查询回读真状态＋卸载不留残余；窗口状态持久化＝位置/尺寸/最大化按窗存取、拔屏后 clamp 回可用显示器；无边框窗口＝去装饰＋可声明拖拽区＋透明/镂空降级可控。</p>
+<p><strong>设计口径一句话</strong>：四块全按 <code>Platform</code> 可选能力既有体例扩（默认 <code>NotSupported</code>/false，真实后端按平台覆盖，无头/占位零破坏，<code>platform.h:169-219</code>），回调与命令一律走 #18② 的 Main marshaling 收口（<code>src/kernel/command.cpp:147-162</code>，提交 <code>144e260</code>），内置 IPC 命令沿用点分命名。<strong>裁决点四个</strong>（各块一个，正文 §3）：A 热键回调线程面；B 自启卸载清理载体；C 窗口状态存储归属；D 拖拽区 API 形态——批准前需用户裁定，写法照 <code>docs/about-window-win-dual-dpi.md:48</code>。</p>
+<p><strong>边界（不做）</strong>：不做 Wayland（Linux 口径＝X11）；不做 macOS 沙盒/App Store 合规承诺；自启不带 UI 设置页（开关归应用自持）；不做无边框标题栏前端组件（UI 归应用）；不做热键抢占自动仲裁（冲突回错误，应用决定）；不改 mdpad（showcase 接线落 mdpad 仓独立账）。</p>
+<h2 id="2-main-488fc28">2. 现状盘点（证据，对 main <code>488fc28</code> 复核）<a class="headerlink" href="#2-main-488fc28" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>事实</th>
+<th>锚点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WindowOptions</code> 仅 <code>title/width/height/resizable</code>（无位置/无边框/透明）；<code>Window</code> 面＝生命周期＋<code>client_size()</code> 只读客户区，<strong>无 set_bounds/位置读回/最大化态</strong></td>
+<td><code>include/fns/kernel/window.h:13-18</code>、<code>:27-58</code>（client_size :38）</td>
+</tr>
+<tr>
+<td>全仓检索 <code>RegisterHotKey</code>/<code>CGEventTap</code>/<code>XGrabKey</code>/<code>SMAppService</code>/<code>autostart</code>/<code>WS_EX_LAYERED</code>/<code>-webkit-app-region</code> 均零命中＝热键、自启、无边框/透明全空白</td>
+<td>本会话 grep（main <code>488fc28</code>）</td>
+</tr>
+<tr>
+<td><code>MonitorInfo{x,y,width,height,primary}</code>＋<code>list_monitors()</code> 三后端已有，但几何＝<strong>全屏而非工作区</strong>（Win 取 <code>rcMonitor</code>，未取 work area）</td>
+<td><code>include/fns/kernel/system.h:30-39</code>；<code>src/kernel/system.cpp:126-138</code>（rcMonitor :131）、<code>:162</code>（Win）、<code>:177</code>（mac CGDisplayBounds）、<code>:197-229</code>（X11 XRR CRTC）</td>
+</tr>
+<tr>
+<td><code>StateStore</code>（JSON＋临时文件原子替换、load 非法回 false 不动内存）已在主干且除测试外<strong>无内核消费者</strong>；错误模型＝<code>Status</code> 八值（<code>Conflict</code> 按「追加末尾」纪律入枚举）——框架无 <code>docs/error-handling.md</code>，口径散在 api.md §2</td>
+<td><code>include/fns/kernel/state.h:12-27</code>；<code>include/fns/kernel/status.h:12-21</code>；<code>docs/api.md:28</code> 起；mdpad 自造 <code>state.json</code>（mdpad <code>src/commands.cpp:45</code> 域）</td>
+</tr>
+<tr>
+<td>Main 命令跨线程 marshaling 已统一（#18②）：非 UI 线程 invoke＝<code>platform-&gt;post</code>＋同步等；<code>set_runtime</code> 已挂 <code>Platform*</code> 作判据；<code>running_on_ui_thread()</code> 默认 true 体例</td>
+<td><code>command.cpp:147-162</code>；<code>command.h:97/:135</code>；<code>runtime.cpp:91</code>；<code>platform.h:142/:147</code></td>
+</tr>
+<tr>
+<td>三后端建窗入口＋Win 外框反推 <code>AdjustWindowRectExForDpi(..., GetDpiForSystem())</code>，样式硬编码 <code>WS_OVERLAPPEDWINDOW</code>＝无边框插桩点</td>
+<td><code>win32_platform.cpp:59</code>；<code>cocoa_platform.mm:250</code>；<code>x11_platform_gtk.cpp:37</code>；<code>win32_window.h:317-333</code>（style :319、DPI :328）</td>
+</tr>
+<tr>
+<td>内置 IPC 命令面＝点分（<code>fs.read/write/write_atomic/stat/list</code>、<code>window.self_info/close/set_dirty</code>、<code>app.quit</code>、<code>about.*</code>，后四者 exec_on=Main）；<strong>无 <code>window.open</code></strong>（多窗由应用层注册，mdpad cmdgen 线名 snake_case、capability 点分）；事件主题＝点分串经 <code>deliver_topic</code> 回传前端</td>
+<td><code>fs_commands.cpp:176-192</code>；<code>runtime_window.cpp:59-108</code>；<code>runtime_about.cpp:42/:58</code>；mdpad <code>generated/command_registry.gen.cpp:216-225</code>、<code>src/main.cpp:159</code>；<code>event.h:17-31</code>、<code>docs/api.md:545</code></td>
+</tr>
+<tr>
+<td>契约测试体例＝每能力独立 <code>tests/&lt;name&gt;_test.cpp</code>＋CMake 双注册（500 行闸门拆文件），子项目消费默认 OFF（提交 <code>a2aec74</code>），变异必红判据写法先例；capability-matrix 总览矩阵<strong>无</strong>热键/自启/窗口状态/无边框行（空白即现状）、#8 已入追赶项索引、§3 现有 §3.1–§3.11，落地后须按 §1 状态口径回写总览与各条目</td>
+<td><code>CMakeLists.txt:115-124</code>（option :120/:122）、<code>:657-662</code>；<code>tests/main_thread_dispatch_test.cpp:1-4</code>；<code>docs/about-window-win-dual-dpi.md:60</code>；<code>docs/capability-matrix.md:74-87</code>、<code>:512</code>、<code>:518</code>、<code>:90-333</code></td>
+</tr>
+<tr>
+<td>客户区物理像素 DPI 契约（#18 §4）＋awareness 混读禁令——本稿拖拽区坐标与状态存取一律沿用</td>
+<td><code>docs/about-window-win-dual-dpi.md:54-55</code>；<code>win32_window.h:323-328</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="3">3. 方案<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<h3 id="31">3.1 全局快捷键<a class="headerlink" href="#31" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1">// include/fns/kernel/hotkey.h（新头）。Platform 追加（可选能力体例）：</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">hotkey_supported</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">register_hotkey</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">combo</span><span class="p">,</span><span class="w">  </span><span class="c1">// "Ctrl+Alt+M" 文本形归一化</span>
+<span class="w">                               </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="n">on_hit</span><span class="p">);</span><span class="w">               </span><span class="c1">// 重注册＝替换；被占＝Conflict＋detail</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">unregister_hotkey</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">id</span><span class="p">);</span><span class="w">                        </span><span class="c1">// 注销即失效，幂等</span>
+<span class="c1">// IPC：hotkey.register / hotkey.unregister / hotkey.list（内置命令，exec_on=Main，capability 同名）</span>
+<span class="c1">// 事件：hotkey.pressed payload {"id":"...","combo":"..."}（deliver_topic 广播，应用按 id 分流）</span>
+</code></pre></div>
+<p>平台映射：Win32＝<code>RegisterHotKey</code> 绑消息窗＋<code>WM_HOTKEY</code> 转回调；mac＝<code>CGEventTapCreate</code>（session tap，KeyDown+flags 组合判定，tap source 挂主 runloop）；X11＝<code>XGrabKey</code>（LockMask/Mod2 修饰 4 变体）＋<code>gtk_main</code> 事件循环分发 KeyPress；Wayland＝<code>hotkey_supported()=false</code>。<strong>裁决点 A（回调线程面）</strong>：备选①平台原生线程直触发（应用自 post）；建议②＝框架回调入口统一经 <code>platform().post</code> 切 UI 线程再触发（与 <code>command.cpp:147-162</code> 同型，IPC 命令路径天然复用）——三端原生触发线程各异，统一契约才允许回调里直接碰窗口。生命周期纪律＝Runtime 析构前全量注销（照 <code>tray_</code> 析构顺序，<code>runtime.h:475-476</code>）；占用冲突复用 <code>Status::Conflict</code>（<code>status.h:10-11</code> 语义需文档同步扩为「资源被占」）。</p>
+<h3 id="32">3.2 开机自启<a class="headerlink" href="#32" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">autostart_supported</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="nf">set_autostart</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">enable</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">extra_args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{});</span><span class="w">  </span><span class="c1">// 幂等；true＝覆盖写</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">autostart_enabled</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">                        </span><span class="c1">// 回读注册表/文件真状态</span>
+<span class="c1">// IPC：app.autostart_set {"enable":bool,"args":"..."} / app.autostart_get → {"enabled":bool}（Main）</span>
+</code></pre></div>
+<p>平台映射：Win＝<code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code> 值名＝app_id、数据＝exe 全路径＋args；mac＝<code>SMAppService.mainApp</code> register/unregister（<strong>macOS 13+；12 及以下 NotSupported 或 legacy 备选＝待核</strong>；调用须主线程，归 Main 收口同纪律）；Linux＝<code>~/.config/autostart/&lt;app_id&gt;.desktop</code>（XDG，<code>Terminal=false</code>，复用 StateStore 同款临时文件原子替换）。<strong>裁决点 B（卸载清理载体）</strong>：备选①框架给 <code>set_autostart(false)</code>＋文档指引安装器卸载段调用（NSIS 卸载段删 Run 键/.desktop）；备选②框架退出/崩溃钩子自检清。不选②：正常升级重启会误删。判据＝卸载后 <code>app.autostart_get</code> 回 false 且注册表/autostart 目录零残留。查询必须回读真状态而非内存缓存（用户手动删/系统设置关，路径全要如实反映）。</p>
+<h3 id="33">3.3 窗口状态持久化<a class="headerlink" href="#33" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">WindowState</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">width</span><span class="p">,</span><span class="w"> </span><span class="n">height</span><span class="p">;</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">maximized</span><span class="p">;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w">  </span><span class="c1">// 物理像素，#18 §4 契约</span>
+<span class="c1">// Window 追加：get_state() / apply_state(const WindowState&amp;)（apply 入口先 clamp 再 Move/Resize，跨 DPI 按目标屏反推）</span>
+<span class="c1">// Runtime：RuntimeConfig.window_state_file（空＝关闭）＋restore_on_start；装配序＝create_window 后逐窗 apply</span>
+<span class="c1">// IPC：window.get_state / window.apply_state（Main）；事件 window.state_restored {"index":N,"clamped":bool}</span>
+</code></pre></div>
+<p><strong>裁决点 C（存储归属）</strong>：备选①框架黑盒固定 userData 路径自动读写；建议②＝框架自带读写但<strong>文件路径由应用给</strong>（<code>RuntimeConfig.window_state_file</code>，内容＝框架 JSON、应用不解析），实现直接复用 <code>StateStore</code> 原子写＋load 容错（<code>state.h:12-27</code>）；备选③只给序列化钩子、读写归应用——不选③：restore 时机在装配期、早于前端就绪，应用侧 fs 命令走 IPC 拿不到这个时序。多显示器 clamp＝<strong>Monitor 枚举＋work area 交集</strong>：<code>list_monitors()</code> 三端已有但值为全屏几何（§2），需补 work area 字段（Win <code>SPI_GETWORKAREA</code>、mac <code>visibleFrame</code>、X11 <code>_NET_WORKAREA</code>——部分 WM 缺省，缺省退全屏，待核覆盖率）。判据：恢复矩形与任一 work area 交集 ≥ 标题栏可抓条（建议 ≥64px），否则平移主屏 work area 中央；坐标基准＝主屏原点锚定（跨平台稳定 monitor id 三端皆弱项，不做副屏 id 匹配）。损坏容错＝version 不符/解析失败整体回落默认＋<code>window.state_corrupted</code> 日志，绝不半应用。</p>
+<h3 id="34">3.4 无边框窗口＋拖拽区域＋透明/镂空<a class="headerlink" href="#34" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1">// WindowOptions 追加：bool frameless = false; bool transparent = false;（默认值保现状）</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="nf">set_drag_regions</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Rect</span><span class="o">&gt;</span><span class="p">);</span><span class="w">  </span><span class="c1">// 物理像素矩形表（客户区坐标系）</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="nf">start_drag</span><span class="p">();</span><span class="w">                          </span><span class="c1">// 前端 mousedown 兜底通道</span>
+<span class="c1">// IPC：window.set_drag_regions / window.start_drag / window.maximize / window.unmaximize（Main）</span>
+</code></pre></div>
+<p>平台映射：Win＝无边框＝<code>WS_POPUP|WS_THICKFRAME</code>（<code>win32_window.h:319</code> 按位裁剪）＋<code>WM_NCHITTEST</code> 用 drag_regions 判 HT 码；透明＝<code>WS_EX_LAYERED</code>＋DWM 下 WebView2 透明背景（无组合/RDP＝不透明回落）。mac＝borderless/<code>titlebarAppearsTransparent</code>＋<code>movableByWindowBackground</code>（WebView 吞事件时失效，须走 <code>start_drag</code>，实测待核）＋<code>opaque=false</code>。X11/GTK＝<code>gtk_window_set_decorated(false)</code>＋透明需合成器 RGBA visual（无合成器回落）。<strong>裁决点 D（拖拽区形态）</strong>：备选①CSS <code>-webkit-app-region</code> 兼容层；建议②＝显式 <code>set_drag_regions</code>/<code>start_drag</code> API＋绑定文档给前端换算示范。不选①：Chromium 私有特性、WKWebView/WebKitGTK 不识别（最新 trunk 支持度待核），且需框架注入解析脚本与 CSP 注入面纪律相悖；②是三端唯一都有原生对应物的公共子集。坐标一律<strong>客户区物理像素</strong>（前端 CSS px × <code>devicePixelRatio</code> 换算示例写进 api.md），避免第二套坐标系。</p>
+<h2 id="4">4. 阶段拆解与验收判据<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<p><strong>建议顺位 WP1→WP2→WP3→WP4</strong>：WP1 纯增量、marshaling/析构纪律全有先例、风险面最小；WP2 体量最小但含 mac 线程/版本坑可快速独立收口；WP3 依赖 work area 字段扩展（动 <code>system.cpp</code> 既有三后端函数）；WP4 翻面最大（WindowOptions/建窗路径/三端透明语义各异）放最后、用前三笔契约测试网兜底。</p>
+<ul>
+<li><strong>WP1 热键</strong>：<code>hotkey.h</code>＋Platform 三方法＋三后端＋内置命令三件＋<code>hotkey.pressed</code>。契约测试 <code>tests/hotkey_test.cpp</code>（记录式 FakePlatform 断言注册/注销/重注册序——先例 <code>tests/system_ui_test.cpp</code>）＋mac 真触试用例（本进程 tap 自投合成键事件→回调在 UI 线程且恰一次；无权限返回 77 跳过，照 <code>gtk_platform_lifetime_test</code> 形态，<code>docs/window-lifetime-quit.md:4</code>）。<strong>变异必红</strong>＝摘掉 post 收口则「回调线程＝UI 线程」断言翻红（写法照 <code>about-window-win-dual-dpi.md:60</code>）。真机档＝mac 本机物理桌面实按；Win200/H255 占用对撞（系统保留键另测）；Debian13 Xvfb grab＋xdotool 注入。文档回写＝api.md §5/§9＋capability-matrix 新增 §3.12 并按 <code>:518</code> 回写总览。</li>
+<li><strong>WP2 自启</strong>：三方法＋<code>app.autostart_*</code>。契约测试 <code>tests/autostart_test.cpp</code>（Fake 回读＋幂等）。真机档＝H255 写 <code>HKCU\...\Run</code> 后 <code>reg query</code> 回读＋卸载段删键判据；mac SMAppService 注册后系统设置登录项读数（13+ 档；12 及以下按 NotSupported 如实分档）；Debian13 <code>.desktop</code> 内容断言＋会话实跑。文档回写＝api.md §9＋capability-matrix §3.13＋troubleshooting「开关与实际状态不一致」（企业策略场景）。</li>
+<li><strong>WP3 持久化</strong>：<code>WindowState</code>＋get/apply＋work area 字段扩展＋装配期 restore。契约测试 <code>tests/window_state_test.cpp</code>（Fake 矩形回读；损坏 JSON→回落断言）＋clamp 纯函数表驱动单测（三端共用一段）。<strong>拔屏真机判据方案</strong>＝H255 双屏把主窗放副屏→禁用该输出（设备管理器，真人档）→重启应用→<code>GetWindowRect</code> 与 <code>SPI_GETWORKAREA</code> 交集断言窗口回主屏可抓区（PM 探针口径照 #18，禁 awareness 混读）；mac 系统设置镜像/拔出同型；Debian13 xrandr 离线一输出复跑。文档回写＝api.md §3/§4＋capability-matrix §3.14。</li>
+<li><strong>WP4 无边框</strong>：两 option 字段＋三端 hit-test/decorated/透明实现＋四个内置命令。契约测试 <code>tests/window_frameless_test.cpp</code>（null/stub 后端默认值逐字节回归锚——不带新字段＝今日行为不变）＋hit-test 纯函数单测（矩形表→HT 码）。真机档＝Win200（老版本/RDP 不透明回落可观察不崩）；H255（DWM 透明＋缩放档）；mac 物理桌面拖拽/双击最大化；Debian13 Xvfb 去装饰＋无合成器回落。文档回写＝api.md §4＋capability-matrix §3.15＋getting-started showcase 锚。每 WP showcase＝mdpad 接线＋真机证据入 <code>docs/evidence/</code>（分仓分笔纪律照 <code>docs/fs-write-guard.md:129</code>）。</li>
+</ul>
+<h2 id="5">5. 风险<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>全局热键（抢占＋权限＋稳定性）</strong>：三端「被占」形态各异（Win <code>ERROR_HOTKEY_ALREADY_REGISTERED</code>、X11 <code>BadAccess</code> 默认静默需 error handler 收、mac 无此态但权限缺失等效不可用），统一收敛 <code>Conflict</code>＋detail 三要素（占用者不可查、建议改 combo），不得静默失败；auto-repeat 去抖三端来源不同（tap repeat 标志／X11 重放／Win 系统直透），「一次实按一次回调」进 WP1 真机判据。mac 侧需辅助功能权限：未授权 <code>register_hotkey</code> 返回 <code>Forbidden</code>＋detail 指授权路径，绝不假装成功；tap 回调阻塞超时会<strong>被系统自动禁用</strong>——契约写死「tap 回调内禁止阻塞，重活走命令面」；被动/主动两 EventTapOption 的注入语义差异进 api.md。</li>
+<li><strong>自启被企业策略禁用</strong>：HKCU Run 可被 GPO 清杀、mac MDM 可锁登录项、Linux 桌面可禁用 autostart——契约明写「set 成功≠系统一定拉起」，<code>autostart_enabled()</code> 一律回读真状态，UI 文案归应用。</li>
+<li><strong>透明窗降级</strong>：Win 无 DWM 合成/远程桌面、mac 非 opaque 全链性能与文字渲染副作（待核）、Linux 无合成器——判据按「降级可观察＋不崩＋文档分档」，不承诺三端像素一致。</li>
+<li><strong>持久化损坏与漂移</strong>：半写/版本不匹配/跨 DPI 跨缩放恢复＝尺寸语义漂移；DPI 变更后按创建时刻 DPI 反推的既有语义（<code>win32_window.h:323-328</code>）意味着跨屏 apply 需按目标屏重算外框——WP3 批准时补 <code>apply_state</code> DPI 换算细则。</li>
+<li><strong>X11 grab 与 Wayland 缺席</strong>：XWayland 下 grab 语义不完整不可靠，Linux 口径＝原生 X11；Wayland 会话检测后 <code>hotkey_supported()=false</code>＋文档明写不做，避免「配置了没反应」的假支持。</li>
+<li><strong>追加字段回归面</strong>：默认值全保现状（frameless/transparent=false、window_state_file 空＝关闭），既有测试逐字节不动为锚；<code>platform.h</code> 新增虚函数对 null/stub 后端零改动（默认实现体例，<code>platform.h:165-171</code> 注释即此纪律）。</li>
+</ul>
+<h2 id="6-wp3wp4-2026-12-05-dated">6. WP3/WP4 落地状态（2026-12-05 夜，dated 追加）<a class="headerlink" href="#6-wp3wp4-2026-12-05-dated" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>WP3 已落码</strong>：<code>window_state.h</code>/<code>window_state.cpp</code>（clamp 纯函数＋serialize/parse＋
+  <code>Window::apply_state</code> 统一入口）、<code>runtime_window_state.cpp</code>（装配期 restore/关窗与
+  退出快照/<code>window.get_state|apply_state</code> 命令）、<code>RuntimeConfig.window_state_file|
+  restore_on_start</code>、<code>MonitorInfo.work_*</code> 三端填充（Win <code>rcWork</code>、mac <code>visibleFrame</code>
+  经新 ObjC++ TU <code>system_monitors_macos.mm</code>、X11 <code>_NET_WORKAREA</code> 采信前与 CRTC 求交
+  兜底）。§3.3 判据逐条对应；<code>apply_state</code> 的目标屏 DPI 反推细则（§5 尾注遗留）已落
+  Win <code>monitor_dpi_for_point</code>＋<code>AdjustWindowRectExForDpi</code>（mac/X11 按各自口径两段近似，
+  见后端注释）。</li>
+<li><strong>WP4 已落码</strong>：<code>WindowOptions.frameless|transparent</code>、<code>window_frameless.h/.cpp</code>
+  单一真源（<code>Rect</code>/<code>FramelessHit</code>/<code>hit_test_frameless</code>/<code>parse_drag_regions</code>）、
+  <code>runtime_frameless.cpp</code> 四命令；Win <code>win32_frameless.*</code>、mac
+  <code>cocoa_frameless_style.*</code>——<strong>勘正：mac 采「透明标题栏＋全尺寸内容」形态，偏离
+  §3.4 字面 borderless</strong>（保 Cmd+W/菜单键路由，Tauri 同款；偏差随本笔进
+  capability-matrix §3.15 与 troubleshooting）、X11 decorated/RGBA＋button-press
+  hit-test。CSS px×devicePixelRatio 换算示例已按 §3.4 要求写进 api.md §5。</li>
+<li><strong>验证档（如实）</strong>：mac 本机 ctest 88/88（含 <code>window_state</code> / <code>window_state_serialize</code>
+  / <code>window_frameless</code> 三新用例）；变异必红两处＝hit-test 边框闸（还原前 8 FAIL）与
+  超限截断接受（3 FAIL，<code>out</code> 快照不变＋size 双锚）；Debian13 x11 TU
+  <code>-fsyntax-only</code> 全序绿（其中 <code>gtk_window_begin_resize</code> 误名由该序检翻红后修正）。
+  §4 所列真机档（拔屏 clamp、透明回落观感、无边框拖拽/吸附实按）与 Win/mac/X11 行为
+  CI 档均未跑——推送后按 per-job 复核，能力矩阵按「契约测试绿，非真机验收」记档。</li>
+</ul>
+<h2 id="7-2026-12-05-dated">7. 真机档执行结果（2026-12-05 深夜，dated 追加）<a class="headerlink" href="#7-2026-12-05-dated" title="Permanent link">&para;</a></h2>
+<p><strong>驱动与同源</strong>：<code>examples/system_showcase/main.cpp</code>（argv 六模式
+<code>hotkey|autostart|state|frameless|focus|instance</code>，判据行 <code>SHOWCASE &lt;TAG&gt;</code> 落 stdout、
+框架 JSONL 落 stderr；<strong>故意不注册 ctest</strong>，由剧本调用）。三平台同一份源码
+（git 工作树 tar 同步，<code>main.cpp</code> sha256 前缀 <code>b639bed6</code>；mac 另跑仓内
+<code>tests/hotkey_cocoa_tap_test.mm</code>）；构建目录＝mac <code>build-8r</code>、Win200
+<code>D:\fns8r</code>（VS 17 2022 Release，<code>FENESTRA_BUILD_TESTS=ON</code> 才有该目标）、
+Debian13 <code>~/fns8r</code>（Makefiles Release）。证据树
+<code>docs/evidence/fns8-real-20261205/{mac,win200,debian13}/</code>。</p>
+<p><strong>结论（按 §4 判据逐条，注入档与物理档分开，不合并称「真机全绿」）</strong>：</p>
+<ul>
+<li>WP1 热键：注入/对撞＝Win200 console 会话全绿（命中恰一次＋重叠双进程
+  <code>conflict</code>/RC=3＋异组合并存＋退出后重注册）；mac＝tap 自注入用例 #80 Passed；
+  Debian13＝grab 侧三判据绿、<strong>触发面未证</strong>（见下环境注记 2）。</li>
+<li>WP2 自启：三端写入/回读/清除全绿，外部探针分别＝<code>reg query HKCU\...\Run</code> 值出现与
+  消失、mac <code>autostart_enabled()</code> 跨进程读数、<code>~/.config/autostart/*.desktop</code> 逐字内容
+  与删除。</li>
+<li>WP3 状态：三端恢复逐字（<code>x=300 y=260</code>）、离屏 clamp（Win 640,306／mac
+  <code>clamped:true</code>／Debian 320,190＝1280×800 居中）、损坏 <code>state_corrupted
+  entry_invalid</code> 整体回落、maximize 落盘 <code>"maximized":true</code>（mac 顺带证物理像素口径）。</li>
+<li>WP4 无边框/透明：三端 <code>WINDOW_SHOWN open=1 frameless=1 transparent=1</code> ＋
+  <code>DRAG_REGIONS/MAXIMIZE/UNMAXIMIZE ok</code>；外部探针＝Win style 位解码（caption 0、
+  <code>WS_EX_LAYERED</code> 在位）＋截图、mac 圆角半透明实拍、Debian <code>_MOTIF_WM_HINTS</code>
+  decorations=0 ＋ <code>Depth: 32</code> ＋存活（Xvfb 截图全白＝既有判例，降级三料）。</li>
+<li>
+<h1 id="26-focus-index01-win-console">26 残差：<strong>多窗焦点回调三端全绿</strong>（<code>FOCUS index=0/1</code> 交替，Win console／<a class="headerlink" href="#26-focus-index01-win-console" title="Permanent link">&para;</a></h1>
+  Debian Xvfb／mac）；<strong>二实例定向</strong>＝转发链路真机绿（Secondary RC=0、Primary
+  <code>FORWARDED payload=["deep://demo"]</code> 逐字保留），目标窗选择在契约层已锚
+  （<code>tests/event_forwarding_test.cpp:217</code> 起），页面级「只达该窗」的双窗页订阅档
+  本轮未跑＝证据缺口，不写成已验。</li>
+</ul>
+<p><strong>环境/测设判例（后续复跑照此避坑）</strong>：</p>
+<ol>
+<li><strong>Win ssh 会话（session 0）不能注册全局热键</strong>：<code>RegisterHotKey</code> 返回
+   gle=1459（<code>net helpmsg</code>＝需交互式窗口站）→ 框架如实映射 <code>Status::Failed</code>。
+   热键真机档<strong>必须</strong>走 <code>schtasks /SC ONCE /RL HIGHEST</code> 落 console 会话 1。</li>
+<li><strong>Xvfb＋xdotool 的 passive grab 触发不可信</strong>：<code>xdotool key</code>/<code>keydown</code> 序列下
+   F12 的 <code>KeyPress</code> 不作为事件送达 grabbing client，且<strong>独立纯 C
+   <code>XGrabKey</code>＋同注入探针同配置反证亦不触发</strong> ⇒ 归因 Xvfb/XTEST 键路，
+   不得据此判 X11 后端红；Linux 触发档需真键盘或真 X 会话（该机 <code>:0</code>＝lightdm
+   greeter，xauth root 属主，ssh 不可用）。</li>
+<li><strong>GTK maximize 是异步的</strong>：调用同拍 <code>gtk_window_is_maximized</code> 仍 FALSE（驱动读到
+   <code>max=0</code>），但退出快照读到 <code>"maximized":true</code> 且几何＝WM 扣除 frame 后的
+   1280×776 ⇒ 断言要分「即时读数」与「落盘读数」，勿据即时读数报产品红；裸 Xvfb
+   无 WM 时最大化几何根本不生效（起 <code>xfwm4 --replace</code> 才有桌面档）。</li>
+<li><strong>冲突类用例必须重叠跑</strong>：先让主进程退出再启第二进程 ⇒ 必然双 <code>ok</code>（假阴）。
+   本轮首版即栽在此，改成主进程 <code>--hold 16000</code> 期间启对撞进程后 Win 侧翻出
+   <code>conflict</code>。</li>
+</ol>
+<p><strong>待真人清单</strong>：mac 物理实按热键；Win200（或 H255）重启后自启拉起；H255 双屏拔线
+clamp 与跨 DPI 反推；Win/Debian 真实桌面的透明观感与无边框拖拽/贴边手感；mdpad 接线。</p>
+<h2 id="8-2026-12-06-dated">8. 页面级双窗订阅档收口（2026-12-06 凌晨，dated 追加）<a class="headerlink" href="#8-2026-12-06-dated" title="Permanent link">&para;</a></h2>
+<p>§7 残项「页面级『只达该窗』双窗页订阅档」已三平台×双向全绿收口
+（证据＝<code>docs/evidence/fns8-page-20261206/</code>）。</p>
+<ul>
+<li><strong>内核只读观测点</strong>（用户明示批准的碰产品码范围）：<code>Runtime::active_window_index()</code>
+  纯访问器（零行为变更），<code>tests/event_forwarding_test.cpp</code> 三点锚＝初值／
+  <code>focus_window(1)</code> 写后／关窗墓碑回退＋<code>activate_on_forward</code> 接管后归 0。</li>
+<li><strong>驱动改版</strong>：<code>examples/system_showcase/</code> 结构性四分文件（500 行闸门内，同 #14
+  判例），<code>instance-page</code> 判据链 <code>CLAIM→FOCUS(active)→PAGESREADY→TRIGGER→FORWARDED→
+  PAGE×2→DIRECT/PROBE→RECHECK→VERDICT only_target=1→EXITED</code>；Secondary 由驱动
+  页就绪门后自触发（<code>--selfexec</code>），三平台同一命令形态。本轮 harness 哈希见
+  证据 README「源码锚」。</li>
+<li><strong>Win200 首红定性＝测设时序竞速，非产品缺陷</strong>：旧剧本固定 <code>ping -n 8</code> 后外触发
+  Secondary，Win200 上 W1 页监听器装载晚于转发帧下行——<code>post_text</code> 帧到达即丢，
+  且 <code>pending_external_</code> 契约本就是「实时投递＋应用自取兼容壳、不自动重放」
+  （<code>include/fns/kernel/external_event.h:50-52</code>）。判别链＝①探针包
+  <code>boot=1,cw=1,sc=[]</code> 排页脚本与通道对象缺位；②页自 invoke 回环 <code>probe=not_found</code>
+  证下行通道活；③成熟窗 DIRECT 直投 <code>probe.direct</code> 到页证事件腿完好 ⇒ 唯时序可
+  解释。页就绪门（轮询 <code>__boot</code> 双页齐后才触发）后 A/B 双向逐字绿。</li>
+</ul>
+<p><strong>测设判例（本档新增，后续复跑照此避坑）</strong>：</p>
+<ol>
+<li><strong>平台 eval 包装按表达式求值</strong>（<code>win32_webview_eval.cpp:33</code> <code>var v=(SCRIPT)</code>）：
+   多语句脚本在包装内语法错＝<code>ok=0</code> 且无 JS 副作用，探针脚本必须单表达式
+   （逗号式 <code>(a.then(...),'inv')</code>）。</li>
+<li><strong>cmd.exe 串首双引号剥引号怪癖</strong>：<code>std::system("\"exe路径\" 参数…")</code> 首尾引号被
+   剥⇒命令行打散 rc=1 且子进程零输出；无空格路径不加引号即可。</li>
+<li><strong>schtasks ghost 自触发再现</strong>：ONCE/ST 任务当晚会自点（前轮 23:58 双跑对撞即此），
+   本轮注册即选不可达 ST＋/Run 手触，收证后立刻 Delete 并回读 0 命中。</li>
+</ol>
+<h2 id="9-ffenestra28-http-2026-12-06">9. 追赶项 F（fenestra#28）· 窗口运行时原语 / 材质效果 / 通用消息框与 http 流式（2026-12-06 设计稿）<a class="headerlink" href="#9-ffenestra28-http-2026-12-06" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p>状态：<strong>草案（未批准）</strong>。体例对齐本档 §1–§5；本节属 #8 域外新增，<strong>不得与 §3.1–§3.4
+的 WP1–WP4 收口口径混引</strong>，也不得以「已写进本档」充当任何验证层级。母 issue＝
+fenestra#8（保持 OPEN，仅收口窗口系统集成四块）；本档对应新建 <strong>追赶项 F ＝
+fenestra#28</strong>，实施与真机档一律记在 #28 账下。行号锚点已对本会话读到的 main <code>cb3c567</code>
+逐条复核。
+批准前需裁 §9.9 六个裁决点，写法照 §3.4 裁决点 D。</p>
+</blockquote>
+<h3 id="91">9.1 目标与边界<a class="headerlink" href="#91" title="Permanent link">&para;</a></h3>
+<p><strong>目标（三块各一句）</strong>：窗口运行时原语＝把 <code>Window</code> 从「生命周期＋几何持久化」补到
+「可动、可层级、可开关、可换装」的桌面公共子集；材质效果＝在 #8 WP4 的透明/无边框基座
+上叠原生材质（vibrancy / acrylic / mica / blur）且平台判定落表；通用消息框与 http 流式＝
+补上「应用作者第一周就会撞上」的两处缺口（message/ask 按钮语义、下载/上传进度与分块读）。</p>
+<p><strong>设计口径一句话</strong>：三块全按 <code>Platform</code>/<code>Window</code> 可选能力既有体例扩（默认
+<code>NotSupported</code>/false，真实后端覆写，无头/占位零破坏），回调与命令一律走 #18② 的 Main
+marshaling 收口，内置 IPC 命令点分命名且 <code>name == capability</code>，探针一律 struct-of-bools
+（同 <code>accessibility_support()</code> 先例）。</p>
+<p><strong>边界（不做）</strong>：不做 Wayland（Linux 口径＝X11，材质在 Wayland 下直接 <code>not_supported</code>）；
+不做移动端；不做无边框标题栏前端组件与材质回退 UI（归应用）；不承诺三端像素/观感一致
+（判据＝「降级可观察＋不崩＋文档分档」，同 §5 透明窗降级口径）；不改 mdpad／mote 接线
+（示教应用另计）；http 不做 WebSocket/SSE 长连接（属独立一档）。</p>
+<h3 id="92-main-cb3c567">9.2 现状盘点（证据，对 main <code>cb3c567</code> 复核）<a class="headerlink" href="#92-main-cb3c567" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>事实</th>
+<th>锚点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WindowOptions</code> 仅 <code>title/width/height/resizable/frameless/transparent</code>；<code>Window</code> 面＝show/hide/close/title/get_state·apply_state/focus/parent·modal/drag_regions·start_drag/maximize·unmaximize——<strong>无 minimize、无全屏、无层级、无运行时几何、无装饰/阴影/鼠标穿透开关、无主题</strong></td>
+<td><code>include/fns/kernel/window.h:16-27</code>、<code>:36-143</code></td>
+</tr>
+<tr>
+<td>全仓检索 <code>fullscreen</code> / <code>always_on_top</code> / <code>set_position</code> / <code>badge</code> / <code>ignore_cursor</code> / <code>vibrancy</code> / <code>acrylic</code> / <code>mica</code> / <code>set_effects</code> 在 <code>include</code>＋<code>src</code>＋<code>tools</code>＋<code>updater</code> 均<strong>零命中</strong>；<code>minimize</code> 三处命中全是 autostart 注释里的 <code>--minimized</code> 字面串（非 API）</td>
+<td>本会话 grep（main <code>cb3c567</code>）</td>
+</tr>
+<tr>
+<td>主题只有<strong>只读探测</strong>：<code>SystemSnapshot::dark_theme</code>（轮询收敛），无反向设置入口</td>
+<td><code>include/fns/kernel/system.h:17-21</code></td>
+</tr>
+<tr>
+<td>对话框只有文件框＋模态确认/三选一：<code>confirm_dialog</code>／<code>confirm_save_dialog</code> 三后端已实现（Win 优先 <code>TaskDialogIndirect</code>，回退 <code>MessageBox</code> 时按钮文案不可定制），<strong>无 message/ask 自定义按钮语义</strong></td>
+<td><code>include/fns/kernel/platform.h:125-142</code>；<code>include/fns/kernel/dialog.h:16</code>（<code>FileDialogOptions</code>）；<code>src/platform/windows/win32_platform.cpp:204</code>；<code>src/kernel/runtime_window.cpp:227/:404</code>；回退档口径已记 <code>docs/api.md:165</code></td>
+</tr>
+<tr>
+<td><code>http.fetch</code> 为<strong>一次性响应体</strong>：<code>max_response_bytes</code> 上限截断置 <code>truncated</code>，无分块读句柄、无进度事件；传输层三后端已统一（重定向环由命令层驱动）</td>
+<td><code>src/kernel/http_commands.cpp:181/:232/:293/:305-318</code>；<code>docs/capability-matrix.md §3.17</code></td>
+</tr>
+<tr>
+<td>内置窗口命令装配点＝<code>register_window_state_commands()</code>／<code>register_frameless_commands()</code> 在 <code>runtime_commands.cpp:22-23</code>，http 在 <code>:27</code>；命令面写法（<code>name==capability</code>、<code>exec_on=Main</code>、<code>{"index":N}</code> 省略取调用窗、失败三要素 detail）以 <code>runtime_frameless.cpp:68-118</code> 为范本</td>
+<td><code>src/kernel/runtime_commands.cpp:22-27</code>；<code>src/kernel/runtime_frameless.cpp:68</code>；<code>src/kernel/runtime_window.cpp:59/:77/:106</code></td>
+</tr>
+<tr>
+<td><strong>声明式面止于四键</strong>（非漂移）：<code>[window]</code> 只解析 <code>title/width/height/resizable</code>，WP3/WP4 的 <code>frameless</code>/<code>transparent</code> 与 <code>window_state_file</code>/<code>restore_on_start</code> 从未进 TOML——现有文档一律以 C++ 口径记载（<code>docs/api.md:184</code>/<code>:576</code>、<code>docs/getting-started.md:309</code> 的 <code>cpp-frameless-config.txt</code> 片段），<strong>没有任何文档承诺过这些 TOML 键</strong>。本稿补键＝净新增声明式面，落地时须同步 api.md 记载口径，勿按「修 bug」记账</td>
+<td><code>src/kernel/config.cpp:142-157</code>；<code>src/kernel/config_binding.cpp:26</code></td>
+</tr>
+<tr>
+<td>事件面已有 <code>window.self_info</code>／<code>close_requested</code>／<code>closed</code>／<code>state_*</code>，<strong>无 resized/moved/focus/scale-factor 类几何事件</strong>；定向投递入口 <code>deliver_topic_to_window</code> 已公开</td>
+<td><code>src/kernel/runtime_window.cpp:265/:286</code>；<code>src/kernel/runtime_window_state.cpp:133-245</code>；§6 Phase B 补记（<code>deliver_topic_to_window</code> 提为公开）</td>
+</tr>
+<tr>
+<td>500 行闸门已逼出四分文件纪律（本档 WP 各自独立 TU＋独立契约测试），本稿继续沿用</td>
+<td><code>README.md</code> 「工程约束」；<code>scripts/check_line_limit.py</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="93">9.3 共通体例<a class="headerlink" href="#93" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1">// include/fns/kernel/window_attrs.h（新头：纯数据＋纯函数段，守 500 行闸）</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">WindowTheme</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">System</span><span class="p">,</span><span class="w"> </span><span class="n">Light</span><span class="p">,</span><span class="w"> </span><span class="n">Dark</span><span class="w"> </span><span class="p">};</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">WindowVisibility</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Visible</span><span class="p">,</span><span class="w"> </span><span class="n">Hidden</span><span class="p">,</span><span class="w"> </span><span class="n">Minimized</span><span class="p">,</span><span class="w"> </span><span class="n">Maximized</span><span class="p">,</span><span class="w"> </span><span class="n">Fullscreen</span><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="c1">// include/fns/kernel/platform.h —— 追加式，默认全 false（同 AccessibilitySupport 形态）</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">WindowFeatureSupport</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">runtime_geometry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w">      </span><span class="c1">// set_size / set_position / set_bounds</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">size_limits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w">           </span><span class="c1">// set_min_size / set_max_size</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">minimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">fullscreen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">always_on_top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">always_on_bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">visible_on_all_workspaces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">skip_taskbar</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">toggle_decorations</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">shadow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">toggle_resizable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">maximizable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">minimizable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">closable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">focusable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">ignore_cursor_events</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">theme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">icon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">badge_count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">taskbar_progress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">scale_factor_read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">geometry_events</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w">       </span><span class="c1">// resized / moved / scale_factor_changed</span>
+<span class="p">};</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">WindowFeatureSupport</span><span class="w"> </span><span class="nf">window_feature_support</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>几何口径全篇唯一：沿用 <code>WindowState</code>（<code>width/height</code>＝客户区物理像素、<code>x/y</code>＝外框左上角、
+主屏原点锚定），<code>Rect</code> 复用 <code>window_frameless.h:18-26</code>；跨 DPI 换算按目标屏反推外框
+（<code>apply_state</code> 既有入口），不引入第二套坐标系。</p>
+<h3 id="94">9.4 第一档 · 窗口运行时原语<a class="headerlink" href="#94" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1">// include/fns/kernel/window_attrs.h —— 布尔开关一次性 patch（未出现字段不动）</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">WindowFlags</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">decorations</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">shadow</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">resizable</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">maximizable</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">minimizable</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">closable</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">focusable</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">enabled</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">always_on_top</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">always_on_bottom</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">skip_taskbar</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">visible_on_all_workspaces</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ignore_cursor_events</span><span class="p">;</span>
+<span class="p">};</span>
+<span class="c1">// 纯函数段：严格解析＋超限/非法整体拒绝不半应用（同 parse_drag_regions 纪律）</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">parse_window_flags</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">payload</span><span class="p">,</span><span class="w"> </span><span class="n">WindowFlags</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
+<span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">serialize_window_flags</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">WindowFlags</span><span class="o">&amp;</span><span class="w"> </span><span class="n">in</span><span class="p">);</span><span class="w">   </span><span class="c1">// 只输出已设项</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="c1">// include/fns/kernel/window.h（:143 之前追加，默认后端全 NotSupported，三实后端覆写）</span>
+<span class="c1">// ---- 几何 ----</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Result</span><span class="o">&lt;</span><span class="n">Rect</span><span class="o">&gt;</span><span class="w"> </span><span class="n">bounds</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_size</span><span class="p">(</span><span class="n">Extent</span><span class="w"> </span><span class="n">client_size</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_position</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">frame_x</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">frame_y</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_bounds</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Rect</span><span class="o">&amp;</span><span class="w"> </span><span class="n">frame</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// 一次 Move+Resize，无中间态</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">center</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">                       </span><span class="c1">// 主屏 work area 居中</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_min_size</span><span class="p">(</span><span class="n">Extent</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_max_size</span><span class="p">(</span><span class="n">Extent</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">size_limits</span><span class="p">(</span><span class="n">Extent</span><span class="o">&amp;</span><span class="w"> </span><span class="n">min_out</span><span class="p">,</span><span class="w"> </span><span class="n">Extent</span><span class="o">&amp;</span><span class="w"> </span><span class="n">max_out</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="c1">// ---- 状态动作 ----</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">minimize</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">restore</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">            </span><span class="c1">// 最小化/最大化/全屏 → 普通态</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_fullscreen</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">enable</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_maximized</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">maximized</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="c1">// ---- 层级 / 可见性 ----</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_always_on_top</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">enable</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_always_on_bottom</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">enable</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_visible_on_all_workspaces</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">enable</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_skip_taskbar</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">enable</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="c1">// ---- 开关 ----</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">apply_flags</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">WindowFlags</span><span class="o">&amp;</span><span class="w"> </span><span class="n">flags</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="c1">// ---- 外观 / 图标 ----</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_theme</span><span class="p">(</span><span class="n">WindowTheme</span><span class="w"> </span><span class="n">theme</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_icon_png</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">png_bytes</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_badge_count</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">count</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="n">set_taskbar_progress</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">ratio</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// 0.0..1.0</span>
+<span class="c1">// ---- 只读探针 ----</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">is_fullscreen</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">is_minimized</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">is_maximized</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">is_focused</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">is_visible</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">is_open</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Result</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scale_factor</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>事件（新 topic，UI 线程发布＋<code>deliver_topic_to_window</code> 定向，广播仍恰一次）：</p>
+<div class="highlight"><pre><span></span><code>window.resized              {"index":0,"width":1280,"height":800}
+window.moved                {"index":0,"x":300,"y":260}
+window.focused / window.blurred   {"index":0}
+window.visibility_changed   {"index":0,"visible":true,"minimized":false,"maximized":false,"fullscreen":false}
+window.scale_factor_changed {"index":0,"scale":1.5}
+</code></pre></div>
+<p>命令面（点分、<code>name==capability</code>、<code>exec_on=Main</code>、payload 省略 <code>index</code> 取调用窗）：</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>payload</th>
+<th>result</th>
+<th>标记</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>window.get_info</code></td>
+<td><code>{"index"?}</code></td>
+<td>几何＋全部 flag＋scale＋visibility 快照</td>
+<td><code>sync_ok=true</code>（内存级读）</td>
+</tr>
+<tr>
+<td><code>window.set_size</code> / <code>set_position</code> / <code>set_bounds</code> / <code>set_min_size</code> / <code>set_max_size</code></td>
+<td>数值对象</td>
+<td><code>{"applied":true,"bounds":{...}}</code></td>
+<td>Main</td>
+</tr>
+<tr>
+<td><code>window.center</code></td>
+<td><code>{"index"?}</code></td>
+<td><code>{"bounds":{...}}</code></td>
+<td>Main</td>
+</tr>
+<tr>
+<td><code>window.minimize</code> / <code>restore</code> / <code>set_maximized</code> / <code>set_fullscreen</code></td>
+<td><code>{"index"?,"enable"?}</code></td>
+<td><code>{"status":"ok"}</code></td>
+<td>Main</td>
+</tr>
+<tr>
+<td><code>window.set_flags</code></td>
+<td>patch 对象</td>
+<td><code>{"applied":[...],"skipped":[{"flag":"shadow","reason":"not_supported"}]}</code></td>
+<td>Main</td>
+</tr>
+<tr>
+<td><code>window.set_theme</code> / <code>set_icon_png</code> / <code>set_badge_count</code></td>
+<td><code>"theme":"dark"</code> / <code>png_base64</code> / <code>count</code>（null＝清）</td>
+<td><code>true</code></td>
+<td>Main</td>
+</tr>
+</tbody>
+</table>
+<p>不支持的后端一律回 <code>not_supported</code>，<code>skipped</code> 逐项带原因——<strong>不得静默当成功</strong>。</p>
+<p><code>[window]</code> 新键（补 §9.2 声明式缺席账，一并把 WP3/WP4 欠的键接上）：
+<code>frameless</code> <code>transparent</code> <code>always_on_top</code> <code>fullscreen</code> <code>decorations</code> <code>shadow</code>
+<code>minimizable</code> <code>maximizable</code> <code>closable</code> <code>focusable</code> <code>skip_taskbar</code> <code>center</code> <code>theme</code>
+<code>min_width</code> <code>min_height</code> <code>max_width</code> <code>max_height</code> ＋ <code>[window.state] file</code> /
+<code>restore_on_start</code>。未知键继续走 <code>UnknownKey</code>＋行号。</p>
+<p>文件切分（每文件 ≤500 行）：<code>window_attrs.{h,cpp}</code>（纯函数段）＋
+<code>runtime_window_geom.cpp</code> ＋ <code>runtime_window_attrs.cpp</code> ＋
+<code>win32_window_attrs.cpp</code> / <code>cocoa_window_attrs.mm</code> / <code>x11_window_attrs_gtk.cpp</code> ＋
+<code>tests/window_attrs_test.cpp</code>（Fake 记录序）＋ <code>tests/window_flags_test.cpp</code>（parse 边界）。
+X11 TU 在 mac 不编译＝推前照例走 Debian13 <code>-fsyntax-only</code> 序检（含头包含顺序与
+<code>::Window</code> 遮蔽判例）。</p>
+<h3 id="95-set_effects">9.5 第二档 · <code>set_effects</code> 材质效果<a class="headerlink" href="#95-set_effects" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1">// include/fns/kernel/window_effects.h（新头）</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">WindowMaterial</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">None</span><span class="p">,</span>
+<span class="w">    </span><span class="n">WindowBackground</span><span class="p">,</span><span class="w"> </span><span class="n">HudWindow</span><span class="p">,</span><span class="w"> </span><span class="n">FullScreenUI</span><span class="p">,</span><span class="w"> </span><span class="n">Menu</span><span class="p">,</span><span class="w"> </span><span class="n">Popover</span><span class="p">,</span><span class="w"> </span><span class="n">Sheet</span><span class="p">,</span>
+<span class="w">    </span><span class="n">Selection</span><span class="p">,</span><span class="w"> </span><span class="n">Titlebar</span><span class="p">,</span><span class="w"> </span><span class="n">Tooltip</span><span class="p">,</span><span class="w"> </span><span class="n">ContentBackground</span><span class="p">,</span><span class="w"> </span><span class="n">UnderWindowBackground</span><span class="p">,</span>
+<span class="w">    </span><span class="n">UnderPageBackground</span><span class="p">,</span><span class="w"> </span><span class="n">Sidebar</span><span class="p">,</span><span class="w">          </span><span class="c1">// macOS NSVisualEffectMaterial 直译</span>
+<span class="w">                                           </span><span class="c1">// （NSVisualEffectMaterialWindowState 已废弃，不收录；</span>
+<span class="w">                                           </span><span class="c1">//  且裸名会与 window_state.h:18 的 WindowState 撞名）</span>
+<span class="w">    </span><span class="n">Mica</span><span class="p">,</span><span class="w"> </span><span class="n">Acrylic</span><span class="p">,</span><span class="w"> </span><span class="n">Tabbed</span><span class="p">,</span><span class="w">                 </span><span class="c1">// Windows 11</span>
+<span class="w">    </span><span class="n">Blur</span><span class="p">,</span><span class="w">                                  </span><span class="c1">// Linux 合成器</span>
+<span class="p">};</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">WindowEffectState</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Active</span><span class="p">,</span><span class="w"> </span><span class="n">Inactive</span><span class="p">,</span><span class="w"> </span><span class="n">FollowsWindowActiveState</span><span class="w"> </span><span class="p">};</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">WindowEffectOptions</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">WindowMaterial</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fallback_chain</span><span class="p">;</span><span class="w">   </span><span class="c1">// 按序取第一个本端可用（公共子集形态）</span>
+<span class="w">    </span><span class="n">WindowEffectState</span><span class="w"> </span><span class="n">state</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">WindowEffectState</span><span class="o">::</span><span class="n">Active</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tint_rgba</span><span class="p">;</span><span class="w">         </span><span class="c1">// "#RRGGBBAA"，仅 Win/GTK 生效</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">corner_radius</span><span class="p">;</span><span class="w">             </span><span class="c1">// Win11 DWMWA_WINDOW_CORNER_PREFERENCE</span>
+<span class="p">};</span>
+<span class="c1">// 纯函数段：链上限、未知字面量、色值/半径边界，非法整体拒绝</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">parse_window_effects</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">payload</span><span class="p">,</span><span class="w"> </span><span class="n">WindowEffectOptions</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">reason</span><span class="p">);</span>
+<span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">WindowMaterial</span><span class="o">&gt;</span><span class="w"> </span><span class="n">platform_materials</span><span class="p">();</span><span class="w">  </span><span class="c1">// 编译期可用集（≠运行时可用）</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="c1">// Window 追加（基座＝本档 §3.4 WP4 的 frameless/transparent）</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="nf">apply_effects</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">WindowEffectOptions</span><span class="o">&amp;</span><span class="w"> </span><span class="n">options</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="nf">clear_effects</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Status</span><span class="o">::</span><span class="n">NotSupported</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="c1">// Platform 追加</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">window_effects_supported</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">virtual</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">WindowMaterial</span><span class="o">&gt;</span><span class="w"> </span><span class="n">window_available_materials</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>命令 <code>window.set_effects</code> / <code>window.clear_effects</code>（Main，capability 同名）；
+<code>[window] effects = ["mica","acrylic"]</code> ＋ <code>effect_state</code> / <code>effect_tint</code> / <code>effect_radius</code>
+（复用标量＋列表语法，零新增解析面）。</p>
+<p><strong>运行时判定必须落表</strong>（不接受「编译期可用＝运行时可用」）：</p>
+<table>
+<thead>
+<tr>
+<th>端</th>
+<th>判定</th>
+<th>失败档</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Win</td>
+<td>build 22000→mica、22621→tabbed、19041→acrylic；<code>DwmExtendFrameIntoClientArea</code> 可用＋DWM 合成在位（复用 WP4 的 DWM 探针）；RDP/合成关闭</td>
+<td>Win10 与 Win200 一律 <code>not_supported</code>——<strong>拿 Win200 跑必然红，作反向锚</strong></td>
+</tr>
+<tr>
+<td>mac</td>
+<td><code>NSVisualEffectView</code> 无版本门槛，但须与 WP4 的透明标题栏形态叠加（<code>opaque=NO</code>＋<code>backgroundColor=clear</code>），圆角外透出观感</td>
+<td>无（观感档需物理桌面实拍）</td>
+</tr>
+<tr>
+<td>X11/GTK</td>
+<td>仅在检测到合成器时写 KWin <code>_KDE_NET_WM_BLUR_BEHIND_WINDOW</code> atom；无合成器／Wayland 会话</td>
+<td><code>not_supported</code>。Xvfb 恒无合成器＝只记「atom 写入」档，截图恒白判例已知，观感留真桌面</td>
+</tr>
+</tbody>
+</table>
+<h3 id="96-http">9.6 第三档 · 通用消息框 ＋ http 流式<a class="headerlink" href="#96-http" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="c1">// include/fns/kernel/dialog.h 追加</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">MessageKind</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Info</span><span class="p">,</span><span class="w"> </span><span class="n">Warning</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="p">,</span><span class="w"> </span><span class="n">Question</span><span class="w"> </span><span class="p">};</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">MessageDialogOptions</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">title</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">message</span><span class="p">;</span>
+<span class="w">    </span><span class="n">MessageKind</span><span class="w"> </span><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MessageKind</span><span class="o">::</span><span class="n">Info</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">primary_label</span><span class="p">;</span><span class="w">                  </span><span class="c1">// 空＝系统本地化「确定」</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">extra_buttons</span><span class="p">;</span><span class="w">     </span><span class="c1">// 上限 3（同 kMaxDragRegions 纪律）</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">cancelable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w">                     </span><span class="c1">// false＝无取消按钮；Esc 行为归后端，不承诺</span>
+<span class="p">};</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">MessageDialogResult</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">confirmed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">button_index</span><span class="p">;</span><span class="w">    </span><span class="c1">// 0＝primary，1..＝extra_buttons；取消 nullopt</span>
+<span class="p">};</span>
+<span class="k">using</span><span class="w"> </span><span class="n">MessageDialogCallback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MessageDialogResult</span><span class="o">&amp;</span><span class="p">)</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">valid_message_dialog_options</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MessageDialogOptions</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span><span class="w">  </span><span class="c1">// 纯校验，零系统调用</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="c1">// Platform 追加（默认 false＝无按钮语义的后端不被 message 命令误用）</span>
+<span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">message_dialog</span><span class="p">(</span><span class="n">Window</span><span class="o">&amp;</span><span class="w"> </span><span class="n">window</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">MessageDialogOptions</span><span class="o">&amp;</span><span class="w"> </span><span class="n">options</span><span class="p">,</span>
+<span class="w">                            </span><span class="n">MessageDialogCallback</span><span class="w"> </span><span class="n">callback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="c1">// Runtime 追加（与 request_file_dialog 同形态，错误带三要素 detail）</span>
+<span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">CommandError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">request_message</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MessageDialogOptions</span><span class="o">&amp;</span><span class="p">,</span>
+<span class="w">                                                  </span><span class="n">MessageDialogCallback</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">MessageDialogResult</span><span class="p">,</span><span class="w"> </span><span class="n">CommandError</span><span class="o">&gt;</span>
+<span class="w">    </span><span class="n">request_message_sync</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MessageDialogOptions</span><span class="o">&amp;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">  </span><span class="c1">// 供 quit_guard 栈内复用</span>
+</code></pre></div>
+<p>命令 <code>window.message</code> / <code>window.ask</code>：<code>exec_on=Main</code> ＋ <code>interactive=true</code>（豁免超时、
+Cancel 仍生效，同对话框等待用户应答的先例），capability 同名。回调在 UI 线程恰一次；
+Worker 线程调用回 <code>wrong_thread</code>＋日志行（复用 <code>dialog.wrong_thread</code> 口径）。回退档如实：
+Windows <code>TaskDialogIndirect</code> 不可用时 <code>MessageBox</code> 按钮文案不可定制，该差异要进
+<code>skipped</code>/日志而非假装生效——同 <code>docs/api.md:165</code> 已记的本地化判例。</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// include/fns/kernel/http_commands.h 追加（三 WP，工程量差一个数量级，顺位见 §9.7）</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">HttpCommandOptions</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 既有字段...</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">emit_progress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w">          </span><span class="c1">// WP-A：默认 false＝响应语义与今日逐字节一致</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">progress_min_interval_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span><span class="p">;</span><span class="w">  </span><span class="c1">// 事件节流下限</span>
+<span class="p">};</span>
+<span class="c1">// WP-A 事件 http.progress：</span>
+<span class="c1">//   {"url","phase":"header"|"body"|"done","consumed":N,"total":N|null,"truncated":bool}</span>
+<span class="c1">// WP-B 分块句柄（进程内注册表＝同 shell kill 注册表模式，槽位销毁必摘）</span>
+<span class="c1">//   http.open  {"method","url","headers","body"?} → {"handle":"h1","status":200,"headers":{...},"total":N|null}</span>
+<span class="c1">//   http.read  {"handle":"h1","max_bytes":65536}   → {"data_base64":"...","eof":false,"consumed":N}</span>
+<span class="c1">//   http.close {"handle":"h1"}                     → {"closed":true}   // 幂等，未命中不报错</span>
+<span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">,</span><span class="w"> </span><span class="n">CommandError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">http_open</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">HttpCommandOptions</span><span class="o">&amp;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">payload</span><span class="p">,</span>
+<span class="w">                                                   </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">handle_out</span><span class="p">);</span>
+<span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">,</span><span class="w"> </span><span class="n">CommandError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">http_read</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">handle</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_bytes</span><span class="p">,</span>
+<span class="w">                                                   </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">consumed_out</span><span class="p">);</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">http_close</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">handle</span><span class="p">);</span>
+<span class="c1">// WP-C 上传（文件段路径必须先过 FsOptions::roots / FsTemporaryScope）</span>
+<span class="c1">//   http.upload {"path","url","field","headers"?} → {"status":200,"sent":N}</span>
+<span class="c1">//   事件 http.upload_progress {"path","consumed","total","phase"}</span>
+</code></pre></div>
+<p>三端底座统一走<strong>分块读循环</strong>（curl <code>XFERINFOFUNCTION</code>／NSURLSession <code>didReceiveData</code>＋
+<code>didWriteData</code>／WinHTTP <code>InternetReadFile</code> 循环），不依赖平台原生进度回调——winhttp 侧
+没有等价进度钩子，按循环计数才能三端同口径。</p>
+<h3 id="97">9.7 阶段拆解与验收判据<a class="headerlink" href="#97" title="Permanent link">&para;</a></h3>
+<p><strong>建议顺位 WP-F1→F6</strong>：F1 几何与状态动作（纯增量、三端都有直接原生对应物）；
+F2 布尔开关组＋探针＋<code>[window]</code> 声明式补键（含 WP3/WP4 欠的键）；F3 几何事件；
+F4 材质（独立一档，含 Win 版本闸表）；F5 消息框；F6 http WP-A→B→C 可单独停。</p>
+<ul>
+<li><strong>F1</strong>：<code>bounds/set_size/set_position/set_bounds/center/minimize/restore/set_fullscreen/
+  set_maximized</code> ＋对应命令。契约测试 <code>tests/window_attrs_test.cpp</code>（Fake 记录序＋默认值
+  逐字节回归锚＝不调用新 API 时行为与今日一致）。<strong>变异必红</strong>＝把 <code>window_feature_support()</code>
+  某位硬编码 true 则「探针与实际覆写一致」断言翻红（先例 <code>tests/autostart_test.cpp</code> 真状态
+  回读锚）。真机档＝Win200 全屏/还原样式往返＋H255 双 DPI 位置往返（awareness 混读禁令照
+  troubleshooting）；mac 物理桌面 miniaturize/<code>toggleFullScreen:</code> 观感；Debian13 xfwm4
+  下 <code>iconify</code>/<code>fullscreen</code> 往返＋<code>xwininfo</code> 几何对拍。</li>
+<li><strong>F2</strong>：<code>apply_flags</code> ＋ <code>window.get_info</code> ＋ <code>[window]</code> 新键。契约测试表驱动 patch 语义
+  （未出现字段不动、非法整体拒绝、<code>skipped</code> 逐项原因）。真机档＝Win <code>GetWindowLongW</code>
+  位回读（复用 WP4 的 P/Invoke 探针手法）、mac <code>styleMask</code>/<code>collectionBehavior</code> 回读、
+  GTK <code>gtk_window_get_decorated</code>/<code>_NET_WM_STATE_SKIP_TASKBAR</code> 经 <code>xprop</code> 回读。
+  <strong><code>skip_taskbar</code>/<code>badge_count</code>/<code>taskbar_progress</code> 的 mac/GTK 大面积 <code>not_supported</code>
+  按裁决点 F-D 定档。</strong></li>
+<li><strong>F3</strong>：几何事件。判据含<strong>回环自证</strong>：自触发一次 <code>set_position</code> 后 <code>window.moved</code>
+  条数落在报告里（X11 <code>configure-event</code> 回声不静默去重），手法照 §8 页面级双窗档的
+  「自击回执＋回环探针」。</li>
+<li><strong>F4</strong>：材质。契约测试＝parse 链上限/未知字面量/色值边界＋「链全不可用→not_supported
+  且不半应用」。真机档＝Win11（H255）三材质实拍＋build 判定表逐档对撞、Win200 必然
+  <code>not_supported</code>（反向锚）；mac 圆角外透出实拍（<code>WP4</code> 的 <code>mac/frameless-transparent.png</code>
+  同型）；Debian13 只记 atom 写入档。</li>
+<li><strong>F5</strong>：消息框。契约测试＝<code>valid_message_dialog_options</code> 表驱动（控制字符、按钮数上限、
+  空 primary）＋Worker 线程回 <code>wrong_thread</code>。真机档＝Win200 双路（<code>TaskDialogIndirect</code>
+  在位/摘除后 <code>MessageBox</code> 回退，按钮文案差异如实落档）；mac <code>NSAlert</code> 恰一次回调；
+  Debian13 GTK 模态。</li>
+<li><strong>F6</strong>：WP-A 只加进度事件（响应体形状逐字节不变为回归锚）；WP-B 句柄注册表生命周期
+  挂 WebView 槽位销毁＋<code>Runtime</code> 析构清理，<strong>收账判据用现成 <code>leak_probe cmds</code> 稳态回归
+  （k≈0 handle/轮）</strong>，不做纯功能档；WP-C 上传路径必须先过 fs 守卫，越界回 <code>forbidden</code>。</li>
+</ul>
+<p>每 WP 的 showcase＝<code>examples/</code> 示教应用接线＋真机证据入 <code>docs/evidence/fns-F*-&lt;date&gt;/</code>；
+文档回写＝<code>docs/api.md</code> §4/§5、<code>docs/capability-matrix.md</code> 总览矩阵新增行＋§3 新条目
+（按该档 §1 状态口径，落地前不回填）、<code>docs/getting-started.md</code> 锚。</p>
+<h3 id="98">9.8 风险<a class="headerlink" href="#98" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>几何口径三端不一</strong>：Win32 物理像素、mac/GTK 逻辑点（<code>docs/api.md:211</code> 尺寸语义），
+  <code>set_position</code> 的 x/y 到底是客户区左上还是外框左上，三端原生 API 给的不是同一件事——
+  契约必须在 §9.3 一句话钉死（外框左上、主屏原点锚定），且真机档逐字对拍，否则跨 DPI
+  恢复与 #18③ 的 <code>560x680</code> 客户区恒定判例互相打脸。</li>
+<li><strong>Win32 全屏无原生 API</strong>：需自存 restore 矩形＋样式改写，与 §3.4 的 <code>WS_THICKFRAME</code>
+  裁剪逻辑必然耦合（裁决点 F-B）。</li>
+<li><strong><code>set_theme</code> 只管原生装饰</strong>：Win <code>DWMWA_USE_IMMERSIVE_DARK_MODE</code>（属性号 19/20 随
+  SDK 版本漂移）、mac <code>appearance</code>、GTK 靠 CSS 名——<strong>页面主题仍归应用 CSS</strong>，文档不得
+  写成全链路深色（同 <code>csp.violated</code> 那种「留空不伪造」纪律）。</li>
+<li><strong>材质是观感承诺，不是功能承诺</strong>：同一无障碍/主题设置、不同显卡与远程桌面下结果不同，
+  判据只到「样式到位＋不崩＋可实拍」。</li>
+<li><strong>探针与实际覆写漂移</strong>：<code>WindowFeatureSupport</code> 一旦有位没被后端如实覆写，命令面就会
+  假装可用。F1 的变异锚把这条钉成硬断言（每位都要有对应覆写或明确 <code>NotSupported</code> 用例）。</li>
+<li><strong>http 分块句柄是新增资源生命周期</strong>：泄漏面比 fetch 大得多，必须绑 <code>e2e_cmd_plane_leak</code>
+  类稳态回归；句柄跨 WebView 重建/窗口关闭的失效语义要明确（建议随槽位墓碑一并摘除）。</li>
+<li><strong><code>set_maximized(bool)</code> 收编 <code>maximize()/unmaximize()</code> 属破坏性改动</strong>（裁决点 F-E）：
+  已发布 API 与 mdpad/mote 现有调用点要先盘点，宁可乐观共存也不裸替换。</li>
+</ul>
+<h3 id="99">9.9 裁决点（待用户裁定）<a class="headerlink" href="#99" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>F-A 布尔开关的命令面形态</strong>：①一条 <code>window.set_flags</code>（patch 语义，注册面小、绑定体积
+  小，但失去逐开关授权粒度）；②每个开关同名单命令（<code>window.set_always_on_top</code> 等，
+  授权粒度对齐 <code>fs.read</code>/<code>fs.write</code> 分立先例）。<strong>倾向②</strong>（历史口径一致），代价＝十几个
+  近乎相同的 descriptor。</li>
+<li><strong>F-B Win32 全屏自存 restore 矩形归谁</strong>：①框架内建（与 WP4 样式逻辑合并，应用只调
+  <code>set_fullscreen</code>）；②留给应用自存。倾向①。</li>
+<li><strong>F-C 主题事件</strong>：<code>set_theme</code> 之外是否并入现有 ~1s 系统偏好轮询、额外发
+  <code>window.theme_changed</code>（现在只有 <code>SystemSnapshot</code> 只读＋<code>accessibility.changed</code> 先例）。</li>
+<li><strong>F-D 三端大面积不可用的项（<code>skip_taskbar</code>/<code>badge_count</code>/<code>taskbar_progress</code>）是否收录
+  第一档</strong>：①收录＋探针如实 false；②整组推后。倾向①（成本只在探针，收益是 mac dock
+  badge 这类真实需求）。</li>
+<li><strong>F-E <code>Window::set_maximized(bool)</code> 是否收编既有 <code>maximize()/unmaximize()</code></strong>：收编更干净，
+  但那是本档 WP4 已发布并双推过 API。倾向<strong>乐观共存、旧 API 不动</strong>，新 API 只作幂等总闸。</li>
+<li><strong>F-F http 做到哪一档</strong>：只做 WP-A 进度事件（小、语义不变），还是直达 WP-B 分块句柄
+  （新增资源生命周期）。<strong>倾向先 A</strong>，B/C 视真实应用需求再开。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

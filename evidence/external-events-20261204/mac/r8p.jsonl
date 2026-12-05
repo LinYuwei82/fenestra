@@ -1,0 +1,9 @@
+{"t":1796319777348,"pid":12313,"topic":"artifact.association","payload":"planned"}
+{"t":1796319777411,"pid":12313,"topic":"artifact.deep_link_events","payload":"ok"}
+{"t":1796319777411,"pid":12313,"topic":"artifact.file_open_events","payload":"ok"}
+{"t":1796319777472,"pid":12313,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796319777488,"pid":12313,"topic":"file.opened","payload":"[\"16000\"]"}
+{"t":1796319781450,"pid":12313,"topic":"instance.forwarded","payload":"[\"/tmp/r8.fnsa\",\"fenestra-ee://r8\"]"}
+{"t":1796319781451,"pid":12313,"topic":"deep_link.opened","payload":"fenestra-ee://r8"}
+{"t":1796319781453,"pid":12313,"topic":"file.opened","payload":"[\"/tmp/r8.fnsa\"]"}
+{"t":1796319793573,"pid":12313,"topic":"artifact.quit","payload":"page-timeout"}

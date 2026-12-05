@@ -1,0 +1,31 @@
+=== WP1 primary (Ctrl+Alt+F12, hold 9000) ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"hotkey.registered","fields":{"id":"showcase-1","combo":"Ctrl+Alt+F12"}}
+{"level":"info","message":"hotkey.pressed","fields":{"id":"showcase-1","combo":"Ctrl+Alt+F12"}}
+INJECT_DONE
+PRIMARYRC=
+
+SHOWCASE PARSE combo="Ctrl+Alt+F12" ok=1 norm="Ctrl+Alt+F12"
+SHOWCASE SUPPORTED hotkey=1
+SHOWCASE REGISTER id="showcase-1" status=ok
+SHOWCASE LIST count=1
+SHOWCASE HIT seq=1 combo="Ctrl+Alt+F12"
+SHOWCASE SUMMARY hits=1 hold_ms=9000
+=== WP1 clash (second process, same combo) ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"hotkey.registered","fields":{"id":"showcase-1","combo":"Ctrl+Alt+F12"}}
+CLASHRC=0
+SHOWCASE PARSE combo="Ctrl+Alt+F12" ok=1 norm="Ctrl+Alt+F12"
+SHOWCASE SUPPORTED hotkey=1
+SHOWCASE REGISTER id="showcase-1" status=ok
+SHOWCASE LIST count=1
+SHOWCASE SUMMARY hits=0 hold_ms=2000
+=== WP1 unregisters cleanly (primary gone, re-register ok) ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"hotkey.registered","fields":{"id":"showcase-1","combo":"Ctrl+Alt+F12"}}
+AFTERRC=0
+SHOWCASE REGISTER id="showcase-1" status=ok
+SCRIPT_END
+
+
+EXITCODE=0 

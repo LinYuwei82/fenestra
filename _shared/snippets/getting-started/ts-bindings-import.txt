@@ -1,0 +1,6 @@
+```ts
+// frontend/src/App.ts（与 generated/ 同级）
+import { greet } from "./generated/bindings.gen";
+
+const text = await greet("Fenestra"); // 类型为 Promise<string>；greet 的运行时结果也是普通文本
+```

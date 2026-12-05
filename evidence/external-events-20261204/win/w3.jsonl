@@ -1,0 +1,6 @@
+{"t":1796321760404,"pid":17592,"topic":"artifact.association","payload":"applied"}
+{"t":1796321760407,"pid":17592,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796321760408,"pid":17592,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796321760417,"pid":17592,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796321766573,"pid":17592,"topic":"instance.forwarded","payload":"[\"D:\\\\ee-round\\\\x3.fnsa\"]"}
+{"t":1796321766577,"pid":17592,"topic":"file.opened","payload":"[\"D:\\\\ee-round\\\\x3.fnsa\"]"}

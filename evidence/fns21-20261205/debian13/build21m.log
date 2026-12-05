@@ -1,0 +1,8 @@
+[  6%] Built target fns_crypto
+[  9%] Built target fns_ipc
+[ 84%] Built target fns_kernel
+[ 87%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_platform_gtk.cpp.o
+[ 87%] Linking CXX static library libfns_platform_x11.a
+[ 96%] Built target fns_platform_x11
+[100%] Linking CXX executable gtk_platform_lifetime_test
+[100%] Built target gtk_platform_lifetime_test

@@ -1,0 +1,19 @@
+# fns11 WP-C showcase_editor 打包实拍（macOS, 2026-12-06 00:4x）
+
+```
+$ mkdir -p /tmp/se-pkg/build /tmp/se-pkg-out
+$ cp build-showcase/showcase_editor /tmp/se-pkg/build/
+$ cp examples/showcase_editor/Fenestra.toml /tmp/se-pkg/
+$ ./build-showcase/fns package --dir /tmp/se-pkg --out /tmp/se-pkg-out --targets zip
+fns: cd "/tmp/se-pkg-out/.stage-zip" && cmake -E tar cf \
+  "/tmp/se-pkg-out/showcase_editor-0.1.0-macos-arm64.zip" --format=zip -- .
+fns: packaged /tmp/se-pkg-out/showcase_editor-0.1.0-macos-arm64.zip
+
+$ ls -l /tmp/se-pkg-out/
+-rw-r--r--  971568  showcase_editor-0.1.0-macos-arm64.zip
+```
+
+- `fns`＝本仓 `build-showcase/fns`（target `fns_cli`，同 WP-B 档）。
+- dmg/Windows nsis/msi 面＝待对应 HEAD 的 CI/真机定账，本档只证 macOS zip 实跑绿。
+- 发布通道口径同设计稿裁决 D①：showcase 二进制暂不进 `fns release` 附件，
+  正式挂接留 #10 发布轮裁定。

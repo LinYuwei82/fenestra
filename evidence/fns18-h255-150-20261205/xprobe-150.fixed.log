@@ -1,0 +1,4 @@
+ENUM hwnd=0xC0A20 title=[¹ØÓÚ F18] rect=388x491@(51,51) winAw=2 dpi=144
+ENUM hwnd=0xA20710 title=[F18 Main] rect=1081x567@(-7,-7) winAw=2 dpi=144
+PS_PROC awareness=0 (0=UNAWARE 1=SYSTEM 2=PER_MONITOR)
+PS_BOUNDS=1067x600@(0,0) WORKING=1067x552

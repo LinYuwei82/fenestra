@@ -1,0 +1,13 @@
+F22-WP begin mode=race pid=177896
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+---- PHASE P0-initial window_count=1 ----
+{"level":"info","message":"about.window","fields":{"index":1}}
+INVOKE P1-thread1 ok
+INVOKE P1-thread2 ok
+---- PHASE P1-race-two-open window_count=2 ----
+DETAIL about-owned hwnd=000000000021033A
+QUIT-BEGIN
+QUIT-CALLED
+ACTOR-DONE
+RUN-RETURN rc=0
+F22-WP end rc=0

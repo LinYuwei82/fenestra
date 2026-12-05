@@ -1,0 +1,12 @@
+F22-WP begin mode=noclose pid=53120
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+---- PHASE P0-initial window_count=1 ----
+{"level":"info","message":"about.window","fields":{"index":1}}
+INVOKE P1-open ok
+---- PHASE P1-single-open window_count=2 ----
+DETAIL about-owned hwnd=00000000005B0900
+QUIT-BEGIN
+QUIT-CALLED
+ACTOR-DONE
+RUN-RETURN rc=0
+F22-WP end rc=0

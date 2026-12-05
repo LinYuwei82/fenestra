@@ -1,0 +1,194 @@
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  1>Checking Build System
+  Building Custom Rule D:/fns22/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  signature_tweetnacl.cpp
+  tweetnacl_randombytes.cpp
+  正在编译...
+  tweetnacl_randombytes.cpp
+  signature_tweetnacl.cpp
+  tweetnacl.c
+  fns_crypto.vcxproj -> D:\fns22\build22\Debug\fns_crypto.lib
+  Building Custom Rule D:/fns22/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  frame_codec.cpp
+  base64.cpp
+  正在编译...
+  base64.cpp
+  frame_codec.cpp
+  fns_ipc.vcxproj -> D:\fns22\build22\Debug\fns_ipc.lib
+  Building Custom Rule D:/fns22/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  runtime.cpp
+  runtime_capabilities.cpp
+  app.cpp
+  runtime_about.cpp
+  runtime_menu.cpp
+  runtime_window.cpp
+  runtime_webview.cpp
+  runtime_accessibility.cpp
+  instance_runtime.cpp
+  accessibility.cpp
+  asset_bundle.cpp
+  external_event.cpp
+  about.cpp
+  asset.cpp
+  command.cpp
+  about_page.cpp
+  config.cpp
+  command_runtime.cpp
+  command_executor.cpp
+  config_lexical.cpp
+  config_binding.cpp
+  clipboard.cpp
+  crash.cpp
+  csp.cpp
+  dialog.cpp
+  runtime_dialog.cpp
+  diagnostic.cpp
+  i18n.cpp
+  database.cpp
+  dev_reload.cpp
+  dev_metrics_panel.cpp
+  url_policy.cpp
+  ipc_bridge.cpp
+  log.cpp
+  metrics.cpp
+  log_file.cpp
+  plugin.cpp
+  plugin_install.cpp
+  plugin_manifest.cpp
+  plugin_host_transport_win32.cpp
+  plugin_host_path.cpp
+  plugin_signature.cpp
+  single_instance.cpp
+  plugin_protocol.cpp
+  plugin_host_io.cpp
+  plugin_host.cpp
+  single_instance_win32.cpp
+  file_association.cpp
+  state.cpp
+  event.cpp
+  system.cpp
+  fs_commands_io.cpp
+  fs_commands.cpp
+  fs_commands_guard.cpp
+  notification.cpp
+  menu.cpp
+  fs_scope.cpp
+  secret_store.cpp
+  protocol_registration.cpp
+  tray.cpp
+  security.cpp
+  正在编译...
+  app.cpp
+  runtime_accessibility.cpp
+  asset_bundle.cpp
+  runtime.cpp
+  runtime_menu.cpp
+  runtime_about.cpp
+  runtime_webview.cpp
+  accessibility.cpp
+  runtime_capabilities.cpp
+  asset.cpp
+  about.cpp
+  about_page.cpp
+  external_event.cpp
+  command.cpp
+  instance_runtime.cpp
+  runtime_window.cpp
+  command_executor.cpp
+  command_runtime.cpp
+  config.cpp
+  config_lexical.cpp
+  crash.cpp
+  config_binding.cpp
+  clipboard.cpp
+  csp.cpp
+  url_policy.cpp
+  runtime_dialog.cpp
+  diagnostic.cpp
+  dialog.cpp
+  database.cpp
+  i18n.cpp
+  dev_reload.cpp
+  dev_metrics_panel.cpp
+  log.cpp
+  ipc_bridge.cpp
+  log_file.cpp
+  metrics.cpp
+  plugin_manifest.cpp
+  plugin_install.cpp
+  plugin.cpp
+  plugin_protocol.cpp
+  plugin_host.cpp
+  plugin_signature.cpp
+  plugin_host_path.cpp
+  plugin_host_io.cpp
+  plugin_host_transport_win32.cpp
+  single_instance_win32.cpp
+  single_instance.cpp
+  state.cpp
+  system.cpp
+  event.cpp
+  file_association.cpp
+  fs_commands.cpp
+  fs_commands_io.cpp
+  fs_scope.cpp
+  fs_commands_guard.cpp
+  menu.cpp
+  notification.cpp
+  secret_store.cpp
+  protocol_registration.cpp
+  tray.cpp
+  security.cpp
+  fns_kernel.vcxproj -> D:\fns22\build22\Debug\fns_kernel.lib
+  Building Custom Rule D:/fns22/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_webview.cpp
+  win32_webview_drop.cpp
+  webview2_asset.cpp
+  win32_platform.cpp
+  win32_webview_edit.cpp
+  win32_webview_pdf.cpp
+  win32_accessibility.cpp
+  win32_system_clipboard.cpp
+  win32_system.cpp
+  win32_webview_eval.cpp
+  win32_dialog.cpp
+  正在编译...
+  win32_platform.cpp
+  win32_webview.cpp
+  win32_webview_eval.cpp
+  win32_accessibility.cpp
+  win32_dialog.cpp
+  win32_system.cpp
+  win32_webview_edit.cpp
+  win32_webview_drop.cpp
+  win32_webview_pdf.cpp
+  win32_system_clipboard.cpp
+  webview2_asset.cpp
+  fns_platform_win32.vcxproj -> D:\fns22\build22\Debug\fns_platform_win32.lib
+  Building Custom Rule D:/fns22/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_quit_threading_test.cpp
+  正在编译...
+  win32_quit_threading_test.cpp
+  win32_quit_threading_test.vcxproj -> D:\fns22\build22\Debug\win32_quit_threading_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns22\build22\Debug\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_ipc.vcxproj -> D:\fns22\build22\Debug\fns_ipc.lib
+  正在扫描源以查找模块依赖项...
+  fns_kernel.vcxproj -> D:\fns22\build22\Debug\fns_kernel.lib
+  正在扫描源以查找模块依赖项...
+  fns_platform_win32.vcxproj -> D:\fns22\build22\Debug\fns_platform_win32.lib
+  Building Custom Rule D:/fns22/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_window_lifetime_test.cpp
+  正在编译...
+  win32_window_lifetime_test.cpp
+  win32_window_lifetime_test.vcxproj -> D:\fns22\build22\Debug\win32_window_lifetime_test.exe

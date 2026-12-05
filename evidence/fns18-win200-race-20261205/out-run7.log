@@ -1,0 +1,13 @@
+F18-REPRO begin mode=noclose+race pid=119720
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+---- SCREEN P0 ----
+PROC is_dpi_aware=1 awareness=PER_MONITOR
+SCREEN gdi_logpix=96 desktop_phys=1920x1080 monitor=1920x1080 monitor_dpi=96 work=1920x1032@(0,0)
+---- PHASE P0-initial window_count=1 ----
+ENUM hwnd=00000000006C0762 vis=1 class=FenestraWindow title=[F18 Main] rect=1296x839@(182,182) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000005106BE vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000006902B0 vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+{"level":"warn","message":"webview.controller_failed","fields":{"hr":-2144731124,"detail":"WebView2 初始化失败（HRESULT 0x802A000C）"}}
+{"level":"info","message":"about.window","fields":{"index":1}}
+{"level":"warn","message":"webview.controller_failed","fields":{"hr":-2144731124,"detail":"WebView2 初始化失败（HRESULT 0x802A000C）"}}
+{"level":"info","message":"about.window","fields":{"index":2}}

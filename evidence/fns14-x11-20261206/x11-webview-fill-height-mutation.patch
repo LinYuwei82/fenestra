@@ -1,0 +1,11 @@
+--- a/src/platform/linux/x11_webview.cpp
++++ b/src/platform/linux/x11_webview.cpp
+@@ -34,7 +34,7 @@
+     WebKitWebContext* context = webkit_web_view_get_context(WEBKIT_WEB_VIEW(web_));
+     webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme, this, nullptr);
+ 
+-    gtk_container_add(GTK_CONTAINER(container), web_);
++    gtk_box_pack_start(GTK_BOX(container), web_, TRUE, TRUE, 0);
+ }
+ 
+ GtkWebView::~GtkWebView() {

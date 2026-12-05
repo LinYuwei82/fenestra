@@ -1,0 +1,6 @@
+```powershell
+cd hello-fns\frontend
+npm install
+npm run build
+cd ..
+```

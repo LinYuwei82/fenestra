@@ -1,0 +1,22 @@
+时间戳：2026-12-03 21:25 CST
+原始日志：/Users/lin/Projects/fenestra/build-ci-macos/Testing/Temporary/LastTest.log
+摘录范围：第 664–678 行（"48/64 Testing: cocoa_quit_guard"）
+说明：真实 Cocoa 应用级终止路径的 quit_guard 回归。
+
+```text
+48/64 Testing: cocoa_quit_guard
+48/64 Test: cocoa_quit_guard
+Command: "/Users/lin/Projects/fenestra/build-ci-macos/cocoa_quit_guard_test"
+Directory: /Users/lin/Projects/fenestra/build-ci-macos
+"cocoa_quit_guard" start time: Dec 03 21:25 CST
+Output:
+----------------------------------------------------------
+cocoa_quit_guard_test: ALL PASS
+<end of output>
+Test time =   0.09 sec
+----------------------------------------------------------
+Test Passed.
+"cocoa_quit_guard" end time: Dec 03 21:25 CST
+"cocoa_quit_guard" time elapsed: 00:00:00
+----------------------------------------------------------
+```

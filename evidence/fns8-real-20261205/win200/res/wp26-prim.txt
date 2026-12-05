@@ -1,0 +1,2 @@
+SHOWCASE CLAIM state=1 id="fns8r-inst"
+SHOWCASE FORWARDED payload=["deep://demo"]

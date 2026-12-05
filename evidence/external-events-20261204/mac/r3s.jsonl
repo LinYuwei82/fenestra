@@ -1,0 +1,6 @@
+{"t":1796319582531,"pid":11616,"topic":"artifact.deep_link_events","payload":"ok"}
+{"t":1796319582531,"pid":11616,"topic":"artifact.file_open_events","payload":"ok"}
+{"t":1796319582531,"pid":11616,"topic":"artifact.initialize","payload":"failed"}
+{"t":1796319616134,"pid":11785,"topic":"artifact.deep_link_events","payload":"ok"}
+{"t":1796319616134,"pid":11785,"topic":"artifact.file_open_events","payload":"ok"}
+{"t":1796319616134,"pid":11785,"topic":"artifact.instance_state","payload":"secondary"}

@@ -1,0 +1,13 @@
+start 2026-12-04T02:10:59.4831349+08:00 ps=5.1.26100.9818 user=i5-12600k\pc
+secs=8 exit=0 pid=9160
+file=True size=564
+{"t":1796321460678,"pid":9160,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796321460678,"pid":9160,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796321460741,"pid":9160,"topic":"deep_link.opened","payload":"fenestra-ee://p?x=1"}
+{"t":1796321460741,"pid":9160,"topic":"file.opened","payload":"[\"D:\\\\ee-round\\\\pd.fnsa\"]"}
+{"t":1796321460741,"pid":9160,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796321466968,"pid":9160,"topic":"artifact.quit","payload":"page-timeout"}
+errs=2
+ERR: 找不到路径“D:\ee-round\p1.jsonl”，因为该路径不存在。
+ERR: 找不到名为“ee_harness”的进程。请验证该进程名称，然后再次调用 cmdlet。
+done 2026-12-04T02:11:08.7252386+08:00

@@ -1,0 +1,1001 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/shell-http-commands/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>追赶项 B 设计稿：受 capability 管控的 shell/sidecar 与 http 命令（#9） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#b-capability-shellsidecar-http-9" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              追赶项 B 设计稿：受 capability 管控的 shell/sidecar 与 http 命令（#9）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 范围
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 裁决建议
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. 裁决建议">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#d1-fenestratoml-fs-app-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D1 · 白名单来源＝Fenestra.toml 配置节，框架按声明自动注册（fs 的 app-side 模型不沿用）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d2-token-shell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D2 · 参数模板＝字面段＋单 token 占位符，禁 shell 解释器
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d3-spawn-execute-spawn-mvp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D3 · spawn 输出面收窄：execute 捕获，spawn 不捕获（MVP）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d4-executor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D4 · 超时＝主动杀，不等 executor 弃结果
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d5-http-updater-httpclient-kernel-updater" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D5 · http 传输层＝把 updater 的 HttpClient 抽成 kernel 公共层（updater 反向依赖）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d6-toolscli-sidecar-packageresources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D6 · tools/cli sidecar 捆绑＝[package.resources] 文件表＋安装期落盘，不做内嵌解压
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#d7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D7 · 安全边界文档四件套
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-descriptor" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 命令面（descriptor 形状）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-8-ctestformat500-debian-syntax" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 工包拆分（串行，逐包复核门同 #8 纪律：ctest＋format＋500 行＋Debian syntax＋变异实测）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 风险与开放项
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 状态
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="b-capability-shellsidecar-http-9">追赶项 B 设计稿：受 capability 管控的 shell/sidecar 与 http 命令（#9）<a class="headerlink" href="#b-capability-shellsidecar-http-9" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>状态：<strong>已批准（D1–D7，2026-12-05）</strong>；WP1 shell 面已落地（@b6f91bf 三笔），WP2 http 面已落地（WP2a 传输抽取 @70b0822＋WP2b 命令面 c018137）。
+判据正文＝issue fenestra#9；本文只做裁决细化与工包拆分。</p>
+</blockquote>
+<h2 id="1">1. 范围<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>shell.execute</code> / <code>shell.spawn</code> / <code>shell.kill</code>：白名单外部进程；sidecar＝白名单条目指向
+  应用捆绑二进制（<code>fns build</code> resources 段同步）。</li>
+<li><code>http.fetch</code>：scheme/host 白名单的服务端代理，重定向逐跳校验。</li>
+<li>两者默认拒绝、接入 CapabilityPolicy（网关既有闸门，capability＝命令同名）、拒绝信封
+  <code>{code, detail}</code> 三要素（照抄 fs 纪律）。</li>
+</ul>
+<p>不在本稿：CSS app-region（#14）、PTY/交互式终端、webview 级 fetch 拦截。</p>
+<h2 id="2">2. 裁决建议<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<h3 id="d1-fenestratoml-fs-app-side">D1 · 白名单来源＝Fenestra.toml 配置节，框架按声明自动注册（fs 的 app-side 模型不沿用）<a class="headerlink" href="#d1-fenestratoml-fs-app-side" title="Permanent link">&para;</a></h3>
+<p>issue 正文明说「Fenestra.toml 声明允许的程序」——与 fs（app 传 <code>FsOptions</code>）不同，
+shell/http 的白名单是<strong>安全边界</strong>，放配置文件更审计、也和 <code>[permissions]</code> 同一心智。</p>
+<ul>
+<li>新增 <code>[shell]</code> 节：<code>[[shell.allowed]]</code> 数组，每项 <code>{ name, path, args }</code>：</li>
+<li><code>name</code>＝IPC 调用键（<code>shell.execute</code> payload 里的 <code>program</code>）；</li>
+<li><code>path</code>＝绝对路径，或 <code>$APPDIR</code> 前缀（应用目录锚定，sidecar 用），或裸命令名
+    （运行期 PATH 解析，<strong>要求条目显式 <code>resolve = "path"</code> 才允许</strong>，默认拒绝 PATH 逃逸）；</li>
+<li><code>args</code>＝参数模板（见 D2）；</li>
+<li>顶层 <code>shell.max_output_bytes</code>（默认 256 KiB）、<code>shell.timeout_ms</code>（默认 30 s，
+    命令级可覆盖，上限 10 min）。</li>
+<li>新增 <code>[http]</code> 节：<code>allowed_hosts = ["https://api.foo.com", ...]</code>（scheme://host[:port]
+  精确 origin，复用 <code>url_policy.h:20/:31</code> 的 <code>parse_url</code>/<code>normalize_connect_origin</code>）；
+  <code>max_response_bytes</code> 默认 2 MiB。</li>
+<li>注册时机：<code>Runtime::initialize()</code> 见配置声明才注册（新 <code>runtime_shell.cpp</code> /
+  <code>runtime_http.cpp</code> TU，<code>runtime.h:341+</code> 私有声明块先例）；<strong>未声明＝命令不存在＝网关
+  NotFound＝默认拒绝且零破坏</strong>（runtime.cpp 恰 500 行，禁止加行）。</li>
+<li>app-side 逃生门：同时导出 <code>register_shell_commands(CommandRegistry&amp;, const ShellOptions&amp;)</code>
+  / <code>register_http_commands(...)</code> 自由函数（fs 模型），配置与代码双源时<strong>配置节存在则以
+  配置为准</strong>（不做 merge，避免静默扩权）。</li>
+</ul>
+<h3 id="d2-token-shell">D2 · 参数模板＝字面段＋单 token 占位符，禁 shell 解释器<a class="headerlink" href="#d2-token-shell" title="Permanent link">&para;</a></h3>
+<ul>
+<li>模板是字符串数组，如 <code>args = ["--profile", "{0}", "--no-sync"]</code>：无 <code>{n}</code> 的段必须
+  逐字相等；<code>{n}</code> 接受任意单个 argv token（不许再含空白的语义由 argv 数组天然保证）。</li>
+<li>运行时 payload 传 <code>args: [string,...]</code>，按段数与字面段全等校验，不匹配＝<code>Forbidden</code>
+  三要素（detail 点名 <code>Fenestra.toml [[shell.allowed]] name=...</code>）。</li>
+<li>平台执行面：Windows <code>CreateProcessW</code>＋<code>quote_windows_arg</code>（MSVCRT 转义，#25 教训，
+  <code>apply_win.cpp:35-59</code> 原样提取共用）；POSIX <code>posix_spawn</code> argv 数组
+  （<code>plugin_host_transport_posix.cpp:180-216</code> 形态）。<strong>任何平台都不拼 shell 命令行字符串。</strong></li>
+</ul>
+<h3 id="d3-spawn-execute-spawn-mvp">D3 · spawn 输出面收窄：execute 捕获，spawn 不捕获（MVP）<a class="headerlink" href="#d3-spawn-execute-spawn-mvp" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>shell.execute</code>＝跑完返回 <code>{exit_code, stdout, stderr}</code>（各自截上限，截断置
+  <code>truncated</code> 旗）；Worker＋serial，命令 timeout 之外<strong>自持 kill 状态机</strong>（见 D4）。</li>
+<li><code>shell.spawn</code>＝只回 <code>{pid}</code>（detached，新进程组）；<code>shell.kill {pid}</code>＝SIGTERM→
+  有界等待→SIGKILL 升级（<code>dev_server.cpp:256-284</code> 判例；Win 走 Job Object kill-on-close
+  ＋<code>TerminateProcess</code>，plugin host <code>plugin_host_transport_win32.cpp:190-306</code> 已证孤儿
+  防线必须建 Job）。spawn 的 stdout/stderr 丢弃（<code>NUL</code>/<code>/dev/null</code>）；「长驻 sidecar 需要
+  输出」留事件面独立笔（<code>shell.output</code> 事件＝后续账，不进本 issue 判据）。</li>
+<li>只允许 kill 本 pid 表登记过的进程（进程内注册表，重启即失效），杜绝 pid 撞号杀用户进程；
+  进程退出后句柄回收（waitpid/CloseHandle），<code>resource_leak_test</code> 同款 pending 归零断言＋
+  leak_probe 子进程计数已有采样点（<code>examples/leak_probe/main.cpp:85</code>）。</li>
+</ul>
+<h3 id="d4-executor">D4 · 超时＝主动杀，不等 executor 弃结果<a class="headerlink" href="#d4-executor" title="Permanent link">&para;</a></h3>
+<p>命令执行器 timeout 只丢迟到结果不杀进程（<code>command_executor.h:17-26</code> 契约）——shell/http
+handler 必须自持 deadline：到点 kill 子进程/断连后返回 <code>{code: timed_out 对应 Status,
+detail}</code>（复用 <code>ipc_bridge.cpp:246/:251</code> 的 TimedOut 信封语义，handler 内部先杀再交还）。
+<code>shell.execute</code> 的 kill 在收集线程内完成，保证返回时<strong>无存活子进程</strong>（孤儿判据）。</p>
+<h3 id="d5-http-updater-httpclient-kernel-updater">D5 · http 传输层＝把 updater 的 HttpClient 抽成 kernel 公共层（updater 反向依赖）<a class="headerlink" href="#d5-http-updater-httpclient-kernel-updater" title="Permanent link">&para;</a></h3>
+<p><code>updater/include/fns/updater/http.h</code> 已是三平台统一抽象（get/get_stream＋非200零投递＋
+分块间取消），抽取＝搬家而非重设计：</p>
+<ul>
+<li>头移至 <code>include/fns/kernel/http_transport.h</code>（<code>fns::kernel</code> 命名空间），实现移
+  <code>src/platform/http/{winhttp,curl,apple,none}.cpp</code>（CMake 选型逻辑 <code>CMakeLists.txt:161-181</code>
+  随迁）；updater 保留 <code>fns/updater/http.h</code> 薄别名转发（include＋using），API 不破。</li>
+<li>接口为 fetch 扩容：<code>HttpRequest { method, url, headers[], body }</code>＋<code>HttpResponse
+  { status, headers[], body }</code>；<strong>关闭平台自动重定向</strong>（curl <code>FOLLOWLOCATION 0</code>、WinHTTP
+  <code>WINHTTP_OPTION_REDIRECT_POLICY_NEVER</code>、NSURLSession delegate <code>willPerformHTTPRedirection</code>
+  改判），重定向环由 <code>http.fetch</code> 命令层驱动：逐跳用 D1 的 origin 白名单校验 Location，
+  ≤5 跳，超限/未声明 host＝<code>Forbidden</code> 三要素。
+  （现状三后端都是自动跟随——curl <code>MAXREDIRS 20</code>、WinHTTP/NSURLSession 默认——<strong>不关掉就
+  做不了逐跳校验</strong>，这是抽取必须动的第一个语义点。）</li>
+<li>响应体上限 <code>max_response_bytes</code>（默认 2 MiB，超限截断置 <code>truncated</code>＋<code>body_b64</code> 场景先
+  不做）：body 为合法 UTF-8 时原样返回；非法 UTF-8 返回 <code>{code: Failed, detail:
+  "response body is not valid UTF-8 (binary not supported yet)"}</code>——MVP 边界如实。</li>
+<li>返回信封：<code>{"status":200,"headers":{...},"body":"..."}</code>（headers 过滤
+  <code>set-cookie</code> 原样透传与否＝透传，代理语义不归框架裁 cookie）。</li>
+<li>User-Agent 不冒充 updater：默认 <code>fenestra-http/1.0</code>，payload 可覆盖 header。</li>
+<li>Worker＋serial＝false（http 并发是常态，走 executor 普通队列；shell.execute 同样
+  serial＝false，进程间无共享态——与 fs 的 serial＝true 不同，判据里注明）。</li>
+</ul>
+<h3 id="d6-toolscli-sidecar-packageresources">D6 · tools/cli sidecar 捆绑＝<code>[package.resources]</code> 文件表＋安装期落盘，不做内嵌解压<a class="headerlink" href="#d6-toolscli-sidecar-packageresources" title="Permanent link">&para;</a></h3>
+<p>asset_bundle 无解盘 API，内嵌二进制再解盘有签名/执行权限/杀软三重坑。MVP＝<strong>目录捆绑</strong>：</p>
+<ul>
+<li><code>[package]</code> 增 <code>resources = [{ src = "tools/foo-cli", dest = "bin/foo-cli" }]</code>（dest 相对
+  应用目录）；<code>fns build</code> 在 <code>build_project</code>（<code>tools/cli/src/main.cpp:194-222</code>）后拷贝落盘
+  ＋POSIX 置可执行位；Windows/mac 走既有 CPack <code>install()</code> 规则扩展（<code>CMakeLists.txt:1386+</code>
+  为框架侧，应用侧模板 <code>templates_project.cpp:96-101</code> 同步）。</li>
+<li>sidecar 白名单写法＝<code>path = "$APPDIR/bin/foo-cli"</code>；<code>$APPDIR</code> 解析＝
+  <code>Platform::app_dir()</code> 既有面（无则新加 platform 查询，Win <code>GetModuleFileNameW</code> 目录段／
+  mac bundle Resources 上层／Linux exe 目录）。</li>
+<li>端到端 showcase＝examples 下新 example 或既有 example 加一个 echo CLI（<code>fns build</code> 三平台
+  可调用），真机判据 Win200/H255 重点（空格/中文/引号注入样例）。</li>
+</ul>
+<h3 id="d7">D7 · 安全边界文档四件套<a class="headerlink" href="#d7" title="Permanent link">&para;</a></h3>
+<p>api.md 新节（命令契约＋payload/返回形状）、capability-matrix 增 shell/http 行（平台×验证
+层级）、troubleshooting「白名单不匹配/重定向被拦」排障节、本稿 §4 注入纪律（无 shell
+解释器、argv 数组、Windows 宽参数）写进文档正文。</p>
+<h2 id="3-descriptor">3. 命令面（descriptor 形状）<a class="headerlink" href="#3-descriptor" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>capability</th>
+<th>exec_on</th>
+<th>serial</th>
+<th>timeout</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>shell.execute</code></td>
+<td>同名</td>
+<td>Worker</td>
+<td>false</td>
+<td>30 s 默认，payload 可覆</td>
+</tr>
+<tr>
+<td><code>shell.spawn</code></td>
+<td>同名</td>
+<td>Worker</td>
+<td>false</td>
+<td>5 s（仅建进程）</td>
+</tr>
+<tr>
+<td><code>shell.kill</code></td>
+<td>同名</td>
+<td>Worker</td>
+<td>false</td>
+<td>5 s</td>
+</tr>
+<tr>
+<td><code>http.fetch</code></td>
+<td>同名</td>
+<td>Worker</td>
+<td>false</td>
+<td>30 s 默认，payload 可覆</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>payload 守卫照 fs：未知字段/类型错＝<code>InvalidArgument</code>（三要素 detail 点名缺失键）；
+  白名单外/模板不匹配/未声明 host＝<code>Forbidden</code>。</li>
+<li>注册面测试克隆 <code>tests/fs_commands_test.cpp:93-123</code>（registered 计数、capability==name、
+  exec_on/serial 断言）＋网关帧级 <code>events_security_test.cpp:127-199</code> 同款 forbidden 断言。</li>
+</ul>
+<h2 id="4-8-ctestformat500-debian-syntax">4. 工包拆分（串行，逐包复核门同 #8 纪律：ctest＋format＋500 行＋Debian syntax＋变异实测）<a class="headerlink" href="#4-8-ctestformat500-debian-syntax" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>WP1</strong>＝kernel shell（<code>shell_commands.{h,cpp}</code>＋win32/posix 执行半段＋配置解析节
+  <code>[shell]</code>＋<code>runtime_shell.cpp</code> 注册＋<code>tests/shell_commands_test.cpp</code>）。判据：模板匹配
+  全分支、注入样例（空格/中文/引号/<code>"</code>/<code>\\</code>）单测表驱动、timeout-kill 真进程用例（用
+  sleep 二进制跨平台桩）、kill 注册表语义、孤儿断言（测试内枚举子进程计数）。</li>
+<li><strong>WP2</strong>＝http 传输层抽取搬家（updater 四实现→<code>src/platform/http/</code>，薄别名，updater 既有
+  测试全绿为拆前基线）＋<code>http_commands.{h,cpp}</code>（<code>[http]</code> 节、逐跳重定向环、UTF-8/上限
+  边界）＋<code>tests/http_commands_test.cpp</code>（复用 <code>updater/tests/local_http_server.*</code> 环回
+  server 判例，重定向逐跳拦截用例）。</li>
+<li><strong>WP3</strong>＝tools/cli resources＋<code>$APPDIR</code> sidecar＋example 端到端（本地 mac 档先行，
+  Win/Debian 真机档随 WP4）。</li>
+<li><strong>WP4</strong>＝真机判据轮（Win200/H255 注入样例＋三平台 sidecar e2e＋leak_probe 扩展跑）＋
+  文档四件套回写＋capability-matrix 增行。</li>
+</ul>
+<h2 id="5">5. 风险与开放项<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>NSURLSession 关闭自动重定向</strong>需 delegate 且当前实现是 semaphore 同步风格——搬家时一并
+  扩 delegate 面，风险在 mac 档（mac 本机可全测，风险最低）。</li>
+<li><strong>WinHTTP redirect policy</strong> 是 session 级选项，updater 与 fetch 的超时/UA 不同——
+  扩展 <code>HttpRequest</code> 携带 per-request 选项，勿共享 session 缓存。</li>
+<li><code>[shell]</code>/<code>[http]</code> 是 config 解析器（自定义子集，非真 TOML）的首个「表数组」节
+  （<code>[[shell.allowed]]</code>）：<code>config_lexical.cpp</code> 需支持 <code>[[section.array]]</code> 形态——<strong>这是
+  本稿唯一的净新增解析面</strong>，工作量单列在 WP1；若嫌重可退化为
+  <code>shell.allowed = "name|path|arg1|arg2; ..."</code> 分号行式（丑但零新语法），批准时裁定。
+  （已裁：保留表数组，WP1 已按此落地并过门；见 §6 复审补注。）</li>
+<li>posix 端 <code>posix_spawn</code> 无 setpgid file action 标准保证——POSIX 半段建议 fork+exec
+  （dev_server 判例）而非硬套 posix_spawn，细节 WP1 落码时定。</li>
+<li>http.fetch 与 <code>allowed_connect_origins</code>（CSP）是两条独立闸：前者管框架代理，后者管
+  webview 直连；文档要写清互不隐含。</li>
+</ul>
+<h2 id="6">6. 状态<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<ul>
+<li>2026-12-05 深夜：初稿落盘（基于 @f892d4a 源码实测的复用面清单，file:line 已核）。
+  D1–D7 待裁；批准前不动产品码。</li>
+<li>2026-12-05：D1–D7 批准，WP1 开工。</li>
+<li>2026-12-05（复审补注，两处文档口径）：</li>
+<li><strong>D1 配置唯一来源</strong>：<code>[shell]</code>/<code>[http]</code> 白名单以 Fenestra.toml 为<strong>唯一生效来源</strong>；
+    应用代码直调 <code>register_*_commands</code> 仅作库级默认值/逃生门，配置节存在时以配置为准
+    （不 merge）。配置没写＝命令面不存在＝网关 NotFound——api.md（WP4）必须把这句写进
+    命令面节，防「代码声明了就能用」的误解。</li>
+<li><strong>D3 spawn 适用场景</strong>：spawn 丢弃 stdout/stderr＝只用于<strong>后台常驻进程</strong>；需要看输出
+    的场景（调试工具、取结果）用 shell.execute。<code>shell.output</code> 事件是后续账，不进本 issue。</li>
+<li><strong>量级项裁定</strong>：表数组 <code>[[shell.allowed]]</code> 已随 WP1 落地并通过门（ctest 90/90＋
+    Debian 语法档），不再退化分号行式；<code>[http]</code> 为标量＋既有列表语法，零新增解析面。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

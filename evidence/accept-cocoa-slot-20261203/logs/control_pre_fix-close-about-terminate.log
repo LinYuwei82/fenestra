@@ -1,0 +1,8 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOW_ABOUT
+{"level":"info","message":"about.window","fields":{"index":1}}
+CLOSE_ABOUT_BEGIN
+CLOSE_ABOUT_RESULT 1 count=2
+TERMINATE_BEGIN
+QUIT_GUARD index=0 dirty=0 request=1
+QUIT_GUARD index=1 dirty=0 request=2

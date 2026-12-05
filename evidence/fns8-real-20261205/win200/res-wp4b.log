@@ -1,0 +1,13 @@
+PROBE hwnd=1377580 x=0 y=0 w=734 h=494 style=0x96040000 exstyle=0x00080100 caption=0x0 thickframe=0x40000 visible=True
+SHOT2_SAVED
+[WP4B RC=]
+
+SHOWCASE DRAG_REGIONS status=ok
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE UNMAXIMIZE status=ok
+SHOWCASE WINDOW_SHOWN open=1 frameless=1 transparent=1
+SHOWCASE EXITED mode="frameless"
+PROBE_END
+
+
+EXITCODE=0 

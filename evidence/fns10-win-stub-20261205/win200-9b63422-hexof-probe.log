@@ -1,0 +1,10 @@
+Win200 (192.168.2.200) 2026-12-05 夜 · HexOf 独立探针：certutil 主路产摘要
+probe = C:\fns-hexof-probe.ps1 (UTF-8 BOM + CRLF, powershell -NoProfile -ExecutionPolicy Bypass -File)
+fixture content = fns-digest-probe
+mac 独立期望值 = fb4c2b87242f7ef1474eda41587ec389dbedda01a8db9903b8502678b39360e4 (printf | shasum -a 256)
+
+HEX=fb4c2b87242f7ef1474eda41587ec389dbedda01a8db9903b8502678b39360e4
+VALID=True
+REF=fb4c2b87242f7ef1474eda41587ec389dbedda01a8db9903b8502678b39360e4
+MATCH=True
+EXPECT=True

@@ -1,0 +1,13 @@
+SHOWCASE CLAIM state=1 id="fns8ip-win-b"
+SHOWCASE FOCUS request=0 ok=1 active=0
+SHOWCASE PAGESREADY w0=1 w1=1
+SHOWCASE CLAIM state=2 id="fns8ip-win-b"
+SHOWCASE FORWARDED payload=["fenestra://page/left"]
+SHOWCASE TRIGGER rc=0
+SHOWCASE PAGE index=0 ok=1 events="{\"sc\":[\"instance.forwarded=[\\\"fenestra://page/left\\\"]\",\"deep_link.opened=fenestra://page/left\"],\"boot\":1,\"cw\":1,\"wk\":0}"
+SHOWCASE PAGE index=1 ok=1 events="{\"sc\":[],\"boot\":1,\"cw\":1,\"wk\":0}"
+SHOWCASE DIRECT posted=1 index=0
+SHOWCASE PROBE invoke ok=1
+SHOWCASE RECHECK ok=1 sc="[\"probe=not_found\"]"
+SHOWCASE VERDICT only_target=1 target_hits=1 other_hits=0 pages_read=2
+SHOWCASE EXITED mode="instance-page"

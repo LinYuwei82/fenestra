@@ -1,0 +1,5 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"asset.miss","fields":{"url":"no-such-page","reason":"fallback_404","hint":"资源未命中：已回退到站点 404.html（若存在），否则返回 404 文本。修复：确认文件位于 [build] frontend_dir 指向的目录（运行时对应 RuntimeConfig::asset_root），或已通过 fns embed 嵌入。"}}
+{"level":"info","message":"asset.miss","fields":{"url":"xiaotu/assets/css/site.css","reason":"fallback_404","hint":"资源未命中：已回退到站点 404.html（若存在），否则返回 404 文本。修复：确认文件位于 [build] frontend_dir 指向的目录（运行时对应 RuntimeConfig::asset_root），或已通过 fns embed 嵌入。"}}
+{"level":"info","message":"asset.miss","fields":{"url":"no-such-page","reason":"fallback_404","hint":"资源未命中：已回退到站点 404.html（若存在），否则返回 404 文本。修复：确认文件位于 [build] frontend_dir 指向的目录（运行时对应 RuntimeConfig::asset_root），或已通过 fns embed 嵌入。"}}
+xiaotu-site: selftest phases=1 rejected=0 timed_out=1 unexpected_failure=0 not_found_nav_failed=0 report_bytes=1437

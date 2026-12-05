@@ -1,0 +1,2274 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/capability-matrix/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Fenestra 框架能力矩阵（2026-12-03 历史证据快照） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fenestra-2026-12-03" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Fenestra 框架能力矩阵（2026-12-03 历史证据快照）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. 先给结论式事实
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 状态口径
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 总览矩阵
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 逐项证据
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 逐项证据">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 文件对话框
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-fs-fsstat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 fs 读写与原子写 / fs.stat
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-argv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 单实例锁与 argv 转发
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 拖放
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#35" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.5 托盘
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#36" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.6 多窗口
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#37" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.7 自动更新（清单 / 验签 / 下载 / 应用）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#38" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.8 关于页
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#39" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.9 诊断与日志
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#310" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.10 菜单与命令表
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#311" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.11 深链接 / 文件关联
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#312-8-wp1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.12 全局快捷键（#8 WP1）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#313-8-wp2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.13 开机自启（#8 WP2）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#314-8-wp3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.14 窗口状态持久化（#8 WP3）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#315-8-wp4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.15 无边框窗口 / 拖拽区 / 透明（#8 WP4）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#316-shell-sidecar9-wp1wp4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.16 shell 命令集 / sidecar（#9 WP1–WP4）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#317-httpfetch-9-wp2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.17 http.fetch 框架代理（#9 WP2）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 三段结论
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 三段结论">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 多个应用各写了一份（重复实现风险）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 原始调查时框架有但三个应用都没用
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 未能确认 / 证据边界
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 证据索引（按仓库）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 挂账与追赶项索引（非证据，仅指针）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fenestra-2026-12-03">Fenestra 框架能力矩阵（2026-12-03 历史证据快照）<a class="headerlink" href="#fenestra-2026-12-03" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>快照声明（2026-12-03 复核）</strong>：本文原始调查针对 <code>fenestra@9d88cb5</code> 及当时三个外部应用的
+提交/工作树，记录的是<strong>那个时间点</strong>的使用与验证状态，不是实时能力清单，也不应据文中的
+「未提交」「未跟踪」判断当前 Fenestra 主干。下文保留原始证据与行号，不代表这些外部应用
+现在仍保持相同状态。当前框架 API 以 <a href="../api/">api.md</a> 和源码为准。</p>
+<p><strong>Fenestra 侧后续状态更新</strong>：调查中标为「仅工作树」的关于页与 <code>fs.stat</code> /
+<code>fs.write_atomic</code> 已进入 <code>main</code>：关于页基础能力提交 <code>85e0838</code>、四层扩展 <code>e7089a7</code>，
+<code>fs.stat</code> / <code>fs.write_atomic</code> 提交 <code>95ca0c1</code>。因此这些条目当前应理解为「已在框架主干，
+但原始调查时没有应用调用或真机验收证据」；这不等于外部应用已经完成接线或通过真机验证。</p>
+<p><strong>WP5（issue #7）后续补充</strong>：框架新增对话框逐文件临时放行（<code>fns/kernel/fs_scope.h</code> 的
+<code>FsTemporaryScope</code>，<code>Runtime::fs_temporary_scope()</code> 登记确认路径，<code>FsOptions::temporary_scope</code>
+消费）与 <code>[permissions]</code> 声明式接线（<code>apply_permission_options</code>，解析期能力名校验带行号）。
+动词级 capability（<code>fs.read</code> / <code>fs.write</code> / <code>fs.write_atomic</code> / <code>fs.stat</code> / <code>fs.list</code> 同名分立）
+自命令集落地起即存在，本次补上配置侧闭环。详见 <a href="../api/">api.md</a> 对应小节；应用侧接线状态
+以下方各应用仓库的提交为准，本快照表格不回填。</p>
+<p><strong>#19（2026-12-04）后续补充</strong>：框架写侧守卫与读侧基线进入 <code>main</code>（提交 <code>19976c6</code>，设计稿
+<code>docs/fs-write-guard.md</code>）：<code>fs.read</code> 回传 <code>mtime</code>；<code>fs.write</code> / <code>fs.write_atomic</code> 支持
+<code>if_exists</code> / <code>expect_mtime</code> / <code>expect_size</code> 守卫字段，冲突回独立错误码 <code>conflict</code>；
+不带守卫字段行为不变。下方「<code>fs.write_atomic</code> 无任何应用使用，也无真机验证」一行维持
+原始快照口径，mdpad 接线与真机验收随 #19 WP3 另行回填。</p>
+<p><strong>#9（2026-12-05）后续补充</strong>：命令面 WP1–WP4 的三平台真机档已落 §3.16/§3.17——
+macOS＋Debian13 真机全量绿、Win200 relay 真机判据组绿；两处红均在测试/工具侧并已根修
+（<code>leak_probe cmds</code> payload 模板字面段 <code>72fafd3</code>；<code>fns build</code> 资源打包 UTF-8→宽字符路径
+<code>601ef4d</code>）。Windows 侧该修复以 CI windows job 回归为收账判据，未收账前勿按「Windows
+全档绿」引用。</p>
+<p>原始写作范围：<code>/Users/lin/Projects/fenestra</code> 的框架能力，对照三个真实应用
+<code>xiaotu-inventory</code>、<code>mdpad</code>、<code>mote</code>。</p>
+<p>本文只回答两个问题：<strong>在原始调查时点，这个应用有没有真的在用 Fenestra 的这项能力</strong>，
+以及<strong>证据在哪</strong>。没有找到证据的格子写「未验证」或「未能确认」，不做推测补齐。</p>
+</blockquote>
+<h2 id="0">0. 先给结论式事实<a class="headerlink" href="#0" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>仓库</th>
+<th>原始 HEAD</th>
+<th>原始工作树状态（历史记录，非当前状态）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fenestra</code></td>
+<td><code>973bc80</code></td>
+<td>本文涉及的能力均已提交；核对时另有与本报告无关的并行未提交改动，不纳入结论</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td><code>b484a65</code></td>
+<td>有未提交改动：接入框架 <code>about</code>（主程序、前端、索引页）</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td><code>8bdb7e7</code></td>
+<td>有未提交改动：Fenestra 外壳的 <code>fns_updater</code> 桥接（5 个未跟踪文件 + 7 个 <code>M</code> 文件，含 <code>modules/update-fenestra/</code>、<code>native/tests/update_fenestra_tests.cpp</code>）</td>
+</tr>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td><code>82fa078</code></td>
+<td>干净</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>说明：下表把「提交证据」与「写作时工作树证据」分开标注。工作树可能在写作期间被并行
+修改；凡标注「工作树」的结论都不应被当成已提交事实。</p>
+</blockquote>
+<p><strong>最重要的一条前置事实：<code>xiaotu-inventory</code> 不是 Fenestra 应用。</strong>
+对全仓执行 <code>grep -ri "fenestra"</code>（排除 <code>.git</code>）为 0 命中；根 <code>CMakeLists.txt</code> 没有
+<code>FENESTRA_ROOT</code> / <code>add_subdirectory</code>；桌面壳是自研的 WebView2 / WKWebView 外壳
+（<code>shell/win/main.cpp</code>、<code>shell/mac/webview.mm</code>）。因此下表中 xiaotu 的框架能力一律是
+「未用」——这不是「用了但没验证」，而是它根本不消费这套框架。它有同名的自研实现，
+这反而构成了后文「重复实现」结论的一部分。</p>
+<p><code>mote</code> 也需要区分两层：</p>
+<ul>
+<li><strong>默认发布壳</strong>：<code>shell/win/</code>（Win32 + WebView2）与 <code>shell/mac/</code>（AppKit + WKWebView）。
+  <code>native/CMakeLists.txt:20</code> 的 <code>MOTE_FENESTRA_SHELL</code> 默认 <code>OFF</code>；<code>docs/技术方案.md</code>
+  的总览图也只列这两套壳。</li>
+<li><strong>Fenestra 外壳</strong>：<code>shell/fenestra_win/</code>、<code>shell/fenestra_mac/</code>，是 Step 1/2 的可选
+  target，有独立打包脚本（<code>tools/package/package_fenestra_macos.sh</code>、
+  <code>tools/package/package_windows.ps1</code> 的 <code>MoteFenestraWin.exe</code>）。
+  只有这一层才可能算「在用 Fenestra」。本文把它标注为「仅 Fenestra 外壳」。</li>
+</ul>
+<h2 id="1">1. 状态口径<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>在用</strong>：应用代码真实调用框架 API，且能在提交或可运行产物中找到接线。</li>
+<li><strong>部分用</strong>：只用了子集，或只存在于可选外壳 / 未提交工作树。</li>
+<li><strong>未用</strong>：全仓找不到框架 API 调用；或该应用不是 Fenestra 应用。</li>
+<li><strong>未验证</strong>：有实现/接线，但找不到真机验收记录（单元测试、e2e 不算真机验收）。</li>
+<li><strong>未能确认</strong>：仓库内证据不足，既不能确认使用，也不能确认未使用。</li>
+</ul>
+<p>真机验收证据只认三类：真机验收报告/清单、提交信息中明确写出的真机实测、应用文档中
+带日期与结果的验收段落。</p>
+<h2 id="2">2. 总览矩阵<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>框架能力</th>
+<th><code>xiaotu-inventory</code></th>
+<th><code>mdpad</code></th>
+<th><code>mote</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文件对话框</td>
+<td>未用（非 Fenestra）</td>
+<td><strong>在用</strong></td>
+<td>未用（Fenestra 外壳也自研）</td>
+</tr>
+<tr>
+<td>fs 读写与原子写 / <code>fs.stat</code></td>
+<td>未用（非 Fenestra）</td>
+<td><strong>部分用</strong>（<code>read/write</code> 在用；<code>stat</code>/<code>write_atomic</code> 未用；<code>list</code> 被调用但未授权）</td>
+<td>未用（自研 <code>EditorController</code>）</td>
+</tr>
+<tr>
+<td>单实例锁与 argv 转发</td>
+<td>未用（非 Fenestra）</td>
+<td><strong>在用</strong></td>
+<td><strong>部分用</strong>（仅 Fenestra Windows 外壳；macOS 外壳未配置）</td>
+</tr>
+<tr>
+<td>拖放</td>
+<td>未用</td>
+<td>未用</td>
+<td><strong>部分用</strong>（仅 Fenestra 外壳）</td>
+</tr>
+<tr>
+<td>托盘</td>
+<td>未用</td>
+<td>未用</td>
+<td>未用</td>
+</tr>
+<tr>
+<td>多窗口</td>
+<td>未用</td>
+<td>未用</td>
+<td><strong>部分用</strong>（仅 Fenestra 外壳）</td>
+</tr>
+<tr>
+<td>更新（清单/验签/下载/应用）</td>
+<td>未用（非 Fenestra）</td>
+<td><strong>在用</strong>（macOS 端到端）</td>
+<td><strong>部分用</strong>（仅 Fenestra 外壳，且仅未提交工作树；默认发布壳自研）</td>
+</tr>
+<tr>
+<td>关于页</td>
+<td>未用（非 Fenestra）</td>
+<td><strong>部分用</strong>（仅未提交工作树）</td>
+<td>未用（自研）</td>
+</tr>
+<tr>
+<td>诊断与日志</td>
+<td>未用（非 Fenestra）</td>
+<td><strong>在用</strong>（日志 + 崩溃；诊断事件未消费）</td>
+<td><strong>部分用</strong>（仅崩溃配置；日志自研）</td>
+</tr>
+<tr>
+<td>菜单与命令表</td>
+<td>未用（非 Fenestra）</td>
+<td><strong>部分用</strong>（命令表在用；菜单未主动用）</td>
+<td><strong>部分用</strong>（菜单在用；命令表自研）</td>
+</tr>
+<tr>
+<td>深链接 / 文件关联</td>
+<td>未用</td>
+<td><strong>部分用</strong>（文件关联/文件打开；深链接未用）</td>
+<td><strong>部分用</strong>（macOS 文件打开；Windows 关联自研）</td>
+</tr>
+<tr>
+<td>全局快捷键</td>
+<td>未用</td>
+<td>未用（框架侧 #8 WP1 新落地，接线未启动）</td>
+<td>未用</td>
+</tr>
+<tr>
+<td>开机自启</td>
+<td>未用</td>
+<td>未用（框架侧 #8 WP2 新落地，接线未启动）</td>
+<td>未用</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3">3. 逐项证据<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<h3 id="31">3.1 文件对话框<a class="headerlink" href="#31" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>include/fns/kernel/dialog.h</code>；<code>Runtime::show_file_dialog</code>
+（<code>docs/api.md:101</code>）；测试 <code>tests/dialog_test.cpp</code>；提交 <code>9d4b5e5</code>（三平台实现）、
+<code>4ef7388</code>（默认扩展名 + Windows 宽字符路径）。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>全仓无 Fenestra 引用；自研：Windows <code>shell/win/main.cpp</code>（<code>IFileDialog</code> / <code>IFileOpenDialog</code>），macOS <code>shell/mac/webview.mm:251</code>、<code>:360</code>、<code>:451</code>、<code>:731</code>（<code>NSOpenPanel</code> / <code>NSSavePanel</code>）</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>在用</td>
+<td><code>src/commands.cpp:148-200</code> 统一经 <code>runtime.show_file_dialog</code> 弹框；<code>fs_pick_file</code> / <code>fs_save_as</code> / <code>fs_import_files</code> / <code>fs_export_file</code> 四类入口；Windows 三处修复 <code>343d5d9</code>；双平台人工检查点 PASS 记录在 <code>DOGFOODING.md</code>（提交 <code>5d973a7</code>）</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>连 Fenestra 外壳也走自研：<code>shell/win/dialogs.cpp:57</code>（<code>MoteOpenMarkdownDialog</code>）、<code>:88</code>（<code>MoteSaveDialog</code>），<code>shell/mac/dialogs.mm:31</code>（<code>MoteSavePanel</code>）；Fenestra 外壳调用点 <code>shell/fenestra_win/mote_fenestra_win_shell.cpp:1561</code>、<code>shell/fenestra_mac/mote_fenestra_shell.mm:599</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="32-fs-fsstat">3.2 fs 读写与原子写 / <code>fs.stat</code><a class="headerlink" href="#32-fs-fsstat" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据（原始调查时点）</strong>：<code>include/fns/kernel/fs_commands.h</code> 与
+<code>src/kernel/fs_commands.cpp</code> 的 <code>fs.read</code> / <code>fs.write</code> / <code>fs.list</code>；提交 <code>9dbe1e8</code>；
+UTF-8 路径修复 <code>36a799e</code>、<code>712f42f</code>、<code>2249905</code>；测试 <code>tests/fs_commands_test.cpp</code>；
+文档 <code>docs/api.md</code>。
+<strong>当时未提交、现已进入 main 的部分</strong>：原始调查时 <code>fs.write_atomic</code> 与 <code>fs.stat</code> 只存在于
+工作树；后续由 <code>95ca0c1</code>（<code>feat(fs): fs.stat 单路径状态查询与 fs.write_atomic 原子替换</code>）
+提交。当前实现仍位于 <code>src/kernel/fs_commands.cpp</code>，具体行号会随后续修改漂移，应以函数名为准。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>非 Fenestra 应用；文件 IO 走自研服务端与壳侧 <code>native_io</code>（<code>shell/common/native_io_ipc.h</code>、<code>shell/win/main.cpp</code> 的 <code>native_io.submit</code>）</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>部分用</td>
+<td>已提交：<code>src/main.cpp:109-110</code> 只授权 <code>fs.read</code> / <code>fs.write</code>；<code>frontend/src/main.ts:76</code> 调 <code>fs.write</code>、<code>:100</code> 调 <code>fs.read</code>。<code>fs.list</code> 在 <code>frontend/src/main.ts:239</code> 被调用，但 <code>src/main.cpp</code> 未授权 <code>fs.list</code>，实际走 <code>main.ts:253-256</code> 的拒绝回退，不能算有效使用。<code>fs.stat</code> / <code>fs.write_atomic</code> 无调用</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>连 Fenestra 外壳也不用框架 fs：<code>shell/fenestra_win/mote_fenestra_win_shell.cpp</code> 与 <code>shell/fenestra_mac/mote_fenestra_shell.mm</code> 均通过 <code>core/editor_controller</code> 自研读写，Windows 侧用 <code>setReadAccessRoot</code>（<code>shell/fenestra_win/mote_fenestra_win_shell.cpp:691-693</code>）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>真机证据</strong>：<code>fs.read</code> / <code>fs.write</code> 有 mdpad 的 Windows 真机证据（<code>DOGFOODING.md</code> #25，
+提交 <code>764eca9</code> / <code>6679308</code>；中文路径双击打开全链路 PASS）。<code>fs.stat</code> 与
+<code>fs.write_atomic</code> <strong>无任何应用使用，也无真机验证</strong>。</p>
+<h3 id="33-argv">3.3 单实例锁与 argv 转发<a class="headerlink" href="#33-argv" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>include/fns/kernel/single_instance.h</code>；<code>RuntimeConfig::single_instance_id</code>
+（<code>docs/api.md:56</code>、<code>:119</code>）；测试 <code>tests/single_instance_test.cpp</code>；提交 <code>a3012d1</code>、
+<code>cc9a938</code>；CLOEXEC 修复 <code>3211c79</code>；UTF-8 argv helper <code>20d9193</code> / <code>534aa80</code>；Windows
+真机验收报告 <code>docs/acceptance-windows-report.md</code> 的 TC-SI-01/02/03（构建 <code>568eafc</code>，
+功能提交 <code>3fa6a95</code>）。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>自研：<code>shell/win/main.cpp:1844</code> <code>CreateMutexW</code>，已存在时 <code>activate_existing_instance()</code>；<code>shell/win/README.md</code>「单实例」条目</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>在用</td>
+<td><code>src/main.cpp:69</code> <code>config.single_instance_id = "online.xiaotu.mdpad"</code>；<code>src/main.cpp:127-130</code> Secondary 直接退出 0；真机闭环见 <code>DOGFOODING.md</code> #15/#16（提交 <code>5528c8c</code>、<code>188a8ef</code>），#25 再次验证转发链路</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>部分用</td>
+<td>仅 Fenestra Windows 外壳：<code>shell/fenestra_win/main.cpp:56</code> 设置 <code>single_instance_id</code>，<code>:72-73</code> 订阅 <code>instance.forwarded</code>；Fenestra macOS 外壳未设置 <code>single_instance_id</code>（<code>shell/fenestra_mac/main.mm:308-316</code>）。默认发布壳另有自研单实例转发（提交 <code>8c55319</code>、<code>91b0e3e</code>）；Fenestra 外壳的 Windows 转发<strong>未见真机验收记录</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="34">3.4 拖放<a class="headerlink" href="#34" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>WebView::set_file_drop_handler</code>（<code>docs/api.md:99</code>、<code>:167</code>、<code>:208</code>）；
+测试 <code>tests/file_drop_test.cpp</code>、<code>tests/win32_file_drop_test.cpp</code>、
+<code>tests/win32_file_drop_integration_test.cpp</code>（gui）；提交 <code>d3f715a</code>、<code>1a88933</code>。
+<code>1a88933</code> 的提交信息包含 12600K + WebView2 真机坐标与拖放事件证据，是框架层真机验证。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td><code>shell/</code> 内无 <code>IDropTarget</code> / <code>WM_DROPFILES</code> / 拖放注册代码</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td><code>src/</code>、<code>frontend/src/</code> 无 <code>set_file_drop_handler</code> / <code>file_drop</code> 调用</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>部分用</td>
+<td>仅 Fenestra 外壳：Windows <code>shell/fenestra_win/mote_fenestra_win_shell.cpp:884</code>、macOS <code>shell/fenestra_mac/mote_fenestra_shell.mm:276</code>；默认发布壳自研拖放（<code>shell/win/drop_target.cpp</code>、<code>shell/mac</code> 的 <code>NSDraggingDestination</code>）。Fenestra 外壳拖放无应用层独立验收记录（框架层真机证据见提交 <code>1a88933</code>）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="35">3.5 托盘<a class="headerlink" href="#35" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>include/fns/kernel/tray.h</code>；<code>src/kernel/tray.cpp</code> 与三平台实现；
+文档 <code>docs/api.md:93</code>、<code>:516</code>；提交 <code>cb644bb</code>、<code>62ff7a5</code>。
+<strong>测试</strong>：<code>tests/system_ui_test.cpp:154</code> 起，但使用 <code>FakePlatform</code> 记录调用，不是真机。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>无 <code>TrayIcon</code> / <code>Shell_NotifyIcon</code> / <code>NSStatusItem</code> 引用</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td>无托盘相关调用</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>无托盘相关调用（含 Fenestra 外壳）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>判定</strong>：框架有实现，测试仅假平台单测，<strong>无真机验证，也无应用使用</strong>。</p>
+<h3 id="36">3.6 多窗口<a class="headerlink" href="#36" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>Runtime::create_window</code>（<code>docs/api.md:82</code>）；测试
+<code>tests/runtime_test.cpp:168</code>、<code>:434</code>；e2e 样例 <code>examples/multi_window_smoke/main.cpp</code>，
+注册为 <code>e2e_multi_window</code>（<code>CMakeLists.txt:1048</code>），提交 <code>0446b2d</code>。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>单窗口壳；<code>shell/</code> 无多窗口创建路径</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td><code>src/main.cpp</code> 只建主窗口，无 <code>create_window</code> / <code>window_count</code> 调用</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>部分用</td>
+<td>仅 Fenestra 外壳：Windows <code>shell/fenestra_win/mote_fenestra_win_shell.cpp:1721</code>、macOS <code>shell/fenestra_mac/main.mm:185</code>；默认发布壳自研多窗口。Fenestra 外壳有 Windows 真机修复提交 <code>9253482</code>，但提交内容只覆盖菜单标签/连按快捷键/PDF 回调，<strong>不构成多窗口专项真机验收</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="37">3.7 自动更新（清单 / 验签 / 下载 / 应用）<a class="headerlink" href="#37" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>updater/include/fns/updater/*</code>；测试 <code>updater/tests/updater_test.cpp</code>、
+<code>sign_test.cpp</code>、<code>keyring_test.cpp</code>、<code>apply_test.cpp</code>、<code>channel_test.cpp</code>、
+<code>http_test.cpp</code>、<code>http_body_test.cpp</code>；e2e <code>examples/update_smoke</code>（<code>CMakeLists.txt:1069</code>）；
+提交 <code>2d4dc65</code>、<code>20b8e1b</code>、<code>6fec351</code>、<code>4f935e8</code>；README「自动更新」章节
+（<code>README.md:503-621</code>）。</p>
+<blockquote>
+<p><strong>2026-12-04 Phase B 补记（fenestra#6 §13/§14，工作树，未入提交）</strong>：新增
+<code>relaunch(exe, argv)</code>（POSIX execv argv 往返=已自动验证 <code>apply_test::test_relaunch_argv</code>；
+Windows <code>CreateProcessW</code>+<code>ExitProcess</code> = 已自动验证 H255 <code>relaunch_win_test</code> ALL PASS：
+S1 不返回+argv、S2 让位后 Primary+argv、S3 holder 竞态 Secondary；
+<code>docs/evidence/relaunch-20261204/win/</code>）；<code>ApplyStrategy::pre_apply</code>
+否决→<code>Cancelled</code>（已自动验证）；<code>SingleInstance::release()</code> / <code>Runtime::release_single_instance()</code>
+让位 API（已自动验证 <code>single_instance_test</code>）；<code>deliver_topic_to_window</code> 提为公开。
+mdpad <code>update_apply</code> 迁移为显式策略 + pre_apply 保存回执编排 + 让位 relaunch，
+旧 deprecated 站点摘除（<code>check_deprecated_apply.py</code> 双仓 0 站点）。真机端到端补记指针：mdpad
+macOS 应用级更新全链路仍待验证。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>非 Fenestra 应用；自研更新链：<code>core/{include,src}/*update*</code>（<code>update.h</code> / <code>update_engine.*</code> / <code>update_signature.*</code>）、<code>shell/win/updater_win.cpp</code>、<code>shell/win/shell_relayup.cpp</code>、<code>shell/mac/updater.mm</code>（Sparkle），见 <code>README.md</code> 与 <code>shell/win/README.md</code>「自动更新桥」</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>在用</td>
+<td><code>src/commands.cpp:70-80</code> 构造 <code>fns::updater::Updater</code>；<code>update_check</code> / <code>update_apply</code>（<code>:95-124</code>）走 <code>check_now</code> → <code>download_now</code> → <code>apply_update</code> → <code>relaunch</code>；能力授权 <code>src/main.cpp:113-114</code>。真机端到端 0.1.0 → 0.2.0 PASS：<code>DOGFOODING.md</code> #18（提交 <code>9288702</code>）。注意：Windows 侧只实测了「检查更新」按钮（网络错误符合预期），<code>apply_update</code> 的真机证据在 macOS</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>部分用</td>
+<td><strong>HEAD（<code>8bdb7e7</code>）未接线</strong>：默认发布壳与 Fenestra 外壳都走自研 <code>modules/update/</code> + <code>shell/win/updater_win.cpp</code> + <code>shell/mac/updater.mm</code>（Sparkle），HEAD 的 <code>shell/mac/updater.mm</code> 没有 <code>fns::updater</code> 引用。<strong>工作树有未提交桥接</strong>：新增 <code>modules/update-fenestra/</code>（未跟踪），<code>native/CMakeLists.txt</code> 为两个 Fenestra 外壳定义 <code>MOTE_FENESTRA_UPDATER=1</code> 并链接 <code>fns_updater</code>（<code>native/CMakeLists.txt</code> 工作树 diff），<code>shell/win/updater_win.cpp</code> 与 <code>shell/mac/updater.mm</code> 增加 <code>fns::updater</code> 分支：Windows 侧清单/下载/安装全走框架（<code>updater_win_fenestra_flow.inc:211</code> <code>download_async</code>、<code>:260</code> <code>apply_update</code> + <code>make_nsis_strategy</code>，绿色包用 <code>make_green_tree_strategy</code>），macOS 侧清单验签走 <code>fns::updater::Keyring</code>（<code>shell/mac/updater.mm</code> 工作树 diff），下载/安装仍走 Sparkle。另有未跟踪单测 <code>native/tests/update_fenestra_tests.cpp</code>。无提交、无真机记录</td>
+</tr>
+</tbody>
+</table>
+<h3 id="38">3.8 关于页<a class="headerlink" href="#38" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>include/fns/kernel/about.h</code>、<code>src/kernel/about.cpp</code>、
+<code>src/kernel/runtime_about.cpp</code>、<code>tests/about_test.cpp</code>、<code>docs/api.md:310</code> 起
+（<code>about.info</code> / <code>about.open</code> / 默认页面 / 诊断复制）。
+<strong>状态（原始调查时点）</strong>：以上文件当时全部为未跟踪或未提交（<code>git status</code>：
+<code>?? include/fns/kernel/about.h</code>、<code>?? src/kernel/about.cpp</code>、<code>?? src/kernel/runtime_about.cpp</code>、
+<code>?? tests/about_test.cpp</code>；<code>docs/api.md</code>、<code>CMakeLists.txt</code>、<code>README.md</code> 为 <code>M</code>）。
+<strong>当前框架状态：已进入 <code>main</code></strong>，基础实现提交 <code>85e0838</code>，四层扩展提交 <code>e7089a7</code>；
+mdpad 等外部应用的接线状态未在本次复核中重新检查。</p>
+<p><strong>Win 复用状态（2026-12-04，#18② 修复轮，fenestra 工作树未提交）</strong>：Windows 上非 UI
+线程发起的关于窗打开存在「两扇并存」竞态（复现与根因见 <code>docs/about-window-win-dual-dpi.md</code>）。
+修复＝<code>CommandRegistry::invoke</code> 对 Main 命令统一 marshaling 回平台 UI 线程串行执行（不加锁），
+复用判定与建窗线程限定天然收口；mac 契约测试 <code>tests/main_thread_dispatch_test.cpp</code>
+（ctest 80/80＋变异必红）已固化。真机档位如实：Win/Debian 待 CI 编译；Win200 race 翻绿、
+H255 100%/150% 两档复用恒单扇（客户区恒 560x680）未跑（WP3）。本段收口前，Windows 平台
+关于窗「复用」不得写成已真机验收。</p>
+<p><strong>WP3 复核（2026-12-04 深夜，<code>c7aadae</code> 已双推；本段 fenestra 工作树未提交，等词）</strong>：
+上一条「未跑」项已部分转正。① CI＝windows job Test 72/72＋Package build 84/84 全 Passed，
+<code>main_thread_dispatch</code> 两栈均实际运行通过；unix（ubuntu-24.04＋macos-latest）/quality/docs
+同绿＝Debian 侧仅 CI 编译＋契约档。② Win200 race 翻绿（run8，<code>c7aadae</code> 重编 exe）四项判据
+全绿：并发双发仅单扇（window_count=2＝main+about，xprobe 外部枚举单扇关于窗）、日志唯一
+<code>"index":1</code>、零 AV／零 controller_failed／零 <code>0x802A000C</code>、无死锁六段全 ok；红锚
+<code>out-run7.log</code>（index=2＋<code>0x802A000C</code>×2）留存 <code>D:\fns18</code>。③ H255 100% 档复跑（fns18b8，
+同源 exe 跨机直用）＝复用恒单扇（同 hwnd 贯穿 P1→P4）、客户区恒 560x680、外框 576x719／
+DWM 562x712／CLAMP 探针读数与修复前基线逐项一致，无回归。<strong>未跑档如实维持</strong>：H255 150%
+档（需真人经 UU 滑条改缩放）、Debian13 真机行为档。Windows 行为验收档＝两机真机（race
+翻绿＋100% 复用复核），150% 档待补跑后方可写全。另记本账域外新发现：非 UI 线程
+<code>Runtime::quit()</code> 对 win32 无效（<code>win32_platform.cpp:102</code> <code>PostQuitMessage(0)</code> 投递调用线程
+队列，UI 循环收不到 WM_QUIT），归账待用户裁定，不在 #18 修复域内。</p>
+<p><strong>WP3 150% 档复核（2026-12-05 午，H255 真人 UU 滑条轮；本段 fenestra 工作树未提交，等词）</strong>：
+上一条「未跑档」中的 H255 150% 档已翻「真机验证 PASS」。驱动＝<code>C:\fns18\h255run150.cmd</code>
+经 <code>fns18g150</code> 计划任务（si_men console 会话 1、High IL）触发，跑修复代次
+<code>fns18_repro.exe noclose</code>（12-04 23:30 <code>c7aadae</code> 重编）。跑前把机上修复前 150% 基线
+<code>copy /Y</code> 留底为 <code>out-150.prefix.log</code>／<code>xprobe150.prefix.log</code>（driver del 同名件）。
+<code>dpi=144</code> 下逐项对撞修复前基线（本地副本 <code>/tmp/fns18-h255g150/</code>＋<code>/tmp/fns18-repro/h255-*150-fixed.log</code>）：
+串行双 invoke 恒单扇（关于窗唯一 hwnd，旧两扇不复现）、PM 观察者客户区<strong>恒 560x680</strong>、
+外框 582x736／DWM 564x727、unaware PS 探针 388x491＝物理÷1.5、CLAMP <code>566x680@(1500,10)</code>
+读回＝请求值（钳位否证在 150% 依旧成立）、屏幕 <code>1067x600</code>／工作区 <code>1067x552</code>——<strong>尺寸三件套
+逐位吻合＝无回归</strong>。唯一差异＝<code>CW_USEDEFAULT</code> 级联起点（关于窗 38→76、主窗 114→152），
+属系统级联步长随 DPI 放大（见 <code>docs/troubleshooting.md</code>「窗口读数与 DPI awareness」§3），
+按设计稿验收口径属相对判据、非回归。销回 100% 后复测 si_men 注册表 <code>DpiValue=0x0</code>、
+<code>LogPixels</code>/<code>Win8DpiScaling</code> 均无值＝干净态。<strong>至此 #18 Windows 行为验收档＝两机 DPI 三档全齐</strong>
+（Win200 race 翻绿＋H255 100%＋H255 150%），唯 Debian13 真机行为档仍维持 CI 编译＋契约档
+（x11 域外，本账不动）。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>自研「关于」：Windows <code>shell/win/main.cpp:1198</code> 关于框；macOS <code>shell/mac/webview.mm:978</code> 菜单项；另有应用内「关于与诊断」页</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>部分用</td>
+<td><strong>仅未提交工作树</strong>：<code>src/main.cpp:75-80</code> 注入 <code>config.about</code>，<code>:115-116</code> 授权 <code>about.info</code> / <code>about.open</code>；<code>frontend/src/main.ts:306-311</code> 的「关于」按钮调用 <code>about.open</code>；<code>frontend/index.html:16</code> 新增按钮。无提交、无真机验证记录</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>自研：Windows <code>shell/win/about_dialog.cpp</code>（Fenestra 外壳也复用它），macOS <code>shell/mac/about_window.mm</code>；Fenestra macOS 外壳未接线关于页</td>
+</tr>
+</tbody>
+</table>
+<p><strong>判定（仅限原始调查时点）</strong>：框架能力当时已在工作树实现且有单元测试；现在已进入主干。原始调查时<strong>三个应用的发布版本都没有使用，也没有任何真机验证</strong>；当前应用状态需重新核查，不能由本快照推断。</p>
+<p><strong>末窗退出契约（2026-12-05，狗粮 #21 修复轮，fenestra 工作树未提交）</strong>：修复前 win32/x11gtk
+在任意框架顶层窗销毁时无条件请求退出主循环（win32 <code>WM_DESTROY</code>→<code>PostQuitMessage(0)</code>；
+x11gtk destroy 信号→<code>gtk_main_quit()</code>），关闭副窗（如关于窗）即杀主循环＝主窗全冻；cocoa
+早已是「末窗才退」基准。修复＝三后端统一 <code>set_exit_on_last_window_closed</code>（既有旋钮，默认 YES）
+契约：win32 平台层存活窗集合（<code>live_windows_</code>＋destroy 回拨）、x11gtk <code>windows_</code> 空集判据、
+cocoa 真窗枚举不动（见 <code>docs/window-lifetime-quit.md</code> §3.1）。<strong>档位如实</strong>：mac 回归 ctest 全量
+绿（cocoa 未改动）；<strong>Win200 真机</strong>＝<code>win32_window_lifetime</code> Passed（真实窗＋消息循环，会话 0
+直跑）＋变异件（回退无条件 PostQuitMessage）3 FAIL＝契约非真空；<strong>Debian13 Xvfb 真机</strong>＝
+<code>gtk_platform_lifetime</code> ALL PASS＋变异件（destroy 无条件 quit）FAIL rc139；CI windows job
+<code>win32_window_lifetime</code> #55 Passed＝CI 实跑。<strong>机制翻案（勿再写错判据）</strong>：<code>PostQuitMessage</code>
+的 WM_QUIT 滞留队列直到排空，销毁后同栈嵌套 post 对旧缺陷不红——存活判据必须泵启动前销毁＋
+跨线程延迟投递（设计稿真机轮勘正段）。行为翻正风险：依赖旧「关任意窗即退」的调用方须改显式
+<code>quit()</code>；mdpad 接线复核结果见 DOGFOODING 台账（本段只记框架契约，应用侧不自证）。</p>
+<p><strong>quit 线程限定契约（2026-12-05，狗粮 #22 修复轮，fenestra 工作树未提交）</strong>：修复前非 UI 线程
+<code>Platform::quit()</code> 在 win32 永挂 UI 循环（裸 <code>PostQuitMessage(0)</code> 投调用线程队列）、cocoa 装配期
+（run 未起）直调 <code>quit()</code> 后 <code>[NSApp run]</code> 永挂（<code>stop:</code> 无持久状态，探针挂死实档）；x11gtk 本就
+置旗基准。修复＝三后端统一契约（<code>platform.h</code> <code>quit()</code> 注释上提）：run 已起＝win32 经 post 通道
+UI 线程执行 <code>PostQuitMessage</code>、cocoa 直投 stop+wake（跨线程实测受得住，无转发层）、x11gtk
+<code>gtk_main_quit</code>；run 未起＝<code>quit_requested_</code> 置旗，随后的 <code>run()</code> 入口直返 0；fire-and-forget，
+只停循环不销毁窗（与 #21 销毁语义正交）。<strong>档位如实</strong>：Win200 真机＝<code>win32_quit_threading</code>
+Passed 0.52s＋变异件（回退裸 PostQuitMessage）Timeout 59.99s 判红；mac 真机（物理桌面）＝
+<code>cocoa_quit_threading</code> 三场景 Passed 1.01s＋变异件（回退无置旗直投 stop）Timeout 判红；
+Debian13＝x11 既有置旗形态未改码，行为档沿用 #21 轮 <code>gtk_platform_lifetime</code>；CI 自推送起。
+证据＝<code>docs/evidence/fns22-20261205/</code>（win200 七件＋mac 六件，红绿同批配对）。见
+<code>docs/window-lifetime-quit.md</code> §3.2/§7。</p>
+<h3 id="39">3.9 诊断与日志<a class="headerlink" href="#39" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>include/fns/kernel/log.h</code>（滚动 JSONL）、<code>diagnostic.h</code>、<code>metrics.h</code>、
+<code>crash.h</code>；测试 <code>tests/log_file_test.cpp</code>、<code>tests/observability_test.cpp</code>、
+<code>tests/crash_test.cpp</code>；提交 <code>490146f</code>、<code>4c6278b</code>、<code>1668da8</code>、<code>2184c95</code>、<code>1a4e4e0</code>、
+<code>31264ad</code>、<code>9d4b5e5</code>；Windows 真机验收报告 TC-CR-01/02（真实崩溃落盘 + 重启恢复）。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>自研日志 <code>shell/win/shell_log.cpp</code>（<code>shell-boot.log</code>，按大小轮转）；应用内诊断页见 <code>README.md</code></td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>在用</td>
+<td><code>src/main.cpp:62</code> 安装 <code>install_file_log_sink</code>（<code>mdpad.log</code>）；<code>src/commands.cpp:193</code> 落对话框结果日志；崩溃处理器默认开启；真机依据 <code>DOGFOODING.md</code> #18（文件日志 sink）与 #22/#25（诊断文案）。<strong>诊断事件主题（<code>navigation.intercepted</code> / <code>csp.violated</code> / <code>asset.miss</code>）未见前端订阅</strong></td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>部分用</td>
+<td>仅崩溃配置走框架：<code>shell/fenestra_win/main.cpp:58-59</code> 设置 <code>crash_app_id</code> / <code>crash_app_version</code>；日志自研 <code>shell/fenestra_win/mote_fenestra_win_shell.cpp:76</code> 的 <code>LogLine</code>（<code>OutputDebugStringW</code> + <code>MOTE_LOG</code> 文件）。默认发布壳同样自研日志</td>
+</tr>
+</tbody>
+</table>
+<p><strong>真机证据</strong>：崩溃报告与恢复有框架级 Windows 真机报告（<code>acceptance-windows-report.md</code>
+TC-CR-01/02）；文件日志有 mdpad 真机使用记录。<strong>诊断事件的前端消费没有应用使用，也没有真机验证</strong>。</p>
+<h3 id="310">3.10 菜单与命令表<a class="headerlink" href="#310" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>include/fns/kernel/menu.h</code>、<code>Runtime::set_menu_bar</code>
+（<code>docs/api.md:105</code>）；命令表由 <code>fns gen bindings</code> 生成（<code>tools/cmdgen/</code>）；测试
+<code>tests/standard_edit_menu_test.cpp</code>、<code>tests/cmdgen_test.cpp</code>、
+<code>tests/generated_registry_test.cpp</code>；提交 <code>cb644bb</code>、<code>d3f715a</code>、<code>5175718</code>；
+macOS 默认主菜单 <code>9d88cb5</code>。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>自研菜单：<code>shell/mac/webview.mm:972-1019</code>（<code>NSMenu</code> 应用/文件/编辑/窗口菜单）；命令通过服务端 HTTP/JSON，不走 <code>CommandRegistry</code></td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>部分用</td>
+<td>命令表在用：<code>src/commands.h</code> + <code>generated/command_registry.gen.cpp</code> + <code>generated/bindings.gen.ts</code>；菜单未主动使用（<code>src/main.cpp</code> 无 <code>set_menu_bar</code>，依赖框架在空菜单时安装的 macOS 默认主菜单 <code>9d88cb5</code>）</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>部分用</td>
+<td>仅 Fenestra 外壳用框架菜单：Windows <code>shell/fenestra_win/mote_fenestra_win_shell.cpp:962</code>，macOS <code>shell/fenestra_mac/main.mm:73</code>；命令表仍是自研 <code>core/command_table.h</code>，不是框架 <code>CommandRegistry</code>。Windows 真机验收修复提交 <code>9253482</code>（菜单标签、连按快捷键）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="311">3.11 深链接 / 文件关联<a class="headerlink" href="#311" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>include/fns/kernel/file_association.h</code>、
+<code>include/fns/kernel/protocol_registration.h</code>；<code>Runtime::enable_file_open_events</code> /
+<code>take_pending_documents</code> / <code>enable_deep_link_events</code>（<code>docs/api.md:90-91</code>、<code>:119-121</code>）；
+测试 <code>tests/file_association_test.cpp</code>、<code>tests/protocol_registration_test.cpp</code>；
+提交 <code>cb644bb</code>、<code>0f68829</code>、<code>2056f83</code>、<code>cc9a938</code>；Windows 真机报告 TC-SI-02
+（<code>deep_link.opened</code> 经单实例转发，构建 <code>568eafc</code>）。#6 Phase A（统一管线/classify/定向）
+三平台真机轮为<strong>载体级验证</strong>（ee_harness，非真实应用）：
+<code>docs/evidence/external-events-20261204/</code>（macOS M1–M8、Windows W1–W4+注销、Debian
+D1–D3d，判据"恰一次/定向/双击不双开"全绿）；§6 矩阵各格层级见
+<code>docs/external-events.md</code> §12。应用级验收仍归 mdpad 迁移（删除 <code>instance.forwarded</code>
+自解析 heuristic）后进行。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>无 <code>register_file_association</code> / <code>register_protocol</code> / <code>deep_link_scheme</code>；<code>shell/mac/Info.plist</code> 无 <code>CFBundleDocumentTypes</code> / <code>CFBundleURLTypes</code></td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>部分用</td>
+<td>文件关联：Windows <code>src/main.cpp:118-130</code> 调 <code>register_file_association</code>（<code>.md</code> → <code>Mdpad.Markdown</code> → HKCU）；文件打开事件：<code>src/main.cpp:103</code> <code>enable_file_open_events</code>，<code>src/commands.cpp:129-140</code> <code>take_pending_documents</code>。Windows H255 真机 PASS：<code>DOGFOODING.md</code> 第 4 项（提交 <code>6679308</code>、<code>56b54ed</code>），#25 再次验证中文路径。<strong>深链接 URL scheme 未用</strong>（未设置 <code>deep_link_scheme</code>）</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>部分用</td>
+<td>macOS Fenestra 外壳：<code>shell/fenestra_mac/main.mm:317</code> <code>enable_file_open_events</code>，<code>:96</code> <code>take_pending_documents</code>，<code>shell/fenestra_mac/Info.plist.in</code> 声明 <code>CFBundleDocumentTypes</code>；Windows 关联由自己的 Inno Setup 注册（<code>packaging/mote.iss</code>、<code>docs/技术方案.md:106</code>），不是框架 <code>file_association</code>。<strong>深链接 URL scheme 未用</strong>；Fenestra 外壳的关联链路无真机验收记录</td>
+</tr>
+</tbody>
+</table>
+<h3 id="312-8-wp1">3.12 全局快捷键（#8 WP1）<a class="headerlink" href="#312-8-wp1" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>include/fns/kernel/hotkey.h</code>＋<code>src/kernel/hotkey.cpp</code>（组合解析/归一，
+表驱动 <code>tests/hotkey_combo_test.cpp</code>）；Runtime 注册表与命令面
+<code>src/kernel/runtime_hotkey.cpp</code>（<code>hotkey.register|unregister|list</code>，<code>exec_on=Main</code>，
+capability 同名；命中经派发闭包 post 回 UI 线程＋<code>hotkey.pressed</code>）；后端
+<code>win32_hotkey.*</code>（message-only sink＋<code>RegisterHotKey</code>）、<code>cocoa_hotkey.*</code>（会话级
+CGEventTap 旁路）、<code>x11_hotkey_gtk.*</code>（root 窗四变体 <code>XGrabKey</code>＋BadAccess 收口）。
+实现 <code>0caedeb</code>，设计口径 <code>docs/catchup-window-system.md</code> §3.1/§4，API 契约
+<code>docs/api.md</code> §5「全局快捷键」。</p>
+<p><strong>验证层级（如实）</strong>：契约测试 <code>tests/hotkey_test.cpp</code>（FakePlatform 记录序、
+Conflict/Forbidden 透传、WrongThread 拒绝、A② 线程收口、析构全量注销）＋mac 真触试
+<code>tests/hotkey_cocoa_tap_test.mm</code>（HID 自注入，本机实跑 Passed＝有辅助功能权限环境；
+按本文档口径属 e2e，<strong>不构成真机验收</strong>）。物理实按、Win200/H255 跨进程占用对撞、
+Debian13 Xvfb grab＋xdotool 注入均未跑；Win/X11 编译档自推送起由 CI 复验。
+（该段＝2026-12-05 上午口径，真机档见下。）</p>
+<p><strong>2026-12-05 真机档（#8 追赶轮，驱动 <code>examples/system_showcase/main.cpp</code>，
+证据 <code>docs/evidence/fns8-real-20261205/</code>）</strong>：</p>
+<ul>
+<li><strong>Win200（console 会话 1，注入档＝脚本 <code>keybd_event</code>）</strong>：<code>REGISTER status=ok</code>＋
+  <code>LIST count=1</code>；注入 <code>Ctrl+Alt+F12</code> 一次 → <code>HIT seq=1</code>＋<code>SUMMARY hits=1</code>（恰一次）
+  ＋框架行 <code>hotkey.pressed</code>；<strong>重叠</strong>双进程同组合 → <code>status=conflict</code>／RC=3；
+  异组合（F12＋F11）并存双 ok；主进程退出后重注册 ok。<strong>会话 0（ssh 服务会话）
+  <code>RegisterHotKey</code> 失败 gle=1459（<code>net helpmsg</code>＝需交互式窗口站）→ 映射
+  <code>Status::Failed</code>，属窗口站约束非产品</strong>（PS P/Invoke 同配置反证，见
+  <code>win200/</code> 与本文档 §6 注）。物理实按档＝待真人。</li>
+<li><strong>mac（本机，同进程 HID 注入档）</strong>：<code>ctest -R hotkey_cocoa_tap</code> #80 Passed 1.11s
+  （命中恰一次＋autorepeat 过滤＋回调落主线程＋注销后静默）。跨进程 osascript
+  <code>CGEventPost(kCGHIDEventTap)</code> 不达会话 tap（合成事件路由限制，非产品）。物理按键
+  档＝待真人。</li>
+<li><strong>Debian13（Xvfb）</strong>：<code>XGrabKey</code> 注册 ok；重叠同组合 → <code>status=conflict</code>／RC=3
+  （BadAccess 收口生效）；异组合并存 ok；退出后重注册 ok。<strong>触发面本轮不可证</strong>：
+  <code>xdotool</code>（XTEST）注入下 F12 的 KeyPress 未作为事件送达，且<strong>独立纯 C
+  <code>XGrabKey</code>＋同注入探针亦不触发</strong>（同配置反证）⇒归因 Xvfb/xdotool 键路，
+  非 fenestra 派发路径；真 X 会话（<code>:0</code>＝lightdm greeter，xauth root 属主）从 ssh
+  不可用 ⇒ 触发档留待真人/真桌面。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>非 Fenestra</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td>无 <code>hotkey.register</code> 调用与 <code>hotkey.pressed</code> 订阅（#8 WP1 落地评论后接线另计）</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>快捷键为外壳自研菜单加速器，非框架全局热键</td>
+</tr>
+</tbody>
+</table>
+<h3 id="313-8-wp2">3.13 开机自启（#8 WP2）<a class="headerlink" href="#313-8-wp2" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：Platform 可选能力四虚函数（<code>configure_autostart</code> /
+<code>autostart_supported</code> / <code>set_autostart</code> / <code>autostart_enabled</code>，默认零破坏，
+<code>include/fns/kernel/platform.h</code>）；Runtime 守卫与命令面
+<code>src/kernel/runtime_autostart.cpp</code>（<code>app.autostart_set|get</code>，<code>exec_on=Main</code>，
+capability 同名；app_id 与 WebView2 用户数据目录同源解析）；后端
+<code>win32_autostart.*</code>（HKCU Run＋回读路径比对）、<code>cocoa_autostart.*</code>
+（SMAppService.mainApp，13+）、<code>x11_autostart_gtk.*</code>（XDG autostart 桌面项，
+临时文件＋rename）。实现 <code>84b72f7</code>，设计口径
+<code>docs/catchup-window-system.md</code> §3.2/§4，API 契约 <code>docs/api.md</code> §5「开机自启」。</p>
+<p><strong>验证层级（如实）</strong>：契约测试 <code>tests/autostart_test.cpp</code>（FakePlatform 记录序、
+app_id 注入/回退、幂等覆盖写、真状态回读锚——缓存变异实测必红 4 FAIL、payload
+严格解析、WrongThread 拒绝、null 后端零破坏）；单测零触碰真实注册表/登录项/家目录。
+三后端真机档（Win <code>reg query</code> 回读＋重启拉起、mac 系统设置登录项读数、Debian13
+会话实拉起）均未跑，仅 mac 本机编译＋契约测试实跑；Win/X11 编译档自推送起由 CI
+复验。按本文档口径＝<strong>契约测试绿，非真机验收</strong>。（该段＝2026-12-05 上午口径，
+真机档见下。）</p>
+<p><strong>2026-12-05 真机档（#8 追赶轮，同上证据目录）</strong>：</p>
+<ul>
+<li><strong>Win200</strong>：<code>SET action=on status=ok</code>＋<code>GET enabled=1</code>，外部探针
+  <code>reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code> 实读
+  <code>fns-system-showcase    REG_SZ    "D:\fns8r\build\Release\system_showcase.exe"</code>；
+  <code>off</code> 后该值消失（<code>reg query /v</code> 回报不存在）＋<code>GET enabled=0</code>。<strong>重启拉起档＝待
+  真人</strong>（需重启该机，会打断并行会话）。</li>
+<li><strong>mac</strong>：<code>on</code> → <code>GET enabled=1</code>（<code>SMAppService.mainApp</code> 状态真回读，裸二进制亦可
+  注册）；再跑一次 <code>get</code> 仍 1（跨进程读＝非内存缓存）；<code>off</code> → <code>GET enabled=0</code>。
+  系统设置登录项观感＝待真人（<code>sfltool dumpbtm</code> 需 root，本机未取）。</li>
+<li><strong>Debian13</strong>：<code>on</code> → <code>~/.config/autostart/fns-system-showcase.desktop</code> 落盘，逐字
+  含 <code>Exec=/home/lin/fns8r/build/system_showcase --restored</code>（<code>--args</code> 透传到位）、
+  <code>X-GNOME-Autostart-enabled=true</code>、<code>Hidden=false</code>；跨进程 <code>GET enabled=1</code>；
+  <code>off</code> → 文件删除＋<code>GET enabled=0</code>。<strong>会话实拉起＝待真人桌面会话</strong>（该机当前
+  无用户 X 会话，仅 lightdm greeter）。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>非 Fenestra</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td>无 <code>app.autostart_*</code> 调用（#8 WP2 落地评论后接线另计）</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>自启为安装器/壳自研，非框架能力</td>
+</tr>
+</tbody>
+</table>
+<h3 id="314-8-wp3">3.14 窗口状态持久化（#8 WP3）<a class="headerlink" href="#314-8-wp3" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：<code>WindowState</code>/clamp/序列化纯函数段 <code>include/fns/kernel/window_state.h</code> ＋
+<code>src/kernel/window_state.cpp</code>（<code>Window::apply_state</code> 统一入口：先 clamp 再交后端
+<code>apply_state_raw</code>）；Runtime 侧 <code>src/kernel/runtime_window_state.cpp</code>（装配期恢复、
+关窗/退出快照、<code>window.get_state|apply_state</code> 命令，<code>exec_on=Main</code>、capability 同名）；
+配置 <code>RuntimeConfig.window_state_file|restore_on_start</code>（空路径＝特性关闭，裁决 C）；
+<code>MonitorInfo</code> 扩展 work area 四字段（Win=<code>GetMonitorInfo.rcWork</code>、mac=<code>visibleFrame</code>
+（枚举迁 ObjC++ TU <code>src/kernel/system_monitors_macos.mm</code>，物理像素换算）、X11=
+<code>_NET_WORKAREA</code> 采信前与 CRTC 几何求交兜底、缺失保持 0 回落全屏）。设计契约
+<code>docs/catchup-window-system.md</code> §3.3，API 契约 <code>docs/api.md</code> §5。</p>
+<p><strong>验证层级（如实）</strong>：契约测试两份——<code>tests/window_state_serialize_test.cpp</code>（clamp
+64px 边界/完全离屏/跨屏负坐标/work area 语义/空列表透传＋serialize 往返与非法形态）
+与 <code>tests/window_state_test.cpp</code>（FakePlatform restore 时序、退出/关窗快照写盘、
+损坏整体回落、命令面与 null 后端零破坏）；mac 本机 ctest 实跑绿。三端真机档
+（真实多屏/任务栏几何下恢复、跨 DPI 反推、X11 无 EWMH WM 回落）均未跑；Win/X11
+编译档自推送起由 CI 复验（X11 TU mac 不编译，推前已走 Debian13 <code>-fsyntax-only</code>
+序检）。按本文档口径＝<strong>契约测试绿，非真机验收</strong>。（该段＝2026-12-05 上午口径，
+真机档见下。）</p>
+<p><strong>2026-12-05 真机档（#8 追赶轮，同上证据目录；三端均＝日志行＋落盘文件逐字对拍）</strong>：</p>
+<ul>
+<li><strong>Win200</strong>：首次默认落位 26,26 → <code>MOVE_APPLY applied=1 clamped=0 to=300,260</code>＋
+  <code>GEOMETRY_AFTER_MOVE x=300 y=260</code>，退出快照文件逐字
+  <code>{"x":300,"y":260,"width":640,"height":420,"maximized":false,"version":1}</code>；
+  重跑 <code>RESTORED_GEOMETRY x=300 y=260</code>（恢复精确）；离屏预写 (90000,90000) →
+  回落 640,306（工作区居中）；损坏 <code>{"x":1}</code> → 框架行
+  <code>window.state_corrupted reason=entry_invalid</code>＋默认几何回落 104,104；
+  <code>--maximize</code> → <code>max=1</code> 且文件 <code>"maximized":true</code>。</li>
+<li><strong>mac</strong>：<code>window.state_restored clamped:false</code>＋<code>x=300 y=260</code> 逐字；离屏 →
+  <code>clamped:true</code> 1600,834；损坏 → <code>entry_invalid</code>＋默认回落 1280,324；
+  <code>--maximize</code> → <code>max=1</code>、快照文件 <code>"maximized":true</code> 且几何 3840×1930＝Retina
+  物理像素减菜单栏（顺带证 <code>WindowState</code> 物理像素口径在 mac 侧成立）。</li>
+<li><strong>Debian13</strong>：restore <code>x=300 y=260</code>；离屏 → 320,190（1280×800 居中）；损坏 →
+  <code>entry_invalid</code>＋默认回落；<strong>maximize 时序注记</strong>：<code>gtk_window_maximize</code> 异步，
+  调用同拍读到的仍是 <code>max=0</code>，但退出快照文件为 <code>"maximized":true</code> 且恢复几何
+  1280×776（＝xfwm4 扣除 24px 标题栏后的最大化尺寸）⇒标志位经 WM 处理后正确持久，
+  「即时读数 max=0」属驱动探针时序而非产品。<strong>裸 Xvfb 无 WM 时最大化几何不生效</strong>
+  （WM 职责，环境档）。跨 DPI／双屏拔线 clamp＝待真人（H255）。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>非 Fenestra</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td>无 <code>window.get_state/apply_state</code> 调用与 <code>window_state_file</code> 配置（接线另计）</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>窗口位置由壳自存，非框架能力</td>
+</tr>
+</tbody>
+</table>
+<h3 id="315-8-wp4">3.15 无边框窗口 / 拖拽区 / 透明（#8 WP4）<a class="headerlink" href="#315-8-wp4" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：单一真源纯函数段 <code>include/fns/kernel/window_frameless.h</code>＋
+<code>src/kernel/window_frameless.cpp</code>（<code>Rect</code>/<code>FramelessHit</code>/<code>hit_test_frameless</code>/
+<code>parse_drag_regions</code>，超限与非法元素整体拒绝不半应用）；<code>WindowOptions.frameless/
+transparent</code> 与 <code>Window::set_drag_regions|start_drag|maximize|unmaximize</code>（默认后端
+只记账，三实后端覆写）；命令面 <code>src/kernel/runtime_frameless.cpp</code>（四命令，
+<code>exec_on=Main</code>、capability 同名）。后端：Win=<code>win32_frameless.*</code>（<code>WS_POPUP</code>＋按需
+<code>WS_THICKFRAME</code>、<code>WM_NCHITTEST</code>→HT 码、DWM 在位才 <code>WS_EX_LAYERED</code> alpha255 基座＋
+WebView2 <code>Controller2</code> 背景全透）；mac=<code>cocoa_frameless_style.*</code>（<strong>透明标题栏＋
+全尺寸内容</strong>形态，非 §3.4 字面 borderless——保 Cmd+W/菜单键路由，偏差如实）＋
+<code>performWindowDragWithEvent</code>/<code>zoom:</code>；X11=<code>x11_window.h</code> button-press 过滤→
+<code>begin_move_drag</code>/<code>begin_resize_drag</code>＋<code>set_decorated(FALSE)</code>＋RGBA visual（无合成器
+不透明回落）。设计契约 <code>docs/catchup-window-system.md</code> §3.4，API 契约 <code>docs/api.md</code> §5。</p>
+<p><strong>验证层级（如实）</strong>：契约测试 <code>tests/window_frameless_test.cpp</code>（21 例命中表、
+payload 严格解析与快照不变锚、64/65 上限边界——截断变异实测必红 3 FAIL、命令面与
+null 后端零破坏）；mac 本机 ctest 实跑绿。三端真机档（无边框拖动/贴边吸附/缩放条、
+透明镂空观感、mac 形态偏差复核、X11 各 WM 拒绝 resize 的降级档）均未跑；Win/X11
+编译档自推送起由 CI 复验（X11 TU 已走 Debian13 <code>-fsyntax-only</code>，其中
+<code>gtk_window_begin_resize</code> 误名即该序检翻红后改 <code>gtk_window_begin_resize_drag</code>）。
+按本文档口径＝<strong>契约测试绿，非真机验收</strong>。（该段＝2026-12-05 上午口径，真机档见下。）</p>
+<p><strong>2026-12-05 真机档（#8 追赶轮，同上证据目录；均含驱动内可见面板 HTML 以留观感图）</strong>：</p>
+<ul>
+<li><strong>Win200（console 会话 1）</strong>：日志 <code>WINDOW_SHOWN open=1 frameless=1 transparent=1</code>
+  ＋<code>DRAG_REGIONS/MAXIMIZE/UNMAXIMIZE status=ok</code>；外部 P/Invoke 探针
+  <code>GetWindowLongW</code>＝<code>style 0x96040000</code>（逐位解码＝<code>WS_POPUP|WS_VISIBLE|
+  WS_CLIPSIBLINGS|WS_CLIPCHILDREN|WS_THICKFRAME</code>，<strong>caption 位 0</strong>）＋
+  <code>exstyle 0x00080100</code>（<strong><code>WS_EX_LAYERED</code> 在位</strong>，透明基座）＋<code>IsWindowVisible=1</code>；
+  <code>CopyFromScreen</code> 观感图 <code>win200/res/wp4b-screen.png</code>。拖动/贴边吸附手感＝待真人。</li>
+<li><strong>mac</strong>：同日志行绿＋圆角半透明面板实拍 <code>mac/frameless-transparent.png</code>（无 OS
+  标题栏＋圆角外透出桌面）。<code>performWindowDragWithEvent</code> 拖动手感与 §3.4 形态偏差
+  复核＝待真人。</li>
+<li><strong>Debian13（Xvfb）</strong>：外部探针 <code>xprop _MOTIF_WM_HINTS = 0x2, 0x0, 0x0, 0x0, 0x0</code>
+  （＝<code>MWM_HINTS_DECORATIONS</code> 且 decorations=0 ⇒ 无装饰）＋<code>xwininfo Depth: 32</code>
+  （RGBA visual 已选）＋<code>Map State: IsViewable</code>（不崩）＋同日志行。<strong>Xvfb 截图全白</strong>
+  为既有判例 ⇒观感与合成器透明降级为「样式＋深度＋存活」三料；真实 WM 下
+  resize 拒绝降级档＝待真人。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>非 Fenestra</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td>无 <code>frameless</code>/<code>window.start_drag</code> 调用（#14 CSS 拖拽另计）</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>无边框为壳自研窗型，非框架能力</td>
+</tr>
+</tbody>
+</table>
+<h3 id="316-shell-sidecar9-wp1wp4">3.16 shell 命令集 / sidecar（#9 WP1–WP4）<a class="headerlink" href="#316-shell-sidecar9-wp1wp4" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：命令面 <code>include/fns/kernel/shell_commands.h</code>＋<code>src/kernel/shell_commands.cpp</code>
+（<code>shell.execute/spawn/kill</code>，payload 严格守卫、参数模板字面段＋<code>{n}</code> 占位匹配、进程内
+kill 注册表）；执行半段 <code>shell_commands_exec_{win32,posix}.cpp</code>——Win＝<code>CreateProcessW</code>＋
+MSVCRT 宽参数引号、超时 <code>TerminateProcess</code>、spawn <code>DETACHED_PROCESS</code>，POSIX＝fork＋exec
+argv 数组（子进程 <code>setsid</code> 自持会话）＋逐进程 SIGTERM→SIGKILL 升级，<strong>任何平台不拼 shell 命令行字符串</strong>；配置 <code>[[shell.allowed]]</code>
+（表数组＝自定义解析器首个净新增语法，<code>args</code> 引号感知拆分）＋装配 <code>runtime_shell.cpp</code>
+（未声明＝不注册＝网关 <code>not_found</code>；<code>$APPDIR</code> 注册期展开）；捆绑面 <code>fns build</code>
+<code>[[package.resources]]</code> 落盘（<code>tools/cli/src/package_resources.*</code> 与内核词法同步纪律）＋
+<code>fns init</code> 随带注释态 Fenestra.toml 样例。测试：<code>tests/shell_commands_test.cpp</code>（守卫表驱动）
+＋<code>tests/shell_exec_test.cpp</code>（真进程＝测试自身 <code>--fns-shell-stub</code> 桩：echo/stderr/pidsleep/
+chatter，超时杀、无孤儿、截断旗）＋<code>leak_probe cmds</code> 稳态回归（<code>e2e_cmd_plane_leak</code>）。</p>
+<p><strong>验证层级（如实，2026-12-05 真机轮收档）</strong>：mac 本机 ctest 92/92 实跑绿（含 shell_exec
+真进程桩）基础上，<strong>macOS＋Debian13 真机全量绿</strong>——Debian13 隔离全新构建 0 error＋xvfb
+ctest 80/80（由 WP 期 <code>-fsyntax-only</code> 档升级）；sidecar 端到端判据组（PARSE→<code>$APPDIR</code>
+展开→EXEC_GIT 真跑→空格/中文/引号注入逐字→EVIL/TEMPLATE <code>forbidden</code>→MISSING
+<code>not_found</code>）mac/Debian 两线逐字一致。<strong>Win200 真机（relay 实机）</strong>：内核侧全链路绿＝同
+判据组实测逐字（<code>%PATH%</code> 未展开、元字符未逃逸、ARGV 原样入子进程），26 件证据留
+<code>D:\fns9-wp4-evidence\</code>；两处红均在测试/工具侧且已根修——① <code>leak_probe cmds</code> payload 漏
+模板字面段（<code>72fafd3</code>，＝windows CI 四连红同源，非产品缺陷）；② <code>fns build</code> 资源打包把
+TOML UTF-8 narrow 串直接构造 <code>fs::path</code>，Windows 按 ANSI 代码页双重编码（中文→涓枃
+落盘，<code>601ef4d</code> 改宽字符路径；旧红实证＝Win200 落盘目录实拍，回归判据＝
+<code>cli_package_resources</code> 非 ASCII dest 用例于 windows runner）。Windows 真进程桩/首编档＝
+CI windows runner 实跑定账（@<code>80aedc1</code> 全绿；<code>e2e_cmd_plane_leak</code> 修后待 CI 复验）。三平台
+外网档与 H255 真机档未跑。按本文档口径＝<strong>契约＋三平台真机判据组已验，Windows 打包
+修复待 CI 回归收账</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>无 <code>[[shell.allowed]]</code>/<code>shell.*</code> 调用</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td>sidecar 走自研 dev-server 进程，非框架命令面</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>无 shell 白名单声明</td>
+</tr>
+</tbody>
+</table>
+<h3 id="317-httpfetch-9-wp2">3.17 http.fetch 框架代理（#9 WP2）<a class="headerlink" href="#317-httpfetch-9-wp2" title="Permanent link">&para;</a></h3>
+<p><strong>框架侧证据</strong>：传输层自 updater 抽取为 kernel 公共层（<code>include/fns/kernel/http_transport.h</code>
+＋<code>src/platform/http/{winhttp,curl,apple}.cpp</code>，updater 薄别名转发不破 API）；三后端平台
+自动重定向全部关闭（curl <code>FOLLOWLOCATION 0</code>、WinHTTP <code>REDIRECT_POLICY_NEVER</code>、
+NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 <code>Location</code> 过 origin 白名单（≤5
+跳）；命令面 <code>src/kernel/http_commands.cpp</code>（非法 UTF-8＝<code>failed</code>、<code>max_response_bytes</code>
+截断置 <code>truncated</code>、UA 默认 <code>fenestra-http/1.0</code>）；配置 <code>[http]</code> 节复用标量＋列表语法零
+新增解析面；与 <code>[security].allowed_connect_origins</code>（CSP 页内直连）两条独立闸。测试：
+<code>tests/http_commands_test.cpp</code>（Fake 传输守卫＋环回真传输重定向环，复用
+<code>updater/tests/local_http_server</code>）。</p>
+<p><strong>验证层级（如实，2026-12-05 收档）</strong>：mac 本机 ctest 环回档绿；unix(curl)/windows(winhttp)
+传输选型首编与环回档＝CI 真 runner 实跑定账（@<code>80aedc1</code> 全绿，含 RouteSpec NSDMI gcc
+判例修复）；<strong>Debian13 真机</strong>＝隔离全新构建＋xvfb ctest 80/80 全绿（含
+<code>http_commands_test</code> 真 curl 传输环回重定向环）。Win200 未单测 fetch 探针——环回 fetch
+＋传输句柄稳态档＝windows CI <code>e2e_cmd_plane_leak</code>（探针修复 <code>72fafd3</code> 后待 CI 复验）；
+三平台外网真机档未跑。按本文档口径＝<strong>契约＋环回真传输三档已验，外网档未跑</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>使用情况</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>xiaotu-inventory</code></td>
+<td>未用</td>
+<td>无 <code>[http]</code> 声明</td>
+</tr>
+<tr>
+<td><code>mdpad</code></td>
+<td>未用</td>
+<td>更新走 updater，非 fetch 命令面</td>
+</tr>
+<tr>
+<td><code>mote</code></td>
+<td>未用</td>
+<td>无 <code>[http]</code> 声明</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4">4. 三段结论<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<h3 id="41">4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）<a class="headerlink" href="#41" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>关于页</strong>（<code>about</code>）</li>
+<li>原始调查时实现与单测只在工作树；现已由 <code>85e0838</code> / <code>e7089a7</code> 提交到 <code>main</code>。</li>
+<li>原始调查时唯一接线是 mdpad 的未提交工作树（<code>src/main.cpp:75-80</code>、<code>frontend/src/main.ts:306-311</code>）；本次未复核其当前状态。</li>
+<li>
+<p>原始调查时没有真机记录；「框架已提交」不等于「应用已采用或已验收」。</p>
+</li>
+<li>
+<p><strong>托盘</strong></p>
+</li>
+<li>
+<p><code>src/kernel/tray.cpp</code> + 三平台实现存在，但测试只用 <code>FakePlatform</code>
+     （<code>tests/system_ui_test.cpp:154</code> 起），没有真实托盘图标的验收记录；三个应用均未使用。</p>
+</li>
+<li>
+<p><strong><code>fs.write_atomic</code></strong></p>
+</li>
+<li>
+<p>原始调查时只有工作树实现与测试；现已由 <code>95ca0c1</code> 进入 <code>main</code>。当时没有应用调用。</p>
+</li>
+<li>
+<p><strong><code>fs.stat</code></strong></p>
+</li>
+<li>
+<p>原始调查时只有工作树实现与测试；现已由 <code>95ca0c1</code> 进入 <code>main</code>。截至原始调查时点，三个应用都没有 <code>fs.stat</code> 调用或授权
+     （mdpad 当时的工作树只授权 <code>fs.read</code> / <code>fs.write</code>，见 <code>src/main.cpp:109-110</code>）。</p>
+</li>
+<li>
+<p><strong>多窗口（专项真机）</strong></p>
+</li>
+<li>有单测（<code>tests/runtime_test.cpp</code>）与 e2e（<code>examples/multi_window_smoke</code>，
+     <code>0446b2d</code>），但没有真机验收报告或清单。</li>
+<li>
+<p>mote Fenestra 外壳真实使用，但 <code>9253482</code> 的真机修复只覆盖菜单/快捷键/PDF，不能当作
+     多窗口验收。</p>
+</li>
+<li>
+<p><strong>诊断事件的前端消费</strong></p>
+</li>
+<li>
+<p><code>navigation.intercepted</code> / <code>csp.violated</code> / <code>asset.miss</code> 有框架实现与单测
+     （<code>tests/navigation_test.cpp</code>、<code>csp_test.cpp</code> 等），但三个应用都没有订阅这些主题；
+     无真机消费记录。</p>
+</li>
+<li>
+<p><strong>mote Fenestra 外壳的 <code>fns_updater</code> 桥接（工作树）</strong></p>
+</li>
+<li><code>modules/update-fenestra/</code>（<code>update_fenestra.h</code> / <code>.cpp</code>）未跟踪；
+     <code>native/CMakeLists.txt</code> 工作树为 Fenestra 外壳加 <code>MOTE_FENESTRA_UPDATER=1</code> 并链接
+     <code>fns_updater</code>；<code>shell/win/updater_win.cpp</code>、<code>shell/mac/updater.mm</code> 增加框架分支。</li>
+<li>
+<p>只有未跟踪单测 <code>native/tests/update_fenestra_tests.cpp</code>（keyring/验签/用途隔离）；
+     没有提交哈希，没有真机或 e2e 记录。这是“框架更新模块被真实应用采纳”的第一条
+     路径，但当前只停在未提交工作树。</p>
+</li>
+<li>
+<p><strong>全局快捷键（#8 WP1，2026-12-05 落地）</strong></p>
+</li>
+<li>框架侧契约测试＋mac tap 自注入实跑绿（<code>0caedeb</code>，见 §3.12）；三端物理/真人真机档
+     均未跑，应用零接线。狗粮优先级：Win200/H255 跨进程占用对撞、Debian13 Xvfb 注入、
+     mac 物理实按，随后 mdpad 接线。</li>
+<li>
+<p>2026-12-05 真机档追加：Win200 console 会话注入＋占用对撞绿；mac tap 用例绿；
+     Debian13 注册/冲突/并存绿但<strong>触发面因 Xvfb 键路不可证</strong>（纯 C 同配置反证）。
+     余＝物理实按（三端）与应用接线。</p>
+</li>
+<li>
+<p><strong>开机自启（#8 WP2，2026-12-05 落地）</strong></p>
+</li>
+<li>框架侧契约测试绿＋真状态回读锚变异必红（<code>84b72f7</code>，见 §3.13）；三后端真机档
+     （Win 注册表回读＋重启拉起、mac 登录项读数、Debian 会话拉起）均未跑，应用零接线。
+     狗粮优先级：H255 <code>reg query</code> 回读＋真人重启、mac 系统设置登录项、Debian13 桌面项
+     内容断言，随后 mdpad 接线。</li>
+<li>2026-12-05 真机档追加：Win <code>reg query</code> 回读＋值消失、mac SMAppService 开关回读、
+     Debian13 <code>.desktop</code> 内容与删除断言全绿。余＝重启/会话实拉起（需真人，会打断机器）
+     与应用接线。</li>
+</ol>
+<h3 id="42">4.2 多个应用各写了一份（重复实现风险）<a class="headerlink" href="#42" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>重复实现</th>
+<th>具体文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文件对话框</td>
+<td>Fenestra / mote / xiaotu 三套</td>
+<td>Fenestra：<code>src/platform/*/*dialog*</code>；mote：<code>shell/win/dialogs.cpp</code>、<code>shell/mac/dialogs.mm</code>；xiaotu：<code>shell/win/main.cpp</code>（<code>IFileDialog</code>）、<code>shell/mac/webview.mm</code>（<code>NSOpenPanel</code> / <code>NSSavePanel</code>）</td>
+</tr>
+<tr>
+<td>单实例</td>
+<td>Fenestra / mote 默认壳 / xiaotu 三套</td>
+<td>Fenestra：<code>src/kernel/single_instance*</code>；mote：<code>shell/win/main_window_documents.inc:57</code>（<code>FindWindowW</code>，提交 <code>8c55319</code>）；xiaotu：<code>shell/win/main.cpp:1844</code>（<code>CreateMutexW</code>）</td>
+</tr>
+<tr>
+<td>自动更新</td>
+<td>Fenestra / mote / xiaotu 三套（mote 工作树正在把清单/验签/下载切到 Fenestra）</td>
+<td>Fenestra：<code>updater/</code>；mote：<code>modules/update/</code> + <code>shell/win/updater_win.cpp</code> + <code>shell/mac/updater.mm</code>（Sparkle），工作树另有未提交的 <code>modules/update-fenestra/</code> 桥接；xiaotu：<code>core/{include,src}/*update*</code> + <code>shell/win/{updater_win,update_downloader,shell_relayup}.*</code> + <code>shell/mac/updater.mm</code>（Sparkle）</td>
+</tr>
+<tr>
+<td>关于页</td>
+<td>Fenestra / mote / xiaotu 三套</td>
+<td>Fenestra：<code>about.h</code> / <code>about.cpp</code>（原始调查时未提交，现已进入 <code>main</code>）；mote：<code>shell/win/about_dialog.cpp</code>、<code>shell/mac/about_window.mm</code>；xiaotu：<code>shell/win/main.cpp:1198</code>、<code>shell/mac/webview.mm:978</code></td>
+</tr>
+<tr>
+<td>日志</td>
+<td>Fenestra / mote / xiaotu 三套</td>
+<td>Fenestra：<code>src/kernel/log.cpp</code>；mote：<code>shell/fenestra_win/mote_fenestra_win_shell.cpp:76</code> 的 <code>LogLine</code>（默认壳另有自研日志）；xiaotu：<code>shell/win/shell_log.cpp</code></td>
+</tr>
+<tr>
+<td>菜单 / 命令表</td>
+<td>Fenestra / mote / xiaotu 三套</td>
+<td>Fenestra：<code>menu.h</code> + <code>tools/cmdgen/</code>；mote：<code>core/command_table.h</code> + <code>shell/win/menus.cpp</code> + <code>shell/mac/menus.mm</code>；xiaotu：<code>shell/mac/webview.mm:972</code>（<code>NSMenu</code>）+ 服务端命令</td>
+</tr>
+<tr>
+<td>拖放</td>
+<td>Fenestra / mote 两套</td>
+<td>Fenestra：<code>src/platform/*/...drop*</code>；mote：<code>shell/win/drop_target.cpp</code> + <code>shell/mac</code> 的 <code>NSDraggingDestination</code></td>
+</tr>
+<tr>
+<td>多窗口</td>
+<td>Fenestra / mote 两套</td>
+<td>Fenestra：<code>Runtime::create_window</code>；mote：默认壳自己的窗口注册表与 <code>main.cpp</code> 消息循环（<code>shell/win/main_window*.inc</code>、<code>shell/mac/main_window.mm</code>）</td>
+</tr>
+</tbody>
+</table>
+<p>风险提示（基于文件事实，不做产品判断）：</p>
+<ul>
+<li>同一能力三套实现意味着同一类平台坑（Windows 宽字符路径、对话框过滤器 glob、更新验签、
+  单实例 fd 继承）会被重复踩。mdpad 的 <code>DOGFOODING.md</code> 已经记录了其中多起
+  （#25 argv 编码、#10 对话框线程约束、#18 单实例 CLOEXEC）。</li>
+<li>mote 的默认壳与 Fenestra 外壳并存，拖放/多窗口/菜单各有两套路径，最容易出现
+  “修了 A 壳、B 壳仍旧”的回归。</li>
+</ul>
+<h3 id="43">4.3 原始调查时框架有但三个应用都没用<a class="headerlink" href="#43" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>本节结论只描述原始调查时点；「框架有」的当前提交状态已单独注明，外部应用是否后来采用未在本次复核范围内。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>原始证据</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>托盘</td>
+<td>三个应用均无 <code>TrayIcon</code> / 平台托盘调用；框架测试只用 <code>FakePlatform</code></td>
+<td>可能是设计过度（这三个应用都不是常驻托盘类产品），也可能是没被需要</td>
+</tr>
+<tr>
+<td>深链接 URL scheme</td>
+<td>三个应用均未设置 <code>deep_link_scheme</code> / 未调用 <code>register_protocol</code>；框架只有 <code>docs/acceptance-windows-report.md</code> 的转发链路真机证据</td>
+<td>文件关联被 mdpad 使用，但“URL scheme 深链接”没有应用需求证据</td>
+</tr>
+<tr>
+<td><code>fs.write_atomic</code> / <code>fs.stat</code></td>
+<td>三个应用均无 <code>fs.write_atomic</code> / <code>fs.stat</code> 调用；框架已提交（<code>95ca0c1</code>，tag <code>v0.1.1-beta.108</code>）</td>
+<td>三个应用都做整文件覆盖写，暂无原子写 / stat 需求证据</td>
+</tr>
+<tr>
+<td>关于页</td>
+<td>框架已提交（<code>85e0838</code> 起，<code>e7089a7</code> 扩展）；三应用发布版本均未使用；mdpad 仅未提交接线</td>
+<td>新能力，可能正在被 mdpad 采纳；当前只能算“框架有、应用未用”</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5">5. 未能确认 / 证据边界<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>关闭/退出/会话结束的覆盖边界（2026-12-03 核对）</strong>：<code>window.close_requested</code> 覆盖
+  macOS、Windows、Linux 的普通窗口关闭（<code>WM_CLOSE</code> / GTK <code>delete-event</code>）。应用级
+  <code>quit_guard</code> 的普通退出拦截仅 macOS arm（Cmd+Q、菜单退出、Dock 退出）；注册
+  <code>quit_guard.save</code> 后为「保存 / 不保存 / 取消」三选一，未注册时降级为二选一。
+  系统会话结束统一走 <code>app.session_end</code>：Windows <code>WM_QUERYENDSESSION</code>（<code>query</code>）在
+  脏窗口且 <code>guard_session_end</code> 开启时可同步否决（<code>ENDSESSION_CRITICAL</code> 除外），
+  <code>WM_ENDSESSION</code>（<code>end</code>）只通知并触发同步保存；Linux 的 GTK query-end、logind
+  <code>PrepareForShutdown</code> / <code>SessionRemoved</code> 与 SIGTERM 全部只能按 <code>end</code> 通知并争取
+  同步落盘，不能否决关机/登出。因此 #19 与退出拦截
+  都不能概括为“全平台可拦截”：Windows 可拦可取消的会话结束，Linux 只能收尾。
+  详见 <code>docs/api.md</code>「系统会话结束」。</li>
+<li><strong>mote Fenestra 外壳的真机验收范围未能确认</strong>：只有提交 <code>9253482</code>（Windows 真机修复）
+  和 <code>8bdb7e7</code>（macOS 退出拦截），没有像 <code>docs/acceptance-windows-report.md</code> 那样的
+  完整验收清单。单实例转发、拖放、文件关联、以及工作树新增的 <code>fns_updater</code> 桥接
+  在该外壳上的真机结果都只能写到“未见记录”。</li>
+<li><strong>mdpad 的关于页与 fs.stat</strong>：原始调查时仅见工作树接线/调用状态，未提交；本文保留当时记录。Fenestra 框架侧能力现已进入 <code>main</code>，但 mdpad 自身是否提交、是否授权及是否完成真机验收，本次未重新核查。</li>
+<li><strong>xiaotu-inventory</strong>：已确认不消费 Fenestra（全仓 0 引用），因此不存在“框架能力未验证”
+  的问题；它的自研实现只用于「重复实现」结论。</li>
+<li><strong>诊断事件</strong>：框架有实现与单测，但没有应用订阅；是否有真机消费，未能确认。</li>
+<li><strong>托盘</strong>：三平台实现存在，但仓库内没有真机截图/验收记录，未验证。</li>
+</ul>
+<h2 id="6">6. 证据索引（按仓库）<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<p><strong>fenestra</strong></p>
+<ul>
+<li>单实例 / 深链接 / 崩溃 / 无障碍 / 异步 IPC 的真机报告：<code>docs/acceptance-windows-report.md</code>
+  （构建 <code>568eafc</code>，功能提交 <code>3fa6a95</code>）</li>
+<li>对话框：<code>tests/dialog_test.cpp</code>；<code>9d4b5e5</code>、<code>4ef7388</code></li>
+<li>fs：<code>tests/fs_commands_test.cpp</code>；<code>9dbe1e8</code>、<code>36a799e</code>、<code>712f42f</code>、<code>2249905</code>；
+  <code>fs.write_atomic</code> / <code>fs.stat</code> 原始调查时未提交，后续提交为 <code>95ca0c1</code></li>
+<li>单实例：<code>tests/single_instance_test.cpp</code>；<code>a3012d1</code>、<code>cc9a938</code>、<code>3211c79</code></li>
+<li>拖放：<code>tests/file_drop_test.cpp</code>、<code>tests/win32_file_drop_integration_test.cpp</code>；<code>1a88933</code></li>
+<li>托盘：<code>tests/system_ui_test.cpp</code>（<code>FakePlatform</code>）；<code>cb644bb</code></li>
+<li>多窗口：<code>tests/runtime_test.cpp</code>、<code>examples/multi_window_smoke</code>；<code>0446b2d</code></li>
+<li>更新：<code>updater/tests/*</code>、<code>examples/update_smoke</code>；<code>2d4dc65</code>、<code>20b8e1b</code>、<code>6fec351</code>、<code>4f935e8</code></li>
+<li>关于页：<code>tests/about_test.cpp</code>；原始调查时未跟踪，后续提交为 <code>85e0838</code>，扩展为 <code>e7089a7</code></li>
+<li>日志 / 崩溃 / 诊断：<code>tests/log_file_test.cpp</code>、<code>tests/crash_test.cpp</code>、
+  <code>tests/observability_test.cpp</code>；<code>490146f</code>、<code>4c6278b</code>、<code>2184c95</code>、<code>1a4e4e0</code>、<code>31264ad</code></li>
+<li>菜单 / 命令表：<code>tests/standard_edit_menu_test.cpp</code>、<code>tests/cmdgen_test.cpp</code>；
+  <code>cb644bb</code>、<code>d3f715a</code>、<code>5175718</code>、<code>9d88cb5</code></li>
+<li>文件关联 / 协议：<code>tests/file_association_test.cpp</code>、<code>tests/protocol_registration_test.cpp</code>；
+  <code>cb644bb</code>、<code>0f68829</code>、<code>2056f83</code></li>
+</ul>
+<p><strong>mdpad</strong></p>
+<ul>
+<li>真机/狗粮记录：<code>DOGFOODING.md</code>（#10 对话框线程、#14 文件打开、#15 单实例、#17 fs roots、
+  #18 更新端到端、#19 关闭拦截/对话框、#25 中文 argv/文件关联）</li>
+<li>对话框：<code>src/commands.cpp:148-282</code>；<code>d87ce4f</code>、<code>343d5d9</code>、<code>5d973a7</code></li>
+<li>fs：<code>src/main.cpp:109-110</code>、<code>frontend/src/main.ts:76/100/239</code>；<code>75bd335</code></li>
+<li>单实例：<code>src/main.cpp:69</code>、<code>:127-130</code>；<code>5528c8c</code>、<code>188a8ef</code></li>
+<li>更新：<code>src/commands.cpp:70-124</code>；<code>9288702</code></li>
+<li>关于页：未提交工作树 <code>src/main.cpp:75-80</code>、<code>frontend/src/main.ts:306-311</code></li>
+<li>文件关联：<code>src/main.cpp:118-130</code>；<code>56b54ed</code>、<code>6679308</code></li>
+</ul>
+<p><strong>mote</strong></p>
+<ul>
+<li>Fenestra 外壳：<code>shell/fenestra_win/main.cpp</code>、<code>shell/fenestra_mac/main.mm</code></li>
+<li>单实例：<code>shell/fenestra_win/main.cpp:56</code>；真机记录未见</li>
+<li>菜单：<code>shell/fenestra_win/mote_fenestra_win_shell.cpp:962</code>、
+  <code>shell/fenestra_mac/main.mm:73</code>；真机修复 <code>9253482</code></li>
+<li>拖放：<code>shell/fenestra_win/mote_fenestra_win_shell.cpp:884</code>、
+  <code>shell/fenestra_mac/mote_fenestra_shell.mm:276</code></li>
+<li>多窗口：<code>shell/fenestra_win/mote_fenestra_win_shell.cpp:1721</code>、
+  <code>shell/fenestra_mac/main.mm:185</code></li>
+<li>文件打开：<code>shell/fenestra_mac/main.mm:96</code>、<code>:317</code>；<code>shell/fenestra_mac/Info.plist.in</code></li>
+<li>自研能力：<code>shell/win/dialogs.cpp</code>、<code>shell/mac/dialogs.mm</code>、<code>modules/update/</code>、
+  <code>shell/win/updater_win.cpp</code>、<code>shell/mac/updater.mm</code>、<code>core/command_table.h</code></li>
+<li>更新桥接（工作树，未提交）：<code>modules/update-fenestra/include/mote/update_fenestra.h</code>、
+  <code>modules/update-fenestra/src/update_fenestra.cpp</code>（未跟踪）；
+  <code>native/CMakeLists.txt</code> 工作树 diff 为 <code>MoteFenestraWin</code> / <code>MoteFenestra</code> 定义
+  <code>MOTE_FENESTRA_UPDATER=1</code> 并链接 <code>mote_update_fenestra</code>；
+  <code>shell/win/updater_win.cpp</code>、<code>shell/mac/updater.mm</code> 的 <code>#if defined(MOTE_FENESTRA_UPDATER)</code>
+  分支只在工作树生效。HEAD <code>8bdb7e7</code> 无这些内容</li>
+</ul>
+<p><strong>xiaotu-inventory</strong></p>
+<ul>
+<li>非 Fenestra 证据：全仓 <code>grep -ri fenestra</code> 0 命中；<code>CMakeLists.txt</code> 无
+  <code>FENESTRA_ROOT</code> / <code>add_subdirectory</code></li>
+<li>自研对话框：<code>shell/win/main.cpp</code>（<code>IFileDialog</code>）、<code>shell/mac/webview.mm:251/360/451/731</code></li>
+<li>自研单实例：<code>shell/win/main.cpp:1844</code></li>
+<li>自研更新：<code>core/update*</code>、<code>shell/win/updater_win.cpp</code>、<code>shell/win/shell_relayup.cpp</code>、
+  <code>shell/mac/updater.mm</code></li>
+<li>自研关于：<code>shell/win/main.cpp:1198</code>、<code>shell/mac/webview.mm:978</code></li>
+<li>自研日志：<code>shell/win/shell_log.cpp</code></li>
+<li>自研菜单：<code>shell/mac/webview.mm:972</code></li>
+</ul>
+<h2 id="7">7. 挂账与追赶项索引（非证据，仅指针）<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p>本节不是能力证据，是 GitHub issue 索引（<a href="https://github.com/LinYuwei82/fenestra/issues">LinYuwei82/fenestra/issues</a>）。
+判据写在各 issue 内；issue 关闭或状态变化时以线上为准更新本节，不以本节反推实现状态。</p>
+</blockquote>
+<p><strong>狗粮挂账（2026-12-16 复盘前冻结，来源 mdpad <code>DOGFOODING.md</code>）</strong></p>
+<table>
+<thead>
+<tr>
+<th>Issue</th>
+<th>工作组</th>
+<th>吸收卡点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/3">#3</a></td>
+<td>WP1 · init 应用名校验与模板切换清理</td>
+<td>狗粮 #2 / #4 / #3</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/4">#4</a></td>
+<td>WP2 · bindings 生成期报错 + import 路径闭环</td>
+<td>狗粮 #7 / #8</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/5">#5</a></td>
+<td>WP3 · 命令上下文 / 线程诊断 / interactive 超时</td>
+<td>狗粮 #9 / #10 / #11</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/6">#6</a></td>
+<td>WP4 · 运行期外部事件统一入口</td>
+<td>狗粮 #14 剩余（Win/Linux 运行期）/ #15 / #16</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/7">#7</a></td>
+<td>WP5 · fs capability 粒度 + 逐文件临时 scope</td>
+<td>路线图第 8 项 / #17 结论</td>
+</tr>
+</tbody>
+</table>
+<p><strong>追赶项（对标 Tauri 的能力缺口，2026-12-03 建账）</strong></p>
+<table>
+<thead>
+<tr>
+<th>Issue</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/8">#8</a></td>
+<td>全局快捷键 / 开机自启 / window-state / 无边框拖拽+透明</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/9">#9</a></td>
+<td>受 capability 管控的 shell/sidecar 与 http 命令</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/10">#10</a></td>
+<td><code>fns release</code> 发布一条龙</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/11">#11</a></td>
+<td>英文文档 + 2~3 个真实 showcase 应用</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/12">#12</a></td>
+<td>帧编解码 fuzz + macOS/Linux 真机验收 + 长跑 soak 证据</td>
+</tr>
+<tr>
+<td><a href="https://github.com/LinYuwei82/fenestra/issues/28">#28</a></td>
+<td>窗口运行时原语 / 材质效果 / 通用消息框 / http 流式（设计稿＝<code>docs/catchup-window-system.md</code> §9，未批准）</td>
+</tr>
+</tbody>
+</table>
+<p>与第 4/5 节的关系：追赶项 #8 落地后须按第 1 节状态口径回写第 2 节总览矩阵与各能力条目，不得以"已建 issue"充当任何验证层级。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

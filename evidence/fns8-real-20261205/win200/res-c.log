@@ -1,0 +1,47 @@
+=== WP3 baseline (move 300,260 then exit saves) ===
+[wp3-base RC=0]
+
+SHOWCASE RESTORED_GEOMETRY x=26 y=26 w=640 h=420 max=0
+SHOWCASE MOVE_APPLY applied=1 clamped=0 to=300,260
+SHOWCASE GEOMETRY_AFTER_MOVE x=300 y=260 w=640 h=420 max=0
+SHOWCASE EXITED file="D:\fns8r\res\wp3.json"
+--- state file (external probe) ---
+{"window.0":"{\"x\":300,\"y\":260,\"width\":640,\"height\":420,\"maximized\":false,\"version\":1}"}
+=== WP3 restore (expect x=300 y=260) ===
+[wp3-restore RC=0]
+SHOWCASE RESTORED_GEOMETRY x=300 y=260 w=640 h=420 max=0
+SHOWCASE EXITED file="D:\fns8r\res\wp3.json"
+=== WP3 offscreen clamp ===
+[wp3-off RC=0]
+SHOWCASE PREWRITE file="D:\fns8r\res\wp3.json" kind="offscreen"
+SHOWCASE RESTORED_GEOMETRY x=640 y=306 w=640 h=420 max=0
+SHOWCASE EXITED file="D:\fns8r\res\wp3.json"
+=== WP3 corrupt fallback ===
+[wp3-corrupt RC=0]
+SHOWCASE PREWRITE file="D:\fns8r\res\wp3.json" kind="corrupt"
+SHOWCASE RESTORED_GEOMETRY x=104 y=104 w=640 h=420 max=0
+SHOWCASE EXITED file="D:\fns8r\res\wp3.json"
+--- corrupt run stderr log lines ---
+{"level":"warn","message":"window.state_corrupted","fields":{"reason":"entry_invalid","index":0,"file":"D:\\fns8r\\res\
+\wp3.json"}}
+{"level":"info","message":"window.state_saved","fields":{"windows":1}}
+=== WP3 maximize persisted ===
+[wp3-max RC=0]
+SHOWCASE RESTORED_GEOMETRY x=104 y=104 w=640 h=420 max=0
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE GEOMETRY_AFTER_MAXIMIZE x=104 y=104 w=640 h=420 max=1
+SHOWCASE EXITED file="D:\fns8r\res\wp3.json"
+{"window.0":"{\"x\":104,\"y\":104,\"width\":640,\"height\":420,\"maximized\":true,\"version\":1}"}
+=== WP4 frameless + transparent ===
+PROBE title=FNS Frameless Showcase hwnd=0
+SHOT_SAVED
+[WP4 RC=]
+SHOWCASE DRAG_REGIONS status=ok
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE UNMAXIMIZE status=ok
+SHOWCASE WINDOW_SHOWN open=1 frameless=1 transparent=1
+SHOWCASE EXITED mode="frameless"
+SCRIPT_END
+
+
+EXITCODE=0 

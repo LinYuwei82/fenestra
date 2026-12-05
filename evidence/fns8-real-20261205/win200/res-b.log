@@ -1,0 +1,37 @@
+=== WP1 overlap: primary alive, same combo must Conflict ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+CLASHRC=3
+
+SHOWCASE REGISTER id="showcase-1" status=conflict
+=== WP1 overlap: distinct combo coexists ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"hotkey.registered","fields":{"id":"showcase-1","combo":"Ctrl+Alt+F11"}}
+DISTINCTRC=0
+SHOWCASE REGISTER id="showcase-1" status=ok
+=== WP1 inject Ctrl+Alt+F12 into primary ===
+PRIMARYRC=
+SHOWCASE HIT seq=1 combo="Ctrl+Alt+F12"
+SHOWCASE SUMMARY hits=1 hold_ms=16000
+=== WP26 focus: multi-window focus callbacks ===
+FOCUSRC=0
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE SUMMARY rounds=3
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+=== WP26 instance: second instance forwards to primary ===
+{"level":"info","message":"instance.forwarded","fields":{"args":1}}
+SECONDRC=0
+SHOWCASE CLAIM state=2 id="fns8r-inst"
+PRIMRC=
+SHOWCASE CLAIM state=1 id="fns8r-inst"
+SHOWCASE FORWARDED payload=["deep://demo"]
+SCRIPT_END
+
+
+EXITCODE=0 

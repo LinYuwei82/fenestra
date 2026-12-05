@@ -1,0 +1,11 @@
+ee_harness[12313] artifact.association planned
+ee_harness[12313] artifact.deep_link_events ok
+ee_harness[12313] artifact.file_open_events ok
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+ee_harness[12313] artifact.instance_state primary
+ee_harness[12313] file.opened ["16000"]
+ee_harness[12313] instance.forwarded ["/tmp/r8.fnsa","fenestra-ee://r8"]
+ee_harness[12313] deep_link.opened fenestra-ee://r8
+ee_harness[12313] file.opened ["/tmp/r8.fnsa"]
+{"level":"info","message":"instance.command","fields":{"args":2}}
+ee_harness[12313] artifact.quit page-timeout
