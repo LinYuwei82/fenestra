@@ -154,12 +154,19 @@ config.activate_on_forward = true;          // 默认值
 
 不要假定 `set_accessible_role` / `set_accessible_name` 在所有平台成功，先查 `accessibility_support()` 再选择降级路径。
 
+### 6.5 发布链入口（新增，旧入口未删）
+
+- 新增 `fns package` 与 `fns release`（`--dry-run` / `--yes` / `status`）：产物打包与「构建→签名→清单→验签→上传→打 tag→发布」整条链可在本地一条命令跑完，进度落项目内 `.fns-release/<version>/state.json`，重跑同一条命令＝从停住的阶段续跑。
+- **不迁移也有兼容**：`scripts/gen_release_manifest.py`、`sign_macos.sh`、`notarize_macos.sh`、`sign_windows.ps1`、`package_appimage.sh` 仍是 `fns release` 的编排壳，本轮未加弃用提示、未删除；既有 CI 步骤与手工脚本流程照常可用。
+- 私钥引用口径：`[release].secret_key_ref` 只接受 `env:VAR`（值＝私钥文件路径）与 `file:PATH`，不再接受直接把十六进制私钥写进配置；`.fns-release/` 与私钥文件应留在 `.gitignore` 覆盖范围内。
+
 ## 7. 构建与产物
 
 - CMake 最低版本提升到 3.28，编译器需要 C++23；
 - 前端资源默认用 zstd 压缩后嵌入；若资源本身已压缩导致体积变大，会自动回退为原样存储，无需手工干预；
 - Windows 缺少签名证书时产物名带 `-unsigned` 后缀，这是预期行为，不影响运行；
-- Windows 运行环境需要 WebView2 Runtime，Linux 需要 WebKitGTK 4.1 运行库。
+- Windows 运行环境需要 WebView2 Runtime，Linux 需要 WebKitGTK 4.1 运行库；
+- 走 `fns package` / `fns release` 时，项目内会生成 `.fns-release/<version>/{assets,manifests,state.json}`，属可再生的中间产物，建议自行加入 `.gitignore`（`fns init` 模板只在 `[release]` 注释里提醒私钥入库风险，不生成 `.gitignore`）。
 
 ## 8. 升级检查清单
 

@@ -399,6 +399,8 @@ fns embed frontend\dist generated\assets.gen.cpp --compress=none   # 仅本地�
 
 `plain` 模板没有 `dist` 构建步骤，将输入目录换成 `frontend`。
 
+发布资产与整条发布链用 CLI 一条龙，不必再手写打包脚本：`fns package --dir .` 出产物（zip 直出、mac DMG、CPack 转发的 nsis/msi/deb/appimage），`fns release --dir . --dry-run` 看计划表，`fns release --dir .` 执行（默认在写远端前停等确认，CI 用 `--yes`）。配置项在 `Fenestra.toml` 的 `[release]` 段，阶段链、断点续传与签名降级口径见 README「发布与代码签名」章。
+
 ## 9. 单实例、文件打开与深链接
 
 编辑器、查看器类应用通常希望「双击文档不新开窗口，由已运行实例接手」。这三个能力可以一起接线：

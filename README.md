@@ -413,7 +413,25 @@ Gitee 镜像：
 | `GITEE_TOKEN` | 可选；Gitee 私人令牌（projects 权限） |
 | `GITEE_OWNER` / `GITEE_REPO` | 可选仓库变量，默认 `lin-yuwei168` / `fenestra` |
 
-配置 token 后，正式版与 beta 都会创建 Gitee Release 并上传相同的产物与清单；未配置时输出 warning 跳过，不影响 GitHub 发布。凭据只存在于 Secrets，不进入仓库。
+配置 token 后，正式版与 beta 都会创建 Gitee Release 并上传相同的产物与清单；未配置时输出 warning 跳过，不影响 GitHub 发布。凭据只存在于 Secrets，不进入仓库。Gitee 状态列在 v1 仅预留空列，实装另案。
+
+### 一条龙入口：`fns package` 与 `fns release`
+
+发布链已收进 CLI（配置项＝`Fenestra.toml` 的 `[release]` 段，`fns init` 模板带注释态样例；口径真源 `docs/catchup-release-chain.md`）：
+
+```bash
+fns package --dir <project> [--targets zip,dmg,appimage,nsis,msi,deb] [--out DIR]
+fns release --dir <project> --dry-run      # 计划表＋只读探测，零写操作
+fns release --dir <project> [--yes]        # 执行链
+fns release status --dir <project>         # 线上 tag/Release/资产/清单验签实况复查
+```
+
+- 阶段链 `plan → build → package → sign(binary) → manifest → sign(manifest) → verify → upload-assets → tag → publish-release → status`，进度落 `.fns-release/<version>/state.json`；中断后重跑同一条命令即从该阶段续跑，已完成阶段自动跳过（v1 无 `--only` 单步模式）。
+- 上传前两道硬闸：`verify` 未签清单（零信封）＝停手不上传；默认在写远端前停等确认，非交互终端未显式 `--yes` 一律停（CI 传 `--yes`）。
+- 资产判等只信服务端 digest：同名同 digest＝跳过，同名异内容＝停手不覆盖，避免半发布被抹平。
+- 私钥引用只接受前缀白名单 `env:VAR`（变量的值＝私钥文件路径）与 `file:PATH`；签名期物化为系统临时目录下 0600 随机名文件，阶段结束即删。引用就近落在项目目录内且未被 `.gitignore` 覆盖时拒跑。
+- 分级降级如实回显：macOS 公证缺失＝黄列继续、清单签名缺失＝红列；Windows 无 PFX 凭据＝黄列。不冒充绿。
+- 旧脚本仍是编排壳：`fns release` 调用 `scripts/gen_release_manifest.py`、`sign_macos.sh`、`notarize_macos.sh`、`sign_windows.ps1`、`package_appimage.sh`，本版本**未弃用、未删除**；CI `.github/workflows/release.yml` 仍走既有步骤，收敛为「workflow 只注入凭据＋调 `fns release --yes`」需另行翻默认。
 
 ## 资源协议（app://）
 

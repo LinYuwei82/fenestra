@@ -149,3 +149,42 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 | 5.5 | 文档暗示发布链会消费多钥 keyring | `status`/`verify` 只用 `[release].public_key` 单钥验签（实现即此，文档收口） |
 
 判据影响＝WP-B 的 `cli_release` 用例须同步改：`env:` 的值改为私钥文件路径；「128-hex 形态」断言删除（改为白名单外任意值被拒）；「仓内」断言改为项目目录锚点，并新增 `.gitignore` 兜底放行用例。
+
+## 11. CI 绿账台账（定账记录，含边界）
+
+> 记法纪律：绿账必钉 40 位 sha ＋ 必写明**验证面**（哪个平台/哪条 run 集）。禁止以「全绿」二字脱离边界流传；
+> 后续任何引用「基线全绿」的地方，须同时复述该行的边界列。判据来源＝per-job API 明细
+> （`actions/runs/<id>/jobs`），Skipped ≠ Passed。
+
+| sha | 日期 | run 集 | per-job 结果 | 验证面 | **边界（未包含）** |
+|---|---|---|---|---|---|
+| `a34037b64def99150113871391ff6f3d96ef164b` | 2026-12-05 | CI #47510911712 · docs #47510909668 · Release #47510909683 | 3 条 run 全 `completed/success`，无 skipped、无红（CI 7 job＋Release 5 job＋docs） | **macOS/Linux 面**＋Windows 二进制构建面（Release-windows 编译/资产） | **不含 Windows 发布执行链验证**：该 sha 下 `cli_release_exec` 仍按「非 WIN32」注册，Windows 上没有跑过这条用例；同轮 Win200 真机移植时撞出产品红（`stage_manifest` 用 `where python3` 判存在，Store 应用执行别名恒在 PATH 但执行退 9009），根修随后续 sha 另行定账 |
+
+- **本行为 a34037b 的定账封口**：这笔干净基线＝WP-B/C/D 代码＋§5 二次裁决 docs 落地后的 macOS/Linux 全链绿。
+- **Windows 执行链绿账另开一行**：判据＝Windows 注册的 `cli_release_exec` 在 CI Windows runner 与 Win200 真机
+  双双 Passed（含交互门停止断言），钉新 HEAD；在该行写下之前，不得据 a34037b 推断 Windows 执行链已验证，
+  亦不得发版。
+
+### 11.1 Windows 执行链移植（2026-12-05 晚，用户裁「按建议全处理」）
+
+| sha | 日期 | 面 | 判据 | 边界 |
+|---|---|---|---|---|
+| `3e33c58bc1e9aa5fea862650f6837572a058147e` | 2026-12-05 | **Windows 发布执行链（真机）** | Win200（12600K，MSVC）`ctest -R cli_` 7/7，其中 `cli_release_exec` 18.91s 全链跑到 `status` 绿（交互门停手／续传／digest 判等／未签禁传／私钥不留残件均在 Windows 面生效）；证据 `docs/evidence/fns10-win-stub-20261205/` | **CI Windows runner 定账在途**，本行只封真机；mac 同笔 7/7 已回归 |
+
+移植过程中撞出的两处产品红（均为 Windows 独有，mac/Linux 不可见，已随本笔根修）：
+
+1. `stage_manifest` 以 `tool_on_path("python3")` 判解释器存在＝Windows 上恒真（Microsoft Store 应用执行
+   别名在 PATH），实际执行退 **9009** 且永远落不到 `python` 兜底。判据改为「在 PATH 上 **且** 跑通
+   `-c print(1)`」才选中。
+2. `cmd /c` 对「首字符是引号」的命令串剥掉首尾两个引号，程序名尾巴留一个残引号＝`ERROR_INVALID_NAME`，
+   **子进程根本不启动**（真机特征＝回显是 GBK 码页的 cmd 错误行，而非被调程序自己的 ASCII 输出）。
+   命中 5 处构造点：`package_command`、`build`（`rel_quote(ctx.self)`）、`sign(manifest)`、`verify`
+   （`rel_quote(ctx.signer)`）、`status` 清单复查（`release.cpp` 手拼引号）。集中式修于
+   `proc.cpp::spawnable()`＝仅当命令串以引号开头时整串再包一层；首 token 未加引号的既有绿路径
+   （`pwsh -File`／`set X=&&`／`git -C`／`certutil`／`where`）一字未动。
+
+判修三（测试桩自身，非产品）＝PowerShell 变量名**大小写不敏感**：`$A`（assets 目录）被同区块的
+`$a = @($args)` 覆盖成数组，`$T`（tag 清单文件）被 `$t`（解析出的 tag 名）覆盖，表现为 upload 报
+`Destination` 类型转换失败、download 拼出相对路径。桩内一律改用不相交的名字并全量扫描冲突。
+
+
