@@ -230,6 +230,22 @@ DWM 562x712／CLAMP 探针读数与修复前基线逐项一致，无回归。**�
 `Runtime::quit()` 对 win32 无效（`win32_platform.cpp:102` `PostQuitMessage(0)` 投递调用线程
 队列，UI 循环收不到 WM_QUIT），归账待用户裁定，不在 #18 修复域内。
 
+**WP3 150% 档复核（2026-12-05 午，H255 真人 UU 滑条轮；本段 fenestra 工作树未提交，等词）**：
+上一条「未跑档」中的 H255 150% 档已翻「真机验证 PASS」。驱动＝`C:\fns18\h255run150.cmd`
+经 `fns18g150` 计划任务（si_men console 会话 1、High IL）触发，跑修复代次
+`fns18_repro.exe noclose`（12-04 23:30 `c7aadae` 重编）。跑前把机上修复前 150% 基线
+`copy /Y` 留底为 `out-150.prefix.log`／`xprobe150.prefix.log`（driver del 同名件）。
+`dpi=144` 下逐项对撞修复前基线（本地副本 `/tmp/fns18-h255g150/`＋`/tmp/fns18-repro/h255-*150-fixed.log`）：
+串行双 invoke 恒单扇（关于窗唯一 hwnd，旧两扇不复现）、PM 观察者客户区**恒 560x680**、
+外框 582x736／DWM 564x727、unaware PS 探针 388x491＝物理÷1.5、CLAMP `566x680@(1500,10)`
+读回＝请求值（钳位否证在 150% 依旧成立）、屏幕 `1067x600`／工作区 `1067x552`——**尺寸三件套
+逐位吻合＝无回归**。唯一差异＝`CW_USEDEFAULT` 级联起点（关于窗 38→76、主窗 114→152），
+属系统级联步长随 DPI 放大（见 `docs/troubleshooting.md`「窗口读数与 DPI awareness」§3），
+按设计稿验收口径属相对判据、非回归。销回 100% 后复测 si_men 注册表 `DpiValue=0x0`、
+`LogPixels`/`Win8DpiScaling` 均无值＝干净态。**至此 #18 Windows 行为验收档＝两机 DPI 三档全齐**
+（Win200 race 翻绿＋H255 100%＋H255 150%），唯 Debian13 真机行为档仍维持 CI 编译＋契约档
+（x11 域外，本账不动）。
+
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
 | `xiaotu-inventory` | 未用 | 自研「关于」：Windows `shell/win/main.cpp:1198` 关于框；macOS `shell/mac/webview.mm:978` 菜单项；另有应用内「关于与诊断」页 |

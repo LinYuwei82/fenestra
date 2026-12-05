@@ -1,6 +1,7 @@
 # Windows 关于窗并发复用与 DPI 坐标语义设计（fenestra#18）
 
 > 状态：**已批准（2026-12-04，三点全按建议）；WP1 代码＋契约测试（`144e260`）、WP2 三处文档（`c7aadae`）、设计稿（`786e749`）均已提交并双推核毕**。WP3 部分收口（12-04 深夜，本段状态更新落工作树未提交，等词）：Win200 race 翻绿四项判据全绿（run8）＋H255 100% 档复用复核无回归（fns18b8）＋CI 全绿（windows 72/72＋84/84，`main_thread_dispatch` 实跑通过）；**未跑档如实**＝H255 150% 档（需真人 UU 滑条）与 Debian13 真机行为档。
+> 状态翻正（2026-12-05 午，本段回写落工作树未提交，等词）：**H255 150% 档＝真机验证 PASS**（真人 UU 滑条改缩放＋`fns18g150` 驱动任务；`dpi=144` 下恒单扇＋客户区恒 `560x680`＋外框/DWM/unaware÷1.5/CLAMP 否证逐项与修复前基线吻合＝无回归；级联起点差异属 `CW_USEDEFAULT` 系统步长，按 §5 相对判据口径不计回归；销回后注册表 `DpiValue=0x0` 复测干净。详见 capability-matrix §3.8「WP3 150% 档复核」段）。**未跑档至此只剩 Debian13 真机行为档**（x11 域外，本账不动）。
 > 档级勘正（12-04 深夜）：状态行一度出现「WP3 三机全绿＋fenestra#21 已立账＋#18 指针评论已发」，对平台复核＝#21 不存在、#18 仅排期裁定一条评论、`docs/evidence/` 无本账 WP3 目录、wm-destroy 仍为 /tmp 草稿；证据不支持，用户裁定撤回，档位恢复「WP3 未跑」。
 > 来源：[fenestra#18](https://github.com/LinYuwei82/fenestra/issues/18)。行号锚点已对本会话读到的 main `8ac85ff` 源码逐条复核。
 > 体例对齐 `docs/fs-write-guard.md` / `docs/updater-win-apply.md`。
