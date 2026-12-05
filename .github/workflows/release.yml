@@ -1,8 +1,10 @@
 name: Release
 
-# 发布节奏：
+# 发布节奏（手动门）：
 #   - 推送 v* tag：正式版（stable 渠道，GitHub Release 为 latest）。
-#   - 推送 main：beta 渠道预发布（tag 形如 vX.Y.Z-beta.<run_number>）。
+#   - 推送 main：只构建与测试，不发版（beta 产物只留 workflow artifact）。
+#   - 发 beta：手动 workflow_dispatch 并把 publish 选 'true'（tag 形如 vX.Y.Z-beta.<run_number>）。
+#   手动门只约束 publish job；meta/windows/macos/linux 在所有触发下照常跑，CI book 不受影响。
 # 两个渠道各自生成带 release_seq / channel 的更新清单，stable 清单只随正式版发布。
 #
 # 凭据就绪即生效：Windows 签名优先 Azure Artifact Signing（FNS_ATS_* + AZURE_* 三件套），
@@ -15,6 +17,11 @@ on:
     branches: [ main ]
   workflow_dispatch:
     inputs:
+      publish:
+        description: '发版门：true＝建 Release 并上传产物；false＝只构建留 artifact（推 main 永不自动发版）'
+        type: choice
+        options: [ 'false', 'true' ]
+        default: 'false'
       windows_nsis:
         description: '单次试产 Windows NSIS 包（常规开关＝仓库变量 FNS_WINDOWS_NSIS=true，默认关＝legacy 仅 zip）'
         type: choice
@@ -312,6 +319,10 @@ jobs:
 
   publish:
     needs: [ meta, windows, macos, linux ]
+    # 手动门：推 main 不再自动发版；发版＝推 v* tag（stable）或 dispatch 里把 publish 选 true。
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
