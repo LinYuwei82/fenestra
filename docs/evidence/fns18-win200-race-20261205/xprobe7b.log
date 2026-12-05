@@ -1,0 +1,5 @@
+ENUM hwnd=0x380A88 title=[关于 F18] rect=576x719@(26,26) winAw=2 dpi=96
+ENUM hwnd=0x290B54 title=[关于 F18] rect=576x719@(52,52) winAw=2 dpi=96
+ENUM hwnd=0x6C0762 title=[F18 Main] rect=1296x839@(182,182) winAw=2 dpi=96
+PS_PROC awareness=0 (0=UNAWARE 1=SYSTEM 2=PER_MONITOR)
+PS_BOUNDS=1920x1080@(0,0) WORKING=1920x1032
