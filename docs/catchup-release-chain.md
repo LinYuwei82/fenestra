@@ -13,7 +13,7 @@
 
 **非目标**
 - 不重造传输/验签零件：`fns-sign`（Ed25519 清单签名/校验，tools/sign）、updater（keyring/public_key_hex 验签）、CI `release.yml` 均为既有真源，本设计只做编排。
-- 不改清单格式：沿用独立 `manifest.sig` 信封结论（lin-notes 签名信封条目），不做内嵌签名 JSON。
+- 不改清单格式：沿用 CI 既有信封产物约定——信封 `manifest-<platform>.json`（`payload`/`signature` base64）＋ payload `manifest-<platform>.payload.json`（lin-notes 签名信封条目在 CI 侧的落地形态），不另造 `.sig` 文件，也不做 payload 内嵌签名。
 - v1 不实现 Windows 双链（GitHub + Gitee 镜像）自动化——镜像发布判例（下载即定死清单、每轮二次 dispatch）另案，状态表预留列即可。
 
 ## 2. 零件现状（实物依据，引用前先核）
@@ -36,7 +36,7 @@
 [release]
 targets = ["dmg", "zip", "nsis", "deb", "appimage"]   # 平台子集由运行环境裁剪，未支持项标灰不报错
 channel = "stable"                                     # updater 渠道，进清单与 tag 命名
-secret_key_ref = "env:FNS_SIGNING_KEY_FILE"            # §5 密钥引用口径；禁内联明文
+secret_key_ref = "env:FNS_SIGNING_KEY_FILE"            # §5.1 前缀白名单（env:/file:），env: 的值＝私钥文件路径
 public_key = "<64-hex>"                                # 应用侧钉扎公钥（status 子命令回读比对）
 github_repo = "owner/name"                             # 上传目标；缺省取 git remote 探测
 tag_prefix = "v"                                       # tag = <prefix><version>
@@ -57,33 +57,40 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 
 - **远端判等以线上为准**：`upload-assets` 前先列远端 Release 资产，用 GitHub 服务端 `digest` 免下载比对（发布判例卡），同内容跳过重传；同名异内容＝报错停手，不覆盖。
 - **tag/资产/清单原子性**：`tag` 与 `publish-release` 之间任何失败，状态表把后续列标红并给出续跑命令；`fns release status` 可独立复查实况（tag 存在？Release 存在？资产数？manifest.sig 可验签？）。
-- **未签禁传**：`upload-assets`/`publish-release` 的前置断言＝`manifest.sig` 本地 `fns-sign verify` 通过；二进制 authenticode/codesign 缺失按 §5.5 分级。
+- **未签禁传**：`upload-assets`/`publish-release` 的前置断言＝逐 payload↔信封 经 `fns-sign verify --envelope` 本地通过；**零信封＝未签，上传阶段不可达**。二进制 authenticode/codesign 缺失按 §5.3/§5.4 分级。
 - `--dry-run`：走完 plan→（只读探测：远端 Release/tag 实况、凭据可用性）打印完整计划表，零写操作（对齐 protocol_registration 惯例）。
 - **默认安全侧（P6 legacy 规则）**：到达 `upload-assets` 前停等交互确认；`--yes` 跳过（CI 用）；`--dry-run` 全只读。翻默认须晚于真实发布验收且独立成笔。
 
 ## 5. 密钥引用口径（专节）
 
 ### 5.1 引用文法（`secret_key_ref`）
-- 支持三种，解析顺序即书写顺序：
-  1. `env:VAR` —— 环境变量的值＝私钥 hex 文件路径（CI Secret 注入文件路径或直接值均可由 VAR 承载，**约定为路径**，非明文）。
+- **前缀白名单，只支持两种**（2026-12-05 裁决，替换原「三种 + 64-hex 黑名单」）：
+  1. `env:VAR` —— 环境变量承载**私钥文件路径**（不是明文值）。CI Secret 注入路径或直接值均可，但要由 VAR 以路径形式表达。
   2. `file:PATH` —— 直接路径（支持 `~`）；指向仓外文件。
-  3. （v2 预留，不实现）`keychain:SERVICE/ACCOUNT` —— mac Keychain / Windows 凭据管理器。
-- **禁内联**：toml 字段值若是 64-hex 形态（无论长短）→ 报「疑似明文私钥入库」错误并拒绝。私钥永不进 toml、日志、错误文案（错误只打印引用名，不打印解析值）。
+- 凡不带 `env:`/`file:` 前缀者——含任何形态的内联明文、以及 `keychain:` 等未来前缀——一律报「前缀不在白名单」并拒绝。**不再按值的形状（64/128-hex）判定是否疑似明文**：形状黑名单在合法路径值上会误判，也挡不住改形的明文，白名单一次覆盖。
+- `keychain:SERVICE/ACCOUNT` 的 v2 预留**移除**（需要时在白名单里加前缀即可，不影响现有文法）。
+- 私钥永不进 toml、日志、错误文案：错误只打印引用名与状态，不回显解析值。
 
 ### 5.2 落地与生命周期
-- `fns release` 解析引用得到私钥内容后**物化为临时 hex 文件**（0600、随机名、`T_`前缀于系统临时目录），传给 `fns-sign --key`；阶段结束（含失败路径）删除临时文件。fns-sign 本体不改接口。
-- 启动自检＝**入库防泄漏门禁**：解析出的私钥路径若落在 `git ls-files` / 本仓工作树内 → 报错（修复字段建议 `.gitignore` 或移出仓）。`fns init` 模板注释里同步给 `.gitignore` 追加示例（`*.key.hex` / `secrets/`）。
+- `fns release` 解析引用得到私钥内容后**物化为临时 hex 文件**（系统临时目录、随机名 `T_fns_sign_*.hex`、`0600`），传给 `fns-sign --key`；**任何退出路径（含失败早退）由 RAII 析构删除**，不留残件。fns-sign 本体不改接口。
+- 启动自检＝**入库防泄漏门禁，不调 git**（原「`git ls-files` / 工作树根」判据作废）：git 是否可达、工作树根在哪、路径大小写与符号链接都属跨平台变量，门禁判据不能建在它上面。改为**路径硬编码检查**＝候选路径（`weakly_canonical`）是否落在**项目目录**（toml 所在目录）之内；
+  - 落在项目外 → 放行。
+  - 落在项目内但被项目 `.gitignore` 规则覆盖 → 放行并打印命中规则（兜底＝用户已明确表达不入库）。
+  - 落在项目内且未被覆盖 → 报错停手，修复建议＝把私钥移出项目目录，或在 `.gitignore` 覆盖该路径。
+  - `.gitignore` 匹配为**粗粒度子集**（注释、`!` 取反、`dir/` 前缀、根锚 `/pat`、段内 `*`、无斜杠模式按 basename、最后命中者胜出），非完整 gitignore 引擎——它是兜底门禁，精度不足只会更保守，不会放行应拦的路径。
+- `fns init` 模板注释同步给出 `.gitignore` 追加示例（`*.key.hex` / `secrets/`）。
 
 ### 5.3 macOS 公证与开发者签名
 - 沿用既有双路，**不引入第三处来源**：`sign_macos.sh` 的 P12 env 对、`notarize_macos.sh` 的 env 或 keychain-profile。`[release].notarize_profile` 只是把 profile 名从环境变量约定升级为配置声明；env 兜底不变。
-- 缺凭据＝**分级降级**：codesign/notarize 缺失 → 该步标记 `skipped(no-credential)` 并进状态表黄列；清单签名（§5.1）**不可降级**，缺私钥直接停。
+- 缺凭据＝**分级降级**：codesign/notarize 缺失 → 该步标记 `skipped(no-credential)` 并进状态表黄列；**清单签名（§5.1/§5.2）不可降级**，缺私钥直接红列停手。
 
 ### 5.4 Windows
-- 沿用 `FNS_SIGN_PFX_BASE64`/`FNS_SIGN_PFX_PASSWORD`（CI Secrets）或显式参数。本地无证书环境如实走 `skipped(no-credential)` 黄列；issue 验收判据据此保留「Windows 签名路径未实测则如实标注，不得以 mac 交叉结果代替」。
+- 沿用 `FNS_SIGN_PFX_BASE64`/`FNS_SIGN_PFX_PASSWORD`（CI Secrets）或显式参数。本地无证书环境如实走 `skipped(no-credential)` 黄列，**不强求交叉验证**。
+- 验收口径保留：Windows 签名路径未在 Windows 真机实测则如实标注，不得以 mac 交叉结果代替。
 
 ### 5.5 公钥分发
-- `public_key` 是**可入库**的公开材料：写入应用 `[updater]` 钉扎（`UpdateConfig::public_key_hex`）或多钥 keyring（`key_id` 选钥，v2）。
-- `fns release status` 校验链：线上 `manifest.sig` 用配置公钥本地重验签通过；不通过＝红列（版本以线上为准）。
+- `public_key` 是**可入库**的公开材料，v1 **只支持单公钥钉扎**（`UpdateConfig::public_key_hex`，写入应用 `[updater]` 段）。updater 侧的多钥 keyring/`key_id` 选钥（§2 表）**不纳入发布链**：`fns release` 不生成、不校验多钥材料，`status` 只按配置的单个 `public_key` 验签。
+- `fns release status` 校验链：线上 `manifest` 信封用配置公钥本地重验签通过；不通过＝红列（版本以线上为准）。另含 Q2 的 tag/清单 `version` 一致性校验。
 
 ## 6. 打包归位裁决（吸收 #20）
 
@@ -121,4 +128,24 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 - **Q3**＝v1 **不做** `--only <stage>` 单步模式；只保留 `--dry-run` / `--yes`，单步调试靠 `.fns-release/<version>/state.json` 手工续跑。
 - **Q4**＝CI `release.yml` 收敛方向＝**workflow 调 `fns release --yes`，单一真源**，禁止两套上传/判等逻辑并存（§7 定稿）。
 - **Q5**＝Gitee 镜像状态列 **v1 仅在状态表预留空列**，实装另案。
-- §5 密钥引用口径无异议，按原文执行。
+- §5 密钥引用口径无异议，按原文执行。**［该行已被同日 §10.1 二次裁决取代；归档保留，不删。］**
+
+### 10.1 §5 二次裁决（2026-12-05 晚，用户逐条改写 → §5 正文已按此重写）
+
+用户原文：
+
+> 5.1：只写 env: 和 file:，用"前缀白名单"取代"64-hex 黑名单"，强制 env: 存路径。
+> 5.2：临时文件用完即删（0600）；启动自检改为"路径硬编码检查"，用 .gitignore 兜底，不跨平台调 Git。
+> 5.3：macOS 双路复用，公证缺失降级黄列，清单签名缺失直接红列。
+> 5.4：Windows 走现成 PFX 环境变量，没证书降级黄列，不强求交叉验证。
+> 5.5：v1 只支持单公钥钉扎，砍掉 key_id 多钥机制，保留 fns release status 验签。
+
+相对 **WP-B 已实现代码**的落地差分（5.3/5.4 确认原行为，无改动）：
+
+| 裁决 | 作废的原口径 | 代码改动点 |
+|---|---|---|
+| 5.1 | `keychain:` v2 预留行；`env:` 兼容 128-hex 直接值（`SecretRefState::kValueOk`）；按值形状判「疑似明文入库」 | 枚举删 `kValueOk`；`probe_secret_ref`＝纯前缀白名单（非白名单一律 `kBadRef`）；`SecretKeyFile::prepare` 只把引用解析成路径，文件**内容**仍校验 128-hex |
+| 5.2 | `git rev-parse --show-toplevel` 定工作树根＋`git ls-files` 判仓内；「仅加 .gitignore 不解除门禁」 | 删 `worktree_root()`；`probe_ref_path` 锚点＝**项目目录**（toml 所在目录，`weakly_canonical`）；新增 `path_covered_by_ignore_file`（`cli_common`，粗粒度子集）作为兜底放行；错误文案不含值 |
+| 5.5 | 文档暗示发布链会消费多钥 keyring | `status`/`verify` 只用 `[release].public_key` 单钥验签（实现即此，文档收口） |
+
+判据影响＝WP-B 的 `cli_release` 用例须同步改：`env:` 的值改为私钥文件路径；「128-hex 形态」断言删除（改为白名单外任意值被拒）；「仓内」断言改为项目目录锚点，并新增 `.gitignore` 兜底放行用例。
