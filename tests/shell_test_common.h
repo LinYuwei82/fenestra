@@ -123,13 +123,35 @@ inline std::string payload(std::initializer_list<std::string_view> args) {
     return "{\"program\":\"stub\",\"args\":[" + joined + "]}";
 }
 
+// 桩参数取用：Windows 下 main argv 是 CRT 按 ANSI 码页转的窄串（中文在 CI en-US
+// 码页丢失/GBK 码页变形），产品面走 CreateProcessW 命令行本就无损——桩一律经
+// __wargv 宽→UTF-8 还原，测的是框架传参而非 CRT 转换。
+inline std::string stub_arg(int index, char** argv) {
+#if defined(_WIN32)
+    (void)argv;
+    if (index >= 0 && index < __argc && __wargv != nullptr) {
+        const wchar_t* wide = __wargv[index];
+        const int size = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
+        if (size <= 1) {
+            return std::string();
+        }
+        std::string out(static_cast<std::size_t>(size - 1), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, wide, -1, out.data(), size, nullptr, nullptr);
+        return out;
+    }
+    return std::string();
+#else
+    return index >= 0 ? std::string(argv[index]) : std::string();
+#endif
+}
+
 // 桩（子进程形态）：echo/stderr3/pidsleep/chatter/quick。
 inline int run_stub(int argc, char** argv) {
 #if defined(_WIN32)
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
-    const std::string_view mode = argc > 2 ? std::string_view(argv[2]) : std::string_view();
-    const std::string extra = argc > 3 ? argv[3] : std::string();
+    const std::string mode = argc > 2 ? stub_arg(2, argv) : std::string();
+    const std::string extra = argc > 3 ? stub_arg(3, argv) : std::string();
     if (mode == "echo") {
         std::fwrite(extra.data(), 1, extra.size(), stdout);
         std::fputc('\n', stdout);
