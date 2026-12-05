@@ -2,7 +2,7 @@
 
 **Fenestra** 是一个参照 Tauri 思路、用 C++23 实现的跨平台桌面应用框架：内核与后端逻辑用 C++ 编写，前端可用任意能编译为 HTML/JS/CSS 的技术栈，运行时复用系统 WebView（WebView2 / WKWebView / WebKitGTK）。
 
-本 Wiki 面向**读代码改代码的人**（Code Wiki），按模块分页；面向使用者的文档在 [`docs/`](../docs)（mkdocs 文档站）。所有事实以当前工作树为准，均给出 `file:line` 依据。
+本 Wiki 面向**读代码改代码的人**（Code Wiki），按模块分页；面向使用者的文档在 [`docs/`](../docs)（mkdocs 文档站）。所有事实以当前工作树为准，均给出 `file:line` 依据。英文版见 [`en/`](en/)。
 
 ## 页面目录
 
