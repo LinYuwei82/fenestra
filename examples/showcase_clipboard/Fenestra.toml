@@ -1,0 +1,15 @@
+# Fenestra.toml — showcase_clipboard 应用声明（全键参考 docs/api.md §8）。
+# 在仓演示形态说明：本应用 UI 内嵌、可执行由仓库顶层 CMake 构建（不是 fns build
+# 的 vite+脚手架形态）；打包实拍＝把 build 产物按 fns package 预期的
+# <项目>/build/<name> 布局摆好再跑，命令见本目录 README「打包全链路」。
+# 独立新应用走标准链时，用 `fns init` 脚手架起步（参考 docs/getting-started.md）。
+
+[app]
+name = "showcase_clipboard"
+identifier = "dev.fenestra.showcase.clipboard"
+version = "0.1.0"
+
+[permissions]
+default_allow = false
+# showcase① 未用到内置能力（命令都在应用命名空间 clipboard.* 下，
+# 剪贴板/事件为 Runtime API，不经能力网关），故无需 allow 项。

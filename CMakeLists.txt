@@ -1464,6 +1464,32 @@ if(FENESTRA_ENABLE_UPDATER)
     fns_add_e2e_test(update update_smoke)
 endif()
 
+# ---- #11 WP-B showcase：剪贴板历史（docs/catchup-showcase.md） ----
+# 简单工具型示教应用：命令＋事件推送＋窗口状态持久化＋历史落盘。
+# 三平台构建；--e2e 页面内剧本自驱（结构定序，零固定 sleep）。
+# 需要传参，不走 fns_add_e2e_test，手工登记（属性与该函数逐字同形）。
+add_executable(showcase_clipboard
+               examples/showcase_clipboard/main.cpp
+               examples/showcase_clipboard/commands.cpp)
+target_link_libraries(showcase_clipboard PRIVATE fns_kernel fns_platform)
+fns_apply_warnings(showcase_clipboard)
+if(WIN32)
+    fns_copy_webview2_loader(showcase_clipboard)
+endif()
+
+set(sc_e2e_env "FNS_STRICT_CSP=1")
+if(UNIX AND NOT APPLE)
+    list(APPEND sc_e2e_env "WEBKIT_DISABLE_COMPOSITING_MODE=1" "WEBKIT_DISABLE_DMABUF_RENDERER=1")
+endif()
+add_test(NAME e2e_showcase_clipboard
+         COMMAND ${FNS_E2E_LAUNCHER} $<TARGET_FILE:showcase_clipboard> --e2e
+                 --state ${CMAKE_CURRENT_BINARY_DIR}/showcase-clipboard-e2e)
+set_tests_properties(e2e_showcase_clipboard PROPERTIES
+    TIMEOUT 90 ENVIRONMENT "${sc_e2e_env}" LABELS "e2e;gui")
+if(WIN32)
+    set_property(TEST e2e_showcase_clipboard PROPERTY SKIP_RETURN_CODE 77)
+endif()
+
 # 里程碑 1 人工验收样例与系统集成样例依赖 Windows 桌面能力，保持仅 Windows 构建。
 if(WIN32)
     add_executable(hello_window examples/hello_window/main.cpp)
