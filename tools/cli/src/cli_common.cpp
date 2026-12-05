@@ -79,10 +79,8 @@ std::string get_env(const char* name) {
 }
 
 bool windows_sign_credential_present() {
-    const bool ats_ready = !get_env("FNS_ATS_ENDPOINT").empty() &&
-                           !get_env("FNS_ATS_ACCOUNT").empty() &&
-                           !get_env("FNS_ATS_PROFILE").empty();
-    return ats_ready || !get_env("FNS_SIGN_PFX_BASE64").empty();
+    // 变异探针（勿并主干）＝退回 #24 旧形：只认 legacy PFX，ATS 三件套不参与。
+    return !get_env("FNS_SIGN_PFX_BASE64").empty();
 }
 
 namespace {
