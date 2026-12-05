@@ -1356,9 +1356,14 @@ add_executable(async_ipc_smoke examples/async_ipc_smoke/main.cpp)
 target_link_libraries(async_ipc_smoke PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(async_ipc_smoke)
 
-# #8 真机验收驱动程序（hotkey/autostart/state/frameless/focus/instance 六模式）。
+# #8 真机验收驱动程序（hotkey/autostart/state/frameless/focus/instance/instance-page
+# 七模式；common.h＋modes_*.cpp 结构性分文件保持 500 行闸门内）。
 # 刻意不注册 ctest：真机档由剧本注入＋探针对拍，证据落 docs/evidence/。
-add_executable(system_showcase examples/system_showcase/main.cpp)
+add_executable(system_showcase
+               examples/system_showcase/main.cpp
+               examples/system_showcase/modes_system.cpp
+               examples/system_showcase/modes_window.cpp
+               examples/system_showcase/modes_forward.cpp)
 target_link_libraries(system_showcase PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(system_showcase)
 
