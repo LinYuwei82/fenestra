@@ -547,4 +547,21 @@ if(NOT j7 EQUAL 0)
     message(FATAL_ERROR "验签红列仍发生远端写: ${pub_out}")
 endif()
 
+# 8) 码页敌意环境＝父进程带 PYTHONIOENCODING=cp1252（Windows hosted runner 默认码页真形，
+#    gen_release_manifest.py 的中文 warning 在其中会 UnicodeEncodeError 退 1＝manifest 阶段崩链，
+#    CI@3e33c58 windows 实锚判例）。产品侧 spawn 钉 utf-8⇒同一夹具必须全链绿。
+make_project(chain_enc "${PUB64}")
+seed_state(chain_enc 3 "plan,build,package" 1)
+file(WRITE "${OUT}/tags-enc" "v1.0.0\nv2.0.0\n")
+set(ENV{PYTHONIOENCODING} cp1252)
+chain_run(NAME chain_enc GH gh-enc TAGS tags-enc EXPECT_ZERO ARGS --yes OUT enc_out)
+unset(ENV{PYTHONIOENCODING})
+if(NOT enc_out MATCHES "manifest\\] 完成")
+    message(FATAL_ERROR "敌意码页下清单阶段未走通: ${enc_out}")
+endif()
+journal_lines(gh-enc j8)
+if(NOT j8 EQUAL 9)
+    message(FATAL_ERROR "敌意码页全链远端写数＝${j8}，预期 9: ${enc_out}")
+endif()
+
 message(STATUS "test_cli_release_exec: all cases passed")

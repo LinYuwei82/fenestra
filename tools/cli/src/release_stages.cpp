@@ -62,11 +62,13 @@ void report_sign_status(const std::string& label, const Captured& out) {
 }
 
 // 私钥不进子进程环境（§5.2）：清掉 FNS_UPDATE_SIGNING_KEY，签名交 sign(manifest) 用物化文件。
-std::string clear_key_env_prefix() {
+// 同时钉死子进程 IO 码页＝消费项目的 gen_release_manifest.py 副本可能是旧版（中文诊断行在
+// cp1252 控制台会 UnicodeEncodeError 退 1，Windows hosted runner 真机判例），由 CLI 侧兜住。
+std::string python_child_env_prefix() {
 #if defined(_WIN32)
-    return "set FNS_UPDATE_SIGNING_KEY=&& ";
+    return "set FNS_UPDATE_SIGNING_KEY=&& set PYTHONIOENCODING=utf-8&& ";
 #else
-    return "env -u FNS_UPDATE_SIGNING_KEY ";
+    return "env -u FNS_UPDATE_SIGNING_KEY PYTHONIOENCODING=utf-8 ";
 #endif
 }
 
@@ -319,7 +321,7 @@ bool stage_manifest(ReleaseCtx& ctx) {
         fail("manifest: 未找到 python3/python（gen_release_manifest.py 前置）");
         return false;
     }
-    const std::string command = clear_key_env_prefix() + python + " " +
+    const std::string command = python_child_env_prefix() + python + " " +
                                 rel_quote((ctx.scripts / "gen_release_manifest.py").string()) +
                                 " --assets " + rel_quote(ctx.assets.string()) + " --out-dir " +
                                 rel_quote(ctx.manifests.string()) + " --version " +

@@ -21,6 +21,12 @@ import tempfile
 import urllib.parse
 from pathlib import Path
 
+# 诊断行含中文：Windows 控制台默认码页（如 en-US cp1252）编不出中文＝UnicodeEncodeError 直接退出 1，
+# 发布链会误判为「清单生成失败」。stdout/stderr 一律按 UTF-8 输出，不可映射字符替换而非抛错。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 # 产物名 -> 清单平台名；顺序即匹配优先级。
 PLATFORMS = (("windows", "windows"), ("macos", "macos"), ("linux", "linux"))
 ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".appimage", ".dmg", ".pkg", ".exe")
