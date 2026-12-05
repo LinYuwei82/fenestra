@@ -257,6 +257,10 @@ class Win32Window final : public Window {
     // 无边框 WP4：拖拽/透明标记（建窗路径写入，命令面与 WebView 背景消费）。
     bool frameless() const noexcept { return frameless_; }
     bool transparent() const noexcept { return transparent_; }
+    // 建窗路径回填标记（create_top_level_window 为自由函数，经公开口写入，
+    // 不破私有面）。
+    void mark_frameless() noexcept { frameless_ = true; }
+    void mark_transparent() noexcept { transparent_ = true; }
 
     // 拖拽区表：基类已整体覆盖记账（替换语义），后端事件流经 drag_regions() 读取。
 
@@ -482,11 +486,11 @@ inline HWND create_top_level_window(const WindowOptions& options, Win32Window& w
                                 GetModuleHandleW(nullptr), &window);
     if (hwnd != nullptr) {
         if (bits.frameless_applied) {
-            window.frameless_ = true;
+            window.mark_frameless();
         }
         // layered 基座成功＝透明通道生效标记（WebView 背景与 get_state 消费）。
         if (bits.layered_applied && apply_layered_base(hwnd)) {
-            window.transparent_ = true;
+            window.mark_transparent();
         }
     }
     return hwnd;
