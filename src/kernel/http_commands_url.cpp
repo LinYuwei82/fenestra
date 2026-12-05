@@ -40,9 +40,8 @@ std::string normalize_path(std::string_view path) {
     std::size_t start = 0;
     while (start <= path.size()) {
         const std::size_t slash = path.find('/', start);
-        const std::string_view segment =
-            path.substr(start, slash == std::string_view::npos ? std::string_view::npos
-                                                               : slash - start);
+        const std::string_view segment = path.substr(
+            start, slash == std::string_view::npos ? std::string_view::npos : slash - start);
         if (segment == "..") {
             if (!segments.empty()) {
                 segments.pop_back();
@@ -99,8 +98,8 @@ std::optional<std::string> resolve_location(std::string_view base_url, std::stri
         return std::nullopt;
     }
     const std::size_t fragment = loc.find('#');
-    const std::string_view usable = loc.substr(
-        0, fragment == std::string_view::npos ? std::string_view::npos : fragment);
+    const std::string_view usable =
+        loc.substr(0, fragment == std::string_view::npos ? std::string_view::npos : fragment);
     if (usable.empty()) {
         return std::nullopt;  // 纯 fragment 跳转：fetch 语义下无意义，按非法处理。
     }
@@ -121,9 +120,9 @@ std::optional<std::string> resolve_location(std::string_view base_url, std::stri
         path_part = std::string(usable);
     } else {
         const std::size_t dir_end = path_part.find_last_of('/');
-        path_part = (dir_end == std::string::npos ? std::string("/")
-                                                  : path_part.substr(0, dir_end + 1)) +
-                    std::string(usable);
+        path_part =
+            (dir_end == std::string::npos ? std::string("/") : path_part.substr(0, dir_end + 1)) +
+            std::string(usable);
     }
     // path 与 query 分开：段规范化只作用于 path。
     const std::size_t query = path_part.find('?');

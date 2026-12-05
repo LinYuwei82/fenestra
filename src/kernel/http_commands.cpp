@@ -18,9 +18,9 @@
 
 #include "fns/command_runtime.h"
 #include "fns/kernel/log.h"
+#include "http_commands_url.h"
 #include "json_text.h"
 #include "payload_guard.h"
-#include "http_commands_url.h"
 
 namespace fns::kernel {
 namespace {
@@ -122,10 +122,9 @@ std::expected<FetchRequest, CommandError> parse_fetch_request(const HttpCommandO
     }
     if (const auto extra =
             first_extra_field(payload, {"url", "method", "headers", "body", "timeout_ms"})) {
-        return std::unexpected(
-            CommandError{Status::InvalidArgument,
-                         "http.fetch payload 含未知字段 '" + *extra +
-                             "'。修复：仅允许 url/method/headers/body/timeout_ms。"});
+        return std::unexpected(CommandError{
+            Status::InvalidArgument, "http.fetch payload 含未知字段 '" + *extra +
+                                         "'。修复：仅允许 url/method/headers/body/timeout_ms。"});
     }
     FetchRequest req;
     if (!get_string(payload, "url", req.url)) {
@@ -138,8 +137,7 @@ std::expected<FetchRequest, CommandError> parse_fetch_request(const HttpCommandO
             return std::unexpected(invalid_payload("method 需为字符串"));
         }
     } else {
-        if (method.empty() ||
-            !std::all_of(method.begin(), method.end(), [](unsigned char c) {
+        if (method.empty() || !std::all_of(method.begin(), method.end(), [](unsigned char c) {
                 return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-';
             })) {
             return std::unexpected(invalid_payload("method 只允许字母与 '-'"));
@@ -172,13 +170,12 @@ std::expected<FetchRequest, CommandError> parse_fetch_request(const HttpCommandO
 }
 
 CommandError forbidden_origin(const std::string& url, const std::string& origin, int hop) {
-    std::string detail = "URL '" + url + "' 的目标 origin '" + origin +
-                         (hop == 0 ? "' 不在白名单。"
-                                   : "'（重定向第 " + std::to_string(hop) + " 跳）不在白名单。");
-    return CommandError{
-        Status::Forbidden,
-        detail + "修复：在 Fenestra.toml [http] allowed_hosts 追加 \"" + origin +
-            "\"（scheme://host[:port] 精确 origin），或改用已声明源。"};
+    std::string detail =
+        "URL '" + url + "' 的目标 origin '" + origin +
+        (hop == 0 ? "' 不在白名单。" : "'（重定向第 " + std::to_string(hop) + " 跳）不在白名单。");
+    return CommandError{Status::Forbidden,
+                        detail + "修复：在 Fenestra.toml [http] allowed_hosts 追加 \"" + origin +
+                            "\"（scheme://host[:port] 精确 origin），或改用已声明源。"};
 }
 
 CommandResult http_fetch(const HttpCommandOptions& options,
@@ -212,9 +209,9 @@ CommandResult http_fetch(const HttpCommandOptions& options,
     for (int hop = 0;; ++hop) {
         const auto origin = http_detail::origin_of(url);
         if (!origin) {
-            return std::unexpected(CommandError{
-                Status::Failed, "重定向目标不是合法的 http(s) 地址：'" + url +
-                                    "'。修复：核对服务端 Location 或收窄白名单。"});
+            return std::unexpected(
+                CommandError{Status::Failed, "重定向目标不是合法的 http(s) 地址：'" + url +
+                                                 "'。修复：核对服务端 Location 或收窄白名单。"});
         }
         if (std::find(allowed.begin(), allowed.end(), *origin) == allowed.end()) {
             return std::unexpected(forbidden_origin(url, *origin, hop));
@@ -263,11 +260,10 @@ CommandResult http_fetch(const HttpCommandOptions& options,
             break;  // 无 Location 的 3xx＝最终响应原样返回。
         }
         if (hop >= options.max_redirect_hops) {
-            return std::unexpected(
-                CommandError{Status::Forbidden, "重定向超过 " +
-                                                    std::to_string(options.max_redirect_hops) +
-                                                    " 跳上限：'" + url +
-                                                    "'。修复：直接用最终地址，避免跳转链。"});
+            return std::unexpected(CommandError{
+                Status::Forbidden, "重定向超过 " + std::to_string(options.max_redirect_hops) +
+                                       " 跳上限：'" + url +
+                                       "'。修复：直接用最终地址，避免跳转链。"});
         }
         auto next = http_detail::resolve_location(url, location);
         if (!next) {
@@ -291,17 +287,15 @@ CommandResult http_fetch(const HttpCommandOptions& options,
         return std::unexpected(CommandError{
             Status::Failed, "response body is not valid UTF-8 (binary not supported yet)"});
     }
-    return "{\"status\":" + std::to_string(final_response.status) + ",\"headers\":" +
-           http_detail::headers_to_json(final_response.headers) + ",\"body\":\"" +
+    return "{\"status\":" + std::to_string(final_response.status) +
+           ",\"headers\":" + http_detail::headers_to_json(final_response.headers) + ",\"body\":\"" +
            json_escape(final_response.body) +
            "\",\"truncated\":" + (final_response.truncated ? "true" : "false") + "}";
 }
 
 }  // namespace
 
-std::optional<std::string> url_origin(std::string_view url) {
-    return http_detail::origin_of(url);
-}
+std::optional<std::string> url_origin(std::string_view url) { return http_detail::origin_of(url); }
 
 std::optional<std::string> resolve_redirect_location(std::string_view base_url,
                                                      std::string_view location) {
