@@ -358,6 +358,18 @@ ipc_workers = 4
     const auto shell_args_unclosed =
         parse_app_config("[[shell.allowed]]\nname = \"a\"\npath = \"x\"\nargs = [\"b\"\n");
     CHECK(!shell_args_unclosed.has_value());
+    // 引号值后的行内注释（#9 WP4 模板判据）：闭引号后仅空白/# 才剥，全键一致。
+    const auto inline_comment = parse_app_config(
+        "[shell]\ntimeout_ms = 5000  # 注\n[[shell.allowed]]\nname = \"g\"  # x\n"
+        "path = \"g\"  # y\nresolve = \"path\"   # z\nargs = [\"v\"] # w\n"
+        "[http]\nmax_response_bytes = 2097152 # 七位=旧上限误判\n");
+    CHECK(inline_comment.has_value());
+    if (inline_comment.has_value() && !inline_comment->shell.allowed.empty()) {
+        CHECK(inline_comment->shell.allowed[0].resolve == "path");
+        CHECK(inline_comment->shell.allowed[0].path == "g");
+        CHECK(inline_comment->shell.timeout_ms == 5000);
+        CHECK(inline_comment->http.max_response_bytes == 2097152);
+    }
     const auto perm_array =
         parse_app_config("[permissions]\nallow = [\"fs.read\", \"fs.list\"]\ndeny = [\"fs.write\"]\n");
     CHECK(perm_array.has_value());

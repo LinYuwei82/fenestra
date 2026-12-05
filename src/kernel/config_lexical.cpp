@@ -39,7 +39,9 @@ bool parse_bool(std::string_view value, bool& out) {
 }
 
 bool parse_int(std::string_view value, int& out) {
-    if (value.empty() || value.size() > 6) {
+    // 9 位封顶＝999999999，int 不溢出；6 位旧上限把 max_response_bytes=2097152
+    // （默认 2 MiB 文档口径）这类合法值误判为「需要正整数」（#9 WP4 模板判据）。
+    if (value.empty() || value.size() > 9) {
         return false;
     }
     int result = 0;
@@ -53,9 +55,19 @@ bool parse_int(std::string_view value, int& out) {
     return true;
 }
 
-// 去掉未加引号值的行内注释：只有值不以引号开头时才把 # 视作注释起点。
+// 去掉行内注释：未加引号的值把首个 # 视作注释起点；加引号的值先定位闭引号，
+// 其后仅剩空白或 # 注释才剥掉（api.md §8 既有样例 `host = "bin/x"  # …` 形态）。
+// 闭引号后仍有杂项＝原样交下游报错；引号未闭合＝原样（既有校验路径）。
 std::string_view strip_comment(std::string_view value) {
     if (!value.empty() && value.front() == '"') {
+        const std::size_t close = value.find('"', 1);
+        if (close == std::string_view::npos) {
+            return value;
+        }
+        const std::string_view tail = trim(value.substr(close + 1));
+        if (tail.empty() || tail.front() == '#') {
+            return value.substr(0, close + 1);
+        }
         return value;
     }
     const std::size_t hash = value.find('#');
