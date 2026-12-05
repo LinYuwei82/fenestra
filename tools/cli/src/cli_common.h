@@ -21,6 +21,10 @@ std::string platform_token();
 // 读环境变量（未设/空＝返回空串）。MSVC 走 _dupenv_s 避 C4996（kernel log.cpp 同判例）。
 std::string get_env(const char* name);
 
+// Windows 签名凭据是否「配了就该生效」：ATS 三件套齐（优先）或 legacy PFX 在位，
+// 判据与 scripts/sign_windows.ps1 的分派同形。跳过签名时据此决定要不要出黄列。
+bool windows_sign_credential_present();
+
 // —— 输出侧最小 JSON 字段提取（release 链共用；非通用解析器，只认顶层字符串字段）——
 std::string json_string_field(const std::string& text, const std::string& key);
 

@@ -304,8 +304,8 @@ void stage_sign_binary(ReleaseCtx& ctx) {
         return;
     }
     if (!tool_on_path("pwsh")) {
-        if (!get_env("FNS_SIGN_PFX_BASE64").empty()) {
-            std::cout << "fns: sign(binary) windows: 黄列（有 PFX 凭据但 pwsh 不在 PATH）\n";
+        if (windows_sign_credential_present()) {
+            std::cout << "fns: sign(binary) windows: 黄列（有签名凭据 PFX/ATS 但 pwsh 不在 PATH）\n";
         }
         return;
     }

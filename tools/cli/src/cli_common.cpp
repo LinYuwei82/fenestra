@@ -78,6 +78,13 @@ std::string get_env(const char* name) {
 #endif
 }
 
+bool windows_sign_credential_present() {
+    const bool ats_ready = !get_env("FNS_ATS_ENDPOINT").empty() &&
+                           !get_env("FNS_ATS_ACCOUNT").empty() &&
+                           !get_env("FNS_ATS_PROFILE").empty();
+    return ats_ready || !get_env("FNS_SIGN_PFX_BASE64").empty();
+}
+
 namespace {
 
 std::string strip_ws(std::string_view text) {
