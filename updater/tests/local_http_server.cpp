@@ -200,6 +200,9 @@ void LocalHttpServer::handle_client(socket_handle client) {
         // 截断路径也在头里承诺完整长度：客户端必须靠断连报错，而不是"块够即成功"。
         head += "Content-Length: " + std::to_string(route.body.size()) + "\r\n";
     }
+    if (!route.location.empty()) {
+        head += "Location: " + route.location + "\r\n";
+    }
     head += "Connection: close\r\n\r\n";
     if (!send_all(client, head.data(), head.size())) {
         return;

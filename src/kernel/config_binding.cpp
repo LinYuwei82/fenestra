@@ -51,6 +51,8 @@ void apply_runtime_options(const AppConfig& config, RuntimeConfig& runtime) {
     // shell 白名单声明透传（#9 D1）：配置优先于应用侧 ShellOptions 由 Runtime
     // 装配点裁决（runtime_shell.cpp），此处只搬运。
     runtime.shell = config.shell;
+    // http 白名单声明透传（#9 WP2）：同上，装配点在 runtime_http.cpp。
+    runtime.http = config.http;
 
     // 应用标识优先取 [app].identifier；为空时由使用方回退 crash_app_id。
     runtime.app_id = config.identifier;

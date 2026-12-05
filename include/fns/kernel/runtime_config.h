@@ -156,6 +156,10 @@ struct RuntimeConfig {
     // （网关 NotFound，"未声明＝不注册"）；非空时 Runtime 装配期注册并逐条目
     // 展开 $APPDIR 前缀。应用侧直接调 register_shell_commands 不受此限。
     ShellConfig shell;
+    // ---- 受控 http 代理命令集（#9 WP2，docs/shell-http-commands.md §2 D1）----
+    // Fenestra.toml [http] 声明透传：allowed_hosts 为空＝http.fetch 命令面
+    // 整体不存在（网关 NotFound）；非空时 Runtime 装配期注册并逐跳校验重定向。
+    HttpConfig http;
 };
 
 }  // namespace fns::kernel

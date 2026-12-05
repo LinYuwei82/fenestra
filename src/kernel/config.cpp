@@ -380,6 +380,12 @@ std::expected<AppConfig, ConfigError> parse_app_config(std::string_view text) {
                 return std::unexpected(make_error(ConfigErrorKind::UnknownKey, line_number,
                                                   "shell 未知键 " + key_name));
             }
+        } else if (section == "http") {
+            // [http] 节解析落 config_lexical（本文件距 500 行门槛余量不足）。
+            if (auto parsed = detail::parse_http_section(key, value, line_number, config);
+                !parsed) {
+                return std::unexpected(parsed.error());
+            }
         } else if (section == "shell.allowed") {
             ShellProgramConfig& entry = config.shell.allowed.back();
             if (key == "name") {

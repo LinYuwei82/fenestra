@@ -23,6 +23,8 @@ void Runtime::register_builtin_commands() {
     register_frameless_commands();
     // 内置 shell 命令（#9 WP1）：仅当 Fenestra.toml [shell] 有声明。
     register_shell_commands();
+    // 内置 http 命令（#9 WP2）：仅当 Fenestra.toml [http] 有声明。
+    register_http_commands();
 }
 
 }  // namespace fns::kernel

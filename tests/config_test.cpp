@@ -367,6 +367,47 @@ ipc_workers = 4
     const auto shell_zero_output = parse_app_config("[shell]\nmax_output_bytes = 0\n");
     CHECK(!shell_zero_output.has_value());
 
+    // [http] 白名单声明（#9 WP2）：origin 列表规范化入表、上限正整数、
+    // 带路径/凭据的条目与未知键整体拒绝（零新语法：复用标量+列表）。
+    const auto http_sample = parse_app_config(
+        "[http]\nallowed_hosts = \"https://api.foo.com, http://127.0.0.1:8080\"\n"
+        "max_response_bytes = 4096\n");
+    CHECK(http_sample.has_value());
+    if (http_sample.has_value()) {
+        CHECK(http_sample->http.allowed_hosts.size() == 2);
+        CHECK(http_sample->http.allowed_hosts[0] == "https://api.foo.com");
+        CHECK(http_sample->http.allowed_hosts[1] == "http://127.0.0.1:8080");
+        CHECK(http_sample->http.max_response_bytes == 4096);
+        fns::kernel::RuntimeConfig runtime;
+        apply_runtime_options(*http_sample, runtime);
+        CHECK(runtime.http.allowed_hosts.size() == 2);
+    }
+    const auto http_brackets = parse_app_config(
+        "[http]\nallowed_hosts = [\"https://a.example\", \"https://b.example\"]\n");
+    CHECK(http_brackets.has_value());
+    if (http_brackets.has_value()) {
+        CHECK(http_brackets->http.allowed_hosts.size() == 2);
+    }
+    const auto http_empty = parse_app_config("[http]\nallowed_hosts = []\n");
+    CHECK(http_empty.has_value());
+    if (http_empty.has_value()) {
+        CHECK(http_empty->http.allowed_hosts.empty());
+    }
+    const auto http_with_path = parse_app_config("[http]\nallowed_hosts = \"https://a.example/x\"\n");
+    CHECK(!http_with_path.has_value());
+    CHECK(!http_with_path.has_value() &&
+          http_with_path.error().kind == ConfigErrorKind::InvalidValue);
+    const auto http_no_scheme = parse_app_config("[http]\nallowed_hosts = \"a.example\"\n");
+    CHECK(!http_no_scheme.has_value());
+    const auto http_bad_scheme = parse_app_config("[http]\nallowed_hosts = \"ftp://a.example\"\n");
+    CHECK(!http_bad_scheme.has_value());
+    const auto http_zero_cap = parse_app_config("[http]\nmax_response_bytes = 0\n");
+    CHECK(!http_zero_cap.has_value());
+    const auto http_unknown_key = parse_app_config("[http]\nfollow = true\n");
+    CHECK(!http_unknown_key.has_value());
+    CHECK(!http_unknown_key.has_value() &&
+          http_unknown_key.error().kind == ConfigErrorKind::UnknownKey);
+
     std::printf("config_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
 }

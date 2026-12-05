@@ -23,4 +23,10 @@ std::string strip_ed25519_prefix(std::string key);
 bool is_identifier_valid(std::string_view text);
 bool is_format_valid(std::string_view format);
 
+// [http] 节解析（config.cpp 距 500 行门槛余量不足，落此）：allowed_hosts
+// 逐条经 normalize_connect_origin 规范化后入表；max_response_bytes 需正整数。
+// 未知键与非法值返回带行号的 ConfigError。
+std::expected<void, ConfigError> parse_http_section(std::string_view key, std::string_view value,
+                                                    std::size_t line_number, AppConfig& config);
+
 }  // namespace fns::kernel::detail

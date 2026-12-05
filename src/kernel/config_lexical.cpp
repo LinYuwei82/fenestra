@@ -3,6 +3,8 @@
 #include <cctype>
 #include <utility>
 
+#include "fns/kernel/url_policy.h"
+
 namespace fns::kernel::detail {
 
 std::string_view trim(std::string_view text) {
@@ -90,7 +92,7 @@ ConfigError make_error(ConfigErrorKind kind, std::size_t line, std::string messa
 bool is_known_section(std::string_view section) {
     return section == "app" || section == "window" || section == "build" || section == "security" ||
            section == "permissions" || section == "package" || section == "update" ||
-           section == "shell" || section == "plugins" || section == "host" ||
+           section == "shell" || section == "http" || section == "plugins" || section == "host" ||
            section == "instance" || section == "crash" || section == "webview" ||
            section == "runtime";
 }
@@ -134,6 +136,62 @@ bool is_identifier_valid(std::string_view text) {
 bool is_format_valid(std::string_view format) {
     return format == "zip" || format == "tgz" || format == "deb" || format == "dmg" ||
            format == "msi" || format == "appimage";
+}
+
+std::expected<void, ConfigError> parse_http_section(std::string_view key, std::string_view value,
+                                                    std::size_t line_number, AppConfig& config) {
+    auto invalid = [&](ConfigErrorKind kind, std::string_view why) {
+        return std::unexpected(
+            make_error(kind, line_number, std::string(key) + ": " + std::string(why)));
+    };
+    if (key == "allowed_hosts") {
+        std::string_view inner = value;
+        if (!inner.empty() && inner.front() == '[') {
+            if (inner.size() < 2 || inner.back() != ']') {
+                return invalid(ConfigErrorKind::InvalidValue, "allowed_hosts 数组未闭合");
+            }
+            inner = trim(inner.substr(1, inner.size() - 2));
+        } else {
+            // 字符串形整体去引号后逐项拆分（parse_list 的整体去引号对
+            // 「每项各自带引号」的列表会截错，这里逐 token unquote）。
+            inner = trim(inner);
+            if (inner.size() >= 2 && inner.front() == '"' && inner.back() == '"') {
+                inner = trim(inner.substr(1, inner.size() - 2));
+            }
+        }
+        std::vector<std::string> hosts;
+        std::size_t start = 0;
+        while (!inner.empty() && start <= inner.size()) {
+            const std::size_t comma = inner.find(',', start);
+            const std::string_view item = trim(inner.substr(
+                start, comma == std::string_view::npos ? std::string_view::npos : comma - start));
+            if (!item.empty()) {
+                const auto origin = normalize_connect_origin(unquote(item));
+                if (!origin) {
+                    return invalid(ConfigErrorKind::InvalidValue,
+                                   "'" + std::string(unquote(item)) +
+                                       "' 需为 scheme://host[:port] 精确 origin（http/https，"
+                                       "不含路径/查询/凭据）");
+                }
+                hosts.push_back(*origin);
+            }
+            if (comma == std::string_view::npos) {
+                break;
+            }
+            start = comma + 1;
+        }
+        config.http.allowed_hosts = std::move(hosts);
+        return {};
+    }
+    if (key == "max_response_bytes") {
+        if (!parse_int(value, config.http.max_response_bytes) ||
+            config.http.max_response_bytes <= 0) {
+            return invalid(ConfigErrorKind::InvalidValue, "需要正整数");
+        }
+        return {};
+    }
+    return std::unexpected(
+        make_error(ConfigErrorKind::UnknownKey, line_number, "http 未知键 " + std::string(key)));
 }
 
 }  // namespace fns::kernel::detail

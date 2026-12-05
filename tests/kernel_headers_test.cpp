@@ -20,6 +20,8 @@
 #include "fns/kernel/secret_store.h"
 #include "fns/kernel/security.h"
 #include "fns/kernel/shell_commands.h"
+#include "fns/kernel/http_commands.h"
+#include "fns/kernel/http_transport.h"
 #include "fns/kernel/status.h"
 #include "fns/kernel/tray.h"
 #include "fns/kernel/version.h"

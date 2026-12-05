@@ -349,6 +349,7 @@ add_library(fns_kernel STATIC
     src/kernel/runtime_window_state.cpp
     src/kernel/runtime_commands.cpp
     src/kernel/runtime_shell.cpp
+    src/kernel/runtime_http.cpp
     src/kernel/window_state.cpp
     src/kernel/window_frameless.cpp
     src/kernel/runtime_frameless.cpp
@@ -403,6 +404,8 @@ add_library(fns_kernel STATIC
     src/kernel/fs_scope.cpp
     src/kernel/shell_commands.cpp
     ${FNS_SHELL_EXEC}
+    src/kernel/http_commands.cpp
+    src/kernel/http_commands_url.cpp
     src/kernel/menu.cpp
     src/kernel/notification.cpp
     src/kernel/protocol_registration.cpp
@@ -831,6 +834,19 @@ add_executable(shell_exec_test tests/shell_exec_test.cpp)
 target_link_libraries(shell_exec_test PRIVATE fns_kernel)
 fns_apply_warnings(shell_exec_test)
 add_test(NAME shell_exec COMMAND shell_exec_test)
+
+# http 命令集（#9 WP2）：Fake 传输守卫＋环回真传输重定向环（复用 updater 测试
+# 的 LocalHttpServer，location 字段为本 issue 新增）。
+add_executable(http_commands_test
+    tests/http_commands_test.cpp
+    updater/tests/local_http_server.cpp)
+target_include_directories(http_commands_test PRIVATE updater/tests)
+target_link_libraries(http_commands_test PRIVATE fns_kernel)
+if(WIN32)
+    target_link_libraries(http_commands_test PRIVATE ws2_32)
+endif()
+fns_apply_warnings(http_commands_test)
+add_test(NAME http_commands COMMAND http_commands_test)
 
 # 内嵌资源清单：原样/zstd 条目、损坏数据与非法清单。
 add_executable(asset_bundle_test tests/asset_bundle_test.cpp)

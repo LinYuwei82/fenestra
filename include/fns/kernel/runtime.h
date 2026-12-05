@@ -387,6 +387,10 @@ class Runtime {
     // Fenestra.toml [shell] 声明非空时注册 shell.execute/spawn/kill 并展开
     // $APPDIR；为空＝命令面不存在（网关 NotFound）。
     void register_shell_commands();
+    // ---------- 受控 http 代理命令集（#9 WP2，runtime_http.cpp）----------
+    // Fenestra.toml [http] 声明非空时注册 http.fetch（逐跳重定向校验）；
+    // 为空＝命令面不存在（网关 NotFound）。
+    void register_http_commands();
     // 内置命令注册统一编排（runtime_commands.cpp）：按依赖序调用上述
     // register_*_commands（必须先于窗口创建，页面首帧即可调用）。
     void register_builtin_commands();

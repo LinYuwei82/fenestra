@@ -73,6 +73,14 @@ struct ShellConfig {
     int timeout_ms = 30000;
 };
 
+// [http] 节：allowed_hosts 为 scheme://host[:port] 精确 origin（解析期经
+// normalize_connect_origin 规范化）；为空＝http.fetch 不注册（默认拒绝且零破坏）。
+struct HttpConfig {
+    std::vector<std::string> allowed_hosts;
+    // 响应体上限（字节），超限截断并置 truncated。
+    int max_response_bytes = 2097152;
+};
+
 // 插件声明：是否启用独立宿主、宿主路径、重建与超时策略、签名校验策略。
 // host 为空表示在应用可执行文件同目录查找 fns_plugin_host。
 struct PluginConfig {
@@ -145,6 +153,7 @@ struct AppConfig {
     PackageConfig package;
     UpdateConfig update;
     ShellConfig shell;
+    HttpConfig http;
     PluginConfig plugins;
     HostConfig host;
     InstanceConfig instance;

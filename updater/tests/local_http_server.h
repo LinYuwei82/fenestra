@@ -21,6 +21,8 @@ struct RouteSpec {
     int status = 200;
     std::string status_text = "OK";
     std::string body;
+    // 非空＝随响应写出 Location 头（重定向用例，#9 WP2 fetch 逐跳环）。
+    std::string location;
     bool chunked = false;         // Transfer-Encoding: chunked，不出 Content-Length。
     std::size_t truncate_at = 0;  // >0：只交付前 N 字节后 RST 掐断（头里仍承诺完整长度）。
     std::size_t chunk_bytes = 32768;
