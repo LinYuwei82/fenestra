@@ -1,0 +1,23 @@
+```vue
+<script setup>
+import { ref } from "vue";
+
+const reply = ref("尚未调用");
+
+async function callNative() {
+  reply.value = await window.__fns.invoke("greet", { name: "Fenestra" });
+}
+</script>
+
+<template>
+  <main>
+    <h1>hello-fns</h1>
+    <button @click="callNative">调用 C++ 命令</button>
+    <p>{{ reply }}</p>
+  </main>
+</template>
+
+<style>
+main { font-family: system-ui, sans-serif; margin: 3rem; }
+</style>
+```

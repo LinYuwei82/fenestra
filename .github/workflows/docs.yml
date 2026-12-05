@@ -14,4 +14,6 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install mkdocs-material
-      - run: mkdocs gh-deploy --force
+      # 中英文档对必须共享同一份代码片段真源（#11 判据「翻译不产生双份事实源」）。
+      - run: python scripts/check_docs_i18n_parity.py
+      - run: mkdocs gh-deploy --force --strict

@@ -1,0 +1,8 @@
+```cpp
+// path::string() 是 ACP 窄串，再当 UTF-8 解就是乱码
+const std::string name = path.filename().string();
+utf8_to_utf16(name);
+
+// 前端传来的 UTF-8 被按 ACP 解码，可能落到另一个文件
+fs::path p("资料/报告.md");
+```

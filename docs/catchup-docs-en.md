@@ -1,0 +1,94 @@
+# 英文文档集设计（fenestra#11 追赶项 D · 文档半边）
+
+> 状态：**已采纳（2026-12-05 夜，四裁决点全按本稿建议案落定＝A② 片段抽取＋一致性校验入 CI／B① `docs/en/` 平铺＋nav 加 English 分组／C① 教程 → matrix → README → api 的次序／D③ 自测计时先落账、外部测试者有则加）**。原「草案（未批准）」口径保留作历史。本稿只覆盖 #11 的「英文文档」半边；「2~3 个真实 showcase 应用」另立 WP（见 §5 边界），其中系统集成型 showcase 仍依赖 #8 的点击穿透残口（全仓检索 `ignore_cursor` / `WS_EX_TRANSPARENT` 零命中）。
+> 证据锚点对本会话读到的 main `57cb855` 逐条复核；`4e062b9`（release 链笔）未触碰 `docs/**` 与 `mkdocs.yml`，锚点仍有效。体例对齐 `docs/catchup-window-system.md` / `docs/catchup-release-chain.md`。
+
+## 1. 目标与边界
+
+**目标一句话**：让零上下文的英文读者在不读任何中文的前提下跑通 `fns init → dev → build → 接命令 → 打包`，并且这套英文**不会**在下一次接口变更时和中文真源分叉。
+
+**设计口径一句话**：可执行内容（CLI 命令行、`Fenestra.toml` 片段、C++ 声明、生成的 TS 片段）单源化，散文允许双份；站点形态改动最小化，先把「有英文」做出来再谈语言切换器。
+
+**裁决点四个**（详见 §3）：A 反漂移载体、B 双语站点形态、C 第一批范围与次序、D「30 分钟跑通」判据的验收替身。批准前不动 `docs/` 内容、不动 `mkdocs.yml`。
+
+## 2. 现状盘点（证据，对 main `57cb855` 复核）
+
+| 事实 | 锚点 |
+| ---- | ---- |
+| **零英文文档**：`docs/` 无 `en/` 目录；全库检索 `Quickstart` / `Getting Started` 零命中；含 CJK 的行数＝getting-started 178/571、api 480/900、capability-matrix 545/701、README 316 | `docs/getting-started.md:1`（`# Fenestra 上手教程`）、`docs/api.md`、`docs/capability-matrix.md`、`README.md:5` |
+| 文档站＝mkdocs-material 单语：`theme.language: zh`、**无 `plugins` 键**、`nav` 八项全中文标题；`markdown_extensions` 只有 admonition / superfences / highlight / tables / toc——**未启用 `pymdownx.snippets`**（方案 A② 的前置） | `mkdocs.yml:9-11`、`:25-33`、`:35-38`、`:40-47` |
+| 部署面只有一条 docs 流水线：`paths` 触发 `docs/**` + `mkdocs.yml`，步骤＝`pip install mkdocs-material` → `mkdocs gh-deploy --force`；内部验收报告靠 `exclude_docs` 不入站 | `.github/workflows/docs.yml:5`、`:16-17`、`mkdocs.yml:35-38` |
+| 漂移义务已制度化：「公开接口变更：同步 `docs/api.md`；面向新用户的流程变更：同步 `docs/getting-started.md` 与 README」——英文副本一旦存在，这条纪律自动变成双份改动 | `CONTRIBUTING.md:58` |
+| **无任何中英一致性门禁**：`scripts/` 与 `tests/` 内检索 `capability-matrix` / `getting-started` 仅命中 `tests/hotkey_cocoa_tap_test.mm` 的注释引用，无校验脚本 | 本会话 grep（main `57cb855`） |
+| 500 行质量闸门只管 C/C++ 扩展名（`.h/.hpp/.c/.cc/.cpp/.mm`），**markdown 豁免**——英文长文档不受该闸门约束，但也因此无行数纪律 | `scripts/check_line_limit.py:11-13` |
+| `docs/_shared/` 现为纯静态资源（fonts + js），无既有 include/片段机制可复用 | `docs/_shared/fonts`、`docs/_shared/js` |
+| examples 17 项中 12 个是 `*_smoke`，另有 `hello_window` / `leak_probe` / `acceptance` / `system_showcase`；后两者是真机验收驱动而非教程式范例 | `examples/` 目录清单 |
+| 上手教程九节结构（环境准备→拿 CLI→建应用→写命令→接线→前端调用→热更新→构建打包→单实例/深链接）——英文版的节结构基线 | `docs/getting-started.md:1,7,31,40,70,98,219,303,333,360,404` |
+
+## 3. 方案（四个裁决点）
+
+### 3.1 裁决点 A · 反漂移载体
+
+- **A① 整篇复制翻译**：成本最低，但 issue 判据第 3 条明文不欢迎（「翻译不产生双份事实源」），且与 `CONTRIBUTING.md:58` 的同步义务叠加后，每次接口变更＝两处改、必漏一处。
+- **A② 建议：可执行内容抽片段 + 散文双份 + 校验脚本入 CI**。把命令块与代码片段抽到 `docs/_shared/snippets/*.txt`（如 `cli-commands.txt`、`fns-toml-shell.txt`），中英两版一律用 `--8<-- "_shared/snippets/<name>.txt"` 引用；`mkdocs.yml` 启用 `pymdownx.snippets` 并配 `base_path`。新增 `scripts/check_docs_i18n_parity.py`：①中英同名篇的 H2 节标题数与锚点集合对齐；②中英两篇均不得内联 fenced 代码块（可执行内容必须走 include）；③include 目标存在。挂进 `docs.yml` 作为红门，并把部署命令改开 `--strict`。
+- **A③ 英文为真源、中文改 include**：方向正确但要把 571+900+701 行存量中文全量改写，且违反「中文真源 + dated 回写」的既有史料惯例。
+
+**倾向 A②**：腐烂风险集中在可执行内容，散文双份的漂移只影响措辞不影响正确性。代价＝首次要做一次片段抽取（中文版同步改为 include，属可控的批量文本手术，需按「批量文本改写先分类＋快照后 diff」纪律做）。
+
+### 3.2 裁决点 B · 双语站点形态
+
+- **B① 建议：`docs/en/*.md` 平铺 + `nav` 增「English」分组**。零主题插件风险，`gh-deploy` 产物同站同结构，`docs.yml` 触发面不变（已在 `docs/**`）。页内顶部放中英互链。
+- **B② material `i18n` 插件**：原生语言切换器，但要把 nav 拆成每语言一份并声明 `languages`，`mkdocs.yml` 结构性改动较大；收益在长期采用者体验。
+- **B③ 独立英文子站/仓库**：排除——两个部署面＝两份事实源，比 A① 更糟。
+
+**倾向 B①，B② 留作后续 WP**：先解决「有没有」，切换器等反馈到位再上。
+
+### 3.3 裁决点 C · 第一批范围与次序
+
+- **C① 建议：getting-started → capability-matrix → README（短版） → api.md**。理由：getting-started 直接对应「30 分钟跑通」判据；capability-matrix 是 issue 点名的「采用者第一份要读的文件」；api.md 900 行且按 `CONTRIBUTING.md:58` 随每次接口变更同步＝先译则漂移窗口最长，应在 A② 的片段机制跑顺后再做。
+- **C② api.md 先行**：对外检索价值最高，但 480 行 CJK 内容＋大量签名代码块，未先建片段机制必成第二份真源。
+
+### 3.4 裁决点 D · 「30 分钟跑通」判据的验收替身
+
+issue 原文要求「可找一个外部测试者」。当前无外部测试者，需裁定替代口径：
+
+- **D① 建议：隔离目录计时自测 + 三平台真机复跑**。本机干净目录（如 `~/fns-docs-en`）按英文文档逐条敲命令并计时，卡点按狗粮格式回填文档；Debian13（`192.168.50.130`）与 macOS（`192.168.2.219`）各复跑一遍，形成三平台证据落 `docs/evidence/`。诚实口径＝自我验收，不冒充外部视角。
+- **D② 外部测试者**：需用户物色人选与渠道，时间不可控。
+- **D③ D① 先落账，D② 有则加**：不阻塞第一批交付。
+
+**倾向 D③**，并在交账评论里显式写明「外部测试者判据未满足，以自我验收＋真机复跑替代」——不写全绿措辞。
+
+## 4. 工作包拆分与交付判据
+
+| WP | 内容 | 判据 |
+| --- | --- | --- |
+| WP-A | 片段抽取机制（`docs/_shared/snippets/` + `pymdownx.snippets` + `mkdocs.yml` include 改造 + `check_docs_i18n_parity.py` 入 `docs.yml`） | 本地 `mkdocs build --strict` 无断链；校验脚本对故意错位的副本必红（变异实测，非推理）；中文版内容逐字不变（仅代码块替换为 include） |
+| WP-B | `docs/en/getting-started.md` | 九节与中文版锚点对齐；D① 计时跑通并落证据；术语与 capability-matrix 命令名逐字一致 |
+| WP-C | `docs/en/capability-matrix.md`（双语导航互链） | 平台×能力矩阵行数与中文版逐项互证；缺口行（含长跑 soak）如实保留不粉饰 |
+| WP-D | `README.md` 英文短版（仓库首页双链） + `docs/en/api.md` | api 英文版的签名/错误码块全部走 include，零内联可执行内容 |
+| WP-E | `mkdocs.yml` 语言分组收尾（是否升 B② 视反馈） | 站点导航双语可达、`docs` 流水线绿 |
+
+## 5. 边界（不做）
+
+不做机器翻译批量铺页；不做 zh-Hant；不翻 `docs/catchup-*.md`、`docs/acceptance-*`、`docs/verification/`（内部史料与验收件，后者本就不入站）；不在本稿内动 `examples/`（showcase 另立 WP，且系统集成型受 #8 点击穿透缺口阻塞）；不为英文文档新增任何能力声明——所有平台/验证层级标注一律回指 capability-matrix 与既有证据档。
+
+## 6. 风险
+
+1. **快照漂移窗口**：本会话期间 main 仍在推进（本地 `9b63422`/`aec93a5`/`9a73658` 未推，另有会话在改 `release.yml` / `sign_windows.ps1` / `system_showcase`）。WP-A 的中文 include 改造若与并行 docs 笔同改 `docs/getting-started.md`，会撞车——动笔前必查该文件 mtime。
+2. **`--strict` 未启用**：现流水线为裸 `mkdocs gh-deploy --force`（`docs.yml:17`），断链不红。WP-A 若引入 include 而不开 strict，等于无门禁；开 strict 可能暴露既有告警，需先量一次。
+3. **批量文本手术风险**：中文版把代码块换成 include 属全仓文本批改，须按「先分类命中项、占位保护、快照变换后 diff 当后置判据」执行，不得顺手改术语。
+
+## 7. WP-A / WP-B 交付实测（2026-12-05 夜，本机 macOS）
+
+判据全部实测，不靠推理：
+
+| 判据 | 结果 |
+| --- | --- |
+| 抽取无损 | 脚本逆向展开 include == 原件逐字节相同（首轮 FAIL 抓到缩进块双重缩进，修正为「片段存原文、include 落 col 0」后 PASS） |
+| 渲染中性 | 抽取前后各自 `mkdocs build`，正文 `<article>` 逐字节相同；两页各渲染出 34 个 `class="highlight"` 代码块 |
+| 片段语法 | **`--8<-- "path"` 才生效**——`{!include path!}` 在 site-packages 装的 pymdownx 13.1.2 里按字面量渲染（34 处原样出现在 HTML 中），由本地 build + `grep -- '--8<--'` 归零确认 |
+| 门禁必红 | 五项变异实测全红：ZH 退回内联块（同时命中「include 序列不等」与「残留内联代码块」）／EN 片段名拼错／EN 少一节 H2／EN 散文夹中文／EN 丢锚点；还原后 `sha256` 两侧相同并复跑绿 |
+| 断链 | `mkdocs build --strict` 全站 0 warning、0 error（仅 CLI 的 mkdocs 2.0 预告横幅） |
+| CI | `docs.yml` 现为「parity 脚本 → `gh-deploy --force --strict`」；`mkdocs.yml` 启用 `pymdownx.snippets`（`base_path: [docs]` + `check_paths: true`）并加 `English` nav 分组 |
+
+顺带记录一处既有渲染事实（非本轮引入，抽取前后 HTML 相同）：中文教程「平台额外依赖」列表里 `- **Linux（Debian/Ubuntu）**：` 之下的缩进围栏，被 superfences 提到列表外渲染成独立代码块。英文版同位置同形态，读者观感一致，暂不改结构。

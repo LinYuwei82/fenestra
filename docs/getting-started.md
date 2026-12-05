@@ -21,57 +21,29 @@
 - **macOS**：`xcode-select --install` 安装命令行工具。
 - **Linux（Debian/Ubuntu）**：
 
-  ```bash
-  sudo apt-get install -y build-essential cmake pkg-config \
-    libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libzstd-dev
-  ```
+--8<-- "_shared/snippets/getting-started/deps-debian.txt"
 
 `plain` 模板不依赖 Node.js；Vue / React 模板与 `fns dev` 的 Vite 热更新需要 Node.js。
 
 ## 2. 构建框架，拿到 fns CLI
 
-```powershell
-git clone https://github.com/LinYuwei82/fenestra.git
-cd fenestra
-
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --parallel
-
-# 把 CLI 加入当前终端 PATH
-$env:Path += ";$PWD\build\Release"
-fns
-```
+--8<-- "_shared/snippets/getting-started/build-and-cli-path-windows.txt"
 
 macOS / Linux：
 
-```bash
-git clone https://github.com/LinYuwei82/fenestra.git
-cd fenestra
-
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-
-export PATH="$PWD/build:$PATH"
-fns
-```
+--8<-- "_shared/snippets/getting-started/build-and-cli-path-unix.txt"
 
 `fns` 不带参数会打印用法：`init / embed / gen bindings / build / dev`。
 
 记下框架仓库的绝对路径，后面的应用构建需要环境变量 `FENESTRA_ROOT` 指向它：
 
-```powershell
-$env:FENESTRA_ROOT = "D:\tools\fenestra"
-```
+--8<-- "_shared/snippets/getting-started/fenestra-root-windows.txt"
 
-```bash
-export FENESTRA_ROOT="$HOME/tools/fenestra"
-```
+--8<-- "_shared/snippets/getting-started/fenestra-root-unix.txt"
 
 ## 3. 创建第一个应用
 
-```powershell
-fns init hello-fns --template vue
-```
+--8<-- "_shared/snippets/getting-started/fns-init-windows.txt"
 
 可选模板：
 
@@ -86,12 +58,7 @@ fns init hello-fns --template vue
 
 Vue / React 模板需要先安装依赖并产出 `frontend/dist`，`fns build` 会优先嵌入该目录。以下命令回到 `hello-fns` 项目根目录执行：
 
-```powershell
-cd hello-fns\frontend
-npm install
-npm run build
-cd ..
-```
+--8<-- "_shared/snippets/getting-started/frontend-build-windows.txt"
 
 `fns init` 不止生成空壳：它同时写入了示例命令（`src/commands.h/.cpp`）、生成物（C++ 注册表在 `generated/`，TypeScript 绑定在 `frontend/src/generated/`）与全部接线。在 `hello-fns` 根目录执行 `fns build`（或在其父目录执行 `fns build --dir hello-fns`）即可构建。下面拆解这套命令是怎么工作的。
 
@@ -99,35 +66,17 @@ cd ..
 
 打开 `fns init` 生成的 `hello-fns/src/commands.h`——用 `FNS_COMMAND` 标注的函数就是暴露给前端的命令：
 
-```cpp
-#pragma once
-#include <string>
-
-#ifndef FNS_COMMAND
-#define FNS_COMMAND
-#endif
-
-FNS_COMMAND
-std::string greet(const std::string& name);
-```
+--8<-- "_shared/snippets/getting-started/commands-h.txt"
 
 对应的实现在 `hello-fns/src/commands.cpp`：
 
-```cpp
-#include "commands.h"
-
-std::string greet(const std::string& name) { return "Hello, " + name + "!"; }
-```
+--8<-- "_shared/snippets/getting-started/commands-cpp.txt"
 
 以下命令均在 `hello-fns` 项目根目录执行。注册表与 TypeScript 声明在 `fns init` 时已自动生成；以后修改 `commands.h` 再手动重新生成：
 
-```powershell
-fns gen bindings src\commands.h generated --ts-out frontend\src\generated
-```
+--8<-- "_shared/snippets/getting-started/fns-gen-bindings-windows.txt"
 
-```bash
-fns gen bindings src/commands.h generated --ts-out frontend/src/generated
-```
+--8<-- "_shared/snippets/getting-started/fns-gen-bindings-unix.txt"
 
 输出：
 
@@ -142,43 +91,21 @@ TypeScript 绑定落在 `frontend/src/generated` 内，前端代码可用相对�
 
 旧项目若缺少该依赖，可在 `hello-fns/frontend` 中执行：
 
-```powershell
-npm install @fenestra-js/client
-```
+--8<-- "_shared/snippets/getting-started/npm-client-install.txt"
 
 若需要与当前框架工作树中的客户端源码完全同步（例如使用尚未发布的新 API），把 `FENESTRA_ROOT` 替换为实际路径后改用本地包：
 
-```powershell
-npm install "$env:FENESTRA_ROOT\packages\fenestra-client"
-```
+--8<-- "_shared/snippets/getting-started/npm-client-local-windows.txt"
 
-```bash
-npm install "$FENESTRA_ROOT/packages/fenestra-client"
-```
+--8<-- "_shared/snippets/getting-started/npm-client-local-unix.txt"
 
 如果直接使用模板自带的 `window.__fns` 和 `fns-ipc.js`，则不需要 import 这个 npm 包；但生成的 `bindings.gen.ts` 仍依赖它。
 
-```ts
-// frontend/src/App.ts（与 generated/ 同级）
-import { greet } from "./generated/bindings.gen";
-
-const text = await greet("Fenestra"); // 类型为 Promise<string>；greet 的运行时结果也是普通文本
-```
+--8<-- "_shared/snippets/getting-started/ts-bindings-import.txt"
 
 **泛型不等于运行时转换。** 原生客户端对成功响应直接 resolve 原始 payload，不执行 `JSON.parse`。`greet` 这类字符串返回值已经去掉外层引号，可以直接显示；数字、布尔和结构化结果即使在 `bindings.gen.ts` 中被声明为 `Promise<number>`、`Promise<boolean>` 或某个接口，运行时也仍是 JSON 文本，需要显式转换：
 
-```ts
-import { invoke } from "@fenestra-js/client";
-
-const count = Number(await invoke<string>("counter.value"));
-const enabled = JSON.parse(await invoke<string>("feature.enabled")) as boolean;
-// fs.stat 需已注册、授权，且 path 位于 FsOptions::roots 内。
-const info = JSON.parse(await invoke<string>("fs.stat", { path: "README.md" })) as {
-  path: string;
-  type: "file" | "dir" | "other" | "none";
-  size: number;
-};
-```
+--8<-- "_shared/snippets/getting-started/ts-raw-payload.txt"
 
 当前代码生成器对复杂类型的支持边界如下，不符合的形态**生成期就会拒绝**：`Value::View::require<T>` 直接支持的参数只有 `std::string / int / bool / double`（结构体参数需在本头文件声明并自行特化 `fns::Codec<T>`）；返回值支持 `std::string` / `std::string_view` / `bool` / 32 位内整型 / `double`（float 可转换）/ **64 位整型**（含 `std::size_t`，帧文本为带引号 JSON 串、TS 映射 `string` 保精度）/ **本头文件已声明的 struct**（字段支持窄标量、64 位组、bool、浮点、嵌套 struct、`vector`、`optional`、`map<std::string, …>`；生成器聚合序列化，绑定自动 `JSON.parse`）及其 `std::expected<T, fns::Error>` 形态。`void`、顶层容器/`optional`、`long`/`unsigned long`、未声明结构体与矩阵外字段会连同具体命令、类型和修法逐条报错，且不产出任何文件。第一个命令建议用上述标量类型，完整口径见 [API 参考](api.md) 的「命令运行时」与[命令序列化设计](cmdgen-serialization.md)。
 
@@ -186,12 +113,7 @@ const info = JSON.parse(await invoke<string>("fs.stat", { path: "README.md" })) 
 
 把 `fns::kernel::CommandContext` 声明为**首位参数**，cmdgen 会在调用时自动注入——它不进 payload、不出现在 TS 绑定里，`FNS_COMMAND_ARGS` 里也不用声明任何东西：
 
-```cpp
-#include <fns/kernel/command.h>
-
-FNS_COMMAND
-bool set_title(fns::kernel::CommandContext ctx, const std::string& title);
-```
+--8<-- "_shared/snippets/getting-started/cpp-command-context.txt"
 
 上下文里有三样东西：`ctx.runtime`（宿主 `Runtime*`，创建它的 `Runtime` 构造时已挂载，触碰窗口、对话框等平台能力经它走）、`ctx.window_index`（本次调用的来源窗口，省略时继承外层）与 `ctx.cancel`（协作式取消令牌，前端 `AbortSignal` 中止或超时后 `stop_requested()` 为真，长循环应周期性检查提前退出）。没有上下文需求就别写这个参数——两种签名共存，按需选择。
 
@@ -199,22 +121,13 @@ bool set_title(fns::kernel::CommandContext ctx, const std::string& title);
 
 Worker 命令默认 `timeout_ms = 30000` 后回 `timed_out` 错误。等待用户应答的命令（文件对话框、许可证输入等）用 `interactive` 属性豁免超时——晚到的成功结果照常回包，用户随时取消仍经 Cancel 帧送达 `ctx.cancel`：
 
-```cpp
-FNS_COMMAND_ARGS(interactive = true, thread = "worker")
-std::string pick_export_path(fns::kernel::CommandContext ctx, const std::string& kind);
-```
+--8<-- "_shared/snippets/getting-started/cpp-interactive-command.txt"
 
 `FNS_COMMAND_ARGS` 只认 `thread` / `capability` / `timeout_ms` / `sync_ok` / `interactive` 五个键，写错名字会在生成期直接报错而不是静默失效。
 
 需要取消或超时时，直接使用包的 `invoke` 并传 `AbortSignal`（`fns gen bindings` 生成的每个函数也都接受末位 `signal` 参数）：
 
-```ts
-import { invoke } from "@fenestra-js/client";
-
-const controller = new AbortController();
-const task = invoke<string>("report.export", { format: "pdf" }, { signal: controller.signal });
-controller.abort(); // Promise 以 AbortError 拒绝，内核丢弃结果
-```
+--8<-- "_shared/snippets/getting-started/ts-abort-signal.txt"
 
 ## 5. 接线：注册命令并注入前端客户端
 
@@ -224,24 +137,7 @@ controller.abort(); // Promise 以 AbortError 拒绝，内核丢弃结果
 
 编辑 `hello-fns/CMakeLists.txt`：
 
-```cmake
-add_executable(hello-fns
-    src/main.cpp
-    src/commands.cpp
-    generated/assets.gen.cpp
-    generated/command_registry.gen.cpp)
-
-# 生成的 command_registry.gen.cpp 会 #include "commands.h"
-target_include_directories(hello-fns PRIVATE src)
-target_link_libraries(hello-fns PRIVATE fns_kernel fns_platform)
-
-if(WIN32)
-    # 链接 fns_platform 不会自动复制 DLL；这两个函数由 Fenestra 顶层 CMake 提供。
-    fns_copy_webview2_loader(hello-fns)
-    # 使用 WIN32 子系统并保留标准 main 入口，避免启动时出现控制台黑窗。
-    fns_make_gui_app(hello-fns)
-endif()
-```
+--8<-- "_shared/snippets/getting-started/cmake-hello-fns.txt"
 
 当前 `fns init` 生成的 CMake 已包含上述 `WIN32` 接线。旧项目若没有，需要手动补上并重新运行 CMake 配置；否则 Windows 上可能缺少 `WebView2Loader.dll`，或启动时附带控制台窗口。这两个函数是客户端应用需要显式调用的约定，不是链接目标的自动副作用。
 
@@ -249,54 +145,13 @@ endif()
 
 命令必须在 `initialize()` 之前注册，否则页面首帧的调用可能落空；能力默认拒绝，还需要显式放行：
 
-```cpp
-#include <memory>
-#include <utility>
-
-#include "fns/kernel/platform.h"
-#include "fns/kernel/runtime.h"
-
-namespace fns::gen {
-std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets();
-void register_commands(::fns::kernel::CommandRegistry& registry);
-}
-
-int main() {
-    fns::kernel::RuntimeConfig config;
-    config.window.title = "hello-fns";
-    config.asset_provider = fns::gen::make_embedded_assets();
-    config.start_url = "app://localhost/index.html";
-
-#if defined(_WIN32)
-    auto platform = fns::kernel::make_win32_platform();
-#elif defined(__APPLE__)
-    auto platform = fns::kernel::make_cocoa_platform();
-#else
-    auto platform = fns::kernel::make_x11_platform();
-#endif
-
-    fns::kernel::Runtime runtime(config, std::move(platform));
-    fns::gen::register_commands(runtime.commands());
-    runtime.security().allow("app.greet");
-
-    if (!runtime.initialize()) {
-        return 1;
-    }
-    return runtime.run();
-}
-```
+--8<-- "_shared/snippets/getting-started/cpp-main.txt"
 
 ### 5.3 让页面拿到 `window.__fns`
 
 前端客户端是一段自包含脚本，源码在框架仓库的 `include/fns/frontend/ipc_client.h` 中（常量 `kIpcClientJs`）。`fns init` 已把它写为 `frontend/fns-ipc.js`（Vite 模板是 `frontend/src/fns-ipc.js`）并在入口处导入：
 
-```js
-import "./fns-ipc.js";
-import { createApp } from "vue";
-import App from "./App.vue";
-
-createApp(App).mount("#app");
-```
+--8<-- "_shared/snippets/getting-started/js-entry.txt"
 
 脚本会定义 `window.__fns.invoke(method, payload)` 与 `window.__fns.onEvent(handler)`，并把调用封装成 Promise。
 
@@ -304,29 +159,7 @@ createApp(App).mount("#app");
 
 `fns init` 的前端模板（plain 的 `app.js`、Vite 模板的 `App` 组件）已包含调用示例。以 vue 模板的 `frontend/src/App.vue` 为例：
 
-```vue
-<script setup>
-import { ref } from "vue";
-
-const reply = ref("尚未调用");
-
-async function callNative() {
-  reply.value = await window.__fns.invoke("greet", { name: "Fenestra" });
-}
-</script>
-
-<template>
-  <main>
-    <h1>hello-fns</h1>
-    <button @click="callNative">调用 C++ 命令</button>
-    <p>{{ reply }}</p>
-  </main>
-</template>
-
-<style>
-main { font-family: system-ui, sans-serif; margin: 3rem; }
-</style>
-```
+--8<-- "_shared/snippets/getting-started/vue-app.txt"
 
 重新执行 `npm run build`（或直接进入下一步的开发模式），点击按钮应显示 `Hello, Fenestra!`。
 
@@ -334,9 +167,7 @@ main { font-family: system-ui, sans-serif; margin: 3rem; }
 
 确保已经在 `hello-fns/frontend` 中执行过 `npm install`，然后在 `hello-fns` 项目根目录运行：
 
-```powershell
-fns dev
-```
+--8<-- "_shared/snippets/getting-started/fns-dev.txt"
 
 也可以在其父目录运行 `fns dev --dir hello-fns`。
 
@@ -361,13 +192,7 @@ fns dev
 
 在 `hello-fns` 项目根目录生成前端产物，再嵌入并编译：
 
-```powershell
-cd frontend
-npm run build
-cd ..
-
-fns build
-```
+--8<-- "_shared/snippets/getting-started/fns-build-windows.txt"
 
 在其父目录时，最后一条可写成 `fns build --dir hello-fns`。产物位于项目自己的构建目录：
 
@@ -382,20 +207,13 @@ fns build
 
 打包成压缩包即可分发。以下命令假设当前位于 `hello-fns` 的父目录：
 
-```powershell
-Compress-Archive -Path hello-fns\build\Release\hello-fns.exe, hello-fns\build\Release\WebView2Loader.dll -DestinationPath hello-fns-windows.zip
-```
+--8<-- "_shared/snippets/getting-started/package-zip-windows.txt"
 
-```bash
-tar -czf hello-fns-linux.tar.gz -C hello-fns/build hello-fns
-```
+--8<-- "_shared/snippets/getting-started/package-tar-unix.txt"
 
 需要更细的控制时，在 `hello-fns` 根目录执行：
 
-```powershell
-fns embed frontend\dist generated\assets.gen.cpp  # Vite 模板嵌入构建后的 frontend/dist
-fns embed frontend\dist generated\assets.gen.cpp --compress=none   # 仅本地调试：不压缩
-```
+--8<-- "_shared/snippets/getting-started/fns-embed-windows.txt"
 
 `plain` 模板没有 `dist` 构建步骤，将输入目录换成 `frontend`。
 
@@ -405,23 +223,7 @@ fns embed frontend\dist generated\assets.gen.cpp --compress=none   # 仅本地�
 
 编辑器、查看器类应用通常希望「双击文档不新开窗口，由已运行实例接手」。这三个能力可以一起接线：
 
-```cpp
-fns::kernel::RuntimeConfig config;
-// 非空即启用单实例：第二实例把 startup_args 转发给首实例后退出。
-config.single_instance_id = "com.example.mdpad";
-if (argc > 1) {
-    config.startup_args.assign(argv + 1, argv + argc);
-}
-
-fns::kernel::Runtime runtime(config, std::move(platform));
-// macOS：接收 Finder 双击 / open -a 的 kAEOpenDocuments；其他平台返回 NotSupported。
-runtime.enable_file_open_events();
-
-if (!runtime.initialize()) {
-    // Secondary 表示参数已转发给首实例，属正常退出路径。
-    return runtime.instance_state() == fns::kernel::InstanceState::Secondary ? 0 : 1;
-}
-```
+--8<-- "_shared/snippets/getting-started/cpp-single-instance.txt"
 
 - 首实例：`initialize()` 自动取得主导权并在 UI 线程监听；转发参数以 `instance.forwarded` 发布（payload 为参数 JSON 数组）。
 - 第二实例：`initialize()` 返回 false 且 `instance_state() == Secondary`，直接 `return 0`。
@@ -435,15 +237,7 @@ if (!runtime.initialize()) {
 
 **一句话承诺**：在 Windows 上调用 `Runtime::set_file_drop_handler` 后，把文件拖进窗口就能正常触发回调并拿到真实绝对路径。框架已经把 `IDropTarget` 注册到 WebView2 的渲染子窗口（`Chrome_RenderWidgetHostHWND` 优先，逐级回退到 `Chrome_WidgetWin_1`、`Chrome_WidgetWin_0`、控制器父窗口），并会撤销 Chromium 已注册的拖放目标。
 
-```cpp
-#include <vector>
-
-runtime.set_file_drop_handler([](std::vector<std::string> paths) {
-    for (const std::string& path : paths) {
-        // path 是拖入文件的真实绝对路径（UTF-8）
-    }
-});
-```
+--8<-- "_shared/snippets/getting-started/cpp-file-drop.txt"
 
 - 需要在 WebView2 控制器就绪后调用（例如导航完成回调里）；过早调用返回 `Failed`。
 - 子窗口已被 Chromium 占用时（`DRAGDROP_E_ALREADYREGISTERED`），框架先 `RevokeDragDrop` 再注册自己的目标；跨进程窗口注册失败会继续向上一层回退，最终落到控制器父窗口。
@@ -478,29 +272,11 @@ Tauri 在 Windows 上同样由窗口侧原生接管拖放，并关闭 webview �
 
 错误写法：
 
-```cpp
-// path::string() 是 ACP 窄串，再当 UTF-8 解就是乱码
-const std::string name = path.filename().string();
-utf8_to_utf16(name);
-
-// 前端传来的 UTF-8 被按 ACP 解码，可能落到另一个文件
-fs::path p("资料/报告.md");
-```
+--8<-- "_shared/snippets/getting-started/cpp-win-path-wrong.txt"
 
 正确做法是全程使用原生宽字符，只在文本边界显式转换：
 
-```cpp
-// 文 → 路径：UTF-8 显式转宽字符
-const std::wstring wide = utf8_to_utf16(utf8_path);
-fs::path p(wide);
-
-// 路径 → 文本：原生宽字符显式转回 UTF-8
-const std::string utf8 = utf16_to_utf8(p.native());
-
-// 对话框预填直接用 native()
-dialog->SetFileName(options.default_path.filename().native().c_str());
-SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(), ...);
-```
+--8<-- "_shared/snippets/getting-started/cpp-win-path-right.txt"
 
 ### 注意事项
 
@@ -538,33 +314,11 @@ WP3/WP4 两项能力的最小接线（完整契约见 [API 参考](api.md) 与
 
 C++ 侧：
 
-```cpp
-RuntimeConfig config;
-config.window_state_file = data_dir / "window_state.json";  // 空＝关闭持久化
-config.restore_on_start = true;                              // 默认即 true
-config.window.frameless = true;      // 无边框（拖拽/缩放归事件流）
-config.window.transparent = true;    // 透明镂空（无 DWM/合成器＝不透明回落）
-Runtime app(config);
-app.security().allow("window.set_drag_regions");
-app.security().allow("window.start_drag");
-app.security().allow("window.get_state");
-app.security().allow("window.apply_state");
-```
+--8<-- "_shared/snippets/getting-started/cpp-frameless-config.txt"
 
 前端侧（拖拽区＝客户区**物理像素**，CSS  rect 须乘 `devicePixelRatio`；按钮位从矩形里拆洞提交）：
 
-```js
-const d = window.devicePixelRatio;
-const rects = [...document.querySelectorAll("[data-drag]")].map((el) => {
-  const r = el.getBoundingClientRect();
-  return { x: Math.round(r.left * d), y: Math.round(r.top * d),
-           width: Math.round(r.width * d), height: Math.round(r.height * d) };
-});
-await invoke("window.set_drag_regions", rects);          // 替换语义，整体生效
-
-// WebView 吞事件时的兜底通道：按住即拖（Win 走 SC_MOVE 模态环，等价按住标题栏）。
-titlebar.addEventListener("mousedown", () => invoke("window.start_drag", {}));
-```
+--8<-- "_shared/snippets/getting-started/js-drag-regions.txt"
 
 窗口状态无需前端参与：`initialize` 装配期自动恢复（clamp 后落位，成功发
 `window.state_restored`），关窗与退出时自动快照落盘。需要显式读写时用

@@ -1,0 +1,4 @@
+```cpp
+FNS_COMMAND_ARGS(interactive = true, thread = "worker")
+std::string pick_export_path(fns::kernel::CommandContext ctx, const std::string& kind);
+```

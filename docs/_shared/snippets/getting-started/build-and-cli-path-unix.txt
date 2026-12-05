@@ -1,0 +1,10 @@
+```bash
+git clone https://github.com/LinYuwei82/fenestra.git
+cd fenestra
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+
+export PATH="$PWD/build:$PATH"
+fns
+```

@@ -31,6 +31,8 @@ nav:
   - 外部事件设计: external-events.md
   - 命令序列化设计: cmdgen-serialization.md
   - 迁移指南: migration.md
+  - English:
+      - Getting Started: en/getting-started.md
 
 # 内部验收报告不入站（含指向仓库源码的相对链接，站内必然 404）
 exclude_docs: |
@@ -40,6 +42,10 @@ markdown_extensions:
   - admonition
   - pymdownx.superfences
   - pymdownx.highlight
+  # 代码片段单源化（#11 A②）：中英两版一律 include，check_paths 让缺文件直接红。
+  - pymdownx.snippets:
+      base_path: ["docs"]
+      check_paths: true
   - tables
   - toc:
       permalink: true

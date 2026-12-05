@@ -1,0 +1,6 @@
+```cpp
+#include <fns/kernel/command.h>
+
+FNS_COMMAND
+bool set_title(fns::kernel::CommandContext ctx, const std::string& title);
+```
