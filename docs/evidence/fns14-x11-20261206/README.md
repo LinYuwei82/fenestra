@@ -14,13 +14,15 @@
 | 图形面 | **Xvfb :98/:97（1440x900x24，无窗口管理器）**，`WEBKIT_DISABLE_COMPOSITING_MODE=1`＋`WEBKIT_DISABLE_DMABUF_RENDERER=1` ⇒ 档位＝虚拟 X 服务，非物理桌面 |
 | embed 档 | `fns embed` 走缺省 zstd 档：`manifest: 17 zstd / 4 raw`（`x11-cmake-build.log:152`；配置侧 `x11-cmake-configure.log:14`＝`zstd asset compression enabled`）＝**与 macOS 同档、可与 macOS 横比**；Windows 档是 `0 zstd / 21 raw`，不可横比 |
 
-## 四条判据（四相位自测 + 点击探针）
+## 五档判据（四相位自测四档 + 点击探针）
 
 | 档 | 命令要点 | 结果 |
 | --- | --- | --- |
 | 金路 | `xiaotu-site --selftest`，`FNS_PROBE_TIMEOUT_MS=300000` | exit **0**、16s，`phases=4 rejected=0 timed_out=0 unexpected_failure=0 not_found_nav_failed=0`，报告 4788 字节 → `x11-run1-gold-300s.*` |
 | 缺省预算 | 同金路，不设 `FNS_PROBE_TIMEOUT_MS`（90s 看门狗） | exit **0**、13s，报告与金路**逐字节相同**（`7d64f03c…`）→ `x11-run2-default90s.*`。＝X11 面无 Win200 那种 90s 撞线（该机外链走直连，无代理） |
 | 看门狗变异 | `FNS_PROBE_TIMEOUT_MS=3000` / `=8000` | 3s：exit **2**、`phases=0 timed_out=1`，部分报告 366 字节 → `x11-run3-timeout-3s.*`；8s：exit **2**、`phases=1 timed_out=1`，部分报告 1437 字节 → `x11-run4-partial-8s.*`。两档都验到"回执缺席＝红＋报告照落盘" |
+| 注入非法消息 | 页内每相位在真回执之后追加裸 JSON 与 `fns-probe:9:` 各一条（X11 形状桩 `x11-inject-stub-main.cpp`，注入走页内 `send()` 双通道助手） | exit **0**、`phases=4 rejected=8`，四条 `phase` 行＋`urlPolicy` 与金路**逐位相同**（`head -5` 两侧同 sha `485c4cef…`），报告内 `INJECTED` 命中 **0** → `x11-run15-inject-300s.*`。＝与 macOS 面的 `rejected=8` 同数，Windows 面是 6（退出竞态少投 2 条），X11 面 8 条全投达 |
+| 注入桩形状反向锚 | 直接把 Windows 归档桩 `win200-inject-stub-main.cpp` 原样搬到 X11 建树 | exit 0、`phases=4` 但 **`rejected=0`**，报告与金路**逐字节相同**（`7d64f03c…`）。根因＝该桩两条注入写死 `window.chrome.webview.postMessage`，WebKitGTK 侧该对象不存在＝**注入根本没送达宿主**，不是守卫漏收。故跨平台搬注入桩必须换通道，否则得到一条永绿假判据 → `x11-run16-inject-winstub-verbatim.*` |
 | 点击探针 | `--click-probe`，驱动＝`xdotool` 合成 X 指针事件（非物理鼠标） | 修复前 exit **2**、`clicked=0 timed_out=1`（**不可判定**，见下节）→ `x11-run5/6/7/12/13-*`；单行布局修复后 exit **0**、`clicked=1 second_nav=0 stayed_on_app=1 conclusive=1`，4s，两轮复现 → `x11-run9-*`／`x11-run14-*` |
 
 `--selftest` 的 4788 字节报告与 macOS 金路（5154 字节）逐字段对齐后，只有三处不同，三处同因：
@@ -110,6 +112,8 @@
 - `x11-run9-clickprobe-mutated.*`／`x11-run14-clickprobe-mutated-recheck.*`：单行布局修复后的绿档两轮（含 click-report/click-probe 原件）。
 - `x11-clickprobe-diag-main.cpp`：插桩用 `main.cpp` 变异副本（相对 `b2bc0ae` 只动 `kClickProbeScript`：
   `pointerdown`/`mouseover` 回执、`link.click()` 自打控制、`ready` 负载加页面几何字段），跑完已还原。
+- `x11-run15-inject-300s.*`／`x11-inject-stub-main.cpp`／`x11-inject-stub-apply.sh`：注入档（`rejected=8`）与 X11 形状桩、施加脚本。
+- `x11-run16-inject-winstub-verbatim.*`：把 Windows 归档桩原样搬来跑的**形状反向锚**（`rejected=0`＝注入没送达）。
 - `x11_webview.cpp.mutated-full-copy`／`x11-webview-fill-height-mutation.patch`：发现一的变异原件与差分。
 - `x11-mutate-run-revert-atomic.sh`：变异→重编→跑档→取原件→还原→重编→核 sha 的原子脚本。
 - `x11-case-runner.sh`／`x11-click-driver.sh`／`x11-click-driver-focusraise.sh`：复跑配方（Xvfb＋env＋坐标推导）。
@@ -128,16 +132,17 @@
 4. 站点页级多窗转发（页面内开第二个应用窗）不属本轮范围，且该缺口在 #8 另有跟踪。
 5. 未跑 `fns` 打包链（本轮是开发态 `cmake --build`），发布态 DMG/zip/AppImage 内的 X11 面另议。
 
-## 逐件 sha256（归档时计算，共 55 件）
+## 逐件 sha256（62 件；本 README 不计，因其写完即定稿）
 
 ```
-fb5d63c686e353d6055568aa7d47801c89702a94a6fa2ff163f29fe410207694  README.md
 9dc0b17d887fab9f2e2c6f9ece30d8282ff13e707256874ca8ee83fc554cb2bd  x11-case-runner.sh
 80f3c1b03582beedffab294cf03c60bbfa25742886575f8b4ba8ec9e4e8dd132  x11-click-driver-focusraise.sh
 479eacb9c8c0f0522a2084f2c6191192cd3ca693efcd517a71698c71f025469d  x11-click-driver.sh
 b94f125b9a0842fb5ee32ee15108b81efde308388a54f627f997631e900e2449  x11-clickprobe-diag-main.cpp
 b4c0f48aeb12517afa4118bd83c577c7a893d6eab489305afdeb1558ca5aa8ec  x11-cmake-build.log
 dab872aa931d1045daf9ef8ce0689071100f35d17ecbdd139846218adb178bc0  x11-cmake-configure.log
+d550e59a79d2d90db621afb5c3dc580beabb48cc807f7d4f4c9499aa2940e44e  x11-inject-stub-apply.sh
+bbd405a85d460e6b21616c537dd65ff748cdfc865d2eba133af0a6c6e894fa62  x11-inject-stub-main.cpp
 a10e08eb7f50b36f8b71ca54bd5ecf8d52dfab0bff16c9fd45b7c6fade5da22b  x11-mutate-run-revert-atomic.sh
 4cc98619abd450bb5e1d996d815e2db313400a386964d774d261ab970266e79c  x11-run1-gold-300s-exit.txt
 829014769a61088b8fc1d309bf6aa68e137547f19ec01f15a5b396bf62dc649b  x11-run1-gold-300s.log
@@ -161,6 +166,12 @@ f001859e1cb039b47616f968e8abf01b3d7027a8dbea89f46b3c7133e0bbfb69  x11-run14-clic
 848415d54270484df32f1019c2d78705a52b547bbde7444e54fb3717df85c5af  x11-run14-clickprobe-mutated-recheck.click-probe.json
 16ae1bf0d856856137250d462da75b699ad0702644597f1412361f88bdf7b3e9  x11-run14-clickprobe-mutated-recheck.click-report.json
 a69b4c4ba01ca1350c1f0020cf73b1a6fd5b803a52ec8c49d5033a5634db171f  x11-run14-clickprobe-mutated-recheck.log
+366dfc90d02323b9df4732d0a034613639456870150e1c6186473da832c1478a  x11-run15-inject-300s-exit.txt
+d0a87716d924ab55c0ae135dcd0b240c7adf02493ebee7b6a82d020ea45d35b5  x11-run15-inject-300s.log
+8fa803309fdb168344b5c8e14e6a6c16083dd1d1cb36e7dd4c6306880040827e  x11-run15-inject-300s.report.json
+366dfc90d02323b9df4732d0a034613639456870150e1c6186473da832c1478a  x11-run16-inject-winstub-verbatim-exit.txt
+829014769a61088b8fc1d309bf6aa68e137547f19ec01f15a5b396bf62dc649b  x11-run16-inject-winstub-verbatim.log
+7d64f03cb81b8b2715ca81fe830a16f639925e61a0d0d4283cd9b76e5357bf43  x11-run16-inject-winstub-verbatim.report.json
 3aeecd7cc756142d90b70aac4dbdef1ecf71e183e5145299dac7a7a62489e37d  x11-run2-default90s-exit.txt
 829014769a61088b8fc1d309bf6aa68e137547f19ec01f15a5b396bf62dc649b  x11-run2-default90s.log
 7d64f03cb81b8b2715ca81fe830a16f639925e61a0d0d4283cd9b76e5357bf43  x11-run2-default90s.report.json
