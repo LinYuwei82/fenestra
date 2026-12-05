@@ -57,8 +57,21 @@ while ($i -lt $a.Count) {
 function HexOf($p) {
     # 摘要失败必须显形：PS 错误记录（`+ ~~~~` 之类）混进 digest 面会被产品侧读成「内容不同」＝假冲突。
     # 失败时返回不带 sha256: 前缀的哨兵串＋压平的异常文本，让 CI 日志一眼看到抛错原因。
-    try { return (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
-    catch {
+    # 主用 certutil＝系统 exe，不依赖 PowerShell 模块自动加载（判例：hosted runner 上 Get-FileHash
+    # 报 CommandNotFound，而 Win200 真机可用＝同一桩在两机不同形）；与产品侧 local_sha256 同源。
+    # certutil 摘要行＝空格分隔的小写十六进制对，某些版本连排；剥空格后按 64 位十六进制硬校验。
+    try {
+        $raw = & certutil -hashfile "$p" SHA256 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            foreach ($l in $raw) {
+                if ("$l" -match '^[0-9a-fA-F][0-9a-fA-F ]{59,}$') {
+                    $hex = ("$l" -replace '\s', '').ToLower()
+                    if ($hex -match '^[0-9a-f]{64}$') { return $hex }
+                }
+            }
+        }
+        return (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower()
+    } catch {
         $msg = ($_.Exception.Message -replace '\s+', ' ')
         if ($msg.Length -gt 120) { $msg = $msg.Substring(0, 120) }
         return ('digest-fail:' + (Split-Path -Leaf $p) + ':' + $msg)
