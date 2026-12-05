@@ -154,34 +154,45 @@ if(FENESTRA_ENABLE_BENCH)
     fns_apply_warnings(fns_bench)
 endif()
 
+# ---------- kernel 公共 HTTP 传输层（#9 WP2：updater 三平台实现抽取搬家） ----------
+# 选型逻辑随迁：Windows WinHTTP／macOS NSURLSession／Linux libcurl（缺失时
+# UnsupportedPlatform 占位）。fns_kernel 与 fns_updater 共用同一实现。
+if(WIN32)
+    set(FNS_HTTP_TRANSPORT src/platform/http/http_winhttp.cpp)
+    set(FNS_HTTP_PLATFORM_LIB winhttp)
+elseif(APPLE)
+    enable_language(OBJCXX)
+    set(FNS_HTTP_TRANSPORT src/platform/http/http_apple.mm)
+    set(FNS_HTTP_PLATFORM_LIB "-framework Foundation")
+    # MRC 下 __block 对象捕获不 retain：completion 写、Worker 线程读会
+    # use-after-free。该文件统一 ARC，与 cocoa_platform.mm 对齐。
+    set_source_files_properties(src/platform/http/http_apple.mm
+        PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+else()
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(CURL QUIET IMPORTED_TARGET libcurl)
+    endif()
+    if(CURL_FOUND)
+        set(FNS_HTTP_TRANSPORT src/platform/http/http_curl.cpp)
+        set(FNS_HTTP_PLATFORM_LIB PkgConfig::CURL)
+        message(STATUS "HTTP transport: libcurl")
+    else()
+        set(FNS_HTTP_TRANSPORT src/platform/http/http_none.cpp)
+        message(STATUS "HTTP transport: stub (libcurl not found)")
+    endif()
+endif()
+
+add_library(fns_http STATIC
+    ${FNS_HTTP_TRANSPORT}
+)
+target_include_directories(fns_http PUBLIC include)
+target_link_libraries(fns_http PUBLIC ${FNS_HTTP_PLATFORM_LIB})
+fns_apply_warnings(fns_http)
+
 # ---------- 可选自动更新模块（默认关闭，不影响默认构建） ----------
 option(FENESTRA_ENABLE_UPDATER "Build optional auto-update module" OFF)
 if(FENESTRA_ENABLE_UPDATER)
-    # 网络层按平台条件编译：Windows 用系统 WinHTTP，macOS 用系统 NSURLSession，
-    # Linux 用系统 libcurl（缺失时降级为 UnsupportedPlatform 占位）。
-    if(WIN32)
-        set(FNS_UPDATER_HTTP_SOURCE updater/src/http_winhttp.cpp)
-    elseif(APPLE)
-        enable_language(OBJCXX)
-        set(FNS_UPDATER_HTTP_SOURCE updater/src/http_apple.mm)
-        # MRC 下 __block 对象捕获不 retain：completion 写、Worker 线程读会
-        # use-after-free。该文件统一 ARC，与 cocoa_platform.mm 对齐。
-        set_source_files_properties(updater/src/http_apple.mm
-            PROPERTIES COMPILE_FLAGS "-fobjc-arc")
-    else()
-        find_package(PkgConfig QUIET)
-        if(PkgConfig_FOUND)
-            pkg_check_modules(CURL QUIET IMPORTED_TARGET libcurl)
-        endif()
-        if(CURL_FOUND)
-            set(FNS_UPDATER_HTTP_SOURCE updater/src/http_curl.cpp)
-            message(STATUS "Updater HTTP: libcurl")
-        else()
-            set(FNS_UPDATER_HTTP_SOURCE updater/src/http_none.cpp)
-            message(STATUS "Updater HTTP: stub (libcurl not found)")
-        endif()
-    endif()
-
     add_library(fns_updater STATIC
         updater/src/version.cpp
         updater/src/channel.cpp
@@ -196,18 +207,15 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/apply_win.cpp
         updater/src/apply_verify.cpp
         updater/src/pe_detect.cpp
-        ${FNS_UPDATER_HTTP_SOURCE}
+        # #9 WP2：系统 HTTP 实现并入 fns::kernel，此处仅留 HttpClient 适配层。
+        updater/src/http_system.cpp
     )
     target_include_directories(fns_updater PUBLIC updater/include)
-    target_link_libraries(fns_updater PUBLIC fns_crypto)
+    target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
 
     # Ed25519 验签使用仓库内置的公有领域 TweetNaCl，无外部密码学依赖。
     if(WIN32)
-        target_link_libraries(fns_updater PUBLIC winhttp version)
-    elseif(APPLE)
-        target_link_libraries(fns_updater PUBLIC "-framework Foundation")
-    elseif(CURL_FOUND)
-        target_link_libraries(fns_updater PUBLIC PkgConfig::CURL)
+        target_link_libraries(fns_updater PUBLIC version)
     endif()
 
     if(FENESTRA_BUILD_TESTS)
@@ -405,7 +413,7 @@ add_library(fns_kernel STATIC
 target_include_directories(fns_kernel PUBLIC include)
 # 插件加载依赖 dlopen（Linux 需显式链接 dl；macOS 由系统提供）。
 # 插件签名校验复用 fns_crypto 的 Ed25519 实现。
-target_link_libraries(fns_kernel PUBLIC fns_ipc PRIVATE fns_crypto ${CMAKE_DL_LIBS})
+target_link_libraries(fns_kernel PUBLIC fns_ipc fns_http PRIVATE fns_crypto ${CMAKE_DL_LIBS})
 if(WIN32)
     # 主题读取通过注册表 API（advapi32）；崩溃时生成 minidump（dbghelp）。
     target_link_libraries(fns_kernel PUBLIC advapi32 dbghelp)

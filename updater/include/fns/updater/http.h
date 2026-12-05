@@ -1,25 +1,22 @@
 #pragma once
 
-#include <cstddef>
 #include <expected>
-#include <functional>
 #include <memory>
 #include <span>
 #include <stop_token>
 #include <string>
 #include <string_view>
 
+#include "fns/kernel/http_transport.h"
 #include "fns/updater/error.h"
 
 namespace fns::updater {
 
-struct HttpResponse {
-    int status = 0;
-    std::string body;
-};
-
-// 流式响应块接收器：返回 false 表示调用方要求中止，流式读取以 Cancelled 结束。
-using HttpChunkSink = std::function<bool(std::span<const std::byte> chunk)>;
+// #9 WP2：响应/接收器类型别名转发 kernel 公共传输层（字段顺序保持 status/body 在前，
+// 既有聚合构造与 Fake 不破）。抽象类仍属 updater：错误面是 UpdateError，
+// 系统实现＝对 fns::kernel::HttpTransport 的适配（updater/src/http_system.cpp）。
+using HttpResponse = fns::kernel::HttpResponse;
+using HttpChunkSink = fns::kernel::HttpChunkSink;
 
 // 网络抽象；测试用 Fake 实现，生产走系统 API。
 class HttpClient {
@@ -62,7 +59,8 @@ class HttpClient {
     }
 };
 
-// Windows 返回 WinHTTP 实现；其他平台返回始终报 UnsupportedPlatform 的实现。
+// 系统实现：对 kernel 公共传输层的适配（Windows WinHTTP／macOS NSURLSession／
+// Linux libcurl，缺失时 UnsupportedPlatform 占位）。UA 与重定向自动跟随保持抽取前口径。
 std::unique_ptr<HttpClient> make_system_http_client();
 
 }  // namespace fns::updater

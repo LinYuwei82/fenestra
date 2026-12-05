@@ -33,9 +33,9 @@ class FakeHttpClient final : public fns::updater::HttpClient {
     std::expected<fns::updater::HttpResponse, fns::updater::UpdateError> get(
         std::string_view url) override {
         if (url.find("manifest") != std::string_view::npos) {
-            return fns::updater::HttpResponse{200, envelope_};
+            return fns::updater::HttpResponse{200, envelope_, {}, false};
         }
-        return fns::updater::HttpResponse{200, "test"};
+        return fns::updater::HttpResponse{200, "test", {}, false};
     }
 
     void set_envelope(std::string envelope) { envelope_ = std::move(envelope); }
