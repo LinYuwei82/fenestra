@@ -1,6 +1,6 @@
 # 追赶项 B 设计稿：受 capability 管控的 shell/sidecar 与 http 命令（#9）
 
-> 状态：**设计稿待批准**（批准前不动产品码）。对标 Tauri shell＋sidecar 与 http 插件。
+> 状态：**已批准（D1–D7，2026-12-05）**；WP1 shell 面已落地（@b6f91bf 三笔），WP2 http 面已落地（WP2a 传输抽取 @70b0822＋WP2b 命令面 c018137）。
 > 判据正文＝issue fenestra#9；本文只做裁决细化与工包拆分。
 
 ## 1. 范围
@@ -150,6 +150,7 @@ api.md 新节（命令契约＋payload/返回形状）、capability-matrix 增 s
   （`[[shell.allowed]]`）：`config_lexical.cpp` 需支持 `[[section.array]]` 形态——**这是
   本稿唯一的净新增解析面**，工作量单列在 WP1；若嫌重可退化为
   `shell.allowed = "name|path|arg1|arg2; ..."` 分号行式（丑但零新语法），批准时裁定。
+  （已裁：保留表数组，WP1 已按此落地并过门；见 §6 复审补注。）
 - posix 端 `posix_spawn` 无 setpgid file action 标准保证——POSIX 半段建议 fork+exec
   （dev_server 判例）而非硬套 posix_spawn，细节 WP1 落码时定。
 - http.fetch 与 `allowed_connect_origins`（CSP）是两条独立闸：前者管框架代理，后者管
@@ -159,3 +160,13 @@ api.md 新节（命令契约＋payload/返回形状）、capability-matrix 增 s
 
 - 2026-12-05 深夜：初稿落盘（基于 @f892d4a 源码实测的复用面清单，file:line 已核）。
   D1–D7 待裁；批准前不动产品码。
+- 2026-12-05：D1–D7 批准，WP1 开工。
+- 2026-12-05（复审补注，两处文档口径）：
+  - **D1 配置唯一来源**：`[shell]`/`[http]` 白名单以 Fenestra.toml 为**唯一生效来源**；
+    应用代码直调 `register_*_commands` 仅作库级默认值/逃生门，配置节存在时以配置为准
+    （不 merge）。配置没写＝命令面不存在＝网关 NotFound——api.md（WP4）必须把这句写进
+    命令面节，防「代码声明了就能用」的误解。
+  - **D3 spawn 适用场景**：spawn 丢弃 stdout/stderr＝只用于**后台常驻进程**；需要看输出
+    的场景（调试工具、取结果）用 shell.execute。`shell.output` 事件是后续账，不进本 issue。
+  - **量级项裁定**：表数组 `[[shell.allowed]]` 已随 WP1 落地并通过门（ctest 90/90＋
+    Debian 语法档），不再退化分号行式；`[http]` 为标量＋既有列表语法，零新增解析面。
