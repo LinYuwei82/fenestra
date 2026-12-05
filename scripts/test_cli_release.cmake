@@ -206,4 +206,67 @@ endif()
 write_fixture(bad_repo "[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"env:NOPE\"\npublic_key = \"${PUB64}\"\ngithub_repo = \"norepo\"\n")
 release_run(NAME bad_repo EXPECT_CODE "github_repo" ARGS status)
 
+# 11) #24 同源漂移＝dry-run 的 mac 公证判据必须与 scripts/notarize_macos.sh 的 env 分派同形
+#     （三件套齐才许称「在位」）。旧形只查 APPLE_ID+PASSWORD，漏 TEAM_ID ⇒ 脚本其实不走 env 路，
+#     dry-run 却说「env 凭据在位」＝配了凭据没生效还不知道（与 #24 报的黄列同形）。
+#     该列在 C++ 侧是 `#if defined(__APPLE__)` 编译门 ⇒ 用例只在 mac 面注册（ubuntu 跑不到＝
+#     故意不写成跨平台断言，那会是永绿用例）；绿/红账收在 CI unix (macos-latest) 与本机构建面。
+if(APPLE)
+    # 11a) 三件套齐＝在位，且不得再多嘴缺项。
+    release_run(NAME good EXPECT_ZERO ARGS --dry-run
+        ENVIRONMENT "FNS_TEST_RELEASE_KEY=${OUT}/keys/rel.hex"
+                    "FNS_NOTARY_APPLE_ID=notary@example.com" "FNS_NOTARY_PASSWORD=app-pw"
+                    "FNS_NOTARY_TEAM_ID=TEAM123456"
+        EXPECT_CODE "mac 公证: env 凭据在位" OUT notary_full)
+    if(notary_full MATCHES "env 凭据不完整")
+        message(FATAL_ERROR "三件套齐仍报不完整＝判据反了: ${notary_full}")
+    endif()
+
+    # 11b) 缺一件（TEAM_ID 空值＝显式压掉环境里可能已有的值）＝必红锚点。
+    #      变异＝helper 退回只查 APPLE_ID+PASSWORD 时，本案的「不得称在位」与「必须报缺项」双断言同红。
+    release_run(NAME good EXPECT_ZERO ARGS --dry-run
+        ENVIRONMENT "FNS_TEST_RELEASE_KEY=${OUT}/keys/rel.hex"
+                    "FNS_NOTARY_APPLE_ID=notary@example.com" "FNS_NOTARY_PASSWORD=app-pw"
+                    "FNS_NOTARY_TEAM_ID=" OUT notary_partial)
+    if(notary_partial MATCHES "mac 公证: env 凭据在位")
+        message(FATAL_ERROR "缺 FNS_NOTARY_TEAM_ID 仍称「env 凭据在位」＝与脚本分派不同形: ${notary_partial}")
+    endif()
+    if(NOT notary_partial MATCHES "env 凭据不完整（缺 FNS_NOTARY_TEAM_ID）＝脚本不走 env 路")
+        message(FATAL_ERROR "部分在位未点名缺哪一项: ${notary_partial}")
+    endif()
+    if(notary_partial MATCHES "仅剩 keychain-profile")
+        message(FATAL_ERROR "夹具未配 notarize_profile 却提示 profile 路: ${notary_partial}")
+    endif()
+
+    # 11c) 全缺＝旧措辞原样保留（反向锚：「不完整」点名不是无条件打印）。
+    release_run(NAME good EXPECT_ZERO ARGS --dry-run
+        ENVIRONMENT "FNS_TEST_RELEASE_KEY=${OUT}/keys/rel.hex"
+                    "FNS_NOTARY_APPLE_ID=" "FNS_NOTARY_PASSWORD=" "FNS_NOTARY_TEAM_ID="
+        EXPECT_CODE "skipped\\(no-credential\\) 预警" OUT notary_none)
+    if(notary_none MATCHES "env 凭据不完整")
+        message(FATAL_ERROR "一件都没配也点名缺项＝噪声: ${notary_none}")
+    endif()
+
+    # 11d) 部分在位＋声明了 notarize_profile＝点名缺项，同时如实说仅剩 profile 路（存在性未验）。
+    write_fixture(prof_partial "[app]\nversion = \"9.9.9\"\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\nsecret_key_ref = \"env:FNS_TEST_RELEASE_KEY\"\npublic_key = \"${PUB64}\"\nnotarize_profile = \"fns-notary\"\n")
+    release_run(NAME prof_partial EXPECT_ZERO ARGS --dry-run
+        ENVIRONMENT "FNS_TEST_RELEASE_KEY=${OUT}/keys/rel.hex"
+                    "FNS_NOTARY_APPLE_ID=notary@example.com" "FNS_NOTARY_PASSWORD=app-pw"
+                    "FNS_NOTARY_TEAM_ID="
+        EXPECT_CODE "env 凭据不完整（缺 FNS_NOTARY_TEAM_ID）＝脚本不走 env 路，仅剩 keychain-profile=fns-notary"
+        OUT prof_partial_out)
+    if(prof_partial_out MATCHES "mac 公证: env 凭据在位")
+        message(FATAL_ERROR "部分在位＋profile 仍称在位: ${prof_partial_out}")
+    endif()
+
+    # 11e) 一件 env 都没配＋profile＝只报 profile 路，不出现「不完整」噪声。
+    release_run(NAME prof_partial EXPECT_ZERO ARGS --dry-run
+        ENVIRONMENT "FNS_TEST_RELEASE_KEY=${OUT}/keys/rel.hex"
+                    "FNS_NOTARY_APPLE_ID=" "FNS_NOTARY_PASSWORD=" "FNS_NOTARY_TEAM_ID="
+        EXPECT_CODE "keychain-profile=fns-notary（未验证 profile 存在性）" OUT prof_none_out)
+    if(prof_none_out MATCHES "env 凭据不完整")
+        message(FATAL_ERROR "全缺也点名缺项（profile 已在位）＝噪声: ${prof_none_out}")
+    endif()
+endif()
+
 message(STATUS "test_cli_release: all cases passed")

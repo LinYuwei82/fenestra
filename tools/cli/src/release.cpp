@@ -66,14 +66,24 @@ int release_dry_run(const fs::path& project) {
     std::cout << "fns: 凭据 secret_key_ref " << cfg.secret_key_ref << ": " << ref_label
               << (ref_note.empty() ? std::string() : " — " + ref_note) << "\n";
 #if defined(__APPLE__)
-    const bool notary_env = !get_env("FNS_NOTARY_APPLE_ID").empty() &&
-                            !get_env("FNS_NOTARY_PASSWORD").empty();
-    std::cout << "fns: mac 公证: "
-              << (notary_env              ? "env 凭据在位"
-                  : !cfg.notarize_profile.empty()
-                      ? "keychain-profile=" + cfg.notarize_profile + "（未验证 profile 存在性）"
-                      : "skipped(no-credential) 预警（§5.3 黄列降级，非停）")
-              << "\n";
+    const std::string notary_missing = macos_notary_missing_env();
+    const bool any_notary_env = !get_env("FNS_NOTARY_APPLE_ID").empty() ||
+                                !get_env("FNS_NOTARY_PASSWORD").empty() ||
+                                !get_env("FNS_NOTARY_TEAM_ID").empty();
+    std::string notary_state;
+    if (notary_missing.empty()) {
+        notary_state = "env 凭据在位";
+    } else if (any_notary_env) {
+        notary_state = "env 凭据不完整（缺 " + notary_missing + "）＝脚本不走 env 路";
+        notary_state += cfg.notarize_profile.empty()
+                            ? std::string("，§5.3 黄列降级，非停")
+                            : "，仅剩 keychain-profile=" + cfg.notarize_profile + "（未验证存在性）";
+    } else if (!cfg.notarize_profile.empty()) {
+        notary_state = "keychain-profile=" + cfg.notarize_profile + "（未验证 profile 存在性）";
+    } else {
+        notary_state = "skipped(no-credential) 预警（§5.3 黄列降级，非停）";
+    }
+    std::cout << "fns: mac 公证: " << notary_state << "\n";
 #endif
     std::string repo;
     std::string repo_error;

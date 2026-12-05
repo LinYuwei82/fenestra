@@ -669,8 +669,8 @@ endif()
 
 # 9) #24 端到端黄列：pwsh 不在 PATH 时，签名凭据在位必须出声（旧形只认 PFX⇒只配 ATS 的静默漏签）。
 #    可达性＝platform_token() 是编译期令牌（cli_common.cpp）＋该分支在 windows 令牌下才走
-#    ⇒ mac/linux 面上这段代码永不可达，故意不写跨平台断言（那会是永绿用例）。WIN32-only 子用例＝
-#    本地只能验「不注册」（ctest -N 用例数不变），绿/红账须在 Windows 面（CI windows 或真机）收。
+#    ⇒ mac/linux 面上这段代码永不可达，故意不写跨平台断言（那会是永绿用例）。子用例只挂在既有
+#    cli_release_exec 里（ctest 用例数各平台相同，注册面看不出差异），绿/红账须在 Windows 面收。
 #    PATH 收缩判据＝stubbin＋System32＋WindowsPowerShell\v1.0（gh/git 桩是 .cmd→powershell 5.1，必须留）
 #    ＋SystemRoot；只剔含 pwsh 的 PowerShell 7 目录。收缩后 manifest 阶段找不到 python＝链在
 #    sign(binary) 之后才崩，故本用例只数 stdout 标记、不看退出码。

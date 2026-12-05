@@ -25,6 +25,10 @@ std::string get_env(const char* name);
 // 判据与 scripts/sign_windows.ps1 的分派同形。跳过签名时据此决定要不要出黄列。
 bool windows_sign_credential_present();
 
+// mac 公证 env 路的缺项（`/` 连接的变量名串；空串＝三件套齐）。判据与
+// scripts/notarize_macos.sh 的 env 分派同形：缺任一项脚本即不走 env 路，dry-run 不得称「在位」。
+std::string macos_notary_missing_env();
+
 // —— 输出侧最小 JSON 字段提取（release 链共用；非通用解析器，只认顶层字符串字段）——
 std::string json_string_field(const std::string& text, const std::string& key);
 

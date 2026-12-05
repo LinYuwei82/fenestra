@@ -85,6 +85,20 @@ bool windows_sign_credential_present() {
     return ats_ready || !get_env("FNS_SIGN_PFX_BASE64").empty();
 }
 
+std::string macos_notary_missing_env() {
+    std::string missing;
+    for (const char* name : {"FNS_NOTARY_APPLE_ID", "FNS_NOTARY_PASSWORD", "FNS_NOTARY_TEAM_ID"}) {
+        if (!get_env(name).empty()) {
+            continue;
+        }
+        if (!missing.empty()) {
+            missing += "/";
+        }
+        missing += name;
+    }
+    return missing;
+}
+
 namespace {
 
 std::string strip_ws(std::string_view text) {
