@@ -38,4 +38,15 @@ enum class SecretRefState {
 SecretRefState probe_secret_ref(const std::string& ref, const std::filesystem::path& project,
                                 std::string& note);
 
+// 应用元信息（打包/发布共用；fns package 不强依赖 [release] 段，故独立入口）。
+struct AppMeta {
+    std::string name;        // [app] name；空＝调用方按目录名推导（fns build 同口径）
+    std::string version = "0.1.0";  // [app] version；缺省与 kernel AppConfig 同值
+    std::string identifier;  // [app] identifier；可空（打包时合成 com.example.<name>）
+};
+
+// 最小 [app] 段扫描（仅 name/version/identifier）；词法同源纪律同上。
+// 文件不存在或无 [app] 段＝全默认值返回 true（打包可跑，缺省名按目录推导）。
+bool parse_app_meta(const std::filesystem::path& toml_path, AppMeta& out, std::string& error);
+
 }  // namespace fns::cli

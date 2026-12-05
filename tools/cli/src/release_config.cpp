@@ -353,4 +353,59 @@ bool parse_release_config(const fs::path& toml_path, ReleaseConfig& out, std::st
     return true;
 }
 
+bool parse_app_meta(const fs::path& toml_path, AppMeta& out, std::string& error) {
+    std::error_code ec;
+    if (!fs::exists(toml_path, ec)) {
+        return true;  // 无 toml＝全默认（打包按目录名推导），与 parse_release_config 相反
+    }
+    std::ifstream file(toml_path);
+    if (!file) {
+        error = "无法读取 " + toml_path.string();
+        return false;
+    }
+    bool in_app = false;
+    std::string line;
+    std::size_t line_number = 0;
+    while (std::getline(file, line)) {
+        ++line_number;
+        const std::string trimmed = trim(line);
+        if (trimmed.empty() || trimmed.front() == '#') {
+            continue;
+        }
+        if (trimmed.front() == '[') {
+            const std::size_t close = trimmed.find(']');
+            const std::string name =
+                trim(trimmed.substr(trimmed.front() == '[' && trimmed.size() > 1 &&
+                                            trimmed[1] == '['
+                                        ? 2
+                                        : 1,
+                                    close == std::string::npos ? std::string::npos : close - 1));
+            in_app = !trimmed.starts_with("[[") && name == "app";
+            continue;
+        }
+        if (!in_app) {
+            continue;
+        }
+        const std::size_t equals = trimmed.find('=');
+        if (equals == std::string::npos) {
+            error = "line " + std::to_string(line_number) + ": [app] 缺少 '='";
+            return false;
+        }
+        const std::string key = trim(std::string_view(trimmed).substr(0, equals));
+        const std::string value = std::string(unquote(strip_comment(
+            trim(std::string_view(trimmed).substr(equals + 1)))));
+        if (key == "name") {
+            out.name = value;
+        } else if (key == "version") {
+            if (!value.empty()) {
+                out.version = value;
+            }
+        } else if (key == "identifier") {
+            out.identifier = value;
+        }
+        // 其余 [app] 键（window/updater 等）由 kernel 消费，此处静默跳过。
+    }
+    return true;
+}
+
 }  // namespace fns::cli

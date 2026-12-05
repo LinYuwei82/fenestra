@@ -47,16 +47,7 @@ std::vector<std::string> split_lines(const std::string& text) {
     return lines;
 }
 
-// Q1 裁决：当前环境不产出的目标＝标灰跳过，不报错。
-bool supported_here(const std::string& target) {
-#if defined(_WIN32)
-    return target == "zip" || target == "nsis" || target == "msi";
-#elif defined(__APPLE__)
-    return target == "zip" || target == "dmg";
-#else
-    return target == "zip" || target == "deb" || target == "appimage";
-#endif
-}
+// Q1 标灰口径＝cli_common::target_supported_here（与 fns package 共用）。
 
 // jq 表达式按平台加引号（cmd 不认单引号；表达式内不含双引号）。
 std::string jq_arg(const std::string& expr) {
@@ -172,7 +163,8 @@ int release_dry_run(const fs::path& project) {
                  "sign(manifest) -> verify -> upload-assets -> tag -> publish-release -> status\n";
     for (const std::string& target : cfg.targets) {
         std::cout << "fns: target " << target << ": "
-                  << (supported_here(target) ? "计划产出" : "标灰跳过（非当前平台，Q1）") << "\n";
+                  << (target_supported_here(target) ? "计划产出" : "标灰跳过（非当前平台，Q1）")
+                  << "\n";
     }
     std::cout << "fns: 凭据 fns-sign: "
               << (tool_on_path("fns-sign") ? "可用" : "缺（PATH 未找到；执行链必需要件）") << "\n";
