@@ -85,6 +85,7 @@
 | 菜单与命令表 | 未用（非 Fenestra） | **部分用**（命令表在用；菜单未主动用） | **部分用**（菜单在用；命令表自研） |
 | 深链接 / 文件关联 | 未用 | **部分用**（文件关联/文件打开；深链接未用） | **部分用**（macOS 文件打开；Windows 关联自研） |
 | 全局快捷键 | 未用 | 未用（框架侧 #8 WP1 新落地，接线未启动） | 未用 |
+| 开机自启 | 未用 | 未用（框架侧 #8 WP2 新落地，接线未启动） | 未用 |
 
 ## 3. 逐项证据
 
@@ -355,6 +356,31 @@ Debian13 Xvfb grab＋xdotool 注入均未跑；Win/X11 编译档自推送起由 
 | `mdpad` | 未用 | 无 `hotkey.register` 调用与 `hotkey.pressed` 订阅（#8 WP1 落地评论后接线另计） |
 | `mote` | 未用 | 快捷键为外壳自研菜单加速器，非框架全局热键 |
 
+### 3.13 开机自启（#8 WP2）
+
+**框架侧证据**：Platform 可选能力四虚函数（`configure_autostart` /
+`autostart_supported` / `set_autostart` / `autostart_enabled`，默认零破坏，
+`include/fns/kernel/platform.h`）；Runtime 守卫与命令面
+`src/kernel/runtime_autostart.cpp`（`app.autostart_set|get`，`exec_on=Main`，
+capability 同名；app_id 与 WebView2 用户数据目录同源解析）；后端
+`win32_autostart.*`（HKCU Run＋回读路径比对）、`cocoa_autostart.*`
+（SMAppService.mainApp，13+）、`x11_autostart_gtk.*`（XDG autostart 桌面项，
+临时文件＋rename）。实现 `84b72f7`，设计口径
+`docs/catchup-window-system.md` §3.2/§4，API 契约 `docs/api.md` §5「开机自启」。
+
+**验证层级（如实）**：契约测试 `tests/autostart_test.cpp`（FakePlatform 记录序、
+app_id 注入/回退、幂等覆盖写、真状态回读锚——缓存变异实测必红 4 FAIL、payload
+严格解析、WrongThread 拒绝、null 后端零破坏）；单测零触碰真实注册表/登录项/家目录。
+三后端真机档（Win `reg query` 回读＋重启拉起、mac 系统设置登录项读数、Debian13
+会话实拉起）均未跑，仅 mac 本机编译＋契约测试实跑；Win/X11 编译档自推送起由 CI
+复验。按本文档口径＝**契约测试绿，非真机验收**。
+
+| 应用 | 使用情况 | 证据 |
+| --- | --- | --- |
+| `xiaotu-inventory` | 未用 | 非 Fenestra |
+| `mdpad` | 未用 | 无 `app.autostart_*` 调用（#8 WP2 落地评论后接线另计） |
+| `mote` | 未用 | 自启为安装器/壳自研，非框架能力 |
+
 ## 4. 三段结论
 
 ### 4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）
@@ -398,6 +424,12 @@ Debian13 Xvfb grab＋xdotool 注入均未跑；Win/X11 编译档自推送起由 
    - 框架侧契约测试＋mac tap 自注入实跑绿（`0caedeb`，见 §3.12）；三端物理/真人真机档
      均未跑，应用零接线。狗粮优先级：Win200/H255 跨进程占用对撞、Debian13 Xvfb 注入、
      mac 物理实按，随后 mdpad 接线。
+
+9. **开机自启（#8 WP2，2026-12-05 落地）**
+   - 框架侧契约测试绿＋真状态回读锚变异必红（`84b72f7`，见 §3.13）；三后端真机档
+     （Win 注册表回读＋重启拉起、mac 登录项读数、Debian 会话拉起）均未跑，应用零接线。
+     狗粮优先级：H255 `reg query` 回读＋真人重启、mac 系统设置登录项、Debian13 桌面项
+     内容断言，随后 mdpad 接线。
 
 ### 4.2 多个应用各写了一份（重复实现风险）
 

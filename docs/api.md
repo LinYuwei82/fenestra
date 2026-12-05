@@ -114,6 +114,7 @@ template <class T> using Result = std::expected<T, Status>;
 | `request_file_dialog(options, callback, index = 0)` | 诊断版对话框入口，返回 `std::expected<void, CommandError>`：线程误用回独立错误码 `wrong_thread`（detail 给出改法），非法选项/空回调 `invalid_argument`、窗口缺失 `not_found`、平台不支持 `not_supported`，各带发生了什么+具体值+改哪里的三要素 detail。Worker 命令等待用户应答配合 `interactive = true` 豁免超时。确认（`confirmed=true`）时 `result.paths` 先逐条登记进 `fs_temporary_scope()` 再回调应用，见「对话框逐文件临时放行」 |
 | `dialog_supported()` | 文件对话框能力是否可用 |
 | `hotkey_supported() / register_hotkey(id, combo, on_hit) / unregister_hotkey(id) / hotkeys()` | 全局快捷键注册表（#8 WP1）：UI 亲和，非 UI 线程注册回 `WrongThread`；命中回调与 `hotkey.pressed` 统一 post 回 UI 线程；语法/平台边界/命令面见 §5「全局快捷键」 |
+| `autostart_supported() / set_autostart(enable, extra_args) / autostart_enabled()` | 开机自启（#8 WP2）：UI 线程收口（非 UI 回 `WrongThread`／`nullopt`）；`enabled()` 一律回读注册表/登录项/桌面文件真状态，绝不内存缓存；`set` 成功 ≠ 系统一定拉起（GPO/MDM 可拦截）；语义与命令面见 §5「开机自启」 |
 | `print_page()` | 打印首个窗口页面 |
 | `set_secret() / secret() / delete_secret()` | 系统钥匙串读写，不支持的平台返回 `false` / `nullopt` |
 | `set_menu_bar(Menu) / menu_bar()` | 为全部窗口安装应用菜单栏 |
@@ -264,6 +265,8 @@ class Platform {
     // 剪贴板新增：clipboard_set_html / clipboard_get_html /
     //            clipboard_set_image_png / clipboard_get_image_png（图片统一 PNG 字节）
     // 无障碍可选能力：accessibility_support / accessibility_preferences（默认不支持）
+    // 开机自启可选能力（#8 WP2）：configure_autostart / autostart_supported /
+    //   set_autostart / autostart_enabled（默认不支持；状态一律回读系统真值）
 };
 ```
 
@@ -481,6 +484,26 @@ std::unique_ptr<AboutPage> make_default_about_page();
   - **macOS**：会话级 `CGEventTap` **旁路监听**（不吞键）。注册前提是辅助功能/输入监控权限：未授权回 `Forbidden`（detail 指授权路径），绝不假成功。**已知差异**：旁路监听探测不到其他进程的同组合，多应用注册同一组合会同时触发，与 Win/X11 抓取式语义不同；跨进程「被占」在 mac 上不构成错误。tap 回调现场禁止阻塞（超时会遭系统自动禁用，实现已自动重挂）；autorepeat 在回调内过滤，重复不触发；`F21..F24` 无标准键码回 `NotSupported`。
   - **Linux/X11**：root 窗 `XGrabKey`，每组合抓 4 个修饰键变体（裸/Lock/Mod2/Lock+Mod2）屏蔽大小写与数字键盘态差异；任一 `BadAccess` 整组回滚并回 `Conflict`，不半注册；KeyPress 未见 KeyRelease 即判 auto-repeat 去抖。**Wayland 会话不做**：`hotkey_supported()` 为 false、注册回 `NotSupported`（XWayland 抓取语义不完整，宁可不提供也不假支持）。
 - 冲突文案三要素（发生了什么 + 具体值 + 改哪里）：本进程内同 combo 被其他 id 占用 → `Conflict` 指占用者 id；后端注册失败 → 按后端语义给建议（换组合/释放占用/授权路径）。Ctrl+Alt+F1..F6 等系统保留组合由占用方语义决定，报错口径同上。
+
+### 开机自启（内置命令 `app.autostart_*`）
+
+开机自启开关（#8 WP2）：Runtime 守卫＋应用标识解析＋`app.autostart_set|get` 命令面与三后端系统登记。
+
+- C++ 入口：`Runtime::autostart_supported()`、`set_autostart(enable, extra_args = {})`、`autostart_enabled()`（`std::optional<bool>`）。**UI 线程收口**：`set` 非 UI 线程回 `WrongThread`（detail 给出改法），`autostart_enabled()` 非 UI 线程答 `nullopt` 并记 `autostart.wrong_thread` 日志——绝不跨线程摸系统状态、绝不伪造。后端「答不上来」（能力未实现、标识未注入、读取异常）一律 `nullopt`／NotSupported 错误，**绝不用 `false` 伪装「已关闭」**。
+- 应用标识：`Runtime::initialize` 经 `Platform::configure_autostart(app_id)` 一次性注入，解析口径与 WebView2 用户数据目录同源（`RuntimeConfig.app_id` 优先，空回退 `crash_app_id`；皆空则 `set` 判 `InvalidArgument`）。Win＝HKCU Run 值名；Linux＝autostart 桌面项文件名；macOS＝`SMAppService.mainApp` 以 bundle 身份定位，无需注入（`configure_autostart` 默认空实现）。
+- 内置命令（均 `exec_on = Main`，capability 与命令同名，默认拒绝、应用显式 allow）：
+
+| 命令 | payload | 返回 |
+| ---- | ---- | ---- |
+| `app.autostart_set` | `{"enable":true,"args":"--minimized"}`（args 可选字符串） | `"true"`；失败带三要素 detail |
+| `app.autostart_get` | `{}` | `{"enabled":true|false}`；后端无法作答回 `NotSupported` 错误，不伪 false |
+
+- 真状态回读契约：`autostart_enabled()` / `app.autostart_get` 每次落到系统真值（注册表/登录项/桌面文件），**无进程内缓存**——用户手动删除登录项、GPO/MDM 清杀后查询必须如实翻转（契约测试 `tests/autostart_test.cpp` 以「每次查询必达后端」为变异必红锚点）。`set` 幂等：`enable=true` 一律覆盖写（含 args 变更），`enable=false` 删除、对不存在的项视为成功（卸载零残余）。
+- 平台语义与边界（如实分档，总览见 `docs/capability-matrix.md` §3.13）：
+  - **Windows**：`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，值数据 `"<exe 全路径>" <args>`（exe 加引号，args 原样附加）；回读按大小写不敏感路径比对——值指向其他 exe（同名应用换装/搬移）如实报 `false`，不改写不隐瞒。HKCU 在所有桌面会话可用、无前置权限；企业策略登录后清杀属「set 成功 ≠ 拉起」契约。
+  - **macOS**：`SMAppService.mainApp` 登录项，仅 macOS 13+（12 及以下 `NotSupported`，无 SMLoginItem/LaunchAgent legacy 回落）。**`extra_args` 被忽略**——SMAppService 对主应用无带参拉起能力，如实分档不假装有参数。状态映射：`Enabled`→true；`RequiresApproval`→true（已登记、待用户在「系统设置→登录项」批准，能否拉起以批准为准）；`NotRegistered`/`NotFound`→false；`unregister` 未注册项（POSIX `ENOENT`）视为幂等成功。
+  - **Linux/X11**：XDG autostart 桌面项 `$XDG_CONFIG_HOME/autostart/<app_id>.desktop`（回退 `$HOME/.config`），临时文件＋rename 原子替换不留半写；`Exec`＝本 exe 绝对路径（含空白按规范加引号）＋原样 args。`app_id` 过路径安全闸（空/超长/`..`/分隔符/控制字符拒绝）。回读＝文件存在且 `Exec` 首 token 指向当前 `/proc/self/exe`。**Wayland 会话不做**：口径＝X11 桌面会话；非桌面环境（无 HOME/XDG_CONFIG_HOME）`set` 回 Failed、`enabled` 答 nullopt。
+- 错误文案三要素（发生了什么 + 具体值 + 改哪里）：`Forbidden` 指 GPO/MDM 排查与安装器代写路径；`InvalidArgument` 指 `[app].identifier` 配置位；`NotSupported` 指受支持桌面会话清单。日志键：`app.autostart_set`（成功记录 enable/app_id）。
 
 ### 帧协议（`fns/ipc/frame.h`、`frame_codec.h`、`base64.h`）
 

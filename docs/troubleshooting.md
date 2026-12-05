@@ -221,3 +221,32 @@ SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(),
 - 契约测试：`win32_window_lifetime` / `gtk_platform_lifetime`（真实窗＋真实消息循环；后者无 X 显示返回 77 跳过）。注意 PostQuitMessage 的 WM_QUIT 会滞留队列直到排空，「销毁后同栈嵌套 post」不能作为存活判据——测试须在泵启动前销毁、跨线程延迟投递（见设计稿 `docs/window-lifetime-quit.md` 真机轮勘正）。
 
 相关：[API 参考 · 末窗退出语义](api.md) · 设计稿 `docs/window-lifetime-quit.md`
+
+## 开机自启：开关查询结果与系统实际行为不一致
+
+### 症状
+
+- 应用调用 `app.autostart_set`（或 `set_autostart(true)`）返回成功，但注销重登后没有拉起；
+- 或 `app.autostart_get` 返回 `{"enabled":true}`，用户在「登录项」里却找不到该应用；
+- 或反过来：用户已在系统设置里关掉开关，应用查询仍是旧值（若应用侧自存了缓存）。
+
+### 根因
+
+- **框架侧从不缓存**：`autostart_enabled()` / `app.autostart_get` 每次回读注册表 / SMAppService / 桌面文件真状态。读到旧值先排查应用自己是否把 set 结果存成了内存/配置态。
+- **企业策略拦截**：HKCU Run 可被 GPO 登录后清杀；macOS 登录项可被 MDM 描述文件锁定。契约明写「set 成功 ≠ 系统一定拉起」，框架如实报告写入成功，拉起与否归策略。
+- **macOS RequiresApproval**：`SMAppServiceStatusRequiresApproval` 映射为 `true`＝「已登记、待批准」，能否拉起以用户在「系统设置 → 通用 → 登录项」批准为准——这不是 bug，是如实分档。
+- **exe 搬移/换装**：Win 回读按路径大小写不敏感比对、Linux 按 `Exec` 首 token 与 `/proc/self/exe` 比对——指向其他 exe 如实报 `false`，框架不静默改写用户注册表值/桌面项。
+
+### 修法
+
+1. 以 `app.autostart_get` 的回读为准渲染 UI，不要在应用侧另存一份自启布尔值。
+2. 企业环境受策略清杀时，改由安装器写入（HKLM 或受管控通道），应用侧只读展示。
+3. mac 上引导用户到「登录项」批准（`RequiresApproval` 态），或接受「不拉起」为预期结果。
+4. args 依赖方注意：macOS 拉起不带参数（SMAppService 能力边界），带参拉起只在 Win/Linux 成立。
+
+### 验证
+
+- `app.autostart_set {"enable":true}` 后：Win `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v <app_id>` 回读值存在且指向本 exe；mac 系统设置登录项出现该应用；Linux `cat ~/.config/autostart/<app_id>.desktop` 的 `Exec` 首 token 为本 exe。
+- 手动删除系统侧登记（reg delete / 登录项关 / rm 桌面项）后，下一次 `app.autostart_get` 必须立即翻为 `false`——回读锚点见 `tests/autostart_test.cpp`（缓存变异必红）。
+
+相关：[API 参考 · 开机自启](api.md) · 能力矩阵 §3.13
