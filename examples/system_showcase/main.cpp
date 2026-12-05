@@ -115,6 +115,20 @@ class HoldQuit {
     std::thread thread_;
 };
 
+// showcase 可见内容：圆角半透明面板＋顶部标题条，用于同时呈现「无边框（无 OS
+// 标题栏）＋透明（圆角外透出桌面）」。frameless 证据截图依赖此内容。
+std::string showcase_html(std::string_view label) {
+    return std::string("<!doctype html><html><head><meta charset=\"utf-8\"><style>"
+                       "html,body{margin:0;background:transparent;height:100%;}"
+                       ".panel{margin:14px;height:calc(100% - 28px);border-radius:18px;"
+                       "background:rgba(30,140,90,0.75);color:#fff;font:16px/1.4 system-ui;"
+                       "box-shadow:0 8px 24px rgba(0,0,0,0.35);overflow:hidden;}"
+                       ".bar{height:40px;background:rgba(0,0,0,0.28);}"
+                       ".body{padding:16px;}</style></head><body><div class=\"panel\">"
+                       "<div class=\"bar\"></div><div class=\"body\"><b>") +
+           std::string(label) + "</b></div></div></body></html>";
+}
+
 // ---------------- hotkey ----------------
 
 int mode_hotkey(const Argv& v) {
@@ -306,6 +320,7 @@ int mode_frameless(const Argv& v) {
     config.window.transparent = !opaque;
     config.app_id = "fns-system-showcase";
     config.start_url.clear();
+    config.start_html = showcase_html("FNS frameless + transparent showcase");
 
     Runtime runtime(config, fns::examples::make_host_platform());
     if (!runtime.initialize()) {
