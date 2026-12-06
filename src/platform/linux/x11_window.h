@@ -234,7 +234,9 @@ class X11Window final : public Window {
 
     GtkWidget* handle() const { return window_; }
 
-    // WebView 与菜单栏的挂载容器。
+    // WebView 与菜单栏的挂载容器。竖排 GtkBox：子件必须 expand 挂载
+    // （gtk_box_pack_start(..., TRUE, TRUE, 0)），gtk_container_add 等价
+    // expand=FALSE，会把 webview 塌成 1 像素高（#27）。
     GtkWidget* content() const { return box_; }
 
    private:

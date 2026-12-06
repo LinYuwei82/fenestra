@@ -34,7 +34,9 @@ GtkWebView::GtkWebView(GtkWidget* container) {
     WebKitWebContext* context = webkit_web_view_get_context(WEBKIT_WEB_VIEW(web_));
     webkit_web_context_register_uri_scheme(context, "app", on_uri_scheme, this, nullptr);
 
-    gtk_container_add(GTK_CONTAINER(container), web_);
+    // 竖排 GtkBox 上 gtk_container_add 等价 pack_start(expand=FALSE)，webview
+    // 会塌成 1 像素高（#27）；必须显式 expand＋fill 吃满剩余高度。
+    gtk_box_pack_start(GTK_BOX(container), web_, TRUE, TRUE, 0);
 }
 
 GtkWebView::~GtkWebView() {
