@@ -48,6 +48,10 @@ STATE_METRICS = [
     "dialog_bad",
 ]
 # 跨夜趋势比较用的通道：绝对量才有「比昨晚高」的意义；累计计数只归档不比较。
+# `slots` 曾在此列，实测判例使其退出（2026-12-06，mac-host 260 轮 @60c3880）：Runtime 的
+# 槽位向量按设计只增不减，`slots` 中值＝轮次数 × churn_windows（实测 3→521，≈2/轮），
+# 与时长成正比而与资源滞留无关——用它做趋势比较会让「跑得更久」恒定判成劣化。
+# 真正的槽位泄漏由 `live_windows`／`live_webviews` 承担（净增门限 0，且 kSlot 变异锚实测会红）。
 TREND_METRICS = [
     "rss_kb",
     "fds",
@@ -55,7 +59,6 @@ TREND_METRICS = [
     "handles",
     "live_windows",
     "live_webviews",
-    "slots",
     "pending",
 ]
 MIN_TREND_SAMPLES = 5

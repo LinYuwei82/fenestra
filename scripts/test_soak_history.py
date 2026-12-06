@@ -32,11 +32,12 @@ META = (
 )
 
 
-def curve(t_ms: int, round_: int, rss: float, handles: str = "NA", live: int = 1) -> str:
+def curve(t_ms: int, round_: int, rss: float, handles: str = "NA", live: int = 1,
+          slots: int = 3) -> str:
     return (
         f"fns_soak: kind=round label=t t_ms={t_ms} round={round_} rss_kb={rss} fds=45 "
         f"threads=7 handles={handles} children=0 zombies=0 live_windows={live} "
-        f"live_webviews={live} slots=3 pending=0 subscribers=0 invoke_ok=2 events=8 "
+        f"live_webviews={live} slots={slots} pending=0 subscribers=0 invoke_ok=2 events=8 "
         f"churned=2 subproc=1 dialog_bad=0 frames=4 ui_pumped=true\n"
     )
 
@@ -226,6 +227,29 @@ class SoakHistoryTest(unittest.TestCase):
             write_log(log, "nothing here\n")
             with self.assertRaises(SystemExit):
                 sh.parse_log(log.read_text(encoding="utf-8"))
+
+    def test_run_length_metrics_do_not_trend(self) -> None:
+        # 实测判例（2026-12-06，mac-host 260 轮）：`slots` 中值＝轮次数 × churn_windows，
+        # 跑得更久＝数字更大，与资源滞留无关。用它做趋势会让长档恒定判成劣化，
+        # 因此它只归档不比较；槽位泄漏由 live_windows／live_webviews 的净增 0 门承担。
+        self.assertNotIn("slots", sh.TREND_METRICS)
+        for cumulative in ("churned", "invoke_ok", "events", "frames"):
+            self.assertNotIn(cumulative, sh.TREND_METRICS)
+        self.assertIn("live_windows", sh.TREND_METRICS)
+        self.assertIn("live_webviews", sh.TREND_METRICS)
+
+        # 端到端反向锚：与基线逐通道相同、仅轮次×10 且 slots 同步放大的长跑，
+        # 在 --block-regression 下必须不红也不告警（证明退出比较真的生效）。
+        with tempfile.TemporaryDirectory() as tmp:
+            history = Path(tmp) / "soak.jsonl"
+            write_history(history, [history_entry(1000) for _ in range(6)])
+            log = Path(tmp) / "soak.log"
+            write_log(log, META + "".join(curve(i * 1000, i, 1000, slots=3 + i)
+                                          for i in range(60)) + summary("pass"))
+            done = run_script(history, log, "--block-regression")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertNotIn("趋势劣化", done.stderr)
+            self.assertNotIn("BLOCKED", done.stderr)
 
 
 if __name__ == "__main__":
