@@ -625,6 +625,15 @@ WebKitGTK 常驻 IME/表面助手窗，修复前后两态恒在且不随 webview
 request URI），与 Windows `NewWindowRequested`／mac `decidePolicyForNavigationAction`
 同形；建议拆独立一笔按 `url_policy` 分派（含 `navigation.intercepted` 诊断上报）。
 
+**主干化追注（dated 2026-12-06，上文原句不改写）**：本节自 `fix/x11-webview-fill@061f14b`
+重放入主干（采 L4 路线时只摘了 §6/§7 索引行，故整节晚到）。上文「码笔 `feae5c4`」＝分支
+原件提交，已在主干化时等价重放为 **`c9ce8b8`**（`patch-id --stable` 相同；实测该笔为主干
+现顶祖先），其 CI 定账已收＝run `47620036402` per-job 七面全 success（`windows`／`quality`／
+`unix (ubuntu-24.04)`／`unix (macos-latest)`／`perf`×2／`bench-history`；ubuntu 无 X 该断言
+仍 77 跳过＝判据真源落真机档的口径不变）。残项段「建议拆独立一笔」**已由 #31 承接**
+（`bug`，open，正文含 `create` 信号落点与三平台对齐分派评估）⇒ 本处即闭环，后来者勿再据
+本节原句另立。
+
 ## 4. 三段结论
 
 ### 4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）
