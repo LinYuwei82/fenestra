@@ -94,3 +94,31 @@ asset 通道尖峰（15–18×）远超该注释量级，池级退化比既记�
 - `--block-regression` 关闭时行为与现状逐字节一致（legacy 默认）。
 - 历史分支 `bench-history` 写入路径不变（bench-history job 已接管 push），本稿不改其形态。
 - Windows perf 通道同为 hosted（windows-2022），本轮绿；比值判据平台维度独立，互不遮蔽。
+
+## 6. dated 事故档（2026-12-06）：`4c088bd` perf (windows-2022) 比值门拦截＝非产品回归，归测设缺陷
+
+- 现场：CI run `47580859206` @`4c088bd`，job `perf (windows-2022)` id `145864736581`，
+  `Benchmark and size budget` 步 `bench_history: BLOCKED——asset/ctrl 比值超历史中值容忍
+  （真回归形态，非池级慢窗）`；`asset_over_ctrl` 本次 3.43 vs 窗口中值 1.18（+189.5%；本机按现存 `bench-history` 分支独立复算 1.17～1.20，窗口边界差异，判定不受影响）、
+  `asset_ns` 3945.9 vs 1551.1（+154.4%，仅 ⚠️）。同 run 其余六本（unix×2／windows／quality／
+  perf ubuntu／docs／Release）全绿。
+- **非产品回归三证**：
+  1. `4c088bd` 为 docs-only（`git diff 89d2eb3 4c088bd -- bench/ src/ include/ tools/
+     CMakeLists.txt scripts/` 0 命中），`fns_bench` 与上一本绿的 `89d2eb3` 逐字节同源＝产品级
+     回归在本笔物理不可能。
+  2. 三轮原值（run 日志）：`asset_ns`＝4069.1 / 3945.9 / **1310.7**，`ctrl_memcpy_ns`＝
+     1153.1 / 1151.9 / 1155.6（三轮恒定地板），startup/dispatch/wire/config/metrics 全为
+     −7%～−15% 改善；第三轮 asset 直接回落历史正常带（1300–1800）＝双峰噪声，非阶跃回归。
+  3. 同类 Windows asset 尖峰有先例：bench-history 分支 114 条 Windows 条目中 asset>3000 有
+     2 条（`d3c3ba8` 4923.3、`f9463c4` 4497.4，均为 ctrl 上线前、绝对口径时代）。
+- **测设缺陷定位（两条，修法须走结构，不加 tolerance／不加 suppression）**：
+  - §3.2「环境退化等比放大分子分母」前提对本故障形态不成立：asset 通道每轮经
+    `provider->load` 现场分配 + 拷贝 64 KiB（`bench/fns_bench.cpp:150-165`），ctrl 通道
+    预分配缓冲纯 memcpy（`:205-219`）——分配器/页压力型慢窗只放大 asset，比值不豁免。
+  - 拦截用「逐行配对比值取中值」在 3 样本双峰形态下失稳：2 慢 1 快时中值＝慢侧
+    （本笔命中 3.53/3.43/1.13 → 中值 3.43，与 CI 汇总行逐字一致）。对照 `89d2eb3` 同 job：绝对指标 startup +41.4%
+    仅 ⚠️、配对比值 1.15 正常 → 绿——拦截只认比值，本笔正是比值门首次实拦截即误拦。
+- 处置：本笔红记为**门的已知缺陷**，不据此改产品码、不按 §3.4 扩 tolerance。修法候选
+  （待裁后另笔落地）：a) 比值当前值改用多轮最小/低分位配对值（双峰噪声免疫，真阶跃回归
+  最小值同样抬升）；b) 比值超阈时加 asset 地板对照（本次窗口 ≥1 轮落回地板即降级仅 ⚠️）；
+  c) 连续两轮 push 同判才拦截（§3.3 已否决过连续判据的延迟问题，列此仅为完备）。
