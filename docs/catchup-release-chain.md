@@ -164,6 +164,7 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 | sha | 日期 | run 集 | per-job 结果 | 验证面 | **边界（未包含）** |
 |---|---|---|---|---|---|
 | `a34037b64def99150113871391ff6f3d96ef164b` | 2026-12-05 | CI #47510911712 · docs #47510909668 · Release #47510909683 | 3 条 run 全 `completed/success`，无 skipped、无红（CI 7 job＋Release 5 job＋docs） | **macOS/Linux 面**＋Windows 二进制构建面（Release-windows 编译/资产） | **不含 Windows 发布执行链验证**：该 sha 下 `cli_release_exec` 仍按「非 WIN32」注册，Windows 上没有跑过这条用例；同轮 Win200 真机移植时撞出产品红（`stage_manifest` 用 `where python3` 判存在，Store 应用执行别名恒在 PATH 但执行退 9009），根修随后续 sha 另行定账 |
+| `4d82027ad9fbac191368680c0216772367600607`（annotated tag `v0.3.0`，tag 对象 `c1e080752c004a028d32f7428ba6318e9e8d99ec`） | 2026-12-06 | push 面：CI #47647852059 · docs #47647851971 · Release #47647852197；tag 面：Release #47649229511（attempt=2） | CI **7/7 success**（含 `perf (windows-2022)`）＋docs deploy success＋push 轮 Release 四构建 job success 且 **publish=`completed/skipped`**；tag 轮 publish＝**step5 Gate 0 `completed/failure`**（清单生成与四处远端写全 `completed/skipped`）→ 设 `FNS_PUBLISH_APPROVE=true` 后 `gh run rerun --job` 的新实例 `146086898035` 全链 `success` | **发布链端到端（stable 真发）**：GitHub Release `471180450`＝10 资产、`releases/latest`→v0.3.0、`target_commitish` 钉本 sha、四件二进制服务端 `digest` 与本地 `shasum -a 256` 复算逐字相同；Gitee `1415695`＝12 资产（10＋自动源码档 2），四件重新下载后 sha256 与 GitHub 逐字相同；npm `@fenestra-js/client@0.3.0`（`dist-tags.latest=0.3.0`，publish time `2026-12-06T12:53:10Z`）；stable mac 清单 payload 解码＝`version:0.3.0 / release_seq:236 / channel:stable / sha256:9e9162ff… / size:589942` | **不含 Windows Authenticode**（`FNS_ATS_*`／`FNS_SIGN_PFX_*` 凭据缺位，资产带 `-unsigned`＝预期兜底）；**不含 mac 包内 CLI 可运行性**＝`fenestra#32`（`bin/fns`／`bin/fns_plugin_host` 硬引 homebrew `libzstd` 绝对路径且未随包，Hardened Runtime 库校验拒载；v0.2.1 同状非回归）；**不否证两本 perf 比值门红账**（`4c088bd`／`4cc9f0b` 仍在册，见 `docs/perf-gate-history-median.md` §6／§6.1；本行绿＝同一 sha 的自然样本，不覆写红账）；**包内版本字段失真另立 `fenestra#33`**（`CPACK_PACKAGE_VERSION "0.1.0"` 硬写⇒linux tar 顶层目录 `Fenestra-0.1.0-Linux/`、windows 便携 zip `Fenestra-0.1.0-win64/`）；`soak-nightly` 履历仍记「未跑」 |
 
 - **本行为 a34037b 的定账封口**：这笔干净基线＝WP-B/C/D 代码＋§5 二次裁决 docs 落地后的 macOS/Linux 全链绿。
 - **Windows 执行链绿账另开一行**：判据＝Windows 注册的 `cli_release_exec` 在 CI Windows runner 与 Win200 真机
@@ -173,6 +174,20 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
   第一次 ctest（`ci.yml` windows job 的 `build`）**未开** `FENESTRA_ENABLE_UPDATER`，该用例在其中根本不存在；
   唯一覆盖点＝带 `-DFENESTRA_ENABLE_UPDATER=ON` 的 `build-pack` 那一次 ctest。故 Windows 绿账只认
   run 级日志里的 `cli_release_exec ... Passed` 行，不认 job 的 `success` 结论。
+
+- **Gate 0 的验收账（v0.3.0 轮首次 live）**：推 `v*` tag 后 publish job 红在 `5. Gate 0`（红在步骤而非 job 被跳过，
+  这样才能单独 rerun），同轮 GitHub／Gitee／npm 三处零写（`release not found`／releases 列表按 tag 0 命中／
+  `dist-tags.latest` 仍旧版）＝「门前零远端写」那条反向锚在真发链上兑现，不只是 YAML 静态读。放行配方＝
+  `gh variable set FNS_PUBLISH_APPROVE --body true` ＋ `gh run rerun <run> --job <publish job id>`；
+  发完**必须** `gh variable delete FNS_PUBLISH_APPROVE` 收门（不收＝下一本 tag 又回到自动直发），
+  回读判据＝`gh variable list` 只剩非发布类变量。
+- **重跑的判读坑**：`gh run rerun --job` 会**另开一个新 job id**，旧实例永久保留 attempt-1 的步骤历史
+  （旧实例仍显示 step5 failure＝正常残像，不是「门没放行」）；判定放行结果必须读新实例的 `steps[]`。
+  步骤明细端点＝`GET /actions/jobs/<job_id>`（`/actions/runs/{run}/jobs/{job}/steps` 恒 404）。
+- **镜像站正文的边界**：`Compose release notes` 步骤是纯自动拼装、无自由文本入口，如实段靠发布后
+  `gh release edit` 追加；Gitee 侧写接口需访问令牌，**本仓开发位无 `GITEE_TOKEN`**（令牌只存在于 CI secrets，
+  值不可读）⇒ Gitee Release 正文若需与 GitHub 对齐，只能由持票会话或网页人工粘贴，不得据「GitHub 已补」
+  推断镜像正文同步。
 
 ### 11.1 Windows 执行链移植（2026-12-05 晚，用户裁「按建议全处理」）
 
