@@ -1,0 +1,4 @@
+```cpp
+enum class Status { Ok, NotSupported, InvalidArgument, NotFound, Forbidden, Failed };
+template <class T> using Result = std::expected<T, Status>;
+```

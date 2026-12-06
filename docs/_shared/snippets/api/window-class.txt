@@ -1,0 +1,27 @@
+```cpp
+struct WindowOptions { std::string title = "Fenestra"; int width = 1280; int height = 800; bool resizable = true; bool frameless = false; bool transparent = false; };
+struct Extent { int width = 0; int height = 0; };
+
+class Window {
+    virtual void show() = 0;
+    virtual void hide() = 0;
+    virtual void close() = 0;
+    virtual bool is_open() const = 0;
+    virtual void set_title(std::string_view) = 0;
+    virtual Extent client_size() const;
+    virtual WindowState get_state() const;   // 物理像素几何（WP3，默认由 client_size 派生）
+    WindowStateApplyResult apply_state(const WindowState&);  // 先 clamp 再交后端（非虚，落点在 apply_state_raw）
+    virtual void focus();
+    virtual void set_close_request_handler(std::function<void()> handler);  // armed 后用户关闭被悬置
+    virtual void set_focus_handler(std::function<void()> handler);  // 窗口成为关键/前台窗口
+    virtual bool set_parent(Window* parent);   // 传 nullptr 解除
+    virtual bool set_modal(bool modal);
+    virtual Status set_accessible_name(std::string_view);  // 不支持返回 NotSupported
+    virtual Status set_accessible_role(AccessibleRole);    // Window/Dialog/Alert/Application
+    virtual Status set_drag_regions(std::vector<Rect>);    // WP4：替换语义，空表＝全客户区不可拖
+    virtual Status start_drag();   // 前端 mousedown 兜底拖拽，不支持返回 NotSupported
+    virtual Status maximize();     // WP4：绿钮/ShowWindow 语义，不支持返回 NotSupported
+    virtual Status unmaximize();
+    const std::vector<Rect>& drag_regions() const;  // 命令面回读与后端 hit-test 事件流共用
+};
+```

@@ -1,0 +1,10 @@
+```cpp
+struct FsOptions {
+    std::vector<std::filesystem::path> roots;  // 路径白名单；空且无临时表 = 全部拒绝
+    std::shared_ptr<FsTemporaryScope> temporary_scope = nullptr;  // 对话框逐文件临时放行表（见下）
+    std::uintmax_t max_read_bytes  = 10 * 1024 * 1024;
+    std::uintmax_t max_write_bytes = 10 * 1024 * 1024;
+    std::size_t max_list_entries   = 10000;
+};
+int register_fs_commands(CommandRegistry&, const FsOptions& = {});
+```

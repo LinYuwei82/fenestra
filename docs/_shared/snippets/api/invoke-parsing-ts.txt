@@ -1,0 +1,7 @@
+```ts
+const reply = await window.__fns.invoke("greet", { name: "Fenestra" }); // 已是普通文本
+const count = Number(await window.__fns.invoke("count"));                // "3" -> 3
+const enabled = JSON.parse(await window.__fns.invoke("is_enabled"));      // "true" -> true
+// fs.stat 需已注册、授权，且 path 位于 FsOptions::roots 内。
+const info = JSON.parse(await window.__fns.invoke("fs.stat", { path }));   // JSON 文本 -> 对象
+```

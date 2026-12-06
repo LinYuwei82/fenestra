@@ -49,6 +49,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - [API 参考（Markdown）](docs/api.md) —— 按头文件整理的公开接口、生命周期与线程约束。
 - [迁移与升级指南](docs/migration.md) —— 旧 CLI / 模板 / 更新渠道的升级步骤与检查清单。
 - [能力矩阵](docs/capability-matrix.md) —— 框架能力与三个真实应用的采纳/证据对照，含平台边界。
+- **English documentation** —— 英文副本入口：[Getting Started](docs/en/getting-started.md) · [Capability Matrix](docs/en/capability-matrix.md) · [API Reference](docs/en/api.md)。三篇均为对应中文页的英文副本，状态口径与证据回指中文页，不新增能力声明（在线版见 [文档站](https://linyuwei82.github.io/fenestra/)）。
 - [故障排查](docs/troubleshooting.md) —— 构建、平台与运行时问题的定位步骤。
 - [技术方案（HTML）](docs/cpp-desktop-framework.html) —— 架构、IPC、命令生成、性能与自动更新设计；下载后用浏览器打开。
 - [插件独立进程宿主](docs/plugin-host.md) —— ABI 边界、宿主协议、进程创建、崩溃隔离与阶段拆解。

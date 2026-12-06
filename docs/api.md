@@ -4,33 +4,13 @@
 
 ## 1. 快速上手
 
-```cpp
-#include "fns/kernel/app.h"
-
-fns::kernel::RuntimeConfig config;
-config.start_url = "app://localhost/index.html";
-config.window.title = "My App";
-
-fns::kernel::App app(config, fns::kernel::make_win32_platform()); // 或 make_cocoa_platform / make_x11_platform / make_null_platform
-if (!app.initialize()) {
-    return 1;
-}
-app.security().allow("greet");          // 默认拒绝，需显式放行
-app.commands().add({"greet", "greet", fns::kernel::ExecOn::Worker, 30000, false, false, false,
-                    [](std::string_view) -> fns::kernel::CommandResult {
-                        return std::string("hello");
-                    }});
-return app.run();
-```
+--8<-- "_shared/snippets/api/app-quickstart.txt"
 
 `App` 是 `Runtime` 的薄门面；需要多窗口、托盘、剪贴板等能力时直接使用 `Runtime`。
 
 ## 2. 基础类型（`fns/kernel/status.h`）
 
-```cpp
-enum class Status { Ok, NotSupported, InvalidArgument, NotFound, Forbidden, Failed };
-template <class T> using Result = std::expected<T, Status>;
-```
+--8<-- "_shared/snippets/api/status-types.txt"
 
 平台后端未实现某项能力时统一返回 `NotSupported`，调用方无需按平台分支处理。
 
@@ -149,9 +129,7 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 `Runtime::initialize()` 把 `Platform::set_session_end_handler` 接到 `Runtime::on_session_end`。平台在 UI 线程**同步**调用；Runtime 先经 `EventBus` 同步发布 `app.session_end`，payload 为：
 
-```json
-{"phase":"query|end","reason":"shutdown|logoff|sigterm|unknown","source":"...","cancelable":true,"critical":false,"proceeding":true}
-```
+--8<-- "_shared/snippets/api/session-end-payload.txt"
 
 | 字段 | 说明 |
 | ---- | ---- |
@@ -180,33 +158,7 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 ### Window（`fns/kernel/window.h`）
 
-```cpp
-struct WindowOptions { std::string title = "Fenestra"; int width = 1280; int height = 800; bool resizable = true; bool frameless = false; bool transparent = false; };
-struct Extent { int width = 0; int height = 0; };
-
-class Window {
-    virtual void show() = 0;
-    virtual void hide() = 0;
-    virtual void close() = 0;
-    virtual bool is_open() const = 0;
-    virtual void set_title(std::string_view) = 0;
-    virtual Extent client_size() const;
-    virtual WindowState get_state() const;   // 物理像素几何（WP3，默认由 client_size 派生）
-    WindowStateApplyResult apply_state(const WindowState&);  // 先 clamp 再交后端（非虚，落点在 apply_state_raw）
-    virtual void focus();
-    virtual void set_close_request_handler(std::function<void()> handler);  // armed 后用户关闭被悬置
-    virtual void set_focus_handler(std::function<void()> handler);  // 窗口成为关键/前台窗口
-    virtual bool set_parent(Window* parent);   // 传 nullptr 解除
-    virtual bool set_modal(bool modal);
-    virtual Status set_accessible_name(std::string_view);  // 不支持返回 NotSupported
-    virtual Status set_accessible_role(AccessibleRole);    // Window/Dialog/Alert/Application
-    virtual Status set_drag_regions(std::vector<Rect>);    // WP4：替换语义，空表＝全客户区不可拖
-    virtual Status start_drag();   // 前端 mousedown 兜底拖拽，不支持返回 NotSupported
-    virtual Status maximize();     // WP4：绿钮/ShowWindow 语义，不支持返回 NotSupported
-    virtual Status unmaximize();
-    const std::vector<Rect>& drag_regions() const;  // 命令面回读与后端 hit-test 事件流共用
-};
-```
+--8<-- "_shared/snippets/api/window-class.txt"
 
 尺寸语义：`WindowOptions::width/height`（主窗口 `RuntimeConfig::window` 与框架内置窗口同款，如默认关于窗为 560x680，`runtime_about.cpp:106-107`）约定为**客户区尺寸**而非外框尺寸，单位随平台建窗口径：Win32 为物理像素，创建时按当时系统 DPI 由客户区反推外框（`AdjustWindowRectExForDpi(..., GetDpiForSystem())`，`win32_window.h:311`）——高 DPI 屏 NC 边框变厚、客户区读数恒定（H255 实测关于窗 100%→150% 缩放 `client_size()` 恒为 `560x680`，#18③）；macOS/GTK 为逻辑点（`gtk_window_set_default_size` / contentRect）。`client_size()` 返回同口径读数；用外部工具核对像素时，观察者 DPI awareness 与被测窗口不一致会得到 ÷scale 的虚拟化读数，验收与排查口径见 [troubleshooting.md](troubleshooting.md)「窗口读数与 DPI awareness」。
 
@@ -258,45 +210,7 @@ class Window {
 
 ### Platform（`fns/kernel/platform.h`）
 
-```cpp
-struct PlatformInfo { std::string_view name; std::string_view webview; bool supported; };
-
-struct SessionEndInfo {
-    SessionEndPhase phase = SessionEndPhase::End;   // Query / End
-    SessionEndReason reason = SessionEndReason::Unknown;  // Unknown / Shutdown / Logoff / Sigterm
-    std::string_view source = "unknown";  // wm_queryendsession / gtk_query_end / sigterm 等
-    bool cancelable = false;              // 仅 Windows Query 且非 CRITICAL
-    bool critical = false;                // Windows ENDSESSION_CRITICAL
-    bool proceeding = true;               // 仅 End 有意义（WM_ENDSESSION 的 wParam）
-};
-
-class Platform {
-    virtual PlatformInfo info() const = 0;
-    virtual Result<std::unique_ptr<Window>> create_window(const WindowOptions&) = 0;
-    virtual Result<std::unique_ptr<WebView>> create_webview(Window&) = 0;
-    virtual void configure_webview_user_data(std::string_view app_id,
-                                             std::string_view override_dir);  // 仅 WebView2，须在创建 WebView 前调用
-    virtual int run() = 0;
-    virtual void quit() = 0;
-    virtual void post(std::function<void()> task) = 0;   // 投递到平台主线程
-    virtual void set_exit_on_last_window_closed(bool exit);  // 默认 YES
-    virtual void set_quit_request_handler(std::function<bool()>);  // 应用级退出（macOS）
-    virtual bool quit_guard_supported() const;            // 仅 macOS 为 true
-    virtual void request_app_terminate();                 // 确认后重入终止流程
-    virtual bool confirm_dialog(Window&, const ConfirmDialogOptions&);  // UI 线程模态二选一
-    virtual ConfirmDialogChoice confirm_save_dialog(Window&, const ConfirmDialogOptions&);  // 三选一：保存/不保存/取消
-    virtual void set_session_end_handler(SessionEndHandler);  // 系统会话结束（UI 线程同步）
-    virtual bool session_end_query_supported() const;     // 能否在 Query 阶段同步否决，仅 Win32
-    virtual bool simulate_webview_crash(WebView&);      // 诊断/测试用
-    virtual bool simulate_file_drop(WebView&, std::vector<std::string> paths);  // Windows：合成 CF_HDROP
-    // 系统集成可选能力：托盘、通知、剪贴板、钥匙串、菜单栏（默认不支持）
-    // 剪贴板新增：clipboard_set_html / clipboard_get_html /
-    //            clipboard_set_image_png / clipboard_get_image_png（图片统一 PNG 字节）
-    // 无障碍可选能力：accessibility_support / accessibility_preferences（默认不支持）
-    // 开机自启可选能力（#8 WP2）：configure_autostart / autostart_supported /
-    //   set_autostart / autostart_enabled（默认不支持；状态一律回读系统真值）
-};
-```
+--8<-- "_shared/snippets/api/platform-class.txt"
 
 工厂：`make_win32_platform()`、`make_cocoa_platform()`、`make_x11_platform()`、`make_null_platform()`。`make_null_platform()` 无副作用，供测试与无头环境使用，`post` 就地执行。
 
@@ -327,9 +241,7 @@ class Platform {
   - 因此子窗口注册返回 `DRAGDROP_E_ALREADYREGISTERED` 时先 `RevokeDragDrop` 再注册；跨进程窗口（如 `Chrome_WidgetWin_1`）注册失败则继续向上一层退回，最终回退到父窗口。
   - 撤销发生在 `set_file_drop_handler({})`、析构与 WebView 销毁路径，撤销的是实际注册成功的那个窗口，不会留下悬空 target。
 - 落点由 `DragQueryFile` 取出真实路径；页面会收到 `PostWebMessageAsJson` 消息：
-  ```json
-  {"type":"file_drop","paths":["C:\\data\\a.txt","C:\\data\\b.txt"]}
-  ```
+--8<-- "_shared/snippets/api/file-drop-message.txt"
   C++ 侧 `FileDropCallback` 仍会以同一路径列表触发。
 - 代价：启用后页面内原生拖放不可用，包括文本/图片拖入和 HTML5 `dragover` 高亮；这是接管 OLE 拖放的必然结果。启用后不要再调用 `set_file_drop_enabled(true)`，否则 WebView2 会重新抢走拖放。
 - 传入空回调会撤销 `IDropTarget` 并恢复 `AllowExternalDrop`。
@@ -339,30 +251,7 @@ class Platform {
 
 ### CommandRegistry（`fns/kernel/command.h`）
 
-```cpp
-enum class ExecOn { Main, Worker };
-using CommandResult  = std::expected<std::string, CommandError>;
-using CommandHandler = std::function<CommandResult(std::string_view)>;
-struct CommandDescriptor {
-    std::string name, capability;
-    ExecOn exec_on = ExecOn::Worker;   // 默认 Worker
-    int timeout_ms = 30000;
-    bool one_way = false;
-    bool serial = false;
-    bool sync_ok = false;
-    CommandHandler handler;
-};
-
-bool add(CommandDescriptor);                                  // 重名/空处理器拒绝
-bool remove(std::string_view);                                // 插件卸载前清理
-const CommandDescriptor* find(std::string_view) const;
-CommandResult invoke(std::string_view name, std::string_view payload,
-                     std::optional<std::size_t> source_window = {},
-                     std::stop_token cancel = {}) const;
-void set_runtime(Runtime*, Platform* = nullptr);  // Runtime 构造时自动挂载；Platform 供 Main 命令 marshaling 判定
-std::size_t size() const;
-std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
-```
+--8<-- "_shared/snippets/api/command-registry.txt"
 
 注册表线程安全；`find` 返回的指针在表未变更期间有效，`invoke` 会把处理器异常统一转为 `Status::Failed` 并携带异常摘要 `detail`。`invoke` 执行期间为处理器安装 `CommandContext`（见下），`runtime` 取 `set_runtime` 挂载值（未挂载为空指针），`window_index` 按 `source_window` 或线程本地继承，`cancel` 默认不可取消。
 
@@ -384,17 +273,7 @@ std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
 
 ### IpcBridge（`fns/kernel/ipc.h`）
 
-```cpp
-struct InvokeRequest { std::string method, payload; };
-struct InvokeResponse { bool ok; std::string payload; };
-
-std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
-    CommandRegistry&, CapabilityPolicy&, EventBus&, WebView&,
-    CommandExecutor* executor = nullptr,
-    std::function<void(std::function<void()>)> post_to_ui = {},
-    std::optional<std::size_t> window_index = std::nullopt,
-    Runtime* runtime = nullptr);
-```
+--8<-- "_shared/snippets/api/ipc-bridge.txt"
 
 `runtime` 为宿主指针（`Runtime` 创建桥时传入 `this`）：Worker 命令处理器执行期间经 `CommandContextScope` 安装上下文，处理器用它取回 Runtime；独立桥/测试可留空，上下文 `runtime` 相应为空。Worker 命令的 `interactive` 描述符在此路径豁免超时。
 
@@ -402,16 +281,7 @@ std::unique_ptr<IpcBridge> make_kernel_ipc_bridge(
 
 ### 内置文件系统命令集（`fns/kernel/fs_commands.h`）
 
-```cpp
-struct FsOptions {
-    std::vector<std::filesystem::path> roots;  // 路径白名单；空且无临时表 = 全部拒绝
-    std::shared_ptr<FsTemporaryScope> temporary_scope = nullptr;  // 对话框逐文件临时放行表（见下）
-    std::uintmax_t max_read_bytes  = 10 * 1024 * 1024;
-    std::uintmax_t max_write_bytes = 10 * 1024 * 1024;
-    std::size_t max_list_entries   = 10000;
-};
-int register_fs_commands(CommandRegistry&, const FsOptions& = {});
-```
+--8<-- "_shared/snippets/api/fs-options.txt"
 
 - 命令与线格式：`fs.read {"path"}` → `{path,size,mtime,content}`（`mtime` 为 Unix 毫秒，与 `fs.stat` 同源，作为写侧守卫基线）；`fs.write {"path","content"[,守卫字段]}` → `{path,size}`；`fs.write_atomic {"path","content"[,守卫字段]}` → `{path,size}`；`fs.stat {"path"}` → `{path,exists,type,size,mtime}`（`type` 为 `file` / `dir` / `other` / `none`，`mtime` 为 Unix 毫秒）；`fs.list {"path"}` → `{path,truncated,entries:[{name,type,size}]}`。前端经 `window.__fns.invoke(...)` 或生成绑定调用。
 - 能力对接：capability 与命令同名（`fs.read` / `fs.write` / `fs.write_atomic` / `fs.stat` / `fs.list`），`CapabilityPolicy` 默认拒绝，需在 `[permissions] allow`（经 `apply_permission_options` 接线）或 `security().allow()` 显式授予。动词粒度互不覆盖：只授 `fs.read` 不能调 `fs.write`，`fs.list` 需单独授予。
@@ -422,18 +292,7 @@ int register_fs_commands(CommandRegistry&, const FsOptions& = {});
 
 ### 对话框逐文件临时放行（`fns/kernel/fs_scope.h`）
 
-```cpp
-class FsTemporaryScope {  // 进程级、线程安全；不可复制，经 shared_ptr 共享
-   public:
-    static constexpr std::size_t kMaxPaths = 256;  // 超出按登记顺序淘汰最旧条目
-    void add(const std::filesystem::path& path);
-    void add(const std::vector<std::filesystem::path>& paths);
-    bool contains(const std::filesystem::path& path) const;
-    std::size_t size() const;
-    void clear();
-};
-// Runtime 侧：std::shared_ptr<FsTemporaryScope> fs_temporary_scope() const;
-```
+--8<-- "_shared/snippets/api/fs-temporary-scope.txt"
 
 - 语义：文件对话框**确认返回**时，`Runtime::request_file_dialog`（`show_file_dialog` 同路径委托到它）在把结果转发给应用回调**之前**，将 `result.paths` 逐条登记进 Runtime 持有的 `FsTemporaryScope`；取消（`confirmed=false`）不登记任何路径。应用把同一张表接入 `FsOptions::temporary_scope` 后，用户选中的文件立即可被 `fs.*` 命令读写，无需为它授予任何静态 capability，也不产生动态 capability 授予。
 - 精确路径：登记与命中都按 canonical 后的精确路径匹配（Windows 额外 ASCII 小写化）。选中目录只放行该目录本身（可 `fs.list`），不级联子文件或兄弟文件；选中一个文件不覆盖同目录其他文件。
@@ -462,40 +321,7 @@ class FsTemporaryScope {  // 进程级、线程安全；不可复制，经 share
 
 ### 关于页（`fns/kernel/about.h`）
 
-```cpp
-struct AboutBrand { std::string product_name, icon_url, copyright; };
-struct AboutUpdateStatus {
-    std::string current_version;
-    bool has_update = false;
-    std::string available_version;
-    UpdateCheckResult last_result = UpdateCheckResult::NotChecked;
-    std::string last_checked_at;  // ISO-8601 UTC
-    std::string last_error;
-};
-struct AboutInfo {  // 框架级字段：不可变、顺序固定
-    std::string app_version, build_number, framework_version, diagnostics_path;
-    AboutUpdateStatus update;
-};
-struct AboutExtraField { std::string label, value, link; };  // 只支持字符串（可附链接）
-struct AboutLink { std::string label, url; };
-struct AboutAction {
-    std::string id, label, command;
-    std::function<void()> handler;  // command 与 handler 二选一
-};
-struct AboutExtensions { std::vector<AboutExtraField> extra_fields; std::vector<AboutLink> links;
-                         std::vector<AboutAction> actions; };
-struct AboutOptions {
-    std::string app_version, build_number;
-    std::filesystem::path diagnostics_path;
-    AboutBrand brand;
-    AboutExtensions extensions;                       // 应用扩展字段、链接与动作
-    std::shared_ptr<AboutPage> page;                  // 空 = 默认页
-    std::function<AboutUpdateStatus()> update_status; // 空 = 未检查
-};
-class AboutPage { virtual std::string render(const AboutInfo&, const AboutBrand&,
-                                            const AboutExtensions&) const = 0; };
-std::unique_ptr<AboutPage> make_default_about_page();
-```
+--8<-- "_shared/snippets/api/about-options.txt"
 
 - 数据 API：`Runtime::about().info()` / `info_json()`；对应内置命令 `about.info`（capability 同名，默认拒绝），应用可自行渲染。`info_json` 同时包含 `extraFields` / `links` / `actions`（动作只含 id/label/command，不含回调）。
 - 默认页面：`make_default_about_page()` 产出完整 HTML，固定展示应用版本、构建号、框架版本、当前版本、更新状态、最近检查与诊断路径；随后按注入顺序展示 `extra_fields`（字符串键值，可带链接），再接链接区与动作区。页面经内置路由 `app://localhost/__fenestra/about.html` 提供，同时提供 `__fenestra/about.css` / `about.js` / `ipc.js`。品牌区为空时整块省略。
@@ -576,14 +402,7 @@ std::unique_ptr<AboutPage> make_default_about_page();
 - 建窗：`WindowOptions.frameless` / `transparent`（默认 false＝今日行为逐字节不变）。Win＝`WS_POPUP` 基座按需保留 `WS_THICKFRAME`＋DWM 在位才 `WS_EX_LAYERED`（alpha 255 基座，WebView2 背景改全透）；mac＝**「透明标题栏＋全尺寸内容」形态**（Tauri 同款，保 Cmd+W/菜单键路由——偏离 §3.4 字面 borderless，如实档）；X11＝`gtk_window_set_decorated(FALSE)`＋RGBA visual（无合成器不透明回落）。
 - 拖拽区（客户区物理像素，左上原点）：C++ `Window::set_drag_regions(std::vector<Rect>)` 替换语义；命中判据＝`hit_test_frameless` 纯函数（外圈缩放条恒优先于拖拽区；表序首个包含矩形＝Drag；空表＝全客户区不可拖；区内按钮由前端**拆洞提交**——探针落洞即客户区）。
 - **px × devicePixelRatio 换算**：前端 `getBoundingClientRect()` 给 CSS 像素，须乘 `window.devicePixelRatio` 并取整后提交（物理像素契约）。示例：
-  ```js
-  const r = el.getBoundingClientRect();
-  const d = window.devicePixelRatio;
-  await invoke("window.set_drag_regions", [{
-    x: Math.round(r.left * d), y: Math.round(r.top * d),
-    width: Math.round(r.width * d), height: Math.round(r.height * d),
-  }]);
-  ```
+--8<-- "_shared/snippets/api/drag-regions-js.txt"
 - WebView 吞掉的指针事件到不了原生窗口/事件流——前端在可拖元素的 `mousedown` 上调 `window.start_drag` 兜底（Win=`SC_MOVE` 模态环；mac=`performWindowDragWithEvent`；X11=`begin_move_drag`）。
 - 内置命令（均 `exec_on = Main`，capability 与命令同名，默认拒绝）：
 
@@ -610,48 +429,25 @@ std::unique_ptr<AboutPage> make_default_about_page();
 
 **`invoke` 层不做自动 JSON 解析，生成绑定层做。** `window.__fns.invoke` 与 npm client 的 `invoke` 始终把原始帧文本 resolve 出来：`std::string` 返回值是 `Value::to_json()` 去引号后的普通文本；其余生成命令的返回值（数字、布尔、64 位带引号串、struct）到达的是 JSON 文本。`fns gen bindings` 产出的绑定已对非 string 返回值自动 `.then((text) => JSON.parse(text) as T)`（判定与口径见[命令序列化设计](cmdgen-serialization.md)），绕过绑定直接用 `window.__fns.invoke` 则仍需自行转换；直接注册的原生 `CommandHandler` 原样返回其 `CommandResult::value`，框架不会再去引号或序列化。因此对 `invoke` 而言即使 TypeScript 声明为 `Promise<number>`，运行时首先得到的仍是 `string`，泛型只是编译期声明。需要类型化值时由调用方按自己的返回编码显式转换：
 
-```ts
-const reply = await window.__fns.invoke("greet", { name: "Fenestra" }); // 已是普通文本
-const count = Number(await window.__fns.invoke("count"));                // "3" -> 3
-const enabled = JSON.parse(await window.__fns.invoke("is_enabled"));      // "true" -> true
-// fs.stat 需已注册、授权，且 path 位于 FsOptions::roots 内。
-const info = JSON.parse(await window.__fns.invoke("fs.stat", { path }));   // JSON 文本 -> 对象
-```
+--8<-- "_shared/snippets/api/invoke-parsing-ts.txt"
 
 不要对 `greet` 这类普通字符串再调用 `JSON.parse`；它没有外层引号。走 `fns gen bindings` 生成的绑定时这层转换已自动完成：非 string 返回值的绑定直接给出解析后的类型化结果。
 
 `options.signal` 接受标准 `AbortSignal`：中止时 Promise 以 `AbortError` 拒绝，同时发送 `Cancel` 帧让内核丢弃结果。所有错误对象都带 `code`：`cancelled` 映射为 `AbortError`，`timed_out` 映射为 `TimeoutError`，`invalid_argument` / `not_found` / `forbidden` / `not_supported` / `wrong_thread` / `conflict` / `failed` / `bad_request` 为带 `code` 的普通 `Error`。错误信封中的 `detail` 非空时用作异常消息；不要依赖它做程序分支。`fns gen bindings` 产出的每个函数都把 `signal?: AbortSignal` 作为末位参数透传给 `invoke`（`invoke<T>(name, payload, { signal })`）。
 
-```js
-const controller = new AbortController();
-const pending = window.__fns.invoke("report.export", { format: "pdf" }, { signal: controller.signal });
-controller.abort(); // Promise 以 AbortError 拒绝；内核标记 Cancelled
-```
+--8<-- "_shared/snippets/api/abort-signal-js.txt"
 
 ## 6. 资源与安全
 
 ### AssetProvider（`fns/kernel/asset.h`）
 
-```cpp
-class AssetProvider { virtual std::optional<std::string> load(std::string_view path) const = 0; };
-
-std::optional<std::string> asset_path_from_url(std::string_view url); // app:// → 逻辑路径
-std::string_view mime_type_for(std::string_view path);
-std::unique_ptr<AssetProvider> make_directory_asset_provider(std::filesystem::path root);
-std::unique_ptr<AssetProvider> make_memory_asset_provider(std::map<std::string, std::string>);
-```
+--8<-- "_shared/snippets/api/asset-provider.txt"
 
 目录提供者拒绝绝对路径与 `..` 逃逸；`app://` 解析会做百分号解码并拒绝反斜杠与越界。目录式 URL（以 `/` 结尾）映射到目录下的 `index.html`，精确路径未命中时提供者也会回退尝试 `<path>/index.html`；`mime_type_for` 对目录式或无扩展名路径返回 `text/html`。
 
 ### 内嵌资源（`fns/kernel/asset_bundle.h`）
 
-```cpp
-enum class AssetCompression : std::uint8_t { None = 0, Zstd = 1 };
-struct AssetEntry { std::string_view logical_path; const std::uint8_t* data; std::size_t stored_size, original_size; AssetCompression compression; };
-
-bool zstd_available() noexcept;
-std::unique_ptr<AssetProvider> make_asset_bundle(std::vector<AssetEntry> entries);
-```
+--8<-- "_shared/snippets/api/asset-bundle.txt"
 
 清单非法（路径越界、尺寸不一致、重复路径等）时返回 `nullptr`；构建期未链接 zstd 时，Zstd 条目加载返回空而不是错误数据。生成代码由 `fns embed` 产出。
 
@@ -661,12 +457,7 @@ std::unique_ptr<AssetProvider> make_asset_bundle(std::vector<AssetEntry> entries
 
 ### 能力策略（`fns/kernel/security.h`）
 
-```cpp
-void allow(std::string_view capability);
-void deny(std::string_view capability);
-bool is_allowed(std::string_view capability) const;
-void set_default(bool allowed);   // 初始 false（默认拒绝）
-```
+--8<-- "_shared/snippets/api/capability-policy.txt"
 
 `deny` 优先于 `allow`；命令的 `capability` 字段参与校验。
 
@@ -687,103 +478,7 @@ void set_default(bool allowed);   // 初始 false（默认拒绝）
 
 当前解析器接受的完整配置示例如下（**可解析不等于会自动应用**，边界见上一条）：
 
-```toml
-[app]
-name = "Demo"
-version = "2.1.0"
-identifier = "com.example.demo"
-
-[window]
-title = "Demo App"
-width = 1024
-height = 720
-resizable = false
-
-[build]
-frontend_dir = "web"
-entry = "index.html"
-dev_reload = true
-
-[security]
-csp = "default-src 'self'; connect-src 'self'"
-allowed_connect_origins = "https://api.example.com, https://cdn.example.com:8443"
-
-[permissions]
-default_allow = false
-allow = "app.greet, fs.read, shell.execute, http.fetch"
-deny = "fs.write"
-
-[shell]
-max_output_bytes = 262144        # 默认 256 KiB（stdout/stderr 各自上限）
-timeout_ms = 30000               # 默认 30 s，payload 可覆盖（上限 10 min）
-[[shell.allowed]]
-name = "git"
-path = "git"
-resolve = "path"                 # 裸命令名必须显式 path（默认 fixed＝按 path 原样定位）
-args = ["log", "-1", "--format=%h"]
-[[shell.allowed]]
-name = "foo-cli"
-path = "$APPDIR/bin/foo-cli"     # sidecar：捆绑资源，$APPDIR 注册期展开为应用目录
-args = ["--json", "{0}"]         # {n} 占位段接受任意单个 argv token
-
-[http]
-allowed_hosts = ["https://api.example.com:8443"]  # 精确 origin，逐跳重定向也过此表
-max_response_bytes = 2097152     # 默认 2 MiB，超限截断置 truncated
-
-[package]
-name = "demo"
-vendor = "Example"
-icon = "assets/icon.png"
-formats = "zip, tgz, deb"        # 也接受 TOML 数组：formats = ["zip", "deb"]
-appimage = true
-[[package.resources]]
-src = "tools/foo-cli"            # 相对项目根（禁绝对路径/盘符/`..` 段）
-dest = "bin/foo-cli"             # 相对应用目录（同守卫；POSIX 自动置可执行位）
-
-[update]
-enabled = true
-endpoint = "https://updates.example.com/manifest.json"
-channel = "stable"
-public_key = "ed25519:..."
-
-[plugins]
-enabled = true
-host = "bin/fns_plugin_host"       # 留空则在应用同目录查找
-max_restarts = 1
-startup_timeout_ms = 5000
-command_timeout_ms = 30000
-serial = false
-signature_policy = "require"       # require | allow-unsigned
-public_key = "ed25519:<64 位十六进制>"
-
-[host]
-log_path = "logs/plugin-host.log"  # 留空仅写 stderr
-max_memory_mb = 256                # 0 表示不限制
-max_cpu_seconds = 30               # 0 表示不限制
-heartbeat_ms = 5000                # 0 表示关闭探活
-
-[instance]
-single_instance_id = "com.example.demo"  # 空则禁用单实例
-deep_link_scheme = "demo"
-activate_on_forward = true
-
-[crash]
-enabled = true
-dump_dir = "dumps"                 # 留空只写 stderr
-app_id = "fenestra"
-app_version = "1.0.0"              # 留空回落到 [app].version
-
-[runtime]
-strict_csp = false                 # 强制生产 CSP（同 FNS_STRICT_CSP=1）
-dev_metrics_panel = false          # 开发态指标浮层
-webview_auto_restart = true
-webview_max_restarts = 3
-ipc_workers = 0                    # 0 = 按硬件并发度取 2..8
-forward_accessibility_preferences = true
-
-[webview]
-user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平台当前不使用该覆盖
-```
+--8<-- "_shared/snippets/api/fenestra-toml-full.txt"
 
 校验规则：
 

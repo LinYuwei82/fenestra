@@ -1,0 +1,7 @@
+```cpp
+enum class AssetCompression : std::uint8_t { None = 0, Zstd = 1 };
+struct AssetEntry { std::string_view logical_path; const std::uint8_t* data; std::size_t stored_size, original_size; AssetCompression compression; };
+
+bool zstd_available() noexcept;
+std::unique_ptr<AssetProvider> make_asset_bundle(std::vector<AssetEntry> entries);
+```
