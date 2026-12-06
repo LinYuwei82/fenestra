@@ -1,5 +1,9 @@
 # Fenestra 框架能力矩阵（2026-12-03 历史证据快照）
 
+英文副本：[docs/en/capability-matrix.md](en/capability-matrix.md)（不新增能力声明，状态口径回指本页同一行与既有证据档）。
+
+--8<-- "_shared/snippets/capability-matrix/source-of-truth.txt"
+
 > **快照声明（2026-12-03 复核）**：本文原始调查针对 `fenestra@9d88cb5` 及当时三个外部应用的
 > 提交/工作树，记录的是**那个时间点**的使用与验证状态，不是实时能力清单，也不应据文中的
 > 「未提交」「未跟踪」判断当前 Fenestra 主干。下文保留原始证据与行号，不代表这些外部应用

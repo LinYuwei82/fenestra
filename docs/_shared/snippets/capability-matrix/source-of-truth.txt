@@ -1,0 +1,6 @@
+> **Single source**: `docs/capability-matrix.md` (Chinese) is the source of truth for every
+> capability row, platform status and verification tier below; `docs/en/capability-matrix.md` is
+> its English copy. Rows on either page refer to the same row here and to the same evidence
+> archives under `docs/evidence/`. The English copy adds no capability claim: rows marked
+> `未验证` (unverified) or `未能确认` (unconfirmable) in the source, and the open long-run soak
+> gap (issue #12), stay open there and here. Do not phrase any of them as fully verified.
