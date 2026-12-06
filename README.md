@@ -5,6 +5,16 @@
 
 **English**: [README.en.md](README.en.md) —— 英文落地页（仅作入口，能力口径仍以本页与 `docs/` 中文页为准）。
 
+> **Fenestra** is a desktop application framework in **C++23** in the spirit of Tauri: C++ kernel and
+> backends, any front end that compiles to HTML / JavaScript / CSS, and the system WebView at runtime
+> (Windows WebView2 / macOS WKWebView / Linux WebKitGTK). This repository is a **compilable, complete
+> implementation**: kernel and platform backends, the command gateway with the TypeScript binding
+> generator, the `fns` engineering CLI (`init / embed / gen bindings / icon / build / dev`), plus an
+> optional separate-process plugin host, updater, and packaging / signing / release scripts.
+> English entry points: [Getting Started](docs/en/getting-started.md) · [Capability Matrix](docs/en/capability-matrix.md) ·
+> [API Reference](docs/en/api.md) · [Code Wiki (English)](code-wiki/en/README.md). Capability rows, platform
+> status and verification tiers stay with the Chinese pages; rows marked unverified stay open here.
+
 Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框架。核心与后端逻辑用 C++ 编写，前端可使用任意能编译为 HTML / JavaScript / CSS 的技术栈；运行时复用系统 WebView，追求极致的轻量与性能。
 
 本仓库是**可编译的完整实现**，包含：
