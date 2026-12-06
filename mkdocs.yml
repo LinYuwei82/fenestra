@@ -33,6 +33,8 @@ nav:
   - 迁移指南: migration.md
   - English:
       - Getting Started: en/getting-started.md
+      - Capability Matrix: en/capability-matrix.md
+      - API Reference: en/api.md
 
 # 内部验收报告不入站（含指向仓库源码的相对链接，站内必然 404）
 exclude_docs: |
