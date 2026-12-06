@@ -8,7 +8,8 @@ name: Gitee Notes Sync
 #
 # 边界（有意收窄）：
 #   - 不创建 Gitee 发行版：查不到 id 即红。只补正文而附件缺失＝半发布，那属于发布链的活。
-#   - 不上传/删除附件，不动 tag、不动 target_commitish、不动 prerelease 位。
+#   - 不上传/删除附件；`tag_name` 只是同值回传（实测 Gitee PATCH 缺它直接 400），
+#     不改 target_commitish、不改 prerelease 位、不改 tag 指向。
 #   - GitHub 正文读不到或为空即红，绝不退回占位一行（否则会把好正文盖坏）。
 #   - 幂等：多次 dispatch 的结果＝GitHub 线上正文的副本，可重跑。
 #
@@ -85,11 +86,13 @@ jobs:
           fi
           echo "Gitee release id=${rid}"
 
-          # 3) 写正文（name 与 tag 同值，与发布链创建时的形态一致）。
+          # 3) 写正文（Gitee PATCH 强制要 tag_name——实测缺失回 400 {"messages":["tag_name is missing"]}；
+          #    同值回传＝原地不动，name 与 tag 同值保持与发布链创建时的形态一致）。
           code=$(curl -sS --max-time 60 --retry 3 --retry-delay 5 \
             -o "${RUNNER_TEMP}/release-update.json" -w '%{http_code}' \
             -X PATCH "${api}/releases/${rid}" \
             --data-urlencode "access_token=${GITEE_TOKEN}" \
+            --data-urlencode "tag_name=${TAG}" \
             --data-urlencode "name=${TAG}" \
             --data-urlencode "body=${body}")
           echo "PATCH -> HTTP ${code}"
