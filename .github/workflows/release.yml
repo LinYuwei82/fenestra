@@ -1,10 +1,24 @@
 name: Release
 
-# 发布节奏（手动门）：
-#   - 推送 v* tag：正式版（stable 渠道，GitHub Release 为 latest）。
+# 发布节奏（两层门）：
+#   - 推送 v* tag：正式版（stable 渠道，GitHub Release 为 latest）——仍停在 publish 人工门（Gate 0），见下。
 #   - 推送 main：只构建与测试，不发版（beta 产物只留 workflow artifact）。
 #   - 发 beta：手动 workflow_dispatch 并把 publish 选 'true'（tag 形如 vX.Y.Z-beta.<run_number>）。
-#   手动门只约束 publish job；meta/windows/macos/linux 在所有触发下照常跑，CI book 不受影响。
+#   门有两层，缺一不可：
+#     层 1（触发面）＝publish job 的 `if`：推 main 永不进 publish；tag 或 dispatch publish=true 才进。
+#     层 2（放行面，2026-12-06 新增）＝**Gate 0 仓库变量 `FNS_PUBLISH_APPROVE`**：job 级 `if` 命中后，
+#       publish job 第一件事就是查该变量；未设或不为 'true' ⇒ 在**任何清单生成与远端写之前**红一次。
+#       效果＝把「推 tag 即刻真发（不可逆）」改为「推 tag＝四平台构建＋停在门 → 人工核 digest/清单 →
+#       放行重跑 → 才真发」。门前零远端写有硬断言（见 Gate 0 步骤），门的位置被后续改动挪动即红。
+#       放行＝`gh variable set FNS_PUBLISH_APPROVE --body true` ＋ `gh run rerun <run> --job <publish>`
+#       （只重跑 publish，产物走已上传 artifact，不重建）；发完＝`gh variable delete FNS_PUBLISH_APPROVE`，
+#       下一本 tag 恢复默认拦截。该门同时覆盖 stable（tag）与 beta（dispatch）两支。
+#   纪律偏离声明：发布链开关惯例＝「新增开关默认走旧行为」，此处刻意反之为**默认拦截**——
+#     旧行为是无人值守直发，正是要挡掉的对象；翻成默认放行须另笔且写明理由。
+#   实现选型：个人（非组织）仓的 environment 不支持评审人（`required_reviewers` API 422），
+#     wait_timer 又对管理员可绕过（`can_admins_bypass=true`），故真门用仓库变量；publish job 仍挂
+#     `environment: publish` 只作审计面（部署日志归位；将来仓迁组织即在门上加装真评审人）。
+#   层 1 只约束 publish job；meta/windows/macos/linux 在所有触发下照常跑，CI book 不受影响。
 # 两个渠道各自生成带 release_seq / channel 的更新清单，stable 清单只随正式版发布。
 #
 # 凭据就绪即生效：Windows 签名优先 Azure Artifact Signing（FNS_ATS_* + AZURE_* 三件套），
@@ -25,7 +39,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: '发版门：true＝建 Release 并上传产物；false＝只构建留 artifact（推 main 永不自动发版）'
+        description: '发版门：true＝进 publish job（仍要过 Gate 0 仓库变量 FNS_PUBLISH_APPROVE 才真上传）；false＝只构建留 artifact（推 main 永不自动发版）'
         type: choice
         options: [ 'false', 'true' ]
         default: 'false'
@@ -331,10 +345,15 @@ jobs:
 
   publish:
     needs: [ meta, windows, macos, linux ]
-    # 手动门：推 main 不再自动发版；发版＝推 v* tag（stable）或 dispatch 里把 publish 选 true。
+    # 层 1 门（触发面）：推 main 不进 publish；发版＝推 v* tag（stable）或 dispatch 里把 publish 选 true。
+    # 层 2 门（放行面）＝下方 Gate 0 步骤（仓库变量 FNS_PUBLISH_APPROVE），默认拦截。
     if: >-
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
       (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true')
+    # 审计面：个人仓不支持 environment 评审人（required_reviewers API 422），真门＝Gate 0；
+    # 本环境只用于部署日志归位与将来迁组织后加装评审人。wait_timer 置 0＝不引入定时等待歧义。
+    environment:
+      name: publish
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -350,6 +369,69 @@ jobs:
           pattern: fenestra-*
           merge-multiple: true
           path: dist
+
+      # Gate 0＝放行面（默认拦截）：本步骤必须是本 job 第一个有远端可见副作用前的检查。
+      # 位置判据＝在 download-artifact 之后、Resolve release chain mode / gen_release_manifest.py /
+      # fns release / gh release / Gitee / npm 全部之前。下方反向锚断言「停门时零产物路径」，
+      # 任何人把门挪到清单生成或上传之后，这一步自己变红。
+      - name: Gate 0 · manual publish approval (vars.FNS_PUBLISH_APPROVE)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPROVE: ${{ vars.FNS_PUBLISH_APPROVE }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+        run: |
+          set -euo pipefail
+          echo "## Gate 0 · publish 人工门" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 目标：\`${TAG:-<未定>}\`（版本 ${VERSION:-?}／渠道 ${CHANNEL:-?}）" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 事件：${GITHUB_EVENT_NAME}（ref=${GITHUB_REF_NAME}，run=${GITHUB_RUN_ID}）" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 待核 digest（四平台 artifact 已下载至 dist/）：" >> "$GITHUB_STEP_SUMMARY"
+          if [ -d dist ]; then
+            find dist -type f | LC_ALL=C sort | while IFS= read -r f; do
+              echo "  - \`$(basename "$f")\`" >> "$GITHUB_STEP_SUMMARY"
+              digest=$(sha256sum "$f"); digest="${digest%% *}"
+              echo "    \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+            done
+          else
+            echo "  - （dist/ 不存在＝artifact 下载未落盘，请查上一步）" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "${APPROVE:-}" = "true" ]; then
+            echo "Gate 0 已放行（FNS_PUBLISH_APPROVE=true）：继续链模式解析、清单生成与上传"
+            exit 0
+          fi
+          # 反向锚：停门时本 job 必须零清单/零 notes/零发布工程目录＝门确实前置于所有写副作用。
+          side=""
+          for path in manifests release-notes.md release-proj fns-chain-gate.log fns-chain-publish.log; do
+            [ -e "$path" ] && side="$side $path"
+          done
+          if [ -n "$side" ]; then
+            echo "::error::Gate 0 应位于清单生成与上传之前，但工作区已存在：$side ＝门位置被改动"
+            exit 1
+          fi
+          echo "- 停门副作用扫描：零命中（manifests／release-notes.md／release-proj／chain 日志均不存在）✓" >> "$GITHUB_STEP_SUMMARY"
+          remote="无（预期）"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            remote="已存在＝先前半发布残局或门失效，需人工核对后再决定是否重跑"
+            echo "::warning::停门状态下远端已有 ${TAG} 的 Release"
+          fi
+          echo "- 停门时 GitHub Release 状态：${remote}" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo
+            echo "**本 job 停在人工门＝默认安全拦截（此红不是产品缺陷）。**"
+            echo "核对上面 digest 后若确认发版："
+            echo '```bash'
+            echo "gh variable set FNS_PUBLISH_APPROVE --body true -R $GITHUB_REPOSITORY"
+            echo "JOB=\$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs \\"
+            echo "      --jq '.jobs[] | select(.name == \"publish\") | .id')"
+            echo "gh run rerun $GITHUB_RUN_ID --job \"\$JOB\" -R $GITHUB_REPOSITORY"
+            echo '```'
+            echo "发完记得收门：\`gh variable delete FNS_PUBLISH_APPROVE -R $GITHUB_REPOSITORY\`。"
+            echo "不发版＝删本次 tag（github 与 gitee 两侧）＋收门，主干不受影响。"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::publish 停在 Gate 0：未设仓库变量 FNS_PUBLISH_APPROVE=true（默认拦截，门前零远端写）"
+          exit 1
 
       - name: Resolve release chain mode
         id: mode
