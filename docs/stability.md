@@ -290,6 +290,7 @@ RSS 属修前口径，重取账已同日走完 ⇒ 新口径引用一律以 §2.
 | 趋势门累计 | **未达门**：同桶（macos/host）历史 3 条（短档＋修前长跑＋修后重取），且其中只有 1 条属修后口径＝有效基线族更薄；`null` 桶 1 条。`MIN_TREND_SAMPLES=5` 以下一律降级为告警，故该门本轮只产出告警行，不构成拦截依据 |
 | 主流水线 | 未拦截：`FENESTRA_ENABLE_SOAK` 默认 `OFF`，ci 矩阵不编译也不注册 soak 用例；quality job 只新增 `test_soak_history.py` 这一步纯 Python 契约回归。**已获 CI 实测补强**（见下条 push 定账）：`windows` job 的 ctest 注册 **88 例中无 `soak_`**、该 job 日志全文 grep `soak` **0 命中** ⇒ 「默认 OFF ⇒ 主流水线零影响」由主张转为实测；`quality` 作业含新步仍 `success` |
 | 本链上主干后的首本 CI 定账（`@4cc9f0b`） | **五绿一红**：`quality`／`windows`／`unix (macos-latest)`／`unix (ubuntu-24.04)`／`perf (ubuntu-24.04)` ＝ `success`，`perf (windows-2022)` ＝ `failure`（**§6 那条测设缺陷的又一枚自然样本，非本链引入**，判据见 §2.6.1）；`docs` run `deploy` ＝ `success`；`Release` run ＝ `meta`／`macos`／`linux`／`windows` 全 `success` 且 **`publish => skipped`**、两侧 0 tag 指向该 sha |
+| 同链第二本定账（`@758ac8b`，dated 2026-12-06T10:5xZ 实读） | **CI 七面全 `success`**（`quality`／`windows`／`unix ×2`／`perf ×2`／`bench-history`，run `47626129392`）＝§2.6.1 那条「第 5 本自然样本」的 per-job 收口；`docs` run `47626129395` ＝ `completed/success`（**run 级**，本轮未逐 job 展开）；`Release` run `47626129409` ＝ `meta`／`windows`／`linux`／`macos` 全 `success` 且 **`publish => skipped`**；tag 面 api 列 72 枚解引用后 **0 枚指向该 sha**，gitee 侧 `ls-remote --tags` 亦 0。另：`bench-history` 本轮真跑（非连坐 skip）＝§2.6.1 的窗口序列断点已接上——该分支提交 `80495e3`（08:10Z）追加两行、`commit` 字段均为 `758ac8b`（慢窗行 `asset 22182.8／ctrl 22143 → 1.00`，快窗行 `700.7／498.1 → 1.41`）。**但这不是「全绿」**：`perf (windows-2022)` 在 `4c088bd`／`4cc9f0b` 的两本红账**不被后续绿本覆写**，红账仍挂 §2.6.1 |
 
 #### 2.6.1 push 定账的日志判据（dated 2026-12-06T07:52Z–08:20Z，sha `4cc9f0b`）
 
