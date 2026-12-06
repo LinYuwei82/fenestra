@@ -91,4 +91,4 @@ ctest --test-dir build --output-on-failure
 cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON && cmake --build build-bench
 ```
 
-Full Windows/macOS commands plus zstd, signing, and release details: [README.md](../../README.md), [10 Build system](10-build-system.md), [12 CI and release chain](12-ci-release.md).
+Full Windows/macOS commands plus zstd, signing, and release details: [README.md](../../README.md), [10 Build system](10-build-system.md), [12 CI and release chain](12-ci-release.md). English landing entry for the repository root: [README.en.md](../../README.en.md) — the Chinese README and the `docs/` pages stay the source of truth.
