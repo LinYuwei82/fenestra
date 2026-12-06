@@ -332,6 +332,11 @@ jobs:
         # perf 拦截判据（历史中值 + asset/ctrl 配对比值）的契约回归测试。
         run: python3 scripts/test_bench_history.py
 
+      - name: Run soak gate script tests
+        # soak 长跑归档契约（NA 不折算成 0／分桶不混／不可判定不拦截）的回归测试。
+        # 只测纯解析与判档，不跑长跑本体（长跑需独占时段，见 soak-nightly.yml 与本仓 #12）。
+        run: python3 scripts/test_soak_history.py
+
       - name: Check deprecated updater apply usage
         # 旧重载只允许在 apply_test.cpp 中做兼容性验证。
         run: python3 scripts/check_deprecated_apply.py

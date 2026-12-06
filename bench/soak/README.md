@@ -1,0 +1,63 @@
+# soak 长跑历史（#12 长跑半边）
+
+`soak.jsonl` 每行一条长跑归档，由 `scripts/soak_history.py` 从 `soak_probe` 的
+stdout 解析后追加：
+
+```json
+{"timestamp":"2026-12-06T04:57:53+00:00","platform":"macos","profile":"host",
+ "commit":"4c088bd","label":"host-check","duration_s":90,"interval_s":5,"rounds":18,
+ "verdict":"pass","reasons":"","notes":"channel_na_expected:handles=no-win32-handle-table",
+ "na_channels":"handles=no-win32-handle-table","sparse_channels":"","absent_channels":"handles",
+ "metrics":{"rss_kb":86304.0,"rss_kb_last":87120.0,"rss_kb_peak":87120.0,"fds":45.0, ...}}
+```
+
+字段口径：
+
+| 字段 | 含义 |
+| --- | --- |
+| `platform` / `profile` | 平台标识与后端档位（`host`＝真平台后端＋真窗口；`null`＝无显示依赖档）。两者分桶，绝不相混：null 后端槽位只增不减，指标量级与 host 无可比性 |
+| `verdict` | 探针自身结论：`pass` / `fail` / `undecidable` / `no_desktop` / `start_failed`。判定真源在 `examples/soak_probe/verdict.cpp`，本目录只归档不复算 |
+| `reasons` / `notes` | 红因与备注（原样透传，含 `channel_na_expected:*`、`live_webview_channel_undecidable:*`） |
+| `na_channels` | 本平台**本就没有取值面**的通道及原因（NA ≠ 0：读不出来的通道不进指标集，也绝不折算成 0） |
+| `sparse_channels` | 可读样本不足一半的通道：结论一律「不可判定」 |
+| `metrics` | 逐通道中值＋`*_last`＋`*_peak`（暖机样本与 `kind=teardown` 行都不进曲线） |
+
+## 记录与对比
+
+```bash
+# 长跑（判据要求 >=2h；宿主档需独占机器时段，与 ctest／perf／体积读数串行）
+./build-soak/soak_probe --platform host --duration 7800 --interval 30 \
+    --label mac-host-$(date +%Y%m%d) --churn-windows 2 --reload-main \
+    > soak.log 2> soak.stderr.log
+
+# 归档＋趋势对比（默认不拦截，判定门在探针退出码）
+python3 scripts/soak_history.py --log soak.log --history bench/history/soak.jsonl \
+    --platform macos --profile host --commit "$(git rev-parse HEAD)" \
+    --summary soak-summary.md
+```
+
+拦截分层（与 `bench/history/README.md` 的 perf 门同思路，不另发明一套）：
+
+1. **硬门＝探针退出码**：`0` 通过／`2` 超阈值／`3` 不可判定／`4` 起不来／
+   `5` 变异锚未抓住／`64` 用法错误／`77` 宿主后端无桌面会话（跳过≠通过）。
+2. **趋势门＝`soak_history.py`**：同平台同后端最近 `--baseline-window`（默认 10）条
+   中值对比，超 `--tolerance`（默认 30%）标 ⚠️；只有显式 `--block-regression` 才拦截，
+   且同档历史 <5 条（换代窗口）自动降级为仅告警；`verdict` 不可判定的轮次
+   一律不参与趋势拦截（数字本身不可信）。
+3. nightly（`.github/workflows/soak-nightly.yml`）不含任何 publish／部署步骤，
+   归档只进 Actions 工件与 `bench/history/soak.jsonl` 副本，不回写主干。
+
+## 变异锚（证明阈值判定不是恒绿）
+
+```bash
+./build-soak/soak_probe --platform null --duration 20 --interval 1 --anchor rss
+./build-soak/soak_probe --platform null --duration 20 --interval 1 --anchor fd      # POSIX
+./build-soak/soak_probe --platform null --duration 20 --interval 1 --anchor handle  # Win 句柄／POSIX 线程
+./build-soak/soak_probe --platform null --duration 20 --interval 1 --anchor slot
+./build-soak/soak_probe --platform null --duration 20 --interval 1 --anchor zombie  # 需 FNS_SOAK_DEBUG_ZOMBIE
+```
+
+每枚锚的判据四条：刀落上（`fns_soak_anchor: caught=true`）、红因落在点名通道
+（`fns_soak_summary: reasons=` 里必须是该通道名）、本平台造不出时退 3 记「不可判定」
+（绝不写「锚通过」）、还原后短档回绿。首次实测账见
+[docs/evidence/fns-soak-20261206/](../evidence/fns-soak-20261206/README.md)。

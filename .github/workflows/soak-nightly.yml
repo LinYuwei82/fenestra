@@ -1,0 +1,171 @@
+name: Soak nightly
+
+# #12 长跑半边：soak_probe 曲线归档（判据＝≥2h 曲线 RSS 平台期、fd 稳定、无僵尸残留）。
+# 纪律（与 docs/stability.md 一致）：
+# - 本流水线不拦截主流水线：独立 workflow，不进 ci.yml，不做任何 publish/deploy 步骤；
+# - 归档只进 Actions 工件（不回写 main），每轮产物即「履历」；
+# - Windows  hosted runner 无可交互桌面：探针按 77 语义记「跳过」，绝不记「通过」；
+# - 判定真源＝examples/soak_probe/verdict.cpp，趋势与归档真源＝scripts/soak_history.py。
+
+on:
+  schedule:
+    - cron: '37 18 * * *'
+  workflow_dispatch:
+    inputs:
+      duration_s:
+        description: '长跑时长（秒，判据要求 >=7200）'
+        required: false
+        default: '7200'
+      interval_s:
+        description: '采样间隔（秒）'
+        required: false
+        default: '30'
+
+jobs:
+  soak:
+    # 长跑要独占构建目录与机器时段，故不并发；fail-fast=false 让三平台各自落账。
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    concurrency:
+      group: soak-nightly-${{ matrix.os }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Xvfb (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libwebkit2gtk-4.1-dev libsecret-1-dev
+
+      - name: Configure
+        shell: bash
+        run: |
+          cmake -S . -B build-soak -DCMAKE_BUILD_TYPE=Release \
+            -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_SOAK=ON
+
+      - name: Build soak target
+        shell: bash
+        run: cmake --build build-soak --target soak_probe --parallel 2
+
+      - name: Short gates and mutation anchors
+        shell: bash
+        run: |
+          mkdir -p soak-out
+          set +e
+          rc_sum=0
+          run_case() {
+            name="$1"; shift
+            echo "::group::$name"
+            # set -e 下必须把失败包进 if：否则非零退出会先中止步骤，rc 永远取不到。
+            if "$@"; then rc=0; else rc=$?; fi
+            echo "$name exit=$rc" | tee -a "soak-out/$name.txt"
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 77 ]; then rc_sum=$((rc_sum + 1)); fi
+            echo "::endgroup::"
+          }
+          run_case gate_null ./build-soak/soak_probe --platform null \
+            --duration 40 --interval 1 --label nightly-null --churn-windows 2
+          run_case anchor_rss ./build-soak/soak_probe --platform null \
+            --duration 20 --interval 1 --anchor rss --label nightly-rss
+          run_case anchor_slot ./build-soak/soak_probe --platform null \
+            --duration 20 --interval 1 --anchor slot --label nightly-slot
+          run_case anchor_handle ./build-soak/soak_probe --platform null \
+            --duration 20 --interval 1 --anchor handle --label nightly-handle
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            run_case anchor_fd ./build-soak/soak_probe --platform null \
+              --duration 20 --interval 1 --anchor fd --label nightly-fd
+            run_case anchor_zombie ./build-soak/soak_probe --platform null \
+              --duration 20 --interval 1 --anchor zombie --label nightly-zombie
+          fi
+          echo "short_gate_failures=$rc_sum" >> "$GITHUB_ENV"
+
+      - name: Fail on broken anchors
+        shell: bash
+        run: |
+          if [ "${short_gate_failures:-0}" != "0" ]; then
+            echo "::error::soak 短档门或变异锚未落地（计数 ${short_gate_failures}）"
+            exit 1
+          fi
+
+      - name: Long run (>=2h curve)
+        shell: bash
+        run: |
+          secs="${{ github.event.inputs.duration_s }}"
+          case "$secs" in ''|*[!0-9]*) secs=7200 ;; esac
+          if [ "$secs" -lt 7200 ]; then secs=7200; fi
+          step="${{ github.event.inputs.interval_s }}"
+          case "$step" in ''|*[!0-9]*) step=30 ;; esac
+          mkdir -p soak-out
+          # macOS 自带 bash 3.2：空数组在 set -u 下直接展开会报 unbound variable，
+          # 故用 ${arr[@]+"${arr[@]}"} 形式。
+          launcher=()
+          if [ "$RUNNER_OS" = "Linux" ]; then launcher=(xvfb-run -a); fi
+          rc=0
+          {
+            ${launcher[@]+"${launcher[@]}"} ./build-soak/soak_probe --platform host \
+              --duration "$secs" --interval "$step" --label "nightly-${RUNNER_OS}" \
+              --churn-windows 2 --reload-main
+          } > "soak-out/soak-host-${RUNNER_OS}.log" \
+            2> "soak-out/soak-host-${RUNNER_OS}.stderr.log" || rc=$?
+          echo "$rc" > soak-out/host-exit.txt
+          tail -n 3 "soak-out/soak-host-${RUNNER_OS}.log" || true
+          # 退出码语义：0 通过／2 超阈值（真红，必须让作业红）／3 不可判定（如实标注）／
+          # 77 无桌面会话（跳过≠通过）／其余＝起不来或用法错，作业红。
+          case "$rc" in
+            0) echo "host_rc=pass" >> "$GITHUB_ENV" ;;
+            2) echo "host_rc=fail" >> "$GITHUB_ENV" ;;
+            3) echo "host_rc=undecidable" >> "$GITHUB_ENV" ;;
+            77) echo "host_rc=skipped" >> "$GITHUB_ENV" ;;
+            *) echo "host_rc=error" >> "$GITHUB_ENV" ;;
+          esac
+          exit 0
+
+      - name: Archive into history and summary
+        shell: bash
+        if: always()
+        run: |
+          mkdir -p soak-out/history
+          # 仓内历史原件先拷进工件目录，归档只写副本：nightly 不回写 main。
+          if [ -f bench/history/soak.jsonl ]; then
+            cp bench/history/soak.jsonl soak-out/history/soak.jsonl
+          else
+            : > soak-out/history/soak.jsonl
+          fi
+          for log in soak-out/soak-host-*.log; do
+            [ -f "$log" ] || continue
+            case "$log" in *stderr.log) continue ;; esac
+            python3 scripts/soak_history.py --log "$log" \
+              --history soak-out/history/soak.jsonl \
+              --platform "$(echo "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" \
+              --profile host --commit "${GITHUB_SHA}" \
+              --summary "${log%.log}.md" || echo "soak_history 归档告警（不拦截）：$log"
+          done
+
+      - name: Ledger line
+        shell: bash
+        if: always()
+        run: |
+          {
+            echo "## soak nightly（${RUNNER_OS}）"
+            echo
+            echo "- commit: \`${GITHUB_SHA}\`"
+            echo "- run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- host 退出语义: ${host_rc:-not-run}"
+            echo "- 短档门与变异锚: 见 soak-out/*.txt（计数 ${short_gate_failures:-0}）"
+            echo "- Windows 无桌面会话＝跳过，绝不记作通过"
+            echo "- 工件只是归档：本流水线不含 publish／部署步骤"
+          } > soak-out/ledger.md
+          cat soak-out/ledger.md
+
+      - name: Upload soak artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-${{ matrix.os }}-${{ github.run_number }}
+          path: soak-out
+          if-no-files-found: warn
+          retention-days: 90
