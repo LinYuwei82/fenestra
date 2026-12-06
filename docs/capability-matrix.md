@@ -583,6 +583,48 @@ NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 `Locat
 | `mdpad` | 未用 | 更新走 updater，非 fetch 命令面 |
 | `mote` | 未用 | 无 `[http]` 声明 |
 
+### 3.18 X11 webview 竖排挂载塌高修法（#27，2026-12-06 落地）
+
+**缺陷与修法**：`src/platform/linux/x11_webview.cpp` 原以 `gtk_container_add` 把
+webview 挂进 `X11Window::content()` 竖排 GtkBox（`x11_window.h`），GtkBox 上等价
+`pack_start(expand=FALSE, fill=FALSE)`，webview 塌成 1 像素高（真机页内
+`innerHeight=1`、指针事件全空＝输入面死）。修法＝
+`gtk_box_pack_start(GTK_BOX(container), web_, TRUE, TRUE, 0)`（码笔 `feae5c4`）；
+同笔在 `tests/gtk_window_lifetime_test.cpp` 新增分配断言
+`check_webview_fills_content_box`（挂后 640×≥400）。
+
+**验证层级（如实，2026-12-06 Debian13 真机收档）**：
+`docs/evidence/fns27-x11-20261206/`（70 原件＋MANIFEST，钉基线 `4c088bd`／site
+`b2bc0ae`）。修复态三件同向：click-probe exit 0／`clicked=1 conclusive=1`
+（run1、run12 复跑；run12 另有 `click-report.json`＝`clicked:true`／
+`conclusive:true` 原件）；插桩页内几何 `innerHeight 1→800`＋`elemAt:"fns-ext-probe"`
+（载体＝run6 探针件原件，修复前同字段＝1 见 #14 档案 run13；run3 为同型跑，仅结论线
+`clicked=1 rejected=2 conclusive=1`）；全量 `xvfb-run -a ctest` **85/85**，其中
+`gtk_window_lifetime #67 Passed 0.22s`＝新断言在 Xvfb 下实跑非跳过。变异反向锚
+（单行还原 `gtk_container_add`）：金路报告与 #14 档案原件**逐字节相同**
+（report `7d64f03c…`／log `8290147…`，run7b/run10 双侧）＋ click-probe 翻红
+exit 2／`clicked=0 conclusive=0`（run8）⇒ 红绿翻转完全由该行承担，selftest 观测
+面不受布局改动影响。CI 面：ubuntu job 的 ctest 不在 Xvfb 下跑，gtk 测试整族
+return 77 跳过 ⇒ **该断言 CI 不可判定，判据在真机档**（如实记录，未塞永绿用例）。
+mac/windows：X11 TU 不在其编译分支（CMakeLists 平台门），本笔零编译影响。按本文档
+口径＝**真机档已验（Xvfb 三件同向＋变异锚闭合），物理鼠标／真 WM 会话仍承 #14
+未覆盖项**。
+
+**#14 wininfo 佐证口径勘正（dated 2026-12-06）**：#14 证据档
+（`docs/evidence/fns14-x11-20261206/`）把「toplevel 唯一子窗 `1x1+-1+-1`」列为原生
+侧独立佐证一环。本轮 run2b 对该子窗 `xwininfo -id` 实测 **`Class: InputOnly`**＝
+WebKitGTK 常驻 IME/表面助手窗，修复前后两态恒在且不随 webview 分配变化 ⇒
+**wininfo 子窗几何不是塌高的有效判别器**；X11 webview 布局的判别以页内
+`innerHeight`/`elementFromPoint`＋自击回执为准。#14 归档原件按证据件规矩不改写，
+勘正以本节为准（其 README 档位索引同口径阅读）。
+
+**残项（本笔范围外）**：同文件 `on_decide_policy` 对
+`WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION`（`target="_blank"`）仍静默丢弃，
+本笔仅评估未改行为。该机头文件实测（webkit2gtk-4.1 2.54.3）：新窗策略决策对象
+无公有 URI 访问器，可落点＝`create` 信号（载荷 `WebKitNavigationAction*` 取
+request URI），与 Windows `NewWindowRequested`／mac `decidePolicyForNavigationAction`
+同形；建议拆独立一笔按 `url_policy` 分派（含 `navigation.intercepted` 诊断上报）。
+
 ## 4. 三段结论
 
 ### 4.1 已实现但没有任何真机验证证据（狗粮优先去的地方）
