@@ -1,0 +1,16 @@
+round_lines=260 last_round=259 post_warmup=254
+rss_kb: first=22833 last=28609 min=22833 median=28849 max=31617 distinct=177 longest_rise=6
+fds: first=45 last=45 min=45 median=45 max=45 distinct=1 longest_rise=0
+threads: first=19 last=18 min=17 median=20 max=23 distinct=7 longest_rise=2
+live_windows: first=1 last=1 min=1 median=1 max=1 distinct=1 longest_rise=0
+live_webviews: first=1 last=1 min=1 median=1 max=1 distinct=1 longest_rise=0
+pending: first=0 last=0 min=0 median=0 max=0 distinct=1 longest_rise=0
+subscribers: first=0 last=0 min=0 median=0 max=0 distinct=1 longest_rise=0
+children: first=0 last=0 min=0 median=0 max=0 distinct=1 longest_rise=0
+zombies: first=0 last=0 min=0 median=0 max=0 distinct=1 longest_rise=0
+final_counters: invoke_ok=520 events=2080 churned=520 subproc=260 frames=1040 dialog_bad=0 ui_pumped=true
+residue_children: values=['0']
+residue_zombies: values=['0']
+residue_pending: values=['0']
+residue_subscribers: values=['0']
+residue_dialog_bad: values=['0']

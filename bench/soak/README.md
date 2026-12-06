@@ -21,7 +21,7 @@ stdout 解析后追加：
 | `na_channels` | 本平台**本就没有取值面**的通道及原因（NA ≠ 0：读不出来的通道不进指标集，也绝不折算成 0） |
 | `sparse_channels` | 可读样本不足一半的通道：结论一律「不可判定」 |
 | `metrics` | 逐通道中值＋`*_last`＋`*_peak`（暖机样本与 `kind=teardown` 行都不进曲线） |
-| `metrics.rss_kb` | **macOS 侧口径分界（2026-12-06）**：本笔根修前取 `task_basic_info.resident_size`，之后取 `task_vm_info.phys_footprint`（含压缩＋换出量，与 Instruments／活动监视器同口径）。两者跨口径不可直接比大小，故分界前后的行属不同基线族——趋势门本身按「同桶最近 N 条」取中值，遇到分界只会进换代告警，不会据此拦截 |
+| `metrics.rss_kb` | **macOS 侧口径分界（2026-12-06）**：本笔根修前取 `task_basic_info.resident_size`，之后取 `task_vm_info.phys_footprint`（含压缩＋换出量，与 Instruments／活动监视器同口径）。两者跨口径不可直接比大小，故分界前后的行属不同基线族——趋势门本身按「同桶最近 N 条」取中值，遇到分界只会进换代告警，不会据此拦截。**分界的物理方向**：`phys_footprint` 不计**干净 file-backed 驻留页**（只读映射触发后 `resident_size` +65552 KiB 而 `phys_footprint` 仅 +32 KiB；脏匿名页则两者同增，实测件 `docs/evidence/fns-soak-20261206/rss-caliber-probe.md`），故宿主档修后读数**低于**修前属正常，不得读成内存改善。**已入账样本**：修前 macos/host 2 条（短档 86304／长跑 53368）＋修后 1 条（28849，label `mac-host-rerun-20261206`）；因此对第 4 行算出的 `基线 69836 → -58.7%` 是跨口径合成的数字，**无物理含义**，只在换代告警层面出现 |
 
 ## 记录与对比
 

@@ -174,7 +174,7 @@ Linux 长跑镜像固定在 `ubuntu-26.04`：`ubuntu-24.04` 的 apt clang 18 因
 `test_run_length_metrics_do_not_trend`）。三次变异的原文（命令／红用例名／还原复算）见
 `docs/evidence/fns-soak-20261206/python-mutants.md`。
 
-### 2.5 ≥2h 长跑曲线账（macOS 宿主档，已收）
+### 2.5 ≥2h 长跑曲线账（macOS 宿主档，**修前口径 `resident_size`**，已收）
 
 ```
 ./build-soak/soak_probe --platform host --duration 7800 --interval 30 \
@@ -212,20 +212,82 @@ Linux 长跑镜像固定在 `ubuntu-26.04`：`ubuntu-24.04` 的 apt clang 18 因
 `bench/soak/README.md` 字段表，跨分界比较只会走换代告警，不会被当作拦截依据。
 
 **结论边界**：这是**单平台单档一次**的曲线账，不构成平台矩阵结论；Windows／Linux 宿主面
-仍为「跳过／未验证」（§2.3），趋势门的历史样本数也未达标（§2.6）。
+仍为「跳过／未验证」（§2.3），趋势门的历史样本数也未达标（§2.6）。**dated 2026-12-06**：本节
+RSS 属修前口径，重取账已同日走完 ⇒ 新口径引用一律以 §2.5.1 为准，本节数字只作历史留存。
+
+### 2.5.1 修后口径（`phys_footprint`）重取账（macOS 宿主档，已收）
+
+2026-12-06T08:36:03Z–10:45:43Z 在本机绝对空闲窗口独占重跑（与 ctest／perf／体积读数串行），
+参数与 §2.5 逐字相同，仅 label 换为 `mac-host-rerun-20261206`：
+
+```
+./build-soak/soak_probe --platform host --duration 7800 --interval 30 \
+    --label mac-host-rerun-20261206 --churn-windows 2 --reload-main --log-level warn
+```
+
+**本轮起用 wrapper 落退出码**（起跑前写 `fns_soak_runner: start=… exit_code_pending`，命令返回后
+写 `fns_soak_runner: end=… exit_code=$?`），并把二进制 sha256 与 `tree_commit` 同批写入日志首段
+——补上 §2.5「`$?` 未落盘」那条残项。
+
+| 项 | 值 |
+| --- | --- |
+| 被测二进制 | `build-soak/soak_probe`，sha256 `2570e2e0e9cd23326aed80bc6415cb7bc0ceeaa3452b7cb631c6805a2380fff7`，`tree_commit=4cc9f0b`；构建复核＝`build-rerun-verify.log` 单行 `ninja: no work to do.` ⇒ 与 §2.4 锚／§2.5 ctest 那批「重放后 clean 重编」的产物同源同物 |
+| **归档 `commit` 归属** | `--commit 4cc9f0b`＝**被测码所在树**（长跑证据的第一性原理＝测什么写什么）。与本页记账基准 `758ac8b` 的差笔＝后者那一笔纯 docs i18n，**被测码同源**，故该读数对 `758ac8b` 树同样成立 |
+| 轮次 | **260／260 跑满**（30 s 节拍无掉样：`round_lines=260`、`last_round=259`、暖机后 254 样） |
+| 判定 | `fns_soak_summary: verdict=pass decidable=true rounds=260 reasons=`（**零红因**）、`notes=channel_na_expected:handles=no-win32-handle-table` |
+| **退出码** | **`exit_code=0` 原文在档**（`fns_soak_runner: end=2026-12-06T10:45:43Z exit_code=0`），另有同轮 `meta` 行 `loop_exit=0 ui_pumped=true` ⇒ 契约退 0 由「推断」转为**实测** |
+| RSS（**新口径全程首档**） | 暖机后 254 样：首样 22833 → 末样 28609 KiB；min 22833／中值 28849／max 31617，`distinct=177`（含暖机段全程 min 20545＝round 0，max 仍 31617＝round 213）。**最长严格上升段＝6 步 / 7 个样本**（round 135→141，28241→30001），＜门限 8 样 ⇒ 单调段门未触发。增量门同样未触发：末样−暖机后首样 **5776**、峰−暖机后首样 **8784**，均 ≤ 24576 KiB。带内振荡而非缓升的三证：线性拟合斜率 **6.99 KiB/轮**（254 窗外推 +1767 KiB）、分段均值 27704→29377→28994（前升后平）、round 213 见峰后 5 样回落至 27281 |
+| fd | 260 样**全为 45**（`distinct=1`，严格上升 0 步） |
+| 线程 | 暖机后 17–23 振荡，中值 20，最长上升段 **2 步 / 3 样**；拆除后补样回落到 **5** |
+| 残留 | `children=0`／`zombies=0`／`pending=0`／`subscribers=0`／`dialog_bad=0`：**260 样取值集合只有 `{0}`** |
+| 对象图 | `live_windows=1`、`live_webviews=1` 全程恒定（净增门限 0）；`slots=521`＝轮次×2，后端语义只增不减，**不作泄漏判据**；`fns_soak_probe: runtime_up=true ui_thread_identity=true windows=521` |
+| 工作量证据 | `invoke_ok=520`、`events=2080`、`churned=520`、`subproc=260`、`frames=1040`、`dialog_bad=0`（与 §2.5 逐项相同＝两轮做的事一样多） |
+| 复算件 | `soak-curve-rerun.txt`／`soak-curve-prev.txt`＝同一脚本（`WARMUP=6`、RSS 步差 eps 64 KiB）分别对两档原件的输出。**口径提示**：该脚本 `longest_rise` 单位为**步**，§2.5 表内写的是**样本数**＝步＋1；两档均已按此换算写明 |
+| 原件 | `soak-mac-host-rerun-2h.log`（270 行，sha256 `06aaeb13f1a7bc62f17e22e238e73e3d431cb9f7e44726ca26e1832ec0e80b14`）＋同名 `.stderr.log`（260 行）＋归档摘要 `soak-mac-host-rerun-2h-summary.md`＋`build-rerun-verify.log` |
+
+#### 与 §2.5（修前口径）对照
+
+| 通道 | §2.5 修前（`resident_size`，`@60c3880` 树） | §2.5.1 修后（`phys_footprint`，`@4cc9f0b` 树） | 可比性 |
+| --- | --- | --- | --- |
+| RSS 暖机后带位 | 49968–81088 KiB（中值 53368；含暖机 max 84240） | 22833–31617 KiB（中值 28849） | **不可比大小**（成因见下） |
+| RSS 走势 | 末样比暖机后首样低 24720 KiB（缓降） | 末样高 5776 KiB（前升后平） | 跨口径不作趋势 |
+| 最长严格上升段 | 5 步／6 样（round 56→61） | 6 步／7 样（round 135→141） | 判据可比：**均未达 8 样门**（修后更逼近门限但仍不触发） |
+| `fds` | 恒 45 | 恒 45 | 可比：同常值 |
+| 线程 | 18–25，中值 20，3 步／4 样 | 17–23，中值 20，2 步／3 样 | 可比（与内存口径无关） |
+| 残留五通道 | 全 0 | 全 0 | 可比 |
+| `live_windows`／`live_webviews` | 恒 1 | 恒 1 | 可比 |
+| 判定／轮次 | `pass` 零红因，260/260 | `pass` 零红因，260/260 | 可比 |
+| **退出码档** | **缺**（后台 shell 起，`$?` 未落盘） | **`exit_code=0` 在档** | 本轮补上（§2.5 残项已闭合） |
+
+**量级差异的口径归因（同机实测，非推断）**：`phys_footprint` 常被读成「`≥ resident_size`」，
+两通道真正的分离面不是压缩页而是**干净 file-backed 页**——`resident_size` 计入、
+`phys_footprint` 不计入。最小编程实测（原件 `rss-caliber-probe.md`）：只读映射并逐页触发
+64 MiB 文件页 ⇒ `resident_size` 992→66544 KiB（+65552），`phys_footprint` 752→784 KiB（+32）；
+再写脏 64 MiB 匿名页 ⇒ `phys_footprint` 才 784→66368 KiB。宿主档含大量 dylib／WebContent
+映射页，旧口径把这块算进读数、新口径不算 ⇒ **修后带位更低与该口径一致**，既不代表内存行为
+改善，也不代表上轮读数失真。该实验只证成因与方向，不做带位定量换算。
+
+**据此，本轮归档趋势表的 `rss_kb 28849 vs 基线 69836 → -58.7%` 一行无物理含义**：`69836` ＝
+修前 macos/host 两行（短档 86304／首轮长跑 53368）的中值合成，与本轮新口径属**不同基线族**。
+修后口径的同桶样本目前仅本轮 1 条，`MIN_TREND_SAMPLES=5` 未达 ⇒ 趋势门仍只告警；跨分界比较
+一律走换代告警，不作为拦截依据（分界说明已写进 `bench/soak/README.md` 字段表）。
+
+**结论边界**：本档＝修后口径的**首条且唯一一条** ≥2h 曲线账，单平台单档一次，不构成平台矩阵
+结论，也不得被读成「RSS 相对上轮下降」。Windows／Linux 宿主面仍为「跳过／未验证」（§2.3），
+`perf (windows-2022)` 红账保持红（§2.6.1）。
 
 ### 2.6 履历（长跑侧）
 
 | 项 | 状态 |
 | --- | --- |
 | 本机短档（null 20 s／host 90 s） | **有履历**：两条真账已入 `bench/history/soak.jsonl`（`@4c088bd`，均 `pass`） |
-| 本机 ≥2h 长跑 | **有履历**：mac-host 260 轮 `pass`，已归档为 `soak.jsonl` 第 3 行（`@60c3880`），曲线原件＋摘要入库（§2.5） |
-| 修后口径的 ≥2h 长跑账 | **待重取**（2026-12-06 裁定）：`resident_size` 与 `phys_footprint` 是两个物理量，§2.5 那档的 RSS 是修前读数，不能当新口径基线；干净账须在 RSS 根修笔之后整体按新口径重跑一遍。时机＝本机绝对空闲的 2h 窗口（与 docs 批次推送、CI 队列错开）。**重取前本页的长跑 RSS 一律按「修前口径」引用** |
+| 本机 ≥2h 长跑（**修前口径**） | **有履历**：mac-host 260 轮 `pass`，已归档为 `soak.jsonl` 第 3 行（`@60c3880`），曲线原件＋摘要入库（§2.5）。其 RSS 为 `resident_size`，**只作历史读数留存，不作新口径基线** |
+| 修后口径的 ≥2h 长跑账 | **有履历**（2026-12-06 重取已走完）：`mac-host-rerun-20261206`，`phys_footprint` 口径，260/260 轮 `pass` 零红因、**`exit_code=0` 原文在档**，归档为 `soak.jsonl` 第 4 行（`--commit 4cc9f0b`＝被测树；与记账基准 `758ac8b` 差一笔纯 docs，被测码同源）。曲线账＋与修前档的对照见 §2.5.1。**该桶新口径样本仅 1 条**，趋势门未达标，跨口径的 `-58.7%` 不作数 |
 | ctest 注册面 | **有履历**：`build-soak-t`（`TESTS=ON`＋`SOAK=ON`，重放后 clean 重编 0 警告）`ctest -R '^soak_'` 7/7 `Passed`，原件 `ctest-soak-gates.log`；首次补跑（修前口径）的 `#89` 间歇红另存 `anchor-rss-miss-before-phys-footprint.log` |
 | 五枚锚（探针侧非恒绿） | **有履历**：挂链重放后最终二进制重跑，5/5 `caught=true`／`rc=0`，原件 `anchor-null-{rss,slot,handle,fd,zombie}.log`（§2.4） |
 | 归档门三枚变异探针（门侧非恒绿） | **有履历**：`python-mutants.md`——各枚只让点名用例 `FAILED (failures=1)`，还原后 `Ran 13 tests`/`OK`，收尾 md5 与原始一致 |
 | `soak-nightly` dispatch／schedule | **仍未跑**（push 前该 YAML 只存在于本车道分支，故原记「未 push」）。**dated 2026-12-06 推送后复核**：workflow 已在主干登记（api id `205224183`，`name=soak-nightly`，`state=active`，**`total_count=0`** 条运行记录），但 cron `30 5 * * *` 的当日时点早于本次 push（07:52Z），故首个自然触发要等次日；dispatch 未手跑 ⇒ 履历**仍写「未跑」**，不得凭登记状态称有账 |
-| 趋势门累计 | **未达门**：同桶（macos/host）历史 2 条（短档＋长跑），`MIN_TREND_SAMPLES=5` 以下一律降级为告警 |
+| 趋势门累计 | **未达门**：同桶（macos/host）历史 3 条（短档＋修前长跑＋修后重取），且其中只有 1 条属修后口径＝有效基线族更薄；`null` 桶 1 条。`MIN_TREND_SAMPLES=5` 以下一律降级为告警，故该门本轮只产出告警行，不构成拦截依据 |
 | 主流水线 | 未拦截：`FENESTRA_ENABLE_SOAK` 默认 `OFF`，ci 矩阵不编译也不注册 soak 用例；quality job 只新增 `test_soak_history.py` 这一步纯 Python 契约回归。**已获 CI 实测补强**（见下条 push 定账）：`windows` job 的 ctest 注册 **88 例中无 `soak_`**、该 job 日志全文 grep `soak` **0 命中** ⇒ 「默认 OFF ⇒ 主流水线零影响」由主张转为实测；`quality` 作业含新步仍 `success` |
 | 本链上主干后的首本 CI 定账（`@4cc9f0b`） | **五绿一红**：`quality`／`windows`／`unix (macos-latest)`／`unix (ubuntu-24.04)`／`perf (ubuntu-24.04)` ＝ `success`，`perf (windows-2022)` ＝ `failure`（**§6 那条测设缺陷的又一枚自然样本，非本链引入**，判据见 §2.6.1）；`docs` run `deploy` ＝ `success`；`Release` run ＝ `meta`／`macos`／`linux`／`windows` 全 `success` 且 **`publish => skipped`**、两侧 0 tag 指向该 sha |
 
