@@ -213,7 +213,7 @@ Chinese source: §3.6.
 ### 3.7 Auto-update (manifest / signature verify / download / apply)
 
 Framework side: `updater/include/fns/updater/*` with updater tests, e2e `examples/update_smoke`,
-commits `2d4dc65`, `20b8e1b`, `6fec351`, `4f935e8`; README auto-update chapter. The 2026-12-04
+commits `2d4dc65`, `20b8e1b`, `6fec351`, `4f935e8`; the auto-update chapter of `README.zh-cn.md`. The 2026-12-04
 Phase B addendum (`relaunch(exe, argv)`, `ApplyStrategy::pre_apply`, the give-way release APIs)
 was worktree state at that time; real-machine end-to-end status is tracked by pointer in the
 Chinese source.

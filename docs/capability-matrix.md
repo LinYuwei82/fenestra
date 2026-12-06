@@ -189,8 +189,8 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 **框架侧证据**：`updater/include/fns/updater/*`；测试 `updater/tests/updater_test.cpp`、
 `sign_test.cpp`、`keyring_test.cpp`、`apply_test.cpp`、`channel_test.cpp`、
 `http_test.cpp`、`http_body_test.cpp`；e2e `examples/update_smoke`（`CMakeLists.txt:1069`）；
-提交 `2d4dc65`、`20b8e1b`、`6fec351`、`4f935e8`；README「自动更新」章节
-（`README.md:503-621`）。
+提交 `2d4dc65`、`20b8e1b`、`6fec351`、`4f935e8`；`README.zh-cn.md`「自动更新」章节
+（`README.zh-cn.md:532-682`）。
 
 > **2026-12-04 Phase B 补记（fenestra#6 §13/§14，工作树，未入提交）**：新增
 > `relaunch(exe, argv)`（POSIX execv argv 往返=已自动验证 `apply_test::test_relaunch_argv`；

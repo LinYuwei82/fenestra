@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 按 CI quality 任务的同一范围检查/修复 C/C++ 格式。
-# 本地优先使用 .venv-fmt 中与 CI 一致的 clang-format 21.1.8（安装见 README）。
+# 本地优先使用 .venv-fmt 中与 CI 一致的 clang-format 21.1.8（安装见 README.zh-cn.md）。
 set -euo pipefail
 
 usage() {
@@ -38,7 +38,7 @@ fi
 clang_format=${clang_format:-clang-format}
 
 if ! command -v "$clang_format" >/dev/null 2>&1; then
-    echo "format: 找不到 ${clang_format}；CI 固定 21.1.8，安装方式见 README" >&2
+    echo "format: 找不到 ${clang_format}；CI 固定 21.1.8，安装方式见 README.zh-cn.md" >&2
     exit 1
 fi
 

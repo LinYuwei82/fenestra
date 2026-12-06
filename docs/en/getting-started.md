@@ -219,7 +219,7 @@ For finer control, run this from the `hello-fns` root:
 
 The `plain` template has no `dist` build step — use `frontend` as the input directory instead.
 
-Release assets and the whole release chain are handled by the CLI, so you do not need hand-written packaging scripts: `fns package --dir .` produces artifacts (zip directly, DMG on mac, nsis/msi/deb/appimage forwarded to CPack), `fns release --dir . --dry-run` prints the stage plan, and `fns release --dir .` executes it (by default it stops for confirmation before writing anything remote; use `--yes` in CI). Configuration lives in the `[release]` section of `Fenestra.toml`; for the stage chain, resumable state and the signing fallback contract see the "release and code signing" chapter of the README.
+Release assets and the whole release chain are handled by the CLI, so you do not need hand-written packaging scripts: `fns package --dir .` produces artifacts (zip directly, DMG on mac, nsis/msi/deb/appimage forwarded to CPack), `fns release --dir . --dry-run` prints the stage plan, and `fns release --dir .` executes it (by default it stops for confirmation before writing anything remote; use `--yes` in CI). Configuration lives in the `[release]` section of `Fenestra.toml`; for the stage chain, resumable state and the signing fallback contract see the "release and code signing" chapter of `README.zh-cn.md`.
 
 ## 9. Single instance, file opening and deep links
 

@@ -217,7 +217,7 @@ Worker 命令默认 `timeout_ms = 30000` 后回 `timed_out` 错误。等待用�
 
 `plain` 模板没有 `dist` 构建步骤，将输入目录换成 `frontend`。
 
-发布资产与整条发布链用 CLI 一条龙，不必再手写打包脚本：`fns package --dir .` 出产物（zip 直出、mac DMG、CPack 转发的 nsis/msi/deb/appimage），`fns release --dir . --dry-run` 看计划表，`fns release --dir .` 执行（默认在写远端前停等确认，CI 用 `--yes`）。配置项在 `Fenestra.toml` 的 `[release]` 段，阶段链、断点续传与签名降级口径见 README「发布与代码签名」章。
+发布资产与整条发布链用 CLI 一条龙，不必再手写打包脚本：`fns package --dir .` 出产物（zip 直出、mac DMG、CPack 转发的 nsis/msi/deb/appimage），`fns release --dir . --dry-run` 看计划表，`fns release --dir .` 执行（默认在写远端前停等确认，CI 用 `--yes`）。配置项在 `Fenestra.toml` 的 `[release]` 段，阶段链、断点续传与签名降级口径见 `README.zh-cn.md`「发布与代码签名」章。
 
 ## 9. 单实例、文件打开与深链接
 
