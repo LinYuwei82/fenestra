@@ -4,10 +4,10 @@
 | --- | --- |
 | 日期 | 2026-12-06（各件内 `started=` 字段为 UTC 原文，不换算） |
 | 机器 | 本机 macOS（Apple Silicon，arm64） |
-| 被测树 | 框架基线 `4c088bd` ＋ 本车道探针笔 `6e91019`（harness）／`60c3880`（归档与门）／`edce7a8`（macOS RSS 通道改 `phys_footprint`）／`3c9811b`（趋势比较集剔除 `slots`） |
-| 构建 | `cmake -S . -B build-soak -DCMAKE_BUILD_TYPE=Release -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_SOAK=ON`（`configure.log`）→ `cmake --build build-soak --target soak_probe`（`build-clean.log` 末次回显，**0 条 warning**）。探针源清单＝8 个 `.cpp` ＋ APPLE 侧 `appkit_host.mm`（`CMakeLists.txt` 的 soak 段） |
+| 被测树 | 框架基线 `4c088bd` ＋ 本车道探针笔 `6e91019`（harness）／`60c3880`（归档与门）／`edce7a8`（macOS RSS 通道改 `phys_footprint`）／`3c9811b`（趋势比较集剔除 `slots`）／`464f2d9`（本证据笔）。**2026-12-06T07:4xZ 整体重放到两侧主干现顶 `d44ec0a`**（patch-id 逐笔同）＝`ab6f122`／`9a6eab6`／`2cfbba8`／`e14a670`／`718376d`；原件内的 sha 与时刻属重放前的树，不追溯改写 |
+| 构建 | `cmake -S . -B build-soak -DCMAKE_BUILD_TYPE=Release -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_SOAK=ON`（`configure.log`）→ `cmake --build build-soak --target soak_probe`。探针源清单＝8 个 `.cpp` ＋ APPLE 侧 `appkit_host.mm`（`CMakeLists.txt` 的 soak 段）。**重放后另有一份 clean 重编原文＝`build-after-fix.log`（0 警告）**；`build-clean.log` 是首轮（`6e91019` 时代）的增量回显 |
 | 口径 | 全部读数为探针 stdout 原文（`fns_soak*` 机器可读行），判定真源 `examples/soak_probe/verdict.cpp`，未经任何人工挑选 |
-| 时间线 | ① 短档与首轮锚 04:16Z–04:19Z（`resident_size` 口径）→ ② ≥2h 长跑 04:57Z–07:06Z（同口径）→ ③ 补跑 ctest 注册面时发现 `#89` 间歇红（`anchor-rss-miss-before-phys-footprint.log`）→ ④ `edce7a8` 根修后重建，五枚锚＋7 例注册面于 07:2xZ 全部重跑并**替换**原档。**故本目录的 `soak-mac-host-2h.*` 是 ② 的读数（跨口径，见下），其余探针类原件均为 ④ 修后读数** |
+| 时间线 | ① 短档与首轮锚 04:16Z–04:19Z（`resident_size` 口径）→ ② ≥2h 长跑 04:57Z–07:06Z（同口径）→ ③ 补跑 ctest 注册面时发现 `#89` 间歇红（`anchor-rss-miss-before-phys-footprint.log`）→ ④ `edce7a8` 根修后重建重测 → ⑤ 07:4xZ 重放到 `d44ec0a` 并 `--clean-first` 重编，**探针侧全部原件于 07:49Z–07:53Z 整批重跑替换**。**故本目录 `soak-mac-host-2h.*`／`gate-*-*.log` 是 ①② 的读数（跨口径，见下），其余探针类原件均为 ⑤ 的最终读数** |
 | 纪律 | ≥2h 长跑独占机器时段、与 ctest／perf／体积读数串行；短档与锚可并行 |
 
 ## 文件
@@ -19,10 +19,10 @@
 | `monotonic-defect-before-fix.log` | 判例原件：单调判据修正前的 null 短档，20 个样本 `fds` 全为 45 仍被记 `fds_monotonic_run=14`（`verdict=fail`）——即「平稳曲线被误判成单调增长」这一测设缺陷的唯一实证 |
 | `gate-null-20s.log` | null 后端短门：`verdict=pass`（单调判据根修后的还原轮＝「变异还原后回绿」判据件） |
 | `gate-host-90s.log` | macOS 宿主后端短档（真 WKWebView＋真窗口）：`verdict=pass`、`loop_exit=0 ui_pumped=true`、对话框三支真实分支各自计数 |
-| `anchor-null-rss.log` | 变异锚 rss：`reasons=rss_growth=48600>24576;rss_monotonic_run=14`、`caught=true`、`rc=0`（`phys_footprint` 口径下重测） |
-| `anchor-rss-repeat-{1,2,3}.log` | 同一 rss 锚在修后二进制上连跑 3 次：`rss_growth=48384／47632／48352`，全部 `caught=true`／`rc=0`＝漏抓已否证 |
+| `anchor-null-rss.log` | 变异锚 rss：`reasons=rss_growth=48064>24576;rss_monotonic_run=14`、`caught=true`、`rc=0`（重放树最终二进制，`phys_footprint` 口径） |
+| `anchor-rss-repeat-{1,2,3}.log` | 同一 rss 锚连跑 3 次：`rss_growth=48032／48568／48392`，全部 `caught=true`／`rc=0`＝漏抓已否证 |
 | `anchor-rss-miss-before-phys-footprint.log` | 判例原件：根修前补跑 ctest 注册面，`#89 soak_anchor_rss` `Failed`、`fns_soak_anchor: mutate=rss caught=false expected=red verdict=pass`，且曲线 `rss_kb` 从 59328（round 11）塌到 17968（round 19）（md5 `bf23a2c87be12a68d4a59d08d09f35e2`） |
-| `ctest-anchor-rss-3x.log` | 同锚经 ctest 注册面连跑 3 次（各 `Passed` 19.47 s） |
+| `ctest-anchor-rss-3x.log` | 同锚经 ctest 注册面连跑 3 次（`Passed` 19.46／19.47／19.47 s） |
 | `anchor-null-slot.log` | 变异锚 slot（建窗不关）：`reasons=live_window_growth=19`、`caught=true` |
 | `anchor-null-handle.log` | 变异锚 handle：macOS 无 Win32 句柄表 ⇒ 同形状改挂线程通道，`reasons=threads_growth=12>8;threads_monotonic_run=14` |
 | `anchor-null-fd.log` | 变异锚 fd（`dup` 驻留）：`reasons=fds_growth=25>8` |
@@ -32,8 +32,8 @@
 | `soak-mac-host-2h.stderr.log` | 同轮内核日志（stdout 只留 `fns_soak*` 机器可读行的另一证） |
 | `soak-mac-host-2h-summary.md` | 长跑归档摘要（`scripts/soak_history.py` 对 macos/host 桶生成，含基线对比列） |
 | `configure-ctest-dir.log`／`build-ctest-dir.log` | `build-soak-t`（`FENESTRA_BUILD_TESTS=ON`＋`FENESTRA_ENABLE_SOAK=ON`）的配置与构建原文：**0 条 warning** |
-| `ctest-soak-gates.log` | `ctest -R '^soak_'` 在 `build-soak-t` 的 7 例结果（`soak_gate_null` 19.46 s／`soak_gate_host` 94.56 s／五枚锚各 ≈19.5 s）＝注册面有效性的正证据（主流水线默认 `OFF`，不补跑则永不执行）。**本件为 RSS 通道根修后的重跑**（修前 `#89` 间歇红，另存 `anchor-rss-miss-before-phys-footprint.log`） |
-| `build-after-fix.log` | 修后两个构建目录的新鲜度复算（`ninja: no work to do`／`Built target soak_probe`）＋二进制与 `sample.cpp` 的 mtime 对照＋全量构建原文 `warning` 计数 **0** |
+| `ctest-soak-gates.log` | `ctest -R '^soak_'` 在 `build-soak-t` 的 7 例结果（`soak_gate_null` 19.77 s／`soak_gate_host` 94.48 s／五枚锚 19.46–19.51 s）＝注册面有效性的正证据（主流水线默认 `OFF`，不补跑则永不执行）。**本件出自挂链重放后 clean 重编的二进制**（修前 `#89` 间歇红，另存 `anchor-rss-miss-before-phys-footprint.log`） |
+| `build-after-fix.log` | 重放后构建原文：`build-soak`（ninja）强制重编全部探针 TU＋`build-soak-t`（make）`--clean-first` 重编，两处 **warning 计数 0**；新鲜度复算（`no work to do`／`Built target`）、源码与二进制 mtime 对照、以及 `4c088bd..d44ec0a` 对本探针的源影响面清单（只有 linux x11 两文件） |
 | `python-mutants.md` | 归档门件的三枚变异探针原文（NA→0／`harness_fail` 判式／`MIN_TREND_SAMPLES`）：命中数==1 才落刀、红因＝点名用例 `FAILED (failures=1)`、还原后 `Ran 13 tests`/`OK` 且收尾 md5 与原始一致 |
 
 ## 读法与边界

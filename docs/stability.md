@@ -122,10 +122,10 @@ Linux 长跑镜像固定在 `ubuntu-26.04`：`ubuntu-24.04` 的 apt clang 18 因
    原件 `docs/evidence/fns-soak-20261206/anchor-rss-miss-before-phys-footprint.log`
    （2026-12-06T07:1xZ 实跑，md5 `bf23a2c87be12a68d4a59d08d09f35e2`）。根修＝macOS 通道改取
    `task_vm_info.phys_footprint`（dirty＋compressed＋swapped，与 Instruments／活动监视器同
-   口径），取不到时仍保持 `NA`。修后同二进制连测：直接跑锚 3 次全 `caught=true`／`rc=0`
-   （`rss_growth=48384／47632／48352>24576`、`rss_monotonic_run=14`，原件
-   `anchor-rss-repeat-{1,2,3}.log`），经 ctest 注册面再跑 3 次全 `Passed`（各 19.47 s，原件
-   `ctest-anchor-rss-3x.log`）。
+   口径），取不到时仍保持 `NA`。修后（挂链重放后 `--clean-first` 重编的最终二进制）连测：直接跑
+   锚 3 次全 `caught=true`／`rc=0`（`rss_growth=48032／48568／48392>24576`、
+   `rss_monotonic_run=14`，原件 `anchor-rss-repeat-{1,2,3}.log`），经 ctest 注册面再跑 3 次全
+   `Passed`（19.46／19.47／19.47 s，原件 `ctest-anchor-rss-3x.log`）。
 
 ### 2.3 平台 × 后端档位 可跑性矩阵
 
@@ -142,21 +142,22 @@ Linux 长跑镜像固定在 `ubuntu-26.04`：`ubuntu-24.04` 的 apt clang 18 因
 ### 2.4 变异锚：判定不是恒绿的证据
 
 仓库纪律＝「必红」须变异实测。五枚锚（`--anchor <形态>`，null 后端 20 s 档）在
-2026-12-06T07:2xZ 对**修好 RSS 通道后的同一二进制**重跑一遍（首轮 04:18Z–04:19Z 的读数是
+2026-12-06T07:49Z–07:53Z 对**挂链重放（`rebase --onto github/main`，新顶 `d44ec0a`）之后
+`--clean-first` 重编的最终二进制**重跑一遍（首轮 04:18Z–04:19Z 的读数是
 `resident_size` 口径，`rss` 锚当时也抓住但存在 §2.2 判例 3 的间歇漏抓），全部 `caught=true`
 且退出码实测 `rc=0`，**红因落在点名通道**（别处变红不算抓住）：
 
 | 锚 | 注入的缺陷形态 | 重测 `reasons`（本轮入库原件） | `fns_soak_anchor` 行 |
 | --- | --- | --- | --- |
-| `rss` | 每轮驻留一块已写入内存 | `rss_growth=48600>24576;rss_monotonic_run=14` | `caught=true expected=red verdict=fail` |
+| `rss` | 每轮驻留一块已写入内存 | `rss_growth=48064>24576;rss_monotonic_run=14` | `caught=true expected=red verdict=fail` |
 | `slot` | 每轮建窗不关 | `live_window_growth=19` | `caught=true expected=red verdict=fail` |
 | `handle` | Windows 内核事件句柄驻留；POSIX 无该面 ⇒ 同形状改挂线程 | `threads_growth=12>8;threads_monotonic_run=14` | `caught=true expected=red verdict=fail` |
 | `fd` | 每轮保留一个 `dup` 描述符（POSIX-only） | `fds_growth=25>8` | `caught=true expected=red verdict=fail` |
 | `zombie` | 子进程退出不回收（POSIX-only，需 `FNS_SOAK_DEBUG_ZOMBIE`） | `children_residue=20;zombie_residue=19` | `caught=true expected=red verdict=fail` |
 
-`rss` 锚另有两个独立通道的复算：直接跑 3 次全 `caught=true`
-（`rss_growth=48384／47632／48352`，原件 `anchor-rss-repeat-*.log`）、经 ctest 注册面再跑 3 次全
-`Passed`（各 19.47 s，原件 `ctest-anchor-rss-3x.log`）。
+`rss` 锚另有两个独立通道的复算：直接跑 3 次全 `caught=true`／`rc=0`
+（`rss_growth=48032／48568／48392`，原件 `anchor-rss-repeat-{1,2,3}.log`）、经 ctest 注册面再跑
+3 次全 `Passed`（19.46／19.47／19.47 s，原件 `ctest-anchor-rss-3x.log`）。
 `zombie_residue=19`（首轮 20）＝末轮子进程在采样瞬间尚未转为 `Z` 的时序抖动，`children_residue=20`
 才是该锚的门因。
 
@@ -193,8 +194,8 @@ Linux 长跑镜像固定在 `ubuntu-26.04`：`ubuntu-24.04` 的 apt clang 18 因
 | 对象图 | `live_windows=1`、`live_webviews=1` 全程恒定（净增门限 0 成立）；`slots` 3→521＝轮次×2，属后端设计语义（槽位向量只增不减），**不作泄漏判据** |
 | 工作量证据 | `invoke_ok=520`、`events=2080`、`churned=520`、`subproc=260`、`frames=1040`；对话框判定表 `wrong_thread=260 invalid_rejected=260 not_found=260 unexpected_accept=0 native=false` |
 | 原件 | `docs/evidence/fns-soak-20261206/soak-mac-host-2h.log`（stdout 267 行）＋同名 `.stderr.log`＋归档摘要 `soak-mac-host-2h-summary.md` |
-| 退出码 | 长跑本体由后台 shell 启动，`$?` 未落盘 ⇒ **退出码未留实测档**；终态正证据取 `fns_soak_summary` 行本身（契约：`pass ∧ decidable ⇒ 0`）。同二进制的 ctest 门 7 例全 `Passed`（见下）补上了「探针按契约退 0」这一环 |
-| ctest 门 | `build-soak-t`（`FENESTRA_BUILD_TESTS=ON`＋`FENESTRA_ENABLE_SOAK=ON`，0 警告）：`ctest -R '^soak_'` ＝**7/7 Passed**（`soak_gate_null` 19.46 s／`soak_gate_host` 94.56 s＋五枚锚各 ≈19.5 s），原件 `ctest-soak-gates.log`。此前该注册从未被执行过（夜跑未跑、主流水线默认 OFF），故本轮补跑＝注册有效性的正证据。**该原件是根修后的重跑**：首次补跑时 `#89 soak_anchor_rss` 间歇 `Failed`（`caught=false`），由此挖出 §2.2 判例 3；失败原样另存 `anchor-rss-miss-before-phys-footprint.log` 未删 |
+| 退出码 | 长跑本体由后台 shell 启动，`$?` 未落盘 ⇒ **退出码未留实测档**；终态正证据取 `fns_soak_summary` 行本身（契约：`pass ∧ decidable ⇒ 0`）。**同源文件的 ctest 门 7 例全 `Passed`**（长跑后重建的二进制，见下）补上了「探针按契约退 0」这一环 |
+| ctest 门 | `build-soak-t`（`FENESTRA_BUILD_TESTS=ON`＋`FENESTRA_ENABLE_SOAK=ON`，全量重编 **0 警告**，见 `build-after-fix.log`）：`ctest -R '^soak_'` ＝**7/7 Passed**（`soak_gate_null` 19.77 s／`soak_gate_host` 94.48 s／五枚锚 19.46–19.51 s），原件 `ctest-soak-gates.log`。此前该注册从未被执行过（夜跑未跑、主流水线默认 OFF），故补跑＝注册有效性的正证据。**该原件出自挂链重放后的最终二进制**：首次补跑（修前口径）时 `#89 soak_anchor_rss` 间歇 `Failed`（`caught=false`），由此挖出 §2.2 判例 3；失败原样另存 `anchor-rss-miss-before-phys-footprint.log` 未删 |
 
 本轮长跑另撞出一条**归档门自身的测设缺陷**（已根修）：`slots` 原在趋势比较集里，
 260 轮档对 18 轮基线报 `+1885% ⚠️`。该通道＝轮次数 × `churn_windows`，与时长成正比而与
@@ -219,12 +220,32 @@ Linux 长跑镜像固定在 `ubuntu-26.04`：`ubuntu-24.04` 的 apt clang 18 因
 | --- | --- |
 | 本机短档（null 20 s／host 90 s） | **有履历**：两条真账已入 `bench/history/soak.jsonl`（`@4c088bd`，均 `pass`） |
 | 本机 ≥2h 长跑 | **有履历**：mac-host 260 轮 `pass`，已归档为 `soak.jsonl` 第 3 行（`@60c3880`），曲线原件＋摘要入库（§2.5） |
-| ctest 注册面 | **有履历**：`build-soak-t`（`TESTS=ON`＋`SOAK=ON`）`ctest -R '^soak_'` 7/7 `Passed`，原件 `ctest-soak-gates.log`（RSS 通道根修后的重跑）；首次补跑的 `#89` 间歇红另存 `anchor-rss-miss-before-phys-footprint.log` |
-| 五枚锚（探针侧非恒绿） | **有履历**：根修后同一二进制重跑，5/5 `caught=true`／`rc=0`，原件 `anchor-null-{rss,slot,handle,fd,zombie}.log`（§2.4） |
+| 修后口径的 ≥2h 长跑账 | **待重取**（2026-12-06 裁定）：`resident_size` 与 `phys_footprint` 是两个物理量，§2.5 那档的 RSS 是修前读数，不能当新口径基线；干净账须在 RSS 根修笔之后整体按新口径重跑一遍。时机＝本机绝对空闲的 2h 窗口（与 docs 批次推送、CI 队列错开）。**重取前本页的长跑 RSS 一律按「修前口径」引用** |
+| ctest 注册面 | **有履历**：`build-soak-t`（`TESTS=ON`＋`SOAK=ON`，重放后 clean 重编 0 警告）`ctest -R '^soak_'` 7/7 `Passed`，原件 `ctest-soak-gates.log`；首次补跑（修前口径）的 `#89` 间歇红另存 `anchor-rss-miss-before-phys-footprint.log` |
+| 五枚锚（探针侧非恒绿） | **有履历**：挂链重放后最终二进制重跑，5/5 `caught=true`／`rc=0`，原件 `anchor-null-{rss,slot,handle,fd,zombie}.log`（§2.4） |
 | 归档门三枚变异探针（门侧非恒绿） | **有履历**：`python-mutants.md`——各枚只让点名用例 `FAILED (failures=1)`，还原后 `Ran 13 tests`/`OK`，收尾 md5 与原始一致 |
 | `soak-nightly` dispatch／schedule | **未跑**：`.github/workflows/soak-nightly.yml` 只存在于本车道分支，未 push、无任何 Actions 运行记录 ⇒ 按纪律写「未跑」，不得凭 YAML 存在称有履历 |
 | 趋势门累计 | **未达门**：同桶（macos/host）历史 2 条（短档＋长跑），`MIN_TREND_SAMPLES=5` 以下一律降级为告警 |
 | 主流水线 | 未拦截：`FENESTRA_ENABLE_SOAK` 默认 `OFF`，ci 矩阵不编译也不注册 soak 用例；quality job 只新增 `test_soak_history.py` 这一步纯 Python 契约回归 |
+
+### 2.7 挂链重放与读数归属（dated 2026-12-06T07:4xZ–07:5xZ）
+
+本车道原五笔基线为 `4c088bd`，为并入两侧主干现顶（实测 `github`／`origin` 的 `main` 同为
+`d44ec0a`，领先旧基线 29 笔）整体重放：`git rebase --onto github/main 4c088bd`，**无冲突**
+（新顶在 `CMakeLists.txt` 上只有 `de61fd4` 的 2 行，与本车道 93 行纯新增块不相邻）。
+
+- 等价性判据＝逐笔 `git patch-id --stable` 与重放前**全同**：`6e91019→ab6f122`／
+  `60c3880→9a6eab6`／`edce7a8→2cfbba8`／`3c9811b→e14a670`／`464f2d9→718376d`（旧 sha 只留在本地
+  备份分支 `backup-soak-pre-rebase`，不进任何远端历史）。
+- **原件里的 sha 字段不改写**：`bench/history/soak.jsonl` 各行的 `commit`、以及长跑／短档日志的
+  运行时刻，记录的是读数实际发生的树（重放前）；等价性由本节 patch-id 承担，不做追溯替换。
+- 新顶对本探针的**源影响面为 0**（`4c088bd..d44ec0a` 在 `src/`＋`include/` 内只动了
+  `src/platform/linux/x11_{webview.cpp,h}`，mac 不编译该 TU），故修前修后的 mac 读数不因重放而变。
+- 尽管如此，探针侧全部原件仍按重放后 `--clean-first` 重编的最终二进制**整批重跑替换**
+  （五枚锚＋`anchor-rss-repeat-*`＋`ctest-soak-gates.log`＋`ctest-anchor-rss-3x.log`＋
+  `build-after-fix.log`），读数以 §2.4／§2.5 为准；纯 Python 侧不受影响（
+  `scripts/soak_history.py` 重放前后 md5 同为 `9ebd0a9ac4772fc770508285f076ead5`，三枚变异探针
+  结论照旧成立）。
 
 ## 3. 已知缺口（保留，不回填为通过）
 
