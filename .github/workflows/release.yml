@@ -10,6 +10,13 @@ name: Release
 # 凭据就绪即生效：Windows 签名优先 Azure Artifact Signing（FNS_ATS_* + AZURE_* 三件套），
 # 其次 legacy PFX（FNS_SIGN_PFX_*）；两者都缺时产物标注 -unsigned。macOS 同理。
 # 缺少 FNS_UPDATE_SIGNING_KEY 时只发布未签名 payload；缺少 GITEE_TOKEN 时跳过 Gitee。
+#
+# 发布链单一真源（#10 WP-F，docs/catchup-release-chain.md §7）：默认关＝下方 legacy 逐步脚本。
+#   开启＝仓库变量 FNS_RELEASE_SINGLE_SOURCE=true（常规），或 dispatch 选 release_single_source=true（单次试产）。
+#   开启后 publish job 的「清单生成＋GitHub 发布」两段改跑 fns release（state.json 预置续跑，
+#   digest 判等/半发布停手/未签禁传/上传门全部＝CLI 单一实现）；仅覆盖 tag 触发的 stable——
+#   beta tag（vX.Y.Z-beta.<run>）fns release v1 无法表达，继续走 legacy 步骤。
+#   翻默认＝实机验收后另立一笔（发布链开关纪律）。Gitee/npm 渠道步骤不在 fns release v1 范围，保持脚本编排。
 
 on:
   push:
@@ -24,6 +31,11 @@ on:
         default: 'false'
       windows_nsis:
         description: '单次试产 Windows NSIS 包（常规开关＝仓库变量 FNS_WINDOWS_NSIS=true，默认关＝legacy 仅 zip）'
+        type: choice
+        options: [ 'false', 'true' ]
+        default: 'false'
+      release_single_source:
+        description: '单次试跑单一真源发布链（仅 tag 触发的 stable 生效；常规开关＝仓库变量 FNS_RELEASE_SINGLE_SOURCE=true，默认关＝legacy）'
         type: choice
         options: [ 'false', 'true' ]
         default: 'false'
@@ -339,7 +351,28 @@ jobs:
           merge-multiple: true
           path: dist
 
+      - name: Resolve release chain mode
+        id: mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          single=false
+          if [[ "${{ vars.FNS_RELEASE_SINGLE_SOURCE }}" == "true" || "${{ github.event.inputs.release_single_source }}" == "true" ]]; then
+            if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+              single=true
+            else
+              echo "::notice::单一真源链只覆盖 tag 触发的 stable（beta tag 形态 fns release v1 不可表达），本次仍走 legacy"
+            fi
+          fi
+          echo "single=$single" >> "$GITHUB_OUTPUT"
+          chain="legacy 逐步脚本（gen_release_manifest.py + gh）"
+          if [ "$single" = true ]; then
+            chain="fns release 单一真源（state.json 预置续跑）"
+          fi
+          echo "- 发布链: \`$chain\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build manifest signer
+        # v2（single-source）复用同一 build-sign 目录：下一阶段再出 fns_cli。
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libx11-dev libxrandr-dev \
@@ -347,7 +380,12 @@ jobs:
           cmake -S . -B build-sign -DCMAKE_BUILD_TYPE=Release -DFENESTRA_ENABLE_UPDATER=ON
           cmake --build build-sign --target fns-sign --parallel 4
 
+      - name: Build fns release CLI (single-source)
+        if: steps.mode.outputs.single == 'true'
+        run: cmake --build build-sign --target fns_cli --parallel 4
+
       - name: Generate update manifests
+        if: steps.mode.outputs.single != 'true'
         env:
           FNS_UPDATE_SIGNING_KEY: ${{ secrets.FNS_UPDATE_SIGNING_KEY }}
         run: |
@@ -363,6 +401,73 @@ jobs:
             --signer build-sign/fns-sign | tee manifest.log
           cat manifest.log >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Prepare single-source release project
+        if: steps.mode.outputs.single == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+          SEQ: ${{ needs.meta.outputs.release_seq }}
+          FNS_UPDATE_SIGNING_KEY: ${{ secrets.FNS_UPDATE_SIGNING_KEY }}
+          KEY_FILE: ${{ runner.temp }}/fns-update-signing.hex
+        run: |
+          set -euo pipefail
+          # 私钥物化在 RUNNER_TEMP（项目目录之外＝§5.2 门禁天然通过），引用走 env: 前缀。
+          if [ -n "${FNS_UPDATE_SIGNING_KEY:-}" ]; then
+            umask 077
+            printf '%s' "$FNS_UPDATE_SIGNING_KEY" > "$KEY_FILE"
+          fi
+          mkdir -p release-proj
+          cat > release-proj/Fenestra.toml <<EOF
+          [app]
+          name = "Fenestra"
+          version = "$VERSION"
+
+          [release]
+          targets = ["zip", "nsis", "dmg", "deb", "appimage"]
+          channel = "$CHANNEL"
+          secret_key_ref = "env:FNS_CI_SIGNING_KEY_FILE"
+          public_key = "f091ff95fb2f4467ed84446884ee1e1cfdfa7025a7361a593cd9d9a37b8eeaba"
+          github_repo = "${GITHUB_REPOSITORY}"
+          tag_prefix = "v"
+          notes_file = "${GITHUB_WORKSPACE}/release-notes.md"
+          EOF
+          # 续传＝state.json 预置是唯一阶段裁剪机制（Q3）：build/package/sign(binary) 已在平台
+          # job 完成（多 runner 无法单跑全链），资产取三平台 artifact；seq 钉 meta（与
+          # legacy 清单一致），sha 钉本次 checkout。
+          state_dir="release-proj/.fns-release/$VERSION"
+          mkdir -p "$state_dir/assets"
+          cp -a dist/. "$state_dir/assets/"
+          printf '{"version": "%s", "tag": "v%s", "seq": "%s", "sha": "%s", "done": ["plan", "build", "package", "sign(binary)"]}\n' \
+            "$VERSION" "$VERSION" "$SEQ" "$GITHUB_SHA" > "$state_dir/state.json"
+          # notes_file 在 assemble 期即校验存在性；真实内容由 Compose release notes 覆盖。
+          echo "Fenestra ${VERSION} (${CHANNEL})（占位，Compose 步骤覆盖）" > release-notes.md
+          ls -l "$state_dir/assets"
+
+      - name: Run fns release chain to upload gate (single-source)
+        if: steps.mode.outputs.single == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FENESTRA_ROOT: ${{ github.workspace }}
+          FNS_SIGN_PATH: ${{ github.workspace }}/build-sign/fns-sign
+          FNS_CI_SIGNING_KEY_FILE: ${{ runner.temp }}/fns-update-signing.hex
+        run: |
+          set -euo pipefail
+          # 第一跑不带 --yes＝manifest→sign(manifest)→verify 本地跑完、停在交互门（远端零写），
+          # 顺带产出清单文件供 Compose 步骤列举（清单在 .fns-release/<version>/manifests）。
+          build-sign/fns release --dir release-proj </dev/null > fns-chain-gate.log 2>&1 || true
+          cat fns-chain-gate.log
+          if ! grep -q '非交互终端且未传 --yes＝停' fns-chain-gate.log; then
+            echo "::error::第一跑未停在交互门＝门前零远端写前提失守（或未产出可诊断的停手原因）"
+            exit 1
+          fi
+          if grep -q 'publish-release' fns-chain-gate.log; then
+            echo "::error::门前一跑竟触及 publish-release 阶段"
+            exit 1
+          fi
+          cat fns-chain-gate.log >> "$GITHUB_STEP_SUMMARY"
+
       - name: Compose release notes
         env:
           VERSION: ${{ needs.meta.outputs.version }}
@@ -372,6 +477,7 @@ jobs:
           WINDOWS_SIGNING: ${{ needs.windows.outputs.signing }}
           MACOS_SIGNING: ${{ needs.macos.outputs.signing }}
           MACOS_NOTARY: ${{ needs.macos.outputs.notary }}
+          MANIFEST_DIR: ${{ steps.mode.outputs.single == 'true' && format('release-proj/.fns-release/{0}/manifests', needs.meta.outputs.version) || 'manifests' }}
         run: |
           set -euo pipefail
           {
@@ -389,7 +495,7 @@ jobs:
             done
             echo
             echo "### 更新清单"
-            for file in manifests/*.json; do
+            for file in ${MANIFEST_DIR}/*.json; do
               [ -f "$file" ] && echo "- \`$(basename "$file")\`"
             done
             echo
@@ -397,6 +503,7 @@ jobs:
           } > release-notes.md
 
       - name: Publish GitHub Release
+        if: steps.mode.outputs.single != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.meta.outputs.tag }}
@@ -434,6 +541,30 @@ jobs:
           done
           [ "$published" = true ] || { echo "::error::GitHub Release 发布失败（已重试 3 次）"; exit 1; }
           echo "- GitHub Release: \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish GitHub Release via fns release (single-source)
+        if: steps.mode.outputs.single == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FENESTRA_ROOT: ${{ github.workspace }}
+          FNS_SIGN_PATH: ${{ github.workspace }}/build-sign/fns-sign
+          FNS_CI_SIGNING_KEY_FILE: ${{ runner.temp }}/fns-update-signing.hex
+          VERSION: ${{ needs.meta.outputs.version }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # --yes 续跑＝upload（digest 判等/半发布停手/未签禁传＝CLI 单一实现）→ tag 幂等
+          # （触发 tag 已在远端，跳过推送）→ publish（stable 钉 --latest）→ status 线上复查。
+          build-sign/fns release --dir release-proj --yes 2>&1 | tee fns-chain-publish.log
+          if ! grep -q 'release 链完成' fns-chain-publish.log; then
+            echo "::error::fns release 未达 status 全列通过终态"
+            exit 1
+          fi
+          # Gitee 步骤沿用 workspace manifests/ 约定（同一批字节，非重复上传逻辑）。
+          mkdir -p manifests
+          cp "release-proj/.fns-release/$VERSION/manifests/"*.json manifests/
+          echo "- GitHub Release（单一真源）: \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish Gitee Release (optional)
         env:

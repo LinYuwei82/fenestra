@@ -484,7 +484,7 @@ bool stage_tag(ReleaseCtx& ctx) {
 
 bool stage_publish(ReleaseCtx& ctx) {
     std::string error;
-    if (!gh_publish(ctx.repo, ctx.tag, error)) {
+    if (!gh_publish(ctx.repo, ctx.tag, ctx.prerelease, error)) {
         fail("publish-release: " + error);
         return false;
     }

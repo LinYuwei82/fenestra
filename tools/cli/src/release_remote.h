@@ -36,8 +36,10 @@ bool gh_create_draft(const std::string& repo, const std::string& tag, const std:
                      const std::string& title, const std::string& notes_file, bool prerelease,
                      std::string& error);
 
-// draft -> published（已发布＝真，幂等）。
-bool gh_publish(const std::string& repo, const std::string& tag, std::string& error);
+// draft -> published（已发布＝真，幂等）。非预发布＝同时钉 latest＝legacy CI
+// `gh release create --latest` 的终态语义（#10 WP-F CI 收敛对等项）。
+bool gh_publish(const std::string& repo, const std::string& tag, bool prerelease,
+                std::string& error);
 
 // 远端 git tag 探测（https 匿名读；GIT_TERMINAL_PROMPT=0）。返回三态：1 存在 / 0 不存在 / -1 不可达。
 int tag_on_remote(const std::string& repo, const std::string& tag);

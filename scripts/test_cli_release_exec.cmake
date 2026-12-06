@@ -40,7 +40,7 @@ $a = @($args)
 if ($a.Count -lt 3 -or $a[0] -ne 'release') { exit 2 }
 $op = [string]$a[1]
 $tag = [string]$a[2]
-$json = ''; $jq = ''; $dir = ''; $pattern = ''; $file = ''
+$json = ''; $jq = ''; $dir = ''; $pattern = ''; $file = ''; $latest = ''
 $i = 3
 while ($i -lt $a.Count) {
     $k = [string]$a[$i]
@@ -51,6 +51,7 @@ while ($i -lt $a.Count) {
     elseif ($k -eq '--repo' -or $k -eq '--target' -or $k -eq '--title' -or $k -eq '--notes-file') { $i += 2 }
     elseif ($k -eq '--draft') { $i += 1 }
     elseif ($k -eq '--draft=false') { $i += 1 }
+    elseif ($k -eq '--latest') { $latest = 'true'; $i += 1 }
     elseif ($k.StartsWith('-')) { $i += 1 }
     else { $file = $k; $i += 1 }
 }
@@ -118,6 +119,8 @@ if ($op -eq 'upload') {
 }
 if ($op -eq 'edit') {
     Remove-Item -LiteralPath (Join-Path $S 'draft') -Force -ErrorAction SilentlyContinue
+    # --latest 落账＝stable 发布必须钉「最新版本」（与 POSIX 桩同纪律）。
+    if ($latest) { New-Item -ItemType File -Force -Path (Join-Path $S 'latest') | Out-Null }
     Journal ('publish ' + $tag)
     Write-Output ('stub-gh: published ' + $tag)
     exit 0
@@ -184,7 +187,7 @@ A="$S/assets"
 mkdir -p "$A"
 if [ "$1" != release ]; then echo "stub-gh: unsupported: $*" >&2; exit 2; fi
 op="$2"; tag="$3"; shift 3
-json=""; jqexpr=""; dir=""; pattern=""; file=""; draftflag=""
+json=""; jqexpr=""; dir=""; pattern=""; file=""; draftflag=""; latest=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --json) json="${2:-}"; shift 2; continue ;;
@@ -195,6 +198,7 @@ while [ $# -gt 0 ]; do
     --draft) draftflag=true ;;
     --draft=false) draftflag=false ;;
     --prerelease) ;;
+    --latest) latest=true ;;
     -*) ;;
     *) file="$1" ;;
   esac
@@ -243,6 +247,8 @@ case "$op" in
     echo "upload $tag $(basename "$file")" >> "$S/journal.log" ;;
   edit)
     rm -f "$S/draft"
+    # --latest 落账＝stable 发布必须钉「最新版本」（legacy create --latest 的终态对等）。
+    if [ "$latest" = true ]; then : > "$S/latest"; fi
     echo "publish $tag" >> "$S/journal.log"
     echo "stub-gh: published $tag" ;;
   download)
@@ -490,6 +496,11 @@ if(NOT EXISTS "${OUT}/gh-main/assets/manifest-macos.json")
 endif()
 if(EXISTS "${OUT}/gh-main/draft")
     message(FATAL_ERROR "publish-release 后草稿标记仍在＝发布未落地")
+endif()
+# 夹具 channel=stable ⇒ publish 必须带 --latest 钉最新版（legacy create --latest 终态对等，
+# WP-F CI 收敛的语义缺口补齐；变异＝gh_publish 去掉 latest_flag 拼接，本断言红）。
+if(NOT EXISTS "${OUT}/gh-main/latest")
+    message(FATAL_ERROR "stable 全链 publish 未带 --latest 钉最新版")
 endif()
 if(NOT full_out MATCHES "\\[gitee\\] 预留")
     message(FATAL_ERROR "status 缺 Q5 预留列: ${full_out}")

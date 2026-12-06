@@ -140,7 +140,8 @@ bool gh_create_draft(const std::string& repo, const std::string& tag, const std:
     return true;
 }
 
-bool gh_publish(const std::string& repo, const std::string& tag, std::string& error) {
+bool gh_publish(const std::string& repo, const std::string& tag, bool prerelease,
+                std::string& error) {
     RemoteRelease view;
     std::string view_error;
     if (!gh_release_view(repo, tag, view, view_error)) {
@@ -155,8 +156,11 @@ bool gh_publish(const std::string& repo, const std::string& tag, std::string& er
         std::cout << "fns: publish-release: 已是发布态，跳过（幂等）\n";
         return true;
     }
-    const Captured done =
-        run_capture("gh release edit " + tag + " --repo " + repo + " --draft=false 2>&1", true);
+    // --latest 只在 stable 加（prerelease 钉 latest＝把 beta 顶成「最新」，语义反了）。
+    const std::string latest_flag = prerelease ? "" : " --latest";
+    const Captured done = run_capture(
+        "gh release edit " + tag + " --repo " + repo + " --draft=false" + latest_flag + " 2>&1",
+        true);
     if (done.code != 0) {
         error = "gh release edit 发布失败: " + first_line(done.output);
         return false;
