@@ -132,7 +132,7 @@ issue 原文要求「可找一个外部测试者」。当前无外部测试者�
 
 - 落地形态＝`git mv README.md README.zh-cn.md` ＋ `git mv README.en.md README.md`（两条 rename，无新建内容），随后只做路径重指与开关行调整。行数变化＝根 `README.md` 75→**78**（新增中文开关行＋口径段改写），`README.zh-cn.md` 700→**690**（删去 §「双语首屏」的 9 行英文摘要块＋空行，该摘要已被根页面整体承担）。
 - **`README.en.md` 的引用面实测**：翻根前全仓对该路径的引用共 **4** 处（`CONTRIBUTING.md:60`、`README.md` 内 2 处＝开关行与文档段、`code-wiki/en/README.md:94`），WP-H 全部改指新路径，改后 `grep -rn 'README\.en\.md'` 只剩 **1** 处＝本稿 §8.2 的裁决原文（史料表述，按 §8.4 不改写历史段落）。§8.1 盘量的「`README.md` 37 处 / 22 文件（活文档 26＋史料 11）」是**另一条线**：根 README 变英文后，那 26 处活引用的语义目标已是 `README.zh-cn.md`，改指仍归 WP-I，未随本笔动。
-- WP-H 判据实测：英文侧逐短语回指中文原文，溯源脚本 **29 项全 FOUND、0 MISS**（`/tmp/fns-wph-trace.sh`）；`all green`／`fully verified`／`passed` 在根 README 共 2 处命中，**均出现在「不把未验写成已验」的否定句内**（`:54`、`:55`），无肯定式全绿措辞；根 README 的 14 个链接目标与 15 个反引号路径/命令存在性逐个核，MISS 为空；`scripts/check_docs_i18n_parity.py` → `OK: 3 篇…`（exit 0）；`mkdocs build --strict` → exit 0，构建告警/错误 **0 行**（日志里唯一含 "warning" 的行＝mkdocs CLI 的 2.0 预告横幅，非构建告警）。
+- WP-H 判据实测：英文侧逐短语回指中文原文，溯源脚本 **28 项全 FOUND、0 MISS**（`/tmp/fns-wph-trace.sh`，条目数＝脚本内 `^trace ` 计数实测；初记 29 系误计，勘正见 §8.6）；`all green`／`fully verified`／`passed` 在根 README 共 2 处命中，**均出现在「不把未验写成已验」的否定句内**（`:54`、`:55`），无肯定式全绿措辞；根 README 的 14 个链接目标与 15 个反引号路径/命令存在性逐个核，MISS 为空；`scripts/check_docs_i18n_parity.py` → `OK: 3 篇…`（exit 0）；`mkdocs build --strict` → exit 0，构建告警/错误 **0 行**（日志里唯一含 "warning" 的行＝mkdocs CLI 的 2.0 预告横幅，非构建告警）。
 - WP-I 清单补充（本轮实测新见）：`docs/en/` 三页含 "README" 表述共 **3** 处——`docs/en/api.md:476` 指的是**他仓** `desktop/README.md`（不是本仓根 README，勿改）；`docs/en/capability-matrix.md:216`「README auto-update chapter」与 `docs/en/getting-started.md:222`「release and code signing chapter of the README」在翻根后语义目标已是 `README.zh-cn.md`，属 WP-I 的活引用改指，且这两页受 parity 闸约束 ⇒ 须中英两侧同批改。
 - 触发面复核：本批改到 `docs/catchup-docs-en.md` ⇒ `docs.yml` 会点着（paths 含 `docs/**`），与 §8.4「只改根 README 才跳过 docs 流水线」的分支判断一致。
 
@@ -154,6 +154,7 @@ issue 原文要求「可找一个外部测试者」。当前无外部测试者�
   ⇒ 六篇史料勘误的位移段已改写为两段式，引用 `43df90a` 的三处改指 `ed1bc9f`；受影响的现位数字重钉为
   `docs/capability-matrix.md`「自动更新」章 `:534-684`、`docs/updater-win-apply.md` NSIS 口径 `:649`／`:667`、
   `docs/cmdgen-serialization.md` 绑定生成段 `:506`（`:26` 在位移点之前，不变）。每个重钉值都按现文取过一次正向锚，非推理。
+- **§8.5 两处数字/口径勘正**：溯源脚本条目实测 **28**（`grep -c '^trace ' /tmp/fns-wph-trace.sh`），§8.5 记作 29 系误计，已就地改正；重放后重跑仍为 28 FOUND／0 MISS。
 - **§8.5 的 parity 表述需勘正**（本轮变异实测）：`check_docs_i18n_parity.py` 只比片段序列、显式锚集合、H2 计数、
   以及「英文正文反引号外无中文」，**不比正文语义**。⇒ 「这两页受 parity 闸约束，须中英两侧同批改」不成立：
   只改英文那行、中文不动，闸门仍 exit 0；往英文散文里塞中文才会 FAIL（实测后已按字节还原）。
