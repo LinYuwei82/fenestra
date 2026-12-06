@@ -31,6 +31,14 @@ name: Release
 #   digest 判等/半发布停手/未签禁传/上传门全部＝CLI 单一实现）；仅覆盖 tag 触发的 stable——
 #   beta tag（vX.Y.Z-beta.<run>）fns release v1 无法表达，继续走 legacy 步骤。
 #   翻默认＝实机验收后另立一笔（发布链开关纪律）。Gitee/npm 渠道步骤不在 fns release v1 范围，保持脚本编排。
+#
+# 发版正文机制化（仓库变量 FNS_NOTES_MIRROR，默认关＝今日行为逐字不变）：
+#   开＝① Compose 步之后把版本化文件 release-notes.d/<tag>.md 追加进 release-notes.md（GitHub 正文含
+#        「红账在册／未签名／已知缺口」这类声明，不再靠发布后人工 `gh release edit` 补）；
+#      ② Gitee 步正文改由同一片段供（旧行为是硬写一行标题，两站必然不一致）。
+#   边界＝单一真源支（FNS_RELEASE_SINGLE_SOURCE=true）的 GitHub 正文由 `fns release` 组装，其真源是
+#        release 工程里的 `[release].notes_file`；两门同开时该支需把 notes_file 指到同一文件才算全同源，
+#        属 #10 WP-F 后续（见 docs/catchup-release-chain.md §7）。
 
 on:
   push:
@@ -584,6 +592,26 @@ jobs:
             echo "stable 客户端读取：\`https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/manifest-<platform>.json\`"
           } > release-notes.md
 
+      # 发版特殊声明进仓（默认关＝正文只有上方 Compose 自动段，与旧版逐字一致）。
+      # 开启途径＝仓库变量 FNS_NOTES_MIRROR=true；生效时把 release-notes.d/<tag>.md 追加进
+      # release-notes.md，使「红账在册／未签名／已知缺口」这类声明成为版本化仓内资产，
+      # 而不是发布后靠人工 `gh release edit` 补（GitHub 与 Gitee 两侧因此同源）。
+      - name: Append versioned notes addendum (switch-gated)
+        if: vars.FNS_NOTES_MIRROR == 'true'
+        shell: bash
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          add="release-notes.d/${TAG}.md"
+          if [ -f "$add" ]; then
+            printf '\n' >> release-notes.md
+            cat "$add" >> release-notes.md
+            echo "- Notes 追加：\`$add\`（正文共 $(wc -l < release-notes.md | tr -d ' ') 行）" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Notes 追加：无 \`$add\`＝正文保持 Compose 自动段" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Publish GitHub Release
         if: steps.mode.outputs.single != 'true'
         env:
@@ -653,6 +681,7 @@ jobs:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_OWNER: ${{ vars.GITEE_OWNER }}
           GITEE_REPO: ${{ vars.GITEE_REPO }}
+          NOTES_MIRROR: ${{ vars.FNS_NOTES_MIRROR }}
           TAG: ${{ needs.meta.outputs.tag }}
           VERSION: ${{ needs.meta.outputs.version }}
           CHANNEL: ${{ needs.meta.outputs.channel }}
@@ -667,8 +696,17 @@ jobs:
           owner="${GITEE_OWNER:-lin-yuwei168}"
           repo="${GITEE_REPO:-fenestra}"
           api="https://gitee.com/api/v5/repos/${owner}/${repo}"
+          # 正文单一事实源：开关开＝直接复用 Compose 步（含追加段）产出的 release-notes.md；
+          # 关＝今日行为逐字不变（一行标题）。两侧同源从此不靠人工补粘。
+          if [ "${NOTES_MIRROR:-}" = "true" ] && [ -s release-notes.md ]; then
+            body_text="$(cat release-notes.md)"
+            echo "- Gitee 正文＝\`release-notes.md\`（$(printf '%s' "$body_text" | wc -c | tr -d ' ') 字节）" >> "$GITHUB_STEP_SUMMARY"
+          else
+            body_text="Fenestra ${VERSION} (${CHANNEL})"
+            echo "- Gitee 正文＝自动一行（FNS_NOTES_MIRROR 未开＝旧行为）" >> "$GITHUB_STEP_SUMMARY"
+          fi
           payload=$(python3 -c 'import json,sys; print(json.dumps({"access_token": sys.argv[1], "tag_name": sys.argv[2], "name": sys.argv[2], "body": sys.argv[3], "prerelease": sys.argv[4] == "true", "target_commitish": sys.argv[5]}))' \
-            "$GITEE_TOKEN" "$TAG" "Fenestra ${VERSION} (${CHANNEL})" "$PRERELEASE" "$GITHUB_SHA")
+            "$GITEE_TOKEN" "$TAG" "$body_text" "$PRERELEASE" "$GITHUB_SHA")
           response=$(curl -sS -X POST "${api}/releases" -H 'Content-Type: application/json' -d "$payload")
           release_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("id", ""))' <<<"$response" 2>/dev/null || true)
           if [ -z "$release_id" ]; then
