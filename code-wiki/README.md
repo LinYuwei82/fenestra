@@ -90,4 +90,4 @@ ctest --test-dir build --output-on-failure
 cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON && cmake --build build-bench
 ```
 
-Windows/macOS 完整命令与 zstd、签名、发布细节见 [README.md](../README.md)、[10 构建系统](10-build-system.md)、[12 CI 与发布链](12-ci-release.md)。
+Windows/macOS 完整命令与 zstd、签名、发布细节见 [README.zh-cn.md](../README.zh-cn.md)（中文全册手册）、[10 构建系统](10-build-system.md)、[12 CI 与发布链](12-ci-release.md)。

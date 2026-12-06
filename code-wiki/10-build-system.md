@@ -94,4 +94,4 @@ cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON                  # +基准
 cmake -S . -B build-fuzz -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_FUZZING=ON  # +fuzz（需 Clang）
 ```
 
-工具链版本冻结口径（Windows-2022/MSVC 19.4x、ubuntu-24.04/GCC13、macos-latest/AppleClang、quality 用 ubuntu-26.04 + pip clang-format 21.1.8）见 README「工具链与可复现构建」与 [12 CI](12-ci-release.md)；升级任一版本视为可复现性变更。
+工具链版本冻结口径（Windows-2022/MSVC 19.4x、ubuntu-24.04/GCC13、macos-latest/AppleClang、quality 用 ubuntu-26.04 + pip clang-format 21.1.8）见 `README.zh-cn.md`「工具链与可复现构建」与 [12 CI](12-ci-release.md)；升级任一版本视为可复现性变更。

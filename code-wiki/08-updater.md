@@ -4,7 +4,7 @@
 
 ## 1. 设计不变式
 
-1. **先验签、后解析、再校验、原子落盘**——hash/size 校验刻意不暴露为公开 API，只能作为 `check_now/download_now/download_async/apply_update` 编排的内部步骤（`updater.h` 注释 + README）。
+1. **先验签、后解析、再校验、原子落盘**——hash/size 校验刻意不暴露为公开 API，只能作为 `check_now/download_now/download_async/apply_update` 编排的内部步骤（`updater.h` 注释 + `README.zh-cn.md`）。
 2. **profile 永不见未验签字节**（`manifest.h` 硬性顺序约定）。
 3. 无外部密码学/网络依赖：Ed25519 用 vendored **TweetNaCl**（公有领域，`fns_crypto` 目标，`CMakeLists.txt:59-64`）；网络走系统 API（WinHTTP / NSURLSession / libcurl，缺失降级 `UnsupportedPlatform`，见 [04 §6](04-platform-layer.md)）。
 4. **手动触发**：仅 `check_now()`，无后台轮询。

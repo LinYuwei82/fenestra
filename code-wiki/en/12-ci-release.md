@@ -1,6 +1,6 @@
 # 12 CI and Release Chain (.github/workflows)
 
-> Four workflows: `ci.yml` (356 lines), `release.yml` (496 lines), `docs.yml` (19 lines), `fuzz-nightly.yml` (101 lines). Credential wording source of truth: README "releases and code signing" + `docs/catchup-release-chain.md`.
+> Four workflows: `ci.yml` (356 lines), `release.yml` (496 lines), `docs.yml` (19 lines), `fuzz-nightly.yml` (101 lines). Credential wording source of truth: the "releases and code signing" chapter of `README.zh-cn.md` (Chinese manual) + `docs/catchup-release-chain.md`.
 
 ## 1. ci.yml (push main + pull_request, `ci.yml:6-9`)
 
@@ -37,7 +37,7 @@ Stable clients pin the address `releases/latest/download/manifest-windows.json` 
 | Windows Authenticode | `FNS_SIGN_PFX_BASE64` + `FNS_SIGN_PFX_PASSWORD` (or the Azure Artifact Signing path, `sign_windows.ps1` prefers Trusted Signing) | missing → `FNS_SIGNING_STATUS=unsigned` |
 | macOS | `FNS_MACOS_SIGN_P12_BASE64` / `_PASSWORD` / `FNS_MACOS_SIGN_IDENTITY` (optional) | missing → artifacts `*-unsigned` |
 | macOS notarization | `FNS_NOTARY_APPLE_ID` / `FNS_NOTARY_PASSWORD` / `FNS_NOTARY_TEAM_ID` | missing → only notarization is skipped |
-| Update manifest | `FNS_UPDATE_SIGNING_KEY` (128-hex Ed25519 private key) | missing → the payload is still produced but signing is skipped; current project public key `f091ff95…8eeaba` (README), rotation must sync the in-app `public_key_hex` |
+| Update manifest | `FNS_UPDATE_SIGNING_KEY` (128-hex Ed25519 private key) | missing → the payload is still produced but signing is skipped; current project public key `f091ff95…8eeaba` (recorded in `README.zh-cn.md`), rotation must sync the in-app `public_key_hex` |
 | Gitee mirror | `GITEE_TOKEN` + Variables `GITEE_OWNER`/`GITEE_REPO` (default `lin-yuwei168/fenestra`) | missing → warning, skipped |
 | npm | `NPM_TOKEN` (stable only; warning + skip when unconfigured, GitHub Releases unaffected) | — |
 

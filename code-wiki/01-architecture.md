@@ -108,7 +108,7 @@ run():    逐窗 show() → Platform::run()（进平台主循环）
 2. **二进制帧 + 文本通道**：帧协议紧凑（20B 头）且可被 JS/C++ 双侧零依赖实现；通道复用 WebView 消息，避开自建 socket 的权限与 CSP 问题。
 3. **安全默认拒绝**：`CapabilityPolicy` 默认 `default_allowed_=false`（`security.cpp`）；`app://` 路径归一化拒绝 `..`/反斜杠/盘符（`asset.cpp:87-116`）；shell 命令永不拼命令行字符串（数组传参，`shell_commands.h:17-20`）；`fns dev` 只允许回环地址。
 4. **协作式取消而非强杀**：`std::stop_token` 贯穿 `CommandContext`，超时/取消只保证"晚到结果被丢弃"，不强中断处理器。
-5. **平台能力显式降级**：接口默认实现即"不支持"，前端凭错误码 `not_supported` 与 `accessibility_support()` 等查询接口决定回退路径；能拦的（Windows Query 阶段）与不能拦的（其余会话结束通知）在 `platform.h:110-117` 与 README 中如实声明。
+5. **平台能力显式降级**：接口默认实现即"不支持"，前端凭错误码 `not_supported` 与 `accessibility_support()` 等查询接口决定回退路径；能拦的（Windows Query 阶段）与不能拦的（其余会话结束通知）在 `platform.h:110-117` 与 `README.zh-cn.md` 中如实声明。
 6. **离线生成器自研词法/AST**：不依赖 libclang，保证 CI 三平台可复现（`tools/cmdgen/`）。
 
 ## 7. 运行方式速查

@@ -64,4 +64,4 @@ fns-gen [--check] <input.h> [outdir=generated] [--ts-out <dir>]
 
 - **Determinism**: stable output ordering, no timestamps; regenerating the same input is byte-identical, which is what makes `--check` a viable drift gate.
 - Regression tests: `tests/cmdgen_test.cpp`, `tests/cmdgen_phase2_test.cpp`; CLI level `scripts/test_cli_gen.cmake`; fuzz surface `tests/fuzz` covers the parser (6 `cmdgen_*` seeds, see [11](11-testing-quality.md)).
-- Known boundaries (README "generated command bindings" + `docs/api.md`): complex types on the struct **parameter** side still require the app to supply `Codec::from`; struct **return values** are aggregated by the generator's serializers with no hand-written code.
+- Known boundaries (the "generated command bindings" chapter of `README.zh-cn.md` + `docs/api.md`): complex types on the struct **parameter** side still require the app to supply `Codec::from`; struct **return values** are aggregated by the generator's serializers with no hand-written code.

@@ -1,6 +1,6 @@
 # 12 CI 与发布链（.github/workflows）
 
-> 四个 workflow：`ci.yml`（356 行）、`release.yml`（496 行）、`docs.yml`（19 行）、`fuzz-nightly.yml`（101 行）。凭据口径真源：README「发布与代码签名」+ `docs/catchup-release-chain.md`。
+> 四个 workflow：`ci.yml`（356 行）、`release.yml`（496 行）、`docs.yml`（19 行）、`fuzz-nightly.yml`（101 行）。凭据口径真源：`README.zh-cn.md`「发布与代码签名」+ `docs/catchup-release-chain.md`。
 
 ## 1. ci.yml（push main + pull_request，`ci.yml:6-9`）
 
@@ -37,7 +37,7 @@ stable 客户端固定地址 `releases/latest/download/manifest-windows.json`（
 | Windows Authenticode | `FNS_SIGN_PFX_BASE64` + `FNS_SIGN_PFX_PASSWORD`（或 Azure Artifact Signing 路径，`sign_windows.ps1` 优先 Trusted Signing） | 缺→`FNS_SIGNING_STATUS=unsigned` |
 | macOS | `FNS_MACOS_SIGN_P12_BASE64` / `_PASSWORD` / `FNS_MACOS_SIGN_IDENTITY`（可选） | 缺→产物 `*-unsigned` |
 | macOS 公证 | `FNS_NOTARY_APPLE_ID` / `FNS_NOTARY_PASSWORD` / `FNS_NOTARY_TEAM_ID` | 缺→只跳公证 |
-| 更新清单 | `FNS_UPDATE_SIGNING_KEY`（128-hex Ed25519 私钥） | 缺→仍出 payload 但跳签名；当前项目公钥 `f091ff95…8eeaba`（README），轮换需同步应用内 `public_key_hex` |
+| 更新清单 | `FNS_UPDATE_SIGNING_KEY`（128-hex Ed25519 私钥） | 缺→仍出 payload 但跳签名；当前项目公钥 `f091ff95…8eeaba`（`README.zh-cn.md`），轮换需同步应用内 `public_key_hex` |
 | Gitee 镜像 | `GITEE_TOKEN` + Variables `GITEE_OWNER`/`GITEE_REPO`（默认 `lin-yuwei168/fenestra`） | 缺→warning 跳过 |
 | npm | `NPM_TOKEN`（仅 stable；未配置时 warning 跳过，GitHub Release 不受影响） | — |
 

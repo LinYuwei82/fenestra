@@ -64,4 +64,4 @@ fns-gen [--check] <input.h> [outdir=generated] [--ts-out <dir>]
 
 - **确定性**：输出排序稳定、无时间戳；同一输入重复生成逐字节相同，`--check` 才能当漂移门。
 - 回归测试：`tests/cmdgen_test.cpp`、`tests/cmdgen_phase2_test.cpp`；CLI 级 `scripts/test_cli_gen.cmake`；fuzz 面 `tests/fuzz` 覆盖解析器（`cmdgen_*` 种子 6 个，见 [11](11-testing-quality.md)）。
-- 已知边界（README §生成命令绑定 + `docs/api.md`）：struct **参数**侧复杂类型仍需应用补 `Codec::from`；struct **返回值**由生成器聚合序列化无需手写。
+- 已知边界（`README.zh-cn.md`「生成命令绑定」章 + `docs/api.md`）：struct **参数**侧复杂类型仍需应用补 `Codec::from`；struct **返回值**由生成器聚合序列化无需手写。

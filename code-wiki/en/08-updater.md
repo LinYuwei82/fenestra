@@ -4,7 +4,7 @@
 
 ## 1. Design invariants
 
-1. **Verify signature first, then parse, then validate, then write atomically** — hash/size checks are deliberately not exposed as public APIs, only as internal steps orchestrated by `check_now/download_now/download_async/apply_update` (`updater.h` comments + README).
+1. **Verify signature first, then parse, then validate, then write atomically** — hash/size checks are deliberately not exposed as public APIs, only as internal steps orchestrated by `check_now/download_now/download_async/apply_update` (`updater.h` comments + `README.zh-cn.md`, the Chinese manual).
 2. **The profile never sees unverified bytes** (hard ordering convention in `manifest.h`).
 3. No external crypto/network dependencies: Ed25519 uses vendored **TweetNaCl** (public domain, `fns_crypto` target, `CMakeLists.txt:59-64`); networking goes through system APIs (WinHTTP / NSURLSession / libcurl, degrading to `UnsupportedPlatform` when absent, see [04 §6](04-platform-layer.md)).
 4. **Manual triggering only**: just `check_now()`, no background polling.

@@ -99,7 +99,7 @@ config.allowed_connect_origins = {"https://api.example.com"};
 3. `release_seq` 必须单调递增，升级后不要回退该值，否则会触发 `ReplayDetected`；
 4. 清单 `version` 仍是 `major.minor.patch` 数字三元组，预发布标识放在发布 tag 上（如 `v0.2.1-beta.12`），不要写进 `version`。
 
-发布清单现已使用 Ed25519 签名；若你使用官方发布流程，请确认应用内 `public_key_hex` 与 README 中记录的当前公钥一致。
+发布清单现已使用 Ed25519 签名；若你使用官方发布流程，请确认应用内 `public_key_hex` 与 `README.zh-cn.md`「发布与代码签名」中记录的当前公钥一致。
 
 ## 6. 本轮新增能力与行为变化
 

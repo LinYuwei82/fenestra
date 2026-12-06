@@ -94,4 +94,4 @@ cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON                   # + bench
 cmake -S . -B build-fuzz -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_FUZZING=ON  # + fuzz (needs Clang)
 ```
 
-Toolchain version freeze policy (Windows-2022/MSVC 19.4x, ubuntu-24.04/GCC13, macos-latest/AppleClang, quality on ubuntu-26.04 + pip clang-format 21.1.8) in README "reproducible builds" and [12 CI](12-ci-release.md); upgrading any of these versions counts as a reproducibility change.
+Toolchain version freeze policy (Windows-2022/MSVC 19.4x, ubuntu-24.04/GCC13, macos-latest/AppleClang, quality on ubuntu-26.04 + pip clang-format 21.1.8) in the "reproducible builds" chapter of `README.zh-cn.md` (Chinese manual) and [12 CI](12-ci-release.md); upgrading any of these versions counts as a reproducibility change.
