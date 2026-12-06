@@ -1,0 +1,27 @@
+时间戳：2026-12-03 21:25 CST（用例耗时 16.84s）
+原始日志：/Users/lin/Projects/fenestra/build-ci-macos/Testing/Temporary/LastTest.log
+摘录范围：第 1174–1193 行（"49/64 Testing: cocoa_window_lifetime"）
+说明：真实 Cocoa 子进程，覆盖应用窗口 / 关于窗口的 close_window 与原生 performClose 后析构路径。
+
+```text
+49/64 Testing: cocoa_window_lifetime
+49/64 Test: cocoa_window_lifetime
+Command: "/Users/lin/Projects/fenestra/build-ci-macos/cocoa_window_lifetime_test"
+Directory: /Users/lin/Projects/fenestra/build-ci-macos
+"cocoa_window_lifetime" start time: Dec 03 21:25 CST
+Output:
+----------------------------------------------------------
+PASS close-about-terminate: normal cleanup after window close
+PASS close-about-native-terminate: normal cleanup after window close
+PASS close-main-terminate: normal cleanup after window close
+PASS close-main-native-terminate: normal cleanup after window close
+PASS run-return-reset: normal cleanup after window close
+cocoa_window_lifetime_test: ALL PASS
+<end of output>
+Test time =  16.84 sec
+----------------------------------------------------------
+Test Passed.
+"cocoa_window_lifetime" end time: Dec 03 21:25 CST
+"cocoa_window_lifetime" time elapsed: 00:00:16
+----------------------------------------------------------
+```

@@ -1,0 +1,316 @@
+[  1%] Building CXX object CMakeFiles/fns_ipc.dir/src/ipc/frame_codec.cpp.o
+[  1%] Building C object CMakeFiles/fns_crypto.dir/updater/third_party/tweetnacl/tweetnacl.c.o
+[  1%] Building CXX object CMakeFiles/fns_ipc.dir/src/ipc/base64.cpp.o
+[  2%] Linking CXX static library libfns_ipc.a
+[  2%] Built target fns_ipc
+[  2%] Building CXX object CMakeFiles/fns_crypto.dir/updater/src/tweetnacl_randombytes.cpp.o
+[  2%] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/lexer.cpp.o
+[  3%] Building CXX object CMakeFiles/fns_crypto.dir/updater/src/signature_tweetnacl.cpp.o
+[  3%] Linking CXX static library libfns_crypto.a
+[  3%] Built target fns_crypto
+[  4%] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/parser.cpp.o
+[  5%] Building CXX object CMakeFiles/fns_icon.dir/tools/cli/src/icon.cpp.o
+[  5%] Building CXX object CMakeFiles/fns_icon.dir/third_party/stb/stb_impl.cpp.o
+[  5%] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/type_map.cpp.o
+[  6%] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/validator.cpp.o
+[  6%] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/visitor.cpp.o
+[  7%] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/emitter.cpp.o
+[  7%] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/generator.cpp.o
+[  7%] Linking CXX static library libfns_cmdgen.a
+[  7%] Built target fns_cmdgen
+[  7%] Building CXX object CMakeFiles/frame_codec_test.dir/tests/frame_codec_test.cpp.o
+[  7%] Linking CXX executable frame_codec_test
+[  7%] Built target frame_codec_test
+[  7%] Building CXX object CMakeFiles/cmdgen_test.dir/tests/cmdgen_test.cpp.o
+[  8%] Linking CXX static library libfns_icon.a
+[  8%] Built target fns_icon
+[  8%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/app.cpp.o
+[  9%] Linking CXX executable cmdgen_test
+[  9%] Built target cmdgen_test
+[ 10%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime.cpp.o
+[ 10%] Building CXX object CMakeFiles/icon_test.dir/tests/icon_test.cpp.o
+[ 10%] Linking CXX executable icon_test
+[ 10%] Built target icon_test
+[ 10%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_capabilities.cpp.o
+[ 11%] Building CXX object CMakeFiles/plugin_sample.dir/tests/plugin_sample.cpp.o
+[ 12%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_menu.cpp.o
+[ 12%] Linking CXX shared library libplugin_sample.so
+[ 12%] Built target plugin_sample
+[ 12%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_window.cpp.o
+[ 12%] Building CXX object CMakeFiles/plugin_bad_capability.dir/tests/plugin_bad_capability.cpp.o
+[ 12%] Linking CXX shared library libplugin_bad_capability.so
+[ 12%] Built target plugin_bad_capability
+[ 12%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_about.cpp.o
+[ 13%] Building CXX object CMakeFiles/plugin_crash.dir/tests/plugin_crash.cpp.o
+[ 13%] Linking CXX shared library libplugin_crash.so
+[ 13%] Built target plugin_crash
+[ 14%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_accessibility.cpp.o
+[ 15%] Building CXX object CMakeFiles/plugin_crash_once.dir/tests/plugin_crash_once.cpp.o
+[ 15%] Linking CXX shared library libplugin_crash_once.so
+[ 15%] Built target plugin_crash_once
+[ 15%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/accessibility.cpp.o
+[ 16%] Building CXX object CMakeFiles/plugin_reload.dir/tests/plugin_reload.cpp.o
+[ 17%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/instance_runtime.cpp.o
+[ 17%] Linking CXX shared library libplugin_reload.so
+[ 17%] Built target plugin_reload
+[ 17%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/external_event.cpp.o
+[ 17%] Building CXX object CMakeFiles/directory_smoke_concurrent.dir/examples/directory_smoke/concurrent_main.cpp.o
+[ 17%] Linking CXX executable directory_smoke_concurrent
+[ 17%] Built target directory_smoke_concurrent
+[ 17%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/asset.cpp.o
+[ 17%] Building CXX object CMakeFiles/fns-gen.dir/tools/cmdgen/src/main.cpp.o
+[ 18%] Linking CXX executable fns-gen
+[ 18%] Built target fns-gen
+[ 19%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/asset_bundle.cpp.o
+[ 19%] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/main.cpp.o
+[ 19%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/about.cpp.o
+[ 20%] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/embed.cpp.o
+[ 20%] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/templates.cpp.o
+[ 21%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command.cpp.o
+[ 21%] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/templates_common.cpp.o
+[ 21%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command_executor.cpp.o
+[ 22%] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/templates_extra.cpp.o
+[ 22%] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/templates_project.cpp.o
+[ 23%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command_runtime.cpp.o
+[ 24%] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/dev_server.cpp.o
+[ 24%] Linking CXX executable fns
+[ 24%] Built target fns_cli
+[ 24%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/config.cpp.o
+[ 24%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/config_binding.cpp.o
+[ 25%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/clipboard.cpp.o
+[ 25%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/crash.cpp.o
+[ 26%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/csp.cpp.o
+[ 26%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/url_policy.cpp.o
+[ 27%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/database.cpp.o
+[ 27%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dialog.cpp.o
+[ 27%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/diagnostic.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_dialog.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dev_metrics_panel.cpp.o
+[ 29%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dev_reload.cpp.o
+[ 29%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/i18n.cpp.o
+[ 29%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/ipc_bridge.cpp.o
+[ 30%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/log.cpp.o
+[ 30%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/log_file.cpp.o
+[ 31%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/metrics.cpp.o
+[ 31%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin.cpp.o
+[ 32%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_install.cpp.o
+[ 32%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_manifest.cpp.o
+[ 32%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_protocol.cpp.o
+[ 33%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_signature.cpp.o
+[ 33%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_io.cpp.o
+[ 34%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host.cpp.o
+[ 34%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_path.cpp.o
+[ 35%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_transport_posix.cpp.o
+[ 35%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/single_instance.cpp.o
+[ 35%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/single_instance_posix.cpp.o
+[ 36%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/state.cpp.o
+[ 36%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/system.cpp.o
+[ 37%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/event.cpp.o
+[ 37%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/file_association.cpp.o
+[ 37%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/fs_commands.cpp.o
+[ 38%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/menu.cpp.o
+[ 38%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/notification.cpp.o
+[ 39%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/protocol_registration.cpp.o
+[ 39%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/secret_store.cpp.o
+[ 40%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/tray.cpp.o
+[ 40%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/security.cpp.o
+[ 40%] Linking CXX static library libfns_kernel.a
+[ 40%] Built target fns_kernel
+[ 40%] Building CXX object CMakeFiles/fns_generated_demo.dir/generated/demo/command_registry.gen.cpp.o
+[ 40%] Building CXX object CMakeFiles/fns_plugin_host.dir/src/host/plugin_host_main.cpp.o
+[ 41%] Building CXX object CMakeFiles/fns_generated_demo.dir/examples/demo_commands.cpp.o
+[ 41%] Linking CXX static library libfns_generated_demo.a
+[ 41%] Built target fns_generated_demo
+[ 42%] Building CXX object CMakeFiles/fns_plugin_host.dir/src/host/plugin_host_server.cpp.o
+[ 43%] Building CXX object CMakeFiles/fns_platform_null.dir/src/platform/null/null_platform.cpp.o
+[ 43%] Linking CXX static library libfns_platform_null.a
+[ 43%] Built target fns_platform_null
+[ 43%] Building CXX object CMakeFiles/fns_plugin_host.dir/src/host/plugin_host_slot.cpp.o
+[ 44%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_platform_gtk.cpp.o
+[ 45%] Linking CXX executable fns_plugin_host
+[ 45%] Built target fns_plugin_host
+[ 45%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_session.cpp.o
+[ 46%] Building CXX object CMakeFiles/kernel_headers_test.dir/tests/kernel_headers_test.cpp.o
+[ 46%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview.cpp.o
+[ 46%] Linking CXX executable kernel_headers_test
+[ 46%] Built target kernel_headers_test
+[ 47%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview_drop.cpp.o
+[ 48%] Building CXX object CMakeFiles/runtime_test.dir/tests/runtime_test.cpp.o
+[ 48%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview_pdf.cpp.o
+[ 49%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview_eval.cpp.o
+[ 49%] Linking CXX executable runtime_test
+[ 49%] Built target runtime_test
+[ 49%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview_edit.cpp.o
+[ 50%] Building CXX object CMakeFiles/ipc_test.dir/tests/ipc_test.cpp.o
+[ 51%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_system_gtk.cpp.o
+[ 51%] Linking CXX executable ipc_test
+[ 51%] Built target ipc_test
+[ 51%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_dialog_gtk.cpp.o
+[ 52%] Building CXX object CMakeFiles/async_ipc_test.dir/tests/async_ipc_test.cpp.o
+[ 52%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_accessibility_gtk.cpp.o
+[ 52%] Linking CXX executable async_ipc_test
+[ 52%] Built target async_ipc_test
+[ 52%] Building CXX object CMakeFiles/async_ipc_contract_test.dir/tests/async_ipc_contract_test.cpp.o
+[ 53%] Linking CXX static library libfns_platform_x11.a
+[ 53%] Built target fns_platform_x11
+[ 54%] Building CXX object CMakeFiles/events_security_test.dir/tests/events_security_test.cpp.o
+[ 55%] Linking CXX executable async_ipc_contract_test
+[ 55%] Built target async_ipc_contract_test
+[ 55%] Building CXX object CMakeFiles/asset_test.dir/tests/asset_test.cpp.o
+[ 55%] Linking CXX executable events_security_test
+[ 55%] Built target events_security_test
+[ 56%] Building CXX object CMakeFiles/fs_commands_test.dir/tests/fs_commands_test.cpp.o
+[ 57%] Linking CXX executable asset_test
+[ 57%] Built target asset_test
+[ 57%] Building CXX object CMakeFiles/about_test.dir/tests/about_test.cpp.o
+[ 57%] Linking CXX executable fs_commands_test
+[ 57%] Built target fs_commands_test
+[ 58%] Building CXX object CMakeFiles/asset_bundle_test.dir/tests/asset_bundle_test.cpp.o
+[ 58%] Linking CXX executable asset_bundle_test
+[ 58%] Built target asset_bundle_test
+[ 59%] Building CXX object CMakeFiles/dev_reload_test.dir/tests/dev_reload_test.cpp.o
+[ 59%] Linking CXX executable about_test
+[ 59%] Built target about_test
+[ 59%] Building CXX object CMakeFiles/csp_test.dir/tests/csp_test.cpp.o
+[ 59%] Linking CXX executable dev_reload_test
+[ 59%] Built target dev_reload_test
+[ 60%] Building CXX object CMakeFiles/navigation_test.dir/tests/navigation_test.cpp.o
+[ 60%] Linking CXX executable csp_test
+[ 60%] Built target csp_test
+[ 60%] Building CXX object CMakeFiles/single_instance_test.dir/tests/single_instance_test.cpp.o
+[ 60%] Linking CXX executable navigation_test
+[ 60%] Built target navigation_test
+[ 61%] Building CXX object CMakeFiles/event_forwarding_test.dir/tests/event_forwarding_test.cpp.o
+[ 62%] Linking CXX executable single_instance_test
+[ 62%] Built target single_instance_test
+[ 63%] Building CXX object CMakeFiles/observability_test.dir/tests/observability_test.cpp.o
+[ 63%] Linking CXX executable observability_test
+[ 63%] Built target observability_test
+[ 63%] Building CXX object CMakeFiles/log_file_test.dir/tests/log_file_test.cpp.o
+[ 63%] Linking CXX executable event_forwarding_test
+[ 63%] Built target event_forwarding_test
+[ 63%] Building CXX object CMakeFiles/crash_test.dir/tests/crash_test.cpp.o
+[ 64%] Linking CXX executable log_file_test
+[ 64%] Built target log_file_test
+[ 64%] Building CXX object CMakeFiles/config_test.dir/tests/config_test.cpp.o
+[ 65%] Linking CXX executable crash_test
+[ 65%] Built target crash_test
+[ 65%] Building CXX object CMakeFiles/webview_user_data_test.dir/tests/webview_user_data_test.cpp.o
+[ 66%] Linking CXX executable webview_user_data_test
+[ 66%] Built target webview_user_data_test
+[ 67%] Building CXX object CMakeFiles/state_test.dir/tests/state_test.cpp.o
+[ 68%] Linking CXX executable config_test
+[ 68%] Built target config_test
+[ 69%] Building CXX object CMakeFiles/database_test.dir/tests/database_test.cpp.o
+[ 69%] Linking CXX executable database_test
+[ 69%] Built target database_test
+[ 69%] Building CXX object CMakeFiles/i18n_test.dir/tests/i18n_test.cpp.o
+[ 69%] Linking CXX executable state_test
+[ 69%] Built target state_test
+[ 70%] Building CXX object CMakeFiles/system_test.dir/tests/system_test.cpp.o
+[ 71%] Linking CXX executable i18n_test
+[ 71%] Built target i18n_test
+[ 72%] Building CXX object CMakeFiles/accessibility_test.dir/tests/accessibility_test.cpp.o
+[ 72%] Linking CXX executable system_test
+[ 72%] Built target system_test
+[ 72%] Building CXX object CMakeFiles/plugin_test.dir/tests/plugin_test.cpp.o
+[ 73%] Linking CXX executable plugin_test
+[ 73%] Built target plugin_test
+[ 73%] Building CXX object CMakeFiles/plugin_manifest_test.dir/tests/plugin_manifest_test.cpp.o
+[ 73%] Linking CXX executable accessibility_test
+[ 73%] Built target accessibility_test
+[ 73%] Building CXX object CMakeFiles/plugin_install_test.dir/tests/plugin_install_test.cpp.o
+[ 73%] Linking CXX executable plugin_manifest_test
+[ 73%] Built target plugin_manifest_test
+[ 73%] Building CXX object CMakeFiles/plugin_signature_test.dir/tests/plugin_signature_test.cpp.o
+[ 74%] Linking CXX executable plugin_install_test
+[ 74%] Built target plugin_install_test
+[ 74%] Building CXX object CMakeFiles/plugin_host_test.dir/tests/plugin_host_test.cpp.o
+[ 75%] Linking CXX executable plugin_signature_test
+[ 75%] Built target plugin_signature_test
+[ 75%] Building CXX object CMakeFiles/plugin_host_restart_test.dir/tests/plugin_host_restart_test.cpp.o
+[ 76%] Linking CXX executable plugin_host_test
+[ 76%] Built target plugin_host_test
+[ 77%] Building CXX object CMakeFiles/plugin_host_reload_test.dir/tests/plugin_host_reload_test.cpp.o
+[ 78%] Linking CXX executable plugin_host_restart_test
+[ 78%] Built target plugin_host_restart_test
+[ 79%] Building CXX object CMakeFiles/system_ui_test.dir/tests/system_ui_test.cpp.o
+[ 79%] Linking CXX executable plugin_host_reload_test
+[ 79%] Built target plugin_host_reload_test
+[ 79%] Building CXX object CMakeFiles/dialog_test.dir/tests/dialog_test.cpp.o
+[ 79%] Linking CXX executable system_ui_test
+[ 79%] Built target system_ui_test
+[ 80%] Building CXX object CMakeFiles/clipboard_rich_test.dir/tests/clipboard_rich_test.cpp.o
+[ 81%] Linking CXX executable dialog_test
+[ 81%] Built target dialog_test
+[ 81%] Building CXX object CMakeFiles/webview_eval_test.dir/tests/webview_eval_test.cpp.o
+[ 81%] Linking CXX executable clipboard_rich_test
+[ 81%] Built target clipboard_rich_test
+[ 81%] Building CXX object CMakeFiles/file_drop_test.dir/tests/file_drop_test.cpp.o
+[ 82%] Linking CXX executable webview_eval_test
+[ 82%] Built target webview_eval_test
+[ 82%] Building CXX object CMakeFiles/pdf_export_test.dir/tests/pdf_export_test.cpp.o
+[ 83%] Linking CXX executable file_drop_test
+[ 83%] Built target file_drop_test
+[ 83%] Building CXX object CMakeFiles/standard_edit_menu_test.dir/tests/standard_edit_menu_test.cpp.o
+[ 84%] Linking CXX executable pdf_export_test
+[ 84%] Built target pdf_export_test
+[ 84%] Building CXX object CMakeFiles/quit_guard_test.dir/tests/quit_guard_test.cpp.o
+[ 84%] Linking CXX executable standard_edit_menu_test
+[ 84%] Built target standard_edit_menu_test
+[ 84%] Building CXX object CMakeFiles/linux_session_removed_test.dir/tests/linux_session_removed_test.cpp.o
+[ 85%] Linking CXX executable linux_session_removed_test
+[ 85%] Built target linux_session_removed_test
+[ 85%] Building CXX object CMakeFiles/gtk_window_lifetime_test.dir/tests/gtk_window_lifetime_test.cpp.o
+[ 85%] Linking CXX executable quit_guard_test
+[ 85%] Built target quit_guard_test
+[ 86%] Building CXX object CMakeFiles/file_association_test.dir/tests/file_association_test.cpp.o
+[ 86%] Linking CXX executable file_association_test
+[ 87%] Linking CXX executable gtk_window_lifetime_test
+[ 87%] Built target file_association_test
+[ 87%] Building CXX object CMakeFiles/protocol_registration_test.dir/tests/protocol_registration_test.cpp.o
+[ 87%] Built target gtk_window_lifetime_test
+[ 88%] Building CXX object CMakeFiles/secret_store_test.dir/tests/secret_store_test.cpp.o
+[ 89%] Linking CXX executable protocol_registration_test
+[ 89%] Built target protocol_registration_test
+[ 90%] Building CXX object CMakeFiles/dev_metrics_panel_test.dir/tests/dev_metrics_panel_test.cpp.o
+[ 90%] Linking CXX executable secret_store_test
+[ 90%] Built target secret_store_test
+[ 91%] Building CXX object CMakeFiles/generated_registry_test.dir/tests/generated_registry_test.cpp.o
+[ 91%] Linking CXX executable dev_metrics_panel_test
+[ 91%] Built target dev_metrics_panel_test
+[ 92%] Building CXX object CMakeFiles/resource_leak_test.dir/tests/resource_leak_test.cpp.o
+[ 92%] Linking CXX executable generated_registry_test
+[ 92%] Built target generated_registry_test
+[ 92%] Building CXX object CMakeFiles/webview_smoke.dir/examples/webview_smoke/main.cpp.o
+[ 92%] Linking CXX executable resource_leak_test
+[ 92%] Built target resource_leak_test
+[ 93%] Building CXX object CMakeFiles/ipc_smoke.dir/examples/ipc_smoke/main.cpp.o
+[ 94%] Linking CXX executable webview_smoke
+[ 94%] Built target webview_smoke
+[ 94%] Building CXX object CMakeFiles/generated_smoke.dir/examples/generated_smoke/main.cpp.o
+[ 94%] Linking CXX executable ipc_smoke
+[ 94%] Built target ipc_smoke
+[ 94%] Building CXX object CMakeFiles/asset_smoke.dir/examples/asset_smoke/main.cpp.o
+[ 95%] Linking CXX executable generated_smoke
+[ 95%] Built target generated_smoke
+[ 95%] Building CXX object CMakeFiles/session_end_smoke.dir/examples/session_end_smoke/main.cpp.o
+[ 96%] Linking CXX executable asset_smoke
+[ 96%] Built target asset_smoke
+[ 96%] Building CXX object CMakeFiles/multi_window_smoke.dir/examples/multi_window_smoke/main.cpp.o
+[ 97%] Linking CXX executable session_end_smoke
+[ 97%] Built target session_end_smoke
+[ 97%] Building CXX object CMakeFiles/directory_smoke.dir/examples/directory_smoke/main.cpp.o
+[ 97%] Linking CXX executable multi_window_smoke
+[ 97%] Built target multi_window_smoke
+[ 98%] Building CXX object CMakeFiles/not_found_smoke.dir/examples/not_found_smoke/main.cpp.o
+[ 99%] Linking CXX executable directory_smoke
+[ 99%] Built target directory_smoke
+[ 99%] Linking CXX executable not_found_smoke
+[ 99%] Building CXX object CMakeFiles/async_ipc_smoke.dir/examples/async_ipc_smoke/main.cpp.o
+[ 99%] Built target not_found_smoke
+[ 99%] Building CXX object CMakeFiles/platform_stub_test.dir/tests/platform_stub_test.cpp.o
+[100%] Linking CXX executable platform_stub_test
+[100%] Built target platform_stub_test
+[100%] Linking CXX executable async_ipc_smoke
+[100%] Built target async_ipc_smoke

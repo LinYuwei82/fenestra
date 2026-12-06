@@ -1,0 +1,4 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"instance.forwarded","fields":{"args":1}}
+{"level":"info","message":"instance.command","fields":{"args":1}}
+{"level":"warn","message":"ipc.error","fields":{{"code":"not_found"}}}

@@ -1,0 +1,9 @@
+READY=1 PAGE_COORD=[150 80 app://localhost/index.html] WIN=2097155
+GEOM=[Window 2097155   Position: 0,0 (screen: 0)   Geometry: 1280x800 ]
+WIN_ORIGIN=0,0 ABS_TARGET=150,80
+CLICK_RC=0
+== x11-run14-clickprobe-mutated-recheck exit=0 elapsed=4s ==
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+xiaotu-site: click-probe ready=1 clicked=1 second_nav=0 stayed_on_app=1 timed_out=0 rejected=0 conclusive=1
+=== click-report.json ===
+{"probeReady":true,"probeTarget":"_blank","clicked":true,"secondNavigation":false,"stayedOnApp":true,"conclusive":true,"timedOut":false,"rejected":0,"final":{"probe":"final","href":"app://localhost/index.html"}}

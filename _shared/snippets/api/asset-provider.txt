@@ -1,0 +1,8 @@
+```cpp
+class AssetProvider { virtual std::optional<std::string> load(std::string_view path) const = 0; };
+
+std::optional<std::string> asset_path_from_url(std::string_view url); // app:// → 逻辑路径
+std::string_view mime_type_for(std::string_view path);
+std::unique_ptr<AssetProvider> make_directory_asset_provider(std::filesystem::path root);
+std::unique_ptr<AssetProvider> make_memory_asset_provider(std::map<std::string, std::string>);
+```

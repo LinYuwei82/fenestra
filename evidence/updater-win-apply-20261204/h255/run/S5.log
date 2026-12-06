@@ -1,0 +1,3 @@
+﻿{"event":"check","ok":true,"version":"0.3.7","release_seq":1}
+{"event":"download","ok":true,"path":"D:\wp4\run\S5-pkg.exe"}
+{"event":"apply","ok":false,"error":"not executable","diag":"鏇存柊鍖呬笉鏄彲鎵ц瀹夎鍣紙PE 鍒ゅ畾澶辫触锛夛紱鏍稿娓呭崟閲岃骞冲彴鏉＄洰鎸囧悜鐨勫寘褰㈡€侊紙濡傝鎶?zip 绛夐潪 .exe 鍖咃級銆?}

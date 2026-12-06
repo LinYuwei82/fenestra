@@ -1,0 +1,6 @@
+    Start 80: hotkey_cocoa_tap
+1/1 Test #80: hotkey_cocoa_tap .................   Passed    1.11 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   1.12 sec

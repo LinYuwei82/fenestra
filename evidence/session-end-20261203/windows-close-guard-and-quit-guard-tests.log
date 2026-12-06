@@ -1,0 +1,25 @@
+时间戳：2026-12-03 20:58 CST（文件 mtime 20:58:12）
+原始日志：/tmp/fns-rebase-win-tests.log
+说明：同一份测试输出里依次运行两个 Windows 用例；原文件共 19 行，以下为全文。
+
+```text
+win32_close_guard_test: ALL PASS
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+quit_guard_test: ALL PASS
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"end","reason":"sigterm","source":"sigterm","cancelable":false,"critical":false,"proceeding":true}}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":false,"critical":true,"proceeding":true}}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}}
+```

@@ -1,0 +1,12 @@
+# 分诊二（DIRECT 判别轮，收证时 ssh type 逐字；后被覆写）：同桥同腿的成熟窗直投帧到页，
+# 真实转发帧仍丢 ⇒ 断点定性为「转发早于页面监听器装载」时序竞速（测设），非下行通道。
+SHOWCASE CLAIM state=1 id="fns8ip-win-a"
+SHOWCASE FOCUS request=1 ok=1 active=1
+SHOWCASE FORWARDED payload=["fenestra://page/only"]
+SHOWCASE PAGE index=0 ok=1 events="{\"sc\":[],\"boot\":1,\"cw\":1,\"wk\":0}"
+SHOWCASE PAGE index=1 ok=1 events="{\"sc\":[],\"boot\":1,\"cw\":1,\"wk\":0}"
+SHOWCASE DIRECT posted=1 index=1
+SHOWCASE PROBE invoke ok=1
+SHOWCASE RECHECK ok=1 sc="[\"probe.direct=\\\"d\\\"\",\"probe=not_found\"]"
+SHOWCASE VERDICT only_target=0 target_hits=0 other_hits=0 pages_read=1
+SHOWCASE EXITED mode="instance-page"

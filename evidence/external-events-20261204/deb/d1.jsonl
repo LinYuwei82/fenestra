@@ -1,0 +1,6 @@
+{"t":1796319984799,"pid":17272,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796319984799,"pid":17272,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796319984876,"pid":17272,"topic":"deep_link.opened","payload":"fenestra-ee://cold?x=1"}
+{"t":1796319984876,"pid":17272,"topic":"file.opened","payload":"[\"/home/lin/ee-round/doc.fnsa\"]"}
+{"t":1796319984876,"pid":17272,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796319995068,"pid":17272,"topic":"artifact.quit","payload":"page-timeout"}

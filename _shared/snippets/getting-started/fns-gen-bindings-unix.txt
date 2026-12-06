@@ -1,0 +1,3 @@
+```bash
+fns gen bindings src/commands.h generated --ts-out frontend/src/generated
+```

@@ -1,0 +1,9 @@
+SHOWCASE CLAIM state=1 id="fns8ip-mac-b"
+SHOWCASE FOCUS request=1 ok=1 active=1
+SHOWCASE FORWARDED payload=["fenestra://page/only"]
+SHOWCASE PAGE index=0 ok=1 events="{\"sc\":[],\"boot\":1,\"cw\":0,\"wk\":1}"
+SHOWCASE PAGE index=1 ok=1 events="{\"sc\":[\"instance.forwarded=[\\\"fenestra:\/\/page\/only\\\"]\",\"deep_link.opened=fenestra:\/\/page\/only\"],\"boot\":1,\"cw\":0,\"wk\":1}"
+SHOWCASE PROBE invoke ok=0
+SHOWCASE RECHECK ok=1 sc="[\"instance.forwarded=[\\\"fenestra:\/\/page\/only\\\"]\",\"deep_link.opened=fenestra:\/\/page\/only\"]"
+SHOWCASE VERDICT only_target=1 target_hits=1 other_hits=0 pages_read=2
+SHOWCASE EXITED mode="instance-page"

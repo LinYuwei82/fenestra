@@ -1,0 +1,7 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"about.window","fields":{"index":1}}
+REUSE_OPEN_1 about_count=1
+REUSE_OPEN_2 about_count=1
+AUTO_MOTE_CLOSE_ABOUT window=0x13210b4c0
+{"level":"info","message":"window.closed","fields":{{"index":1}}}
+AUTO_MOTE_TERMINATE reuse

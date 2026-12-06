@@ -1,0 +1,5 @@
+webview allocation: 640x1
+FAIL ./tests/gtk_window_lifetime_test.cpp:96: height >= 400
+
+(gtk_window_lifetime_test:89541): Gtk-CRITICAL **: 10:24:07.243: gtk_widget_destroy: assertion 'GTK_IS_WIDGET (widget)' failed
+gtk_window_lifetime_test: FAIL

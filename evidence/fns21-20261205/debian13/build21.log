@@ -1,0 +1,94 @@
+[  0%] Building CXX object CMakeFiles/fns_ipc.dir/src/ipc/frame_codec.cpp.o
+[  3%] Building CXX object CMakeFiles/fns_crypto.dir/updater/src/tweetnacl_randombytes.cpp.o
+[  3%] Building C object CMakeFiles/fns_crypto.dir/updater/third_party/tweetnacl/tweetnacl.c.o
+[  3%] Building CXX object CMakeFiles/fns_crypto.dir/updater/src/signature_tweetnacl.cpp.o
+[  6%] Building CXX object CMakeFiles/fns_ipc.dir/src/ipc/base64.cpp.o
+[  6%] Linking CXX static library libfns_ipc.a
+[  6%] Built target fns_ipc
+[  9%] Linking CXX static library libfns_crypto.a
+[  9%] Built target fns_crypto
+[  9%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime.cpp.o
+[ 12%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/app.cpp.o
+[ 12%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_webview.cpp.o
+[ 15%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_capabilities.cpp.o
+[ 15%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_menu.cpp.o
+[ 15%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_window.cpp.o
+[ 18%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_about.cpp.o
+[ 18%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_accessibility.cpp.o
+[ 21%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/accessibility.cpp.o
+[ 21%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/instance_runtime.cpp.o
+[ 21%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/external_event.cpp.o
+[ 25%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/asset.cpp.o
+[ 25%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/asset_bundle.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/about.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/about_page.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command.cpp.o
+[ 31%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command_executor.cpp.o
+[ 31%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command_runtime.cpp.o
+[ 34%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/config.cpp.o
+[ 34%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/config_lexical.cpp.o
+[ 34%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/config_binding.cpp.o
+[ 37%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/clipboard.cpp.o
+[ 37%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/crash.cpp.o
+[ 40%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/csp.cpp.o
+[ 40%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/url_policy.cpp.o
+[ 40%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/database.cpp.o
+[ 43%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dialog.cpp.o
+[ 43%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/diagnostic.cpp.o
+[ 43%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_dialog.cpp.o
+[ 46%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dev_metrics_panel.cpp.o
+[ 46%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dev_reload.cpp.o
+[ 50%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/i18n.cpp.o
+[ 50%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/ipc_bridge.cpp.o
+[ 50%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/log.cpp.o
+[ 53%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/log_file.cpp.o
+[ 53%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/metrics.cpp.o
+[ 56%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin.cpp.o
+[ 56%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_install.cpp.o
+[ 56%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_manifest.cpp.o
+[ 59%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_protocol.cpp.o
+[ 59%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_signature.cpp.o
+[ 62%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_io.cpp.o
+[ 62%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host.cpp.o
+[ 62%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_path.cpp.o
+[ 65%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_transport_posix.cpp.o
+[ 65%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/single_instance.cpp.o
+[ 68%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/single_instance_posix.cpp.o
+[ 68%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/state.cpp.o
+[ 68%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/system.cpp.o
+[ 71%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/event.cpp.o
+[ 71%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/file_association.cpp.o
+[ 71%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/fs_commands.cpp.o
+[ 75%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/fs_commands_io.cpp.o
+[ 75%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/fs_commands_guard.cpp.o
+[ 78%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/fs_scope.cpp.o
+[ 78%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/menu.cpp.o
+[ 78%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/notification.cpp.o
+[ 81%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/protocol_registration.cpp.o
+[ 81%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/secret_store.cpp.o
+[ 84%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/tray.cpp.o
+[ 84%] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/security.cpp.o
+[ 84%] Linking CXX static library libfns_kernel.a
+[ 84%] Built target fns_kernel
+[ 87%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_platform_gtk.cpp.o
+[ 87%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_session.cpp.o
+[ 87%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview.cpp.o
+[ 90%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview_drop.cpp.o
+[ 90%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview_pdf.cpp.o
+[ 90%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview_eval.cpp.o
+[ 93%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview_edit.cpp.o
+[ 93%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_system_gtk.cpp.o
+[ 96%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_dialog_gtk.cpp.o
+[ 96%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_accessibility_gtk.cpp.o
+[ 96%] Linking CXX static library libfns_platform_x11.a
+[ 96%] Built target fns_platform_x11
+[ 96%] Building CXX object CMakeFiles/gtk_platform_lifetime_test.dir/tests/gtk_platform_lifetime_test.cpp.o
+In file included from /home/lin/fns21/tests/gtk_platform_lifetime_test.cpp:4:
+/home/lin/fns21/src/platform/linux/webkit_compat.h:8:10: fatal error: fns_webkit_config.h: No such file or directory
+    8 | #include "fns_webkit_config.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+gmake[3]: *** [CMakeFiles/gtk_platform_lifetime_test.dir/build.make:79: CMakeFiles/gtk_platform_lifetime_test.dir/tests/gtk_platform_lifetime_test.cpp.o] Error 1
+gmake[2]: *** [CMakeFiles/Makefile2:2624: CMakeFiles/gtk_platform_lifetime_test.dir/all] Error 2
+gmake[1]: *** [CMakeFiles/Makefile2:2631: CMakeFiles/gtk_platform_lifetime_test.dir/rule] Error 2
+gmake: *** [Makefile:1070: gtk_platform_lifetime_test] Error 2

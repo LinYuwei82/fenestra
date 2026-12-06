@@ -1,0 +1,5 @@
+{"t":1796321771667,"pid":512,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796321771667,"pid":512,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796321771677,"pid":512,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796321776703,"pid":512,"topic":"instance.forwarded","payload":"[\"fenestra-ee://win/?url=9\"]"}
+{"t":1796321776757,"pid":512,"topic":"deep_link.opened","payload":"fenestra-ee://win/?url=9"}

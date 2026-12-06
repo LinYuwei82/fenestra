@@ -1,0 +1,18 @@
+Start testing: Dec 05 02:21 CST
+----------------------------------------------------------
+65/81 Testing: cocoa_quit_threading
+65/81 Test: cocoa_quit_threading
+Command: "/Users/lin/Projects/fenestra/build-mt18/cocoa_quit_threading_test"
+Directory: /Users/lin/Projects/fenestra/build-mt18
+"cocoa_quit_threading" start time: Dec 05 02:21 CST
+Output:
+----------------------------------------------------------
+<end of output>
+Test time =  60.04 sec
+----------------------------------------------------------
+Test Failed.
+"cocoa_quit_threading" end time: Dec 05 02:22 CST
+"cocoa_quit_threading" time elapsed: 00:01:00
+----------------------------------------------------------
+
+End testing: Dec 05 02:22 CST

@@ -1,0 +1,907 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/evidence/fns27-x11-20261206/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>fenestra #27 X11 webview 1 像素修法落地轮证据（Debian13，2026-12-06 10:03–10:35 CST） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fenestra-27-x11-webview-1-debian132026-12-06-10031035-cst" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href="../.." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              fenestra #27 X11 webview 1 像素修法落地轮证据（Debian13，2026-12-06 10:03–10:35 CST）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        档位索引
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="档位索引">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pack_start-truetrue0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        修复态（pack_start TRUE,TRUE,0）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gtk_container_add" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        变异还原态（单行还原 gtk_container_add）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        脚本与插桩件
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        因果链小结
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#new_window_action" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NEW_WINDOW_ACTION 实测（评估件，本笔不改行为）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        未覆盖
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2026-12-06" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        入库追记（2026-12-06）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2026-12-06_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        勘误追记（2026-12-06 提交后复核笔）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fenestra-27-x11-webview-1-debian132026-12-06-10031035-cst">fenestra #27 X11 webview 1 像素修法落地轮证据（Debian13，2026-12-06 10:03–10:35 CST）<a class="headerlink" href="#fenestra-27-x11-webview-1-debian132026-12-06-10031035-cst" title="Permanent link">&para;</a></h1>
+<p>工作分支＝<code>fns-x11</code> 仓 <code>fix/x11-webview-fill</code>，基线 <code>4c088bd</code>（fenestra 主干）。
+建树目录隔离在 <code>~/fns-L2/</code>，未碰该机其他检出；site 钉 <code>b2bc0ae4e608e93c493f89eedf9e5c19b9f2db2f</code>
+（<code>git archive</code> 干净导出，<code>desktop/src/main.cpp</code> 落盘 sha <code>f5e8f32f…</code> ＝ #14 档同 blob）。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fenestra 基线</td>
+<td><code>4c088bd</code>（<code>src/platform/linux/x11_webview.cpp</code> 原文件 sha <code>4e8518dd…</code> ＝ #14 证据钉 <code>32c533e</code> 同值 ⇒ gold 逐字节比对跨两基线有效）</td>
+</tr>
+<tr>
+<td>改后文件</td>
+<td><code>x11_webview.cpp</code> sha <code>e078768c84abedfba0a419b27d4da6cb21c6e04be29bfd0ef08530918314f339</code>（pack_start＋两行注释）</td>
+</tr>
+<tr>
+<td>机件</td>
+<td>Debian 13 / g++ 14.2.0 / cmake 3.31.6（Makefiles）/ GTK 3.24.49 / webkit2gtk-4.1 2.54.3（<code>l2-env-versions.txt</code>）</td>
+</tr>
+<tr>
+<td>图形面</td>
+<td>Xvfb :95（1440x900x24，无 WM）＋<code>WEBKIT_DISABLE_COMPOSITING_MODE=1</code>＋<code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code></td>
+</tr>
+<tr>
+<td>壳构建</td>
+<td><code>~/fns-L2/build-x11</code>（<code>cmake -S site/desktop -DFENESTRA_ROOT=$HOME/fns-L2/fenestra</code>），日志 <code>build-x11-cmake.log</code>/<code>build-x11.log</code></td>
+</tr>
+<tr>
+<td>库构建</td>
+<td><code>~/fns-L2/build-fns</code>（Release＋zstd），日志 <code>build-fns*.log</code>/<code>rebuild-fns.log</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="_1">档位索引<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<h3 id="pack_start-truetrue0">修复态（pack_start TRUE,TRUE,0）<a class="headerlink" href="#pack_start-truetrue0" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>l2-run1-clickprobe-fixed.*</code>：pristine 壳桩＋修复库。exit <strong>0</strong>、<code>clicked=1 second_nav=0 stayed_on_app=1 conclusive=1 rejected=0</code>，4s。</li>
+<li><code>l2-run2-wininfo-tree.txt</code>／<code>l2-run2b-wininfo-detail.txt</code>：toplevel <code>1280x800+0+0 IsViewable</code>；子窗 <code>1x1+-1+-1</code> 实测 <strong>Class: InputOnly</strong>＝WebKitGTK 常驻辅助窗（IME/表面助手），<strong>不随 webview 分配变化＝不是有效判别器</strong>（#14 档把它当原生佐证一环，本轮如实标注其局限，判别以页内几何＋点击为准）。</li>
+<li><code>l2-run3-diag-innerheight.*</code>：插桩壳桩（<code>fns-L2-main-diag.cpp</code> ＝ #14 归档 <code>x11-clickprobe-diag-main.cpp</code> 原样）＋修复库。ready 负载 <strong><code>innerHeight: 800</code></strong>（修复前档案值 1）、<strong><code>elemAt: "fns-ext-probe"</code></strong>（修复前 null）、<code>clicked=1 rejected=2 conclusive=1</code>。</li>
+<li><code>l2-run6-clickprobe-fixed-recheck.*</code>：插桩桩＋修复库复跑，同向。</li>
+<li><code>l2-run10-fixed-gold.*</code>：pristine 桩＋修复库金路。报告 sha <code>7d64f03cb81b…</code>＝#14 档案 <code>x11-run1-gold-300s.report.json</code> <strong>逐字节相同</strong>；日志 <code>8290147…</code> 同。＝布局修复不改变 selftest 观测面。</li>
+<li><code>l2-run12-fixed-clickprobe-final.*</code>：终态复跑，exit 0／<code>clicked=1 rejected=0 conclusive=1</code>。</li>
+<li><code>fullctest.log</code>／<code>fullctest-final.log</code>：<code>xvfb-run -a ctest --test-dir build-fns</code> 全量 <strong>85/85 Passed（100%，RC=0）</strong>；<code>gtk_window_lifetime #67 Passed 0.22s</code>＝新断言实跑非跳过。</li>
+<li><code>unit-fixed-green.log</code>：单测直跑，<code>webview allocation: 640x480</code>＋<code>ALL PASS</code>，RC=0。</li>
+</ul>
+<h3 id="gtk_container_add">变异还原态（单行还原 gtk_container_add）<a class="headerlink" href="#gtk_container_add" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>l2-run7-reverted-gold-clean.report.json</code>＝还原库＋<strong>pristine 桩</strong>金路报告，sha <code>7d64f03c…</code> ＝档案原件逐字节；其日志/退出件因一次 <code>--selftest</code> 实参未达（ARGS 空，340s SIGTERM，改名 <code>l2-run7-argslost-sigterm.*</code> 留痕）改由 <code>l2-run7b-clean-gold.log</code>/<code>-exit.txt</code> 承担：exit 0、12s、日志 sha <code>8290147…</code>＝档案同值。</li>
+<li><code>l2-run8-reverted-clickprobe-clean.*</code>：还原库＋pristine 桩点击探针＝红锚。exit <strong>2</strong>、<code>clicked=0 timed_out=1 rejected=0 conclusive=0</code>（与 #14 档 run12 形态一致）。</li>
+<li><code>l2-run4-reverted-gold.*</code>／<code>l2-run5-reverted-clickprobe.*</code>：首轮还原档，报告仍逐字节 <code>7d64f03c…</code>；但当时 <code>main.cpp</code> 因 mv 保 mtime 未被重编＝跑的实为插桩桩二进制（run5 <code>rejected=1</code>＝24s 自击噪声可证）。<strong>该两档不作主锚</strong>，主锚＝run7b/run8；留档以存 mtime 坑全过程。</li>
+<li><code>unit-mut-red.log</code>／<code>unit-mut-red2.log</code>：还原库单测红锚。<code>webview allocation: 640x1</code>＋<code>FAIL …: height &gt;= 400</code>，RC=1；<code>red2</code>＝修掉测试自身二次 destroy 的 Gtk-CRITICAL 后复跑，红因不变。</li>
+</ul>
+<h3 id="_2">脚本与插桩件<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>fns-L2-case.sh</code>／<code>fns-L2-click.sh</code>：#14 归档复跑配方改路径（<code>~/fns-L2</code>、<code>:95</code>）。</li>
+<li><code>fns-L2-main-diag.cpp</code>：#14 归档插桩 main 原样。</li>
+</ul>
+<h2 id="_3">因果链小结<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<p>同一 site 壳／同机／同 env 下，唯一翻转 <code>x11_webview.cpp:39</code> 一行：
+<code>clicked 0↔1</code>、<code>conclusive 0↔1</code>、<code>innerHeight 1↔800</code>、<code>elemAt null↔命中</code>；
+金路报告三态（还原-pristine／还原-diagstub／修复-pristine）均与 #14 档案逐字节相同＝该行不参与 selftest 行为，红绿翻转完全由它承担。</p>
+<h2 id="new_window_action">NEW_WINDOW_ACTION 实测（评估件，本笔不改行为）<a class="headerlink" href="#new_window_action" title="Permanent link">&para;</a></h2>
+<ul>
+<li>该机头文件（webkit2gtk-4.1 2.54.3，<code>/usr/include/webkitgtk-4.1/webkit/</code>）：
+  <code>WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION</code> 存在（<code>WebKitWebView.h:108</code>）；
+  <code>WebKitPolicyDecision.h</code> 公有 API 仅 ignore/request/default 四件，<strong>新窗决策对象无任何 URI 访问器</strong>
+  （<code>grep -rn NewWindowPolicyDecision</code> 0 命中）⇒ 在 <code>on_decide_policy</code> 内拿不到目标 URL。</li>
+<li>可落点＝<code>create</code> 信号（<code>WebKitWebView.h:260</code>，载荷 <code>WebKitNavigationAction*</code>，经
+  <code>webkit_navigation_action_get_request()</code> 取 URI），与 Windows <code>NewWindowRequested</code> 同形。</li>
+<li>全库 <code>git grep '"create"'</code> 于 <code>src/platform/linux/</code> 0 命中（复核＝本轮）。</li>
+</ul>
+<h2 id="_4">未覆盖<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<ul>
+<li>物理鼠标真点／真 WM 会话（承 #14 未覆盖项，本轮同口径）。</li>
+<li>mac/windows CI 面＝该 TU 不在其编译分支（CMakeLists 平台门），本笔改动对其无编译影响，最终确认在 CI 定账。</li>
+</ul>
+<h2 id="2026-12-06">入库追记（2026-12-06）<a class="headerlink" href="#2026-12-06" title="Permanent link">&para;</a></h2>
+<p>本目录为 <code>/tmp/fns-L2-evidence/</code> 工作副本的入库真源：整档 71 件＝原件 70 件
+（<code>diff -r</code> 逐字节全等复核通过）＋ <code>MANIFEST</code>（70 件 sha256，名称未填充空格，
+<code>shasum -a 256 -c MANIFEST</code> 全 OK）。原始证据件一律未转码、未改写。</p>
+<h2 id="2026-12-06_1">勘误追记（2026-12-06 提交后复核笔）<a class="headerlink" href="#2026-12-06_1" title="Permanent link">&para;</a></h2>
+<p>上方档位索引把 run3 档写成含「ready 负载 <code>innerHeight: 800</code>／<code>elemAt</code>」——归属错位：
+run3 四件不含负载字段（该轮只收结论线，非漏采），负载字段盘上载体＝run6
+<code>l2-run6-clickprobe-fixed-recheck.click-probe.json</code>（<code>"innerHeight":800</code>／
+<code>"elemAt":"fns-ext-probe"</code>）；修复前 <code>innerHeight:1</code> 同字段原件在 #14 档案 run13。
+run3 仅保结论线 <code>clicked=1 rejected=2 conclusive=1</code>。其余 69 件未动，MANIFEST 已随
+本追记重算。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.footer"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

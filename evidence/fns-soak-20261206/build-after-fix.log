@@ -1,0 +1,44 @@
+# 挂链重放（rebase --onto github/main d44ec0a）后的构建原文与零警告复算（2026-12-06 07:5xZ–08:0xZ）
+
+## build-soak（ninja）：强制重编全部探针 TU 的原文
+[1/10] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/sample.cpp.o
+[2/10] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/verdict.cpp.o
+[3/10] Building OBJCXX object CMakeFiles/soak_probe.dir/examples/soak_probe/appkit_host.mm.o
+[4/10] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/mutation.cpp.o
+[5/10] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/cli.cpp.o
+[6/10] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/fixtures.cpp.o
+[7/10] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/main.cpp.o
+[8/10] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/planes.cpp.o
+[9/10] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/round.cpp.o
+[10/10] Linking CXX executable soak_probe
+warning 计数：0
+
+## build-soak-t（make）：--clean-first 全量重编 soak_probe 目标
+[ 88%] Linking CXX static library libfns_platform_cocoa.a
+[ 91%] Building CXX object CMakeFiles/fns_platform_null.dir/src/platform/null/null_platform.cpp.o
+[ 91%] Linking CXX static library libfns_platform_null.a
+[ 91%] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/main.cpp.o
+[ 94%] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/cli.cpp.o
+[ 94%] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/round.cpp.o
+[ 94%] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/planes.cpp.o
+[ 94%] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/fixtures.cpp.o
+[ 97%] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/sample.cpp.o
+[ 97%] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/verdict.cpp.o
+[ 97%] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/mutation.cpp.o
+[100%] Building OBJCXX object CMakeFiles/soak_probe.dir/examples/soak_probe/appkit_host.mm.o
+[100%] Linking CXX executable soak_probe
+[100%] Built target soak_probe
+warning 计数：0
+
+## 新鲜度复算（应为 no work to do / Built target）
+ninja: no work to do.
+[100%] Built target soak_probe
+
+## 源码 vs 二进制 mtime
+-rwxr-xr-x@ 1 lin  staff  1226264 Dec  6 15:45 build-soak-t/soak_probe
+-rwxr-xr-x@ 1 lin  staff  1226264 Dec  6 15:44 build-soak/soak_probe
+-rw-r--r--@ 1 lin  staff    11284 Dec  6 15:44 examples/soak_probe/sample.cpp
+
+## 旧基线 4c088bd → 新顶 d44ec0a 对本探针的源影响面（仅 linux x11 两文件，mac 不编译）
+src/platform/linux/x11_webview.cpp
+src/platform/linux/x11_window.h

@@ -1,0 +1,105 @@
+2026-12-05T16:15:05.5756386Z  53/101 Test  #53: cli_gen ..........................   Passed    0.04 sec
+2026-12-05T16:15:05.5759578Z         Start  54: cli_build_errors
+2026-12-05T16:15:08.2589702Z  54/101 Test  #54: cli_build_errors .................   Passed    2.68 sec
+2026-12-05T16:15:08.2592983Z         Start  55: cli_package_resources
+2026-12-05T16:15:13.6614146Z  55/101 Test  #55: cli_package_resources ............   Passed    5.40 sec
+2026-12-05T16:15:13.6617491Z         Start  56: cli_release
+2026-12-05T16:15:15.1140802Z  56/101 Test  #56: cli_release ......................   Passed    1.45 sec
+2026-12-05T16:15:15.1143719Z         Start  57: cli_release_exec
+2026-12-05T16:15:47.8337537Z  57/101 Test  #57: cli_release_exec .................   Passed   32.72 sec
+2026-12-05T16:15:47.8340819Z         Start  58: cli_package
+2026-12-05T16:15:48.1028017Z  58/101 Test  #58: cli_package ......................   Passed    0.27 sec
+2026-12-05T16:15:48.1030950Z         Start  59: icon
+2026-12-05T16:15:48.4515473Z  59/101 Test  #59: icon .............................   Passed    0.35 sec
+2026-12-05T16:15:48.4518849Z         Start  60: i18n
+2026-12-05T16:15:48.4609818Z  60/101 Test  #60: i18n .............................   Passed    0.01 sec
+2026-12-05T16:15:48.4613511Z         Start  61: system
+2026-12-05T16:15:48.5687096Z  61/101 Test  #61: system ...........................   Passed    0.11 sec
+2026-12-05T16:15:48.5690789Z         Start  62: accessibility
+2026-12-05T16:15:48.6469637Z  62/101 Test  #62: accessibility ....................   Passed    0.08 sec
+2026-12-05T16:15:48.6473159Z         Start  63: plugin
+2026-12-05T16:15:48.9147156Z  63/101 Test  #63: plugin ...........................   Passed    0.27 sec
+2026-12-05T16:15:48.9150655Z         Start  64: plugin_manifest
+2026-12-05T16:15:48.9242835Z  64/101 Test  #64: plugin_manifest ..................   Passed    0.01 sec
+2026-12-05T16:15:48.9245788Z         Start  65: plugin_install
+2026-12-05T16:15:48.9823922Z  65/101 Test  #65: plugin_install ...................   Passed    0.06 sec
+2026-12-05T16:15:48.9826713Z         Start  66: plugin_signature
+2026-12-05T16:15:49.0144602Z  66/101 Test  #66: plugin_signature .................   Passed    0.03 sec
+2026-12-05T16:15:49.0147362Z         Start  67: plugin_host
+2026-12-05T16:15:49.8420592Z  67/101 Test  #67: plugin_host ......................   Passed    0.83 sec
+2026-12-05T16:15:49.8423565Z         Start  68: plugin_host_restart
+2026-12-05T16:15:51.6179356Z  68/101 Test  #68: plugin_host_restart ..............   Passed    1.78 sec
+2026-12-05T16:15:51.6182612Z         Start  69: plugin_host_reload
+2026-12-05T16:15:52.3427169Z  69/101 Test  #69: plugin_host_reload ...............   Passed    0.72 sec
+2026-12-05T16:15:52.3430162Z         Start  70: system_ui
+2026-12-05T16:15:52.3554316Z  70/101 Test  #70: system_ui ........................   Passed    0.01 sec
+2026-12-05T16:15:52.3557197Z         Start  71: dialog
+2026-12-05T16:15:52.3724064Z  71/101 Test  #71: dialog ...........................   Passed    0.02 sec
+2026-12-05T16:15:52.3726746Z         Start  72: clipboard_rich
+2026-12-05T16:15:52.3847382Z  72/101 Test  #72: clipboard_rich ...................   Passed    0.01 sec
+2026-12-05T16:15:52.3850259Z         Start  73: webview_eval
+2026-12-05T16:15:52.3967512Z  73/101 Test  #73: webview_eval .....................   Passed    0.01 sec
+2026-12-05T16:15:52.3970343Z         Start  74: file_drop
+2026-12-05T16:15:52.4089323Z  74/101 Test  #74: file_drop ........................   Passed    0.01 sec
+2026-12-05T16:15:52.4092286Z         Start  75: pdf_export
+2026-12-05T16:15:52.4208167Z  75/101 Test  #75: pdf_export .......................   Passed    0.01 sec
+2026-12-05T16:15:52.4211183Z         Start  76: standard_edit_menu
+2026-12-05T16:15:52.4330082Z  76/101 Test  #76: standard_edit_menu ...............   Passed    0.01 sec
+2026-12-05T16:15:52.4332945Z         Start  77: quit_guard
+2026-12-05T16:15:52.4547485Z  77/101 Test  #77: quit_guard .......................   Passed    0.02 sec
+2026-12-05T16:15:52.4550270Z         Start  78: win32_file_drop
+2026-12-05T16:15:52.4756805Z  78/101 Test  #78: win32_file_drop ..................   Passed    0.02 sec
+2026-12-05T16:15:52.4759810Z         Start  79: win32_close_guard
+2026-12-05T16:15:52.7448229Z  79/101 Test  #79: win32_close_guard ................   Passed    0.27 sec
+2026-12-05T16:15:52.7455928Z         Start  80: win32_window_lifetime
+2026-12-05T16:15:54.4046418Z  80/101 Test  #80: win32_window_lifetime ............   Passed    1.66 sec
+2026-12-05T16:15:54.4049533Z         Start  81: win32_quit_threading
+2026-12-05T16:15:54.9722543Z  81/101 Test  #81: win32_quit_threading .............   Passed    0.57 sec
+2026-12-05T16:15:54.9725603Z         Start  82: file_association
+2026-12-05T16:15:54.9812510Z  82/101 Test  #82: file_association .................   Passed    0.01 sec
+2026-12-05T16:15:54.9815379Z         Start  83: protocol_registration
+2026-12-05T16:15:54.9909247Z  83/101 Test  #83: protocol_registration ............   Passed    0.01 sec
+2026-12-05T16:15:54.9911808Z         Start  84: secret_store
+2026-12-05T16:15:55.0001051Z  84/101 Test  #84: secret_store .....................   Passed    0.01 sec
+2026-12-05T16:15:55.0003689Z         Start  85: dev_metrics_panel
+2026-12-05T16:15:55.1402744Z  85/101 Test  #85: dev_metrics_panel ................   Passed    0.14 sec
+2026-12-05T16:15:55.1405941Z         Start  86: generated_registry
+2026-12-05T16:15:55.1489751Z  86/101 Test  #86: generated_registry ...............   Passed    0.01 sec
+2026-12-05T16:15:55.1492482Z         Start  87: resource_leak
+2026-12-05T16:15:55.8441428Z  87/101 Test  #87: resource_leak ....................   Passed    0.69 sec
+2026-12-05T16:15:55.8444631Z         Start  88: win32_file_drop_integration
+2026-12-05T16:15:56.9223125Z  88/101 Test  #88: win32_file_drop_integration ......   Passed    1.08 sec
+2026-12-05T16:15:56.9226916Z         Start  89: e2e_webview
+2026-12-05T16:15:58.0056352Z  89/101 Test  #89: e2e_webview ......................   Passed    1.08 sec
+2026-12-05T16:15:58.0060644Z         Start  90: e2e_ipc
+2026-12-05T16:15:59.0858853Z  90/101 Test  #90: e2e_ipc ..........................   Passed    1.08 sec
+2026-12-05T16:15:59.0862028Z         Start  91: e2e_generated
+2026-12-05T16:16:00.1642157Z  91/101 Test  #91: e2e_generated ....................   Passed    1.08 sec
+2026-12-05T16:16:00.1646569Z         Start  92: e2e_asset
+2026-12-05T16:16:01.2416659Z  92/101 Test  #92: e2e_asset ........................   Passed    1.08 sec
+2026-12-05T16:16:01.2419734Z         Start  93: e2e_multi_window
+2026-12-05T16:16:02.3791468Z  93/101 Test  #93: e2e_multi_window .................   Passed    1.14 sec
+2026-12-05T16:16:02.3807213Z         Start  94: e2e_directory
+2026-12-05T16:16:03.4722588Z  94/101 Test  #94: e2e_directory ....................   Passed    1.09 sec
+2026-12-05T16:16:03.4725866Z         Start  95: e2e_directory_concurrent
+2026-12-05T16:16:04.6026394Z  95/101 Test  #95: e2e_directory_concurrent .........   Passed    1.13 sec
+2026-12-05T16:16:04.6030745Z         Start  96: e2e_not_found
+2026-12-05T16:16:05.6955319Z  96/101 Test  #96: e2e_not_found ....................   Passed    1.09 sec
+2026-12-05T16:16:05.6958488Z         Start  97: e2e_async_ipc
+2026-12-05T16:16:06.7728672Z  97/101 Test  #97: e2e_async_ipc ....................   Passed    1.08 sec
+2026-12-05T16:16:06.7731536Z         Start  98: e2e_update
+2026-12-05T16:16:07.8511603Z  98/101 Test  #98: e2e_update .......................   Passed    1.08 sec
+2026-12-05T16:16:07.8515896Z         Start  99: e2e_acceptance_windows
+2026-12-05T16:16:13.7168216Z  99/101 Test  #99: e2e_acceptance_windows ...........   Passed    5.86 sec
+2026-12-05T16:16:13.7171783Z         Start 100: e2e_webview_leak
+2026-12-05T16:16:16.8012343Z 100/101 Test #100: e2e_webview_leak .................   Passed    3.08 sec
+2026-12-05T16:16:16.8015456Z         Start 101: e2e_cmd_plane_leak
+2026-12-05T16:16:25.1435254Z 101/101 Test #101: e2e_cmd_plane_leak ...............   Passed    8.34 sec
+2026-12-05T16:16:25.1444394Z 
+2026-12-05T16:16:25.1444797Z 100% tests passed, 0 tests failed out of 101
+2026-12-05T16:16:25.1445119Z 
+2026-12-05T16:16:25.1445221Z Label Time Summary:
+2026-12-05T16:16:25.1445446Z e2e    =  28.21 sec*proc (13 tests)
+2026-12-05T16:16:25.1445738Z gui    =  19.82 sec*proc (12 tests)
+2026-12-05T16:16:25.1445913Z 
+2026-12-05T16:16:25.1445999Z Total Test time (real) = 100.28 sec

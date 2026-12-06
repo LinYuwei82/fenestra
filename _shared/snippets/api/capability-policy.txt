@@ -1,0 +1,6 @@
+```cpp
+void allow(std::string_view capability);
+void deny(std::string_view capability);
+bool is_allowed(std::string_view capability) const;
+void set_default(bool allowed);   // 初始 false（默认拒绝）
+```

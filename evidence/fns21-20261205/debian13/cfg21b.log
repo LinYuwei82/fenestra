@@ -1,0 +1,6 @@
+-- zstd asset compression enabled
+-- X11 backend: libsecret keychain enabled
+-- X11 backend: WebKitGTK enabled (webkit2/webkit2.h)
+-- Configuring done (0.0s)
+-- Generating done (0.2s)
+-- Build files have been written to: /home/lin/fns21/build21

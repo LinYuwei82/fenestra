@@ -1,0 +1,24 @@
+```cpp
+enum class ExecOn { Main, Worker };
+using CommandResult  = std::expected<std::string, CommandError>;
+using CommandHandler = std::function<CommandResult(std::string_view)>;
+struct CommandDescriptor {
+    std::string name, capability;
+    ExecOn exec_on = ExecOn::Worker;   // 默认 Worker
+    int timeout_ms = 30000;
+    bool one_way = false;
+    bool serial = false;
+    bool sync_ok = false;
+    CommandHandler handler;
+};
+
+bool add(CommandDescriptor);                                  // 重名/空处理器拒绝
+bool remove(std::string_view);                                // 插件卸载前清理
+const CommandDescriptor* find(std::string_view) const;
+CommandResult invoke(std::string_view name, std::string_view payload,
+                     std::optional<std::size_t> source_window = {},
+                     std::stop_token cancel = {}) const;
+void set_runtime(Runtime*, Platform* = nullptr);  // Runtime 构造时自动挂载；Platform 供 Main 命令 marshaling 判定
+std::size_t size() const;
+std::vector<CommandDescriptor> snapshot() const;              // 按名称升序
+```

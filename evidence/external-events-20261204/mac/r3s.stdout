@@ -1,0 +1,5 @@
+ee_harness[11616] artifact.deep_link_events ok
+ee_harness[11616] artifact.file_open_events ok
+{"level":"info","message":"instance.forwarded","fields":{"args":2}}
+{"level":"warn","message":"instance.not_primary","fields":{"state":"secondary"}}
+ee_harness[11616] artifact.initialize failed

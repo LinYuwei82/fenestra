@@ -1,0 +1,4 @@
+FAIL ./tests/gtk_platform_lifetime_test.cpp:65: loop_alive_after_secondary
+FAIL ./tests/gtk_platform_lifetime_test.cpp:67: !main_raw->is_open()
+FAIL ./tests/gtk_platform_lifetime_test.cpp:95: alive_after_all_destroyed
+Segmentation fault

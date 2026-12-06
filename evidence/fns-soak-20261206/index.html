@@ -1,0 +1,935 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/evidence/fns-soak-20261206/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>fns-soak-20261206：长跑探针首轮实测档（#12 长跑半边） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fns-soak-2026120612" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href="../.." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              fns-soak-20261206：长跑探针首轮实测档（#12 长跑半边）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        文件
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        读法与边界
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        复现
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fns-soak-2026120612">fns-soak-20261206：长跑探针首轮实测档（#12 长跑半边）<a class="headerlink" href="#fns-soak-2026120612" title="Permanent link">&para;</a></h1>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>日期</td>
+<td>2026-12-06（各件内 <code>started=</code> 字段为 UTC 原文，不换算）</td>
+</tr>
+<tr>
+<td>机器</td>
+<td>本机 macOS（Apple Silicon，arm64）</td>
+</tr>
+<tr>
+<td>被测树</td>
+<td>框架基线 <code>4c088bd</code> ＋ 本车道探针笔 <code>6e91019</code>（harness）／<code>60c3880</code>（归档与门）／<code>edce7a8</code>（macOS RSS 通道改 <code>phys_footprint</code>）／<code>3c9811b</code>（趋势比较集剔除 <code>slots</code>）／<code>464f2d9</code>（本证据笔）。<strong>2026-12-06T07:4xZ 整体重放到两侧主干现顶 <code>d44ec0a</code></strong>（patch-id 逐笔同）＝<code>ab6f122</code>／<code>9a6eab6</code>／<code>2cfbba8</code>／<code>e14a670</code>／<code>718376d</code>；原件内的 sha 与时刻属重放前的树，不追溯改写</td>
+</tr>
+<tr>
+<td>构建</td>
+<td><code>cmake -S . -B build-soak -DCMAKE_BUILD_TYPE=Release -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_SOAK=ON</code>（<code>configure.log</code>）→ <code>cmake --build build-soak --target soak_probe</code>。探针源清单＝8 个 <code>.cpp</code> ＋ APPLE 侧 <code>appkit_host.mm</code>（<code>CMakeLists.txt</code> 的 soak 段）。<strong>重放后另有一份 clean 重编原文＝<code>build-after-fix.log</code>（0 警告）</strong>；<code>build-clean.log</code> 是首轮（<code>6e91019</code> 时代）的增量回显</td>
+</tr>
+<tr>
+<td>口径</td>
+<td>全部读数为探针 stdout 原文（<code>fns_soak*</code> 机器可读行），判定真源 <code>examples/soak_probe/verdict.cpp</code>，未经任何人工挑选</td>
+</tr>
+<tr>
+<td>时间线</td>
+<td>① 短档与首轮锚 04:16Z–04:19Z（<code>resident_size</code> 口径）→ ② ≥2h 长跑 04:57Z–07:06Z（同口径）→ ③ 补跑 ctest 注册面时发现 <code>#89</code> 间歇红（<code>anchor-rss-miss-before-phys-footprint.log</code>）→ ④ <code>edce7a8</code> 根修后重建重测 → ⑤ 07:4xZ 重放到 <code>d44ec0a</code> 并 <code>--clean-first</code> 重编，<strong>探针侧全部原件于 07:49Z–07:53Z 整批重跑替换</strong> → ⑥ 本链 push 后（远端顶 <code>4cc9f0b</code>），08:36Z–10:45Z 在独占空闲窗口<strong>按修后口径重取 ≥2h 长跑</strong>（<code>soak-mac-host-rerun-2h.*</code>，二进制与 ⑤ 同物＝<code>build-rerun-verify.log</code>）。<strong>故本目录 <code>soak-mac-host-2h.*</code>／<code>gate-*-*.log</code> 是 ①② 的读数（跨口径，见下），其余探针类原件均为 ⑤ 的最终读数，<code>soak-mac-host-rerun-2h.*</code> 为 ⑥</strong></td>
+</tr>
+<tr>
+<td>纪律</td>
+<td>≥2h 长跑独占机器时段、与 ctest／perf／体积读数串行；短档与锚可并行</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_1">文件<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>build-clean.log</code></td>
+<td>探针最终构建原文（6 编译单元＋链接，无警告）</td>
+</tr>
+<tr>
+<td><code>configure.log</code></td>
+<td>soak 构建目录配置回显</td>
+</tr>
+<tr>
+<td><code>monotonic-defect-before-fix.log</code></td>
+<td>判例原件：单调判据修正前的 null 短档，20 个样本 <code>fds</code> 全为 45 仍被记 <code>fds_monotonic_run=14</code>（<code>verdict=fail</code>）——即「平稳曲线被误判成单调增长」这一测设缺陷的唯一实证</td>
+</tr>
+<tr>
+<td><code>gate-null-20s.log</code></td>
+<td>null 后端短门：<code>verdict=pass</code>（单调判据根修后的还原轮＝「变异还原后回绿」判据件）</td>
+</tr>
+<tr>
+<td><code>gate-host-90s.log</code></td>
+<td>macOS 宿主后端短档（真 WKWebView＋真窗口）：<code>verdict=pass</code>、<code>loop_exit=0 ui_pumped=true</code>、对话框三支真实分支各自计数</td>
+</tr>
+<tr>
+<td><code>anchor-null-rss.log</code></td>
+<td>变异锚 rss：<code>reasons=rss_growth=48064&gt;24576;rss_monotonic_run=14</code>、<code>caught=true</code>、<code>rc=0</code>（重放树最终二进制，<code>phys_footprint</code> 口径）</td>
+</tr>
+<tr>
+<td><code>anchor-rss-repeat-{1,2,3}.log</code></td>
+<td>同一 rss 锚连跑 3 次：<code>rss_growth=48032／48568／48392</code>，全部 <code>caught=true</code>／<code>rc=0</code>＝漏抓已否证</td>
+</tr>
+<tr>
+<td><code>anchor-rss-miss-before-phys-footprint.log</code></td>
+<td>判例原件：根修前补跑 ctest 注册面，<code>#89 soak_anchor_rss</code> <code>Failed</code>、<code>fns_soak_anchor: mutate=rss caught=false expected=red verdict=pass</code>，且曲线 <code>rss_kb</code> 从 59328（round 11）塌到 17968（round 19）（md5 <code>bf23a2c87be12a68d4a59d08d09f35e2</code>）</td>
+</tr>
+<tr>
+<td><code>ctest-anchor-rss-3x.log</code></td>
+<td>同锚经 ctest 注册面连跑 3 次（<code>Passed</code> 19.46／19.47／19.47 s）。<strong>另有一组更早的三连跑 <code>19.60／19.47／19.47 s</code> 未入库</strong>（被本组取代，逐行核对仅那三个时刻值不同），其 <code>/tmp</code> 原件随 2026-12-06 清理轮删除——需要第 4 组样本时按此说明补跑，勿据本件声称「只跑过三连」</td>
+</tr>
+<tr>
+<td><code>anchor-null-slot.log</code></td>
+<td>变异锚 slot（建窗不关）：<code>reasons=live_window_growth=19</code>、<code>caught=true</code></td>
+</tr>
+<tr>
+<td><code>anchor-null-handle.log</code></td>
+<td>变异锚 handle：macOS 无 Win32 句柄表 ⇒ 同形状改挂线程通道，<code>reasons=threads_growth=12&gt;8;threads_monotonic_run=14</code></td>
+</tr>
+<tr>
+<td><code>anchor-null-fd.log</code></td>
+<td>变异锚 fd（<code>dup</code> 驻留）：<code>reasons=fds_growth=25&gt;8</code></td>
+</tr>
+<tr>
+<td><code>anchor-null-zombie.log</code></td>
+<td>变异锚 zombie（子进程不回收，需 <code>FNS_SOAK_DEBUG_ZOMBIE</code>）：<code>reasons=children_residue=20;zombie_residue=19</code>（末轮转 <code>Z</code> 的时序抖动，门因是 <code>children_residue</code>）</td>
+</tr>
+<tr>
+<td><code>summary-null-short.md</code>／<code>summary-host-short.md</code></td>
+<td><code>scripts/soak_history.py</code> 对两档短跑生成的归档摘要（中值／末值／峰值／NA 说明）</td>
+</tr>
+<tr>
+<td><code>soak-mac-host-2h.log</code></td>
+<td><strong>≥2h 宿主长跑曲线原件</strong>：260/260 轮跑满，<code>verdict=pass decidable=true reasons=</code>（零红因）、<code>loop_exit=0 ui_pumped=true</code>；RSS 暖机后 77024→52304 KiB（最长严格上升段 6＜门限 8）、<code>fds</code> 260 样本全 45、<code>children/zombies/pending/subscribers/dialog_bad</code> 全程 0、<code>live_windows/live_webviews</code> 全程 1</td>
+</tr>
+<tr>
+<td><code>soak-mac-host-2h.stderr.log</code></td>
+<td>同轮内核日志（stdout 只留 <code>fns_soak*</code> 机器可读行的另一证）</td>
+</tr>
+<tr>
+<td><code>soak-mac-host-2h-summary.md</code></td>
+<td>长跑归档摘要（<code>scripts/soak_history.py</code> 对 macos/host 桶生成，含基线对比列）</td>
+</tr>
+<tr>
+<td><code>configure-ctest-dir.log</code>／<code>build-ctest-dir.log</code></td>
+<td><code>build-soak-t</code>（<code>FENESTRA_BUILD_TESTS=ON</code>＋<code>FENESTRA_ENABLE_SOAK=ON</code>）的配置与构建原文：<strong>0 条 warning</strong></td>
+</tr>
+<tr>
+<td><code>ctest-soak-gates.log</code></td>
+<td><code>ctest -R '^soak_'</code> 在 <code>build-soak-t</code> 的 7 例结果（<code>soak_gate_null</code> 19.77 s／<code>soak_gate_host</code> 94.48 s／五枚锚 19.46–19.51 s）＝注册面有效性的正证据（主流水线默认 <code>OFF</code>，不补跑则永不执行）。<strong>本件出自挂链重放后 clean 重编的二进制</strong>（修前 <code>#89</code> 间歇红，另存 <code>anchor-rss-miss-before-phys-footprint.log</code>）</td>
+</tr>
+<tr>
+<td><code>build-after-fix.log</code></td>
+<td>重放后构建原文：<code>build-soak</code>（ninja）强制重编全部探针 TU＋<code>build-soak-t</code>（make）<code>--clean-first</code> 重编，两处 <strong>warning 计数 0</strong>；新鲜度复算（<code>no work to do</code>／<code>Built target</code>）、源码与二进制 mtime 对照、以及 <code>4c088bd..d44ec0a</code> 对本探针的源影响面清单（只有 linux x11 两文件）</td>
+</tr>
+<tr>
+<td><code>python-mutants.md</code></td>
+<td>归档门件的三枚变异探针原文（NA→0／<code>harness_fail</code> 判式／<code>MIN_TREND_SAMPLES</code>）：命中数==1 才落刀、红因＝点名用例 <code>FAILED (failures=1)</code>、还原后 <code>Ran 13 tests</code>/<code>OK</code> 且收尾 md5 与原始一致</td>
+</tr>
+<tr>
+<td><code>soak-mac-host-rerun-2h.log</code></td>
+<td><strong>修后口径（<code>phys_footprint</code>）的 ≥2h 长跑原件</strong>：270 行、sha256 <code>06aaeb13f1a7bc62f17e22e238e73e3d431cb9f7e44726ca26e1832ec0e80b14</code>。260/260 轮跑满、<code>verdict=pass decidable=true reasons=</code>（零红因）、<code>loop_exit=0 ui_pumped=true</code>；首段含 wrapper 落的 <code>fns_soak_binary: sha256=2570e2e0… tree_commit=4cc9f0b</code> 与末段 <strong><code>exit_code=0</code></strong>（§2.5 那档缺的退出码实测档在此补齐）</td>
+</tr>
+<tr>
+<td><code>soak-mac-host-rerun-2h.stderr.log</code></td>
+<td>同轮 stderr 原文（260 行）。<strong>与 <code>soak-mac-host-2h.stderr.log</code> 逐字节相同不是误拷</strong>：每轮 stderr 是不含 label／时刻的固定 warn 行（<code>{"level":"warn","message":"dialog.wrong_thread",…}</code>），260 轮同形 ⇒ 两轮流必然同内容；差异证据在 stdout（轮值与 label 不同）</td>
+</tr>
+<tr>
+<td><code>soak-mac-host-rerun-2h-summary.md</code></td>
+<td>本轮归档摘要。<strong>其中的 <code>rss_kb 28849 vs 基线 69836 → -58.7%</code> 属跨口径合成数字，无物理含义</strong>（<code>69836</code>＝修前两条 host 档中值），见下「读法与边界」</td>
+</tr>
+<tr>
+<td><code>build-rerun-verify.log</code></td>
+<td>重跑前的构建新鲜度复核单行原文：<code>ninja: no work to do.</code> ⇒ 本轮二进制与 ⑤ 重放后 clean 重编产物同物</td>
+</tr>
+<tr>
+<td><code>soak-curve-rerun.txt</code>／<code>soak-curve-prev.txt</code></td>
+<td>同一复算脚本（<code>WARMUP=6</code>、RSS 步差 eps 64 KiB）对修后／修前两档长跑的输出：逐通道 first／last／min／median／max／distinct／<code>longest_rise</code>＋残留通道取值集合。<strong><code>longest_rise</code> 单位为步</strong>，正文样本数＝步＋1</td>
+</tr>
+<tr>
+<td><code>rss-caliber-probe.md</code></td>
+<td>口径分界的同机最小实测：只读映射触发 64 MiB 文件页 ⇒ <code>resident_size</code> +65552 KiB 而 <code>phys_footprint</code> +32 KiB；写脏 64 MiB 匿名页 ⇒ 后者才 +65584 KiB。含 <code>-O1</code> 死写消除的反锚说明（无读回屏障时两通道纹丝不动）与探针源码内联</td>
+</tr>
+<tr>
+<td><code>soak-curve.py</code></td>
+<td>曲线复算脚本原件（对 <code>fns_soak: kind=round</code> 行逐通道出 first／last／min／median／max／distinct／<code>longest_rise</code>＋残留取值集合）。口径：<code>WARMUP=6</code>、RSS 步差 eps 64 KiB、<code>kind=teardown</code> 不进曲线、<strong><code>longest_rise</code> 单位为步</strong>。自证＝<code>python3 soak-curve.py soak-mac-host-rerun-2h.log</code> 与 <code>soak-curve-rerun.txt</code> 逐字节相同</td>
+</tr>
+<tr>
+<td><code>soak-run-wrapper.sh</code></td>
+<td>≥2h 长跑的外壳脚本：把 <code>fns_soak_binary: sha256=… tree_commit=…</code> 与末行 <code>exit_code=$?</code> 写进同一 stdout 文件——即 §2.5.1「退出码实测档」的来历</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_2">读法与边界<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<ul>
+<li>
+<p><strong>macOS RSS 口径分界</strong>：<code>soak-mac-host-2h.*</code>、<code>gate-null-20s.log</code>、<code>gate-host-90s.log</code>、
+  <code>monotonic-defect-before-fix.log</code>、<code>summary-*-short.md</code> 与 <code>anchor-rss-miss-*.log</code> 为
+  <code>task_basic_info.resident_size</code> 口径（根修前）；其余探针原件（含 <code>soak-mac-host-rerun-2h.*</code>）
+  为 <code>task_vm_info.phys_footprint</code>（根修后）。跨分界的 <code>rss_kb</code> 数值<strong>不可直接比大小</strong>（<code>bench/history/soak.jsonl</code>
+  前三行同属修前口径，第 4 行＝修后首条，分界说明见 <code>bench/soak/README.md</code> 字段表）。
+  <strong>方向提示</strong>：新口径不计干净 file-backed 驻留页，故宿主档修后带位（22833–31617 KiB）<strong>低于</strong>
+  修前（49968–81088 KiB）属口径而非改善；据此归档摘要里修后轮对修前基线的 <code>-58.7%</code> 无物理含义，
+  不作引用。实测归因件＝<code>rss-caliber-probe.md</code>。</p>
+</li>
+<li>
+<p><code>handles=NA</code> 是<strong>平台没有取值面</strong>，不是「句柄数为 0」：<code>fns_soak_meta:</code> 的 <code>na=</code> 字段带原因
+  （<code>no-win32-handle-table</code>），归档件把它落在 <code>absent_channels</code>，不参与比较。</p>
+</li>
+<li><code>notes=live_webview_channel_undecidable:backend_without_close_event</code> 表示 null 后端关窗不触发
+  平台 <code>closed</code> 回调、槽位永不拆除，故该通道在 null 档<strong>不可判定</strong>，只由宿主档承担。</li>
+<li>锚模式的退出码语义与普通档相反方向：<code>0</code>＝锚抓住（判定确实会变红），<code>5</code>＝锚未抓住（判定退化），
+  <code>3</code>＝本平台造不出该缺陷形态（记不可判定，绝不记「锚通过」）。</li>
+<li><strong>本档不构成「全绿」结论</strong>：Windows 与 Linux 宿主面均未跑（<code>soak-nightly</code> 未实跑、Windows 无
+  桌面会话按 <code>77</code> 跳过），且 <code>4c088bd</code> 的 <code>perf (windows-2022)</code> 比值门红账仍保持红。</li>
+</ul>
+<h2 id="_3">复现<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<p>见 <code>bench/soak/README.md</code> 与 <code>docs/stability.md</code> §4。入库注意：仓库全局忽略 <code>*.log</code>，
+本目录原件需 <code>git add -f</code>。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.footer"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,34 @@
+```cpp
+struct AboutBrand { std::string product_name, icon_url, copyright; };
+struct AboutUpdateStatus {
+    std::string current_version;
+    bool has_update = false;
+    std::string available_version;
+    UpdateCheckResult last_result = UpdateCheckResult::NotChecked;
+    std::string last_checked_at;  // ISO-8601 UTC
+    std::string last_error;
+};
+struct AboutInfo {  // 框架级字段：不可变、顺序固定
+    std::string app_version, build_number, framework_version, diagnostics_path;
+    AboutUpdateStatus update;
+};
+struct AboutExtraField { std::string label, value, link; };  // 只支持字符串（可附链接）
+struct AboutLink { std::string label, url; };
+struct AboutAction {
+    std::string id, label, command;
+    std::function<void()> handler;  // command 与 handler 二选一
+};
+struct AboutExtensions { std::vector<AboutExtraField> extra_fields; std::vector<AboutLink> links;
+                         std::vector<AboutAction> actions; };
+struct AboutOptions {
+    std::string app_version, build_number;
+    std::filesystem::path diagnostics_path;
+    AboutBrand brand;
+    AboutExtensions extensions;                       // 应用扩展字段、链接与动作
+    std::shared_ptr<AboutPage> page;                  // 空 = 默认页
+    std::function<AboutUpdateStatus()> update_status; // 空 = 未检查
+};
+class AboutPage { virtual std::string render(const AboutInfo&, const AboutBrand&,
+                                            const AboutExtensions&) const = 0; };
+std::unique_ptr<AboutPage> make_default_about_page();
+```

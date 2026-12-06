@@ -1,0 +1,4 @@
+READY=1 PAGE_COORD=[150 80 app://localhost/index.html] WIN=2097155
+GEOM=[Window 2097155   Position: 0,0 (screen: 0)   Geometry: 1280x800 ]
+WIN_ORIGIN=0,0 ABS_TARGET=150,80
+CLICK_RC=0

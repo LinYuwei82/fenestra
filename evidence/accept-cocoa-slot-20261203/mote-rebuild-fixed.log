@@ -1,0 +1,67 @@
+[0/2] Re-checking globbed directories...
+[1/2] Re-running CMake...
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: /Users/lin/Projects/mote/build/head-repro
+[0/4] Re-checking globbed directories...
+[1/58] Building CXX object fenestra/CMakeFiles/fns_updater.dir/updater/src/version.cpp.o
+[2/58] Building CXX object fenestra/CMakeFiles/fns_updater.dir/updater/src/base64.cpp.o
+[3/58] Building CXX object fenestra/CMakeFiles/fns_updater.dir/updater/src/keyring.cpp.o
+[4/58] Building CXX object fenestra/CMakeFiles/fns_crypto.dir/updater/src/signature_tweetnacl.cpp.o
+[5/58] Linking CXX static library fenestra/libfns_crypto.a
+[6/58] Building CXX object fenestra/CMakeFiles/fns_updater.dir/updater/src/manifest.cpp.o
+[7/58] Building CXX object CMakeFiles/mote_core.dir/Users/lin/Projects/mote/core/recent_files.cpp.o
+[8/58] Building CXX object mote_update/CMakeFiles/mote_update.dir/src/update_engine.cpp.o
+[9/58] Linking CXX static library libmote_core.a
+[10/58] Building CXX object mote_update/CMakeFiles/mote_update.dir/src/verify_signature.cpp.o
+[11/58] Building CXX object fenestra/CMakeFiles/fns_updater.dir/updater/src/state.cpp.o
+[12/58] Building CXX object fenestra/CMakeFiles/fns_updater.dir/updater/src/apply.cpp.o
+[13/58] Building OBJCXX object fenestra/CMakeFiles/fns_updater.dir/updater/src/http_apple.mm.o
+[14/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/app.cpp.o
+[15/58] Building CXX object fenestra/CMakeFiles/fns_updater.dir/updater/src/updater.cpp.o
+[16/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/runtime_capabilities.cpp.o
+[17/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/runtime_menu.cpp.o
+[18/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/runtime_accessibility.cpp.o
+[19/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/runtime_about.cpp.o
+[20/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/runtime_window.cpp.o
+[21/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/command.cpp.o
+[22/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/command_runtime.cpp.o
+[23/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/instance_runtime.cpp.o
+[24/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/runtime.cpp.o
+[25/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/command_executor.cpp.o
+[26/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/runtime_dialog.cpp.o
+[27/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/config_binding.cpp.o
+[28/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/plugin.cpp.o
+[29/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/config.cpp.o
+[30/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/dev_metrics_panel.cpp.o
+[31/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/ipc_bridge.cpp.o
+[32/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/plugin_install.cpp.o
+[33/58] Linking CXX static library mote_update/libmote_update.a
+[34/58] Linking CXX static library fenestra/libfns_updater.a
+[35/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/plugin_signature.cpp.o
+[36/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/tray.cpp.o
+[37/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_path.cpp.o
+[38/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/file_association.cpp.o
+[39/58] Building CXX object mote_update/CMakeFiles/mote_update_fenestra.dir/Users/lin/Projects/mote/modules/update-fenestra/src/update_fenestra.cpp.o
+[40/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/plugin_host.cpp.o
+[41/58] Building OBJCXX object fenestra/CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_platform.mm.o
+[42/58] Building OBJCXX object fenestra/CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview_pdf.mm.o
+[43/58] Building OBJCXX object fenestra/CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview_drop.mm.o
+[44/58] Building OBJCXX object fenestra/CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview.mm.o
+[45/58] Building OBJCXX object fenestra/CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview_edit.mm.o
+[46/58] Building OBJCXX object fenestra/CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview_eval.mm.o
+[47/58] Linking CXX static library mote_update/libmote_update_fenestra.a
+[48/58] Building CXX object fenestra/CMakeFiles/fns_kernel.dir/src/kernel/fs_commands.cpp.o
+[49/58] Linking CXX static library fenestra/libfns_kernel.a
+[50/58] Linking CXX static library fenestra/libfns_platform_cocoa.a
+[51/58] Building OBJCXX object CMakeFiles/MoteFenestra.dir/Users/lin/Projects/mote/shell/fenestra_mac/main.mm.o
+[52/58] Building OBJCXX object CMakeFiles/MoteFenestra.dir/Users/lin/Projects/mote/shell/fenestra_mac/mote_fenestra_shell.mm.o
+[53/58] Building OBJCXX object CMakeFiles/MoteFenestra.dir/Users/lin/Projects/mote/shell/mac/updater.mm.o
+[54/58] Building OBJCXX object CMakeFiles/MoteFenestra.dir/Users/lin/Projects/mote/shell/mac/pdf_export.mm.o
+[55/58] Linking CXX executable MoteFenestra.app/Contents/MacOS/MoteFenestra; Remove stale Sparkle.framework from MoteFenestra.app
+ld: warning: ignoring duplicate libraries: 'fenestra/libfns_kernel.a', 'libmote_core.a'
+ld: warning: object file (/Users/lin/Projects/mote/build/head-repro/mote_update/libmote_update_fenestra.a[2](update_fenestra.cpp.o)) was built for newer 'macOS' version (15.0) than being linked (14.0)
+ld: warning: object file (/Users/lin/Projects/mote/build/head-repro/mote_update/libmote_update.a[2](update.cpp.o)) was built for newer 'macOS' version (15.0) than being linked (14.0)
+ld: warning: object file (/Users/lin/Projects/mote/build/head-repro/mote_update/libmote_update.a[3](update_engine.cpp.o)) was built for newer 'macOS' version (15.0) than being linked (14.0)
+ld: warning: object file (/Users/lin/Projects/mote/build/head-repro/mote_update/libmote_update.a[4](sha256.cpp.o)) was built for newer 'macOS' version (15.0) than being linked (14.0)
+ld: warning: object file (/Users/lin/Projects/mote/build/head-repro/mote_update/libmote_update.a[5](verify_signature.cpp.o)) was built for newer 'macOS' version (15.0) than being linked (14.0)

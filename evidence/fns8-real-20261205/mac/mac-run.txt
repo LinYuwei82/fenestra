@@ -1,0 +1,81 @@
+=== WP3 baseline (move 300,260) ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE RESTORED_GEOMETRY x=1280 y=324 w=1280 h=840 max=0
+SHOWCASE MOVE_APPLY applied=1 clamped=0 to=300,260
+SHOWCASE GEOMETRY_AFTER_MOVE x=300 y=260 w=1280 h=840 max=0
+{"level":"info","message":"window.state_saved","fields":{"windows":1}}
+SHOWCASE EXITED file="/tmp/fns8-mac-state.json"
+--- file ---
+{"window.0":"{\"x\":300,\"y\":260,\"width\":1280,\"height\":840,\"maximized\":false,\"version\":1}"}
+=== WP3 restore ===
+{"level":"info","message":"window.state_restored","fields":{"index":0,"clamped":false}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE RESTORED_GEOMETRY x=300 y=260 w=1280 h=840 max=0
+{"level":"info","message":"window.state_saved","fields":{"windows":1}}
+SHOWCASE EXITED file="/tmp/fns8-mac-state.json"
+=== WP3 offscreen clamp ===
+SHOWCASE PREWRITE file="/tmp/fns8-mac-state.json" kind="offscreen"
+{"level":"info","message":"window.state_restored","fields":{"index":0,"clamped":true}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE RESTORED_GEOMETRY x=1600 y=834 w=640 h=420 max=0
+{"level":"info","message":"window.state_saved","fields":{"windows":1}}
+SHOWCASE EXITED file="/tmp/fns8-mac-state.json"
+=== WP3 corrupt fallback ===
+SHOWCASE PREWRITE file="/tmp/fns8-mac-state.json" kind="corrupt"
+{"level":"warn","message":"window.state_corrupted","fields":{"reason":"entry_invalid","index":0,"file":"/tmp/fns8-mac-state.json"}}
+SHOWCASE RESTORED_GEOMETRY x=1280 y=324 w=1280 h=840 max=0
+SHOWCASE EXITED file="/tmp/fns8-mac-state.json"
+=== WP3 maximize persisted ===
+{"level":"info","message":"window.state_restored","fields":{"index":0,"clamped":false}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE RESTORED_GEOMETRY x=1280 y=324 w=1280 h=840 max=0
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE GEOMETRY_AFTER_MAXIMIZE x=0 y=50 w=3840 h=1930 max=1
+{"level":"info","message":"window.state_saved","fields":{"windows":1}}
+SHOWCASE EXITED file="/tmp/fns8-mac-state.json"
+--- file ---
+{"window.0":"{\"x\":0,\"y\":50,\"width\":3840,\"height\":1930,\"maximized\":true,\"version\":1}"}
+=== WP2 autostart cycle ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+SHOWCASE GET enabled=0
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+{"level":"info","message":"app.autostart_set","fields":{"enable":true,"app_id":"fns-system-showcase"}}
+SHOWCASE SET action=on status=ok
+SHOWCASE GET enabled=1
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+SHOWCASE GET enabled=1
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+{"level":"info","message":"app.autostart_set","fields":{"enable":false,"app_id":"fns-system-showcase"}}
+SHOWCASE SET action=off status=ok
+SHOWCASE GET enabled=0
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+SHOWCASE GET enabled=0
+--- SMAppService 外部探针 ---
+=== WP4 frameless (screenshot 由驱动侧另捕) ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE DRAG_REGIONS status=ok
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE UNMAXIMIZE status=ok
+SHOWCASE WINDOW_SHOWN open=1 frameless=1 transparent=1
+SHOWCASE EXITED mode="frameless"
+=== WP26 focus ===
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE SUMMARY rounds=3
+=== WP26 instance ===
+{"level":"info","message":"instance.forwarded","fields":{"args":1}}
+SHOWCASE CLAIM state=2 id="fns8-mac-inst"
+--- primary ---
+SHOWCASE CLAIM state=1 id="fns8-mac-inst"
+SHOWCASE FORWARDED payload=["deep://demo"]
+MAC_RUN_END

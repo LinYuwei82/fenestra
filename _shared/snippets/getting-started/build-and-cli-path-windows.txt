@@ -1,0 +1,11 @@
+```powershell
+git clone https://github.com/LinYuwei82/fenestra.git
+cd fenestra
+
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --parallel
+
+# 把 CLI 加入当前终端 PATH
+$env:Path += ";$PWD\build\Release"
+fns
+```

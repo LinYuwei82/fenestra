@@ -1,0 +1,97 @@
+```toml
+[app]
+name = "Demo"
+version = "2.1.0"
+identifier = "com.example.demo"
+
+[window]
+title = "Demo App"
+width = 1024
+height = 720
+resizable = false
+
+[build]
+frontend_dir = "web"
+entry = "index.html"
+dev_reload = true
+
+[security]
+csp = "default-src 'self'; connect-src 'self'"
+allowed_connect_origins = "https://api.example.com, https://cdn.example.com:8443"
+
+[permissions]
+default_allow = false
+allow = "app.greet, fs.read, shell.execute, http.fetch"
+deny = "fs.write"
+
+[shell]
+max_output_bytes = 262144        # 默认 256 KiB（stdout/stderr 各自上限）
+timeout_ms = 30000               # 默认 30 s，payload 可覆盖（上限 10 min）
+[[shell.allowed]]
+name = "git"
+path = "git"
+resolve = "path"                 # 裸命令名必须显式 path（默认 fixed＝按 path 原样定位）
+args = ["log", "-1", "--format=%h"]
+[[shell.allowed]]
+name = "foo-cli"
+path = "$APPDIR/bin/foo-cli"     # sidecar：捆绑资源，$APPDIR 注册期展开为应用目录
+args = ["--json", "{0}"]         # {n} 占位段接受任意单个 argv token
+
+[http]
+allowed_hosts = ["https://api.example.com:8443"]  # 精确 origin，逐跳重定向也过此表
+max_response_bytes = 2097152     # 默认 2 MiB，超限截断置 truncated
+
+[package]
+name = "demo"
+vendor = "Example"
+icon = "assets/icon.png"
+formats = "zip, tgz, deb"        # 也接受 TOML 数组：formats = ["zip", "deb"]
+appimage = true
+[[package.resources]]
+src = "tools/foo-cli"            # 相对项目根（禁绝对路径/盘符/`..` 段）
+dest = "bin/foo-cli"             # 相对应用目录（同守卫；POSIX 自动置可执行位）
+
+[update]
+enabled = true
+endpoint = "https://updates.example.com/manifest.json"
+channel = "stable"
+public_key = "ed25519:..."
+
+[plugins]
+enabled = true
+host = "bin/fns_plugin_host"       # 留空则在应用同目录查找
+max_restarts = 1
+startup_timeout_ms = 5000
+command_timeout_ms = 30000
+serial = false
+signature_policy = "require"       # require | allow-unsigned
+public_key = "ed25519:<64 位十六进制>"
+
+[host]
+log_path = "logs/plugin-host.log"  # 留空仅写 stderr
+max_memory_mb = 256                # 0 表示不限制
+max_cpu_seconds = 30               # 0 表示不限制
+heartbeat_ms = 5000                # 0 表示关闭探活
+
+[instance]
+single_instance_id = "com.example.demo"  # 空则禁用单实例
+deep_link_scheme = "demo"
+activate_on_forward = true
+
+[crash]
+enabled = true
+dump_dir = "dumps"                 # 留空只写 stderr
+app_id = "fenestra"
+app_version = "1.0.0"              # 留空回落到 [app].version
+
+[runtime]
+strict_csp = false                 # 强制生产 CSP（同 FNS_STRICT_CSP=1）
+dev_metrics_panel = false          # 开发态指标浮层
+webview_auto_restart = true
+webview_max_restarts = 3
+ipc_workers = 0                    # 0 = 按硬件并发度取 2..8
+forward_accessibility_preferences = true
+
+[webview]
+user_data_dir = ""                # 空 = Windows 按 app-id 派生；其他平台当前不使用该覆盖
+```

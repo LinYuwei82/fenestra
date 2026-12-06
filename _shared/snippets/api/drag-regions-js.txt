@@ -1,0 +1,8 @@
+  ```js
+  const r = el.getBoundingClientRect();
+  const d = window.devicePixelRatio;
+  await invoke("window.set_drag_regions", [{
+    x: Math.round(r.left * d), y: Math.round(r.top * d),
+    width: Math.round(r.width * d), height: Math.round(r.height * d),
+  }]);
+  ```

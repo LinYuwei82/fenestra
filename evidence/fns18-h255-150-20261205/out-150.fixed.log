@@ -1,0 +1,51 @@
+F18-REPRO begin mode=noclose pid=20712
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+---- SCREEN P0 ----
+PROC is_dpi_aware=1 awareness=PER_MONITOR
+SCREEN gdi_logpix=144 desktop_phys=1600x900 monitor=1600x900 monitor_dpi=144 work=1600x828@(0,0)
+---- PHASE P0-initial window_count=1 ----
+ENUM hwnd=0000000000A20710 vis=1 class=FenestraWindow title=[F18 Main] rect=1302x856@(152,44) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000002208F4 vis=1 class=SoWB_Status title=[] rect=167x29@(1433,799) thick=0 maxbox=0 minbox=0
+ENUM hwnd=0000000000190766 vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=0000000000110788 vis=0 class=SoWB_UI title=[] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000003002CA vis=0 class=Sogou_TSF_UI title=[Sogou_TSF_UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002E0A8E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+{"level":"info","message":"about.window","fields":{"index":1}}
+INVOKE P1a ok
+INVOKE P1b ok
+---- PHASE P1-double-invoke window_count=2 ----
+ENUM hwnd=00000000000C0A20 vis=1 class=FenestraWindow title=[关于 F18] rect=582x736@(76,76) thick=0 maxbox=0 minbox=1
+ENUM hwnd=0000000000A20710 vis=1 class=FenestraWindow title=[F18 Main] rect=1302x856@(152,44) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000002208F4 vis=1 class=SoWB_Status title=[] rect=167x29@(1433,799) thick=0 maxbox=0 minbox=0
+ENUM hwnd=0000000000190766 vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=0000000000110788 vis=0 class=SoWB_UI title=[] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000003002CA vis=0 class=Sogou_TSF_UI title=[Sogou_TSF_UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002E0A8E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+DETAIL about-owned hwnd=00000000000C0A20 win=582x736@(76,76) dwm=ok 564x727@(85,76) client=560x680 dpi=144 awareness=PER_MONITOR
+---- PHASE P3 window_count=2 ----
+ENUM hwnd=00000000000C0A20 vis=1 class=FenestraWindow title=[关于 F18] rect=582x736@(76,76) thick=0 maxbox=0 minbox=1
+ENUM hwnd=0000000000A20710 vis=1 class=FenestraWindow title=[F18 Main] rect=1302x856@(152,44) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000002208F4 vis=1 class=SoWB_Status title=[] rect=167x29@(1433,799) thick=0 maxbox=0 minbox=0
+ENUM hwnd=0000000000190766 vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=0000000000110788 vis=0 class=SoWB_UI title=[] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000003002CA vis=0 class=Sogou_TSF_UI title=[Sogou_TSF_UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002E0A8E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+DETAIL about-owned hwnd=00000000000C0A20 win=582x736@(76,76) dwm=ok 564x727@(85,76) client=560x680 dpi=144 awareness=PER_MONITOR
+INVOKE P4-open ok
+---- SCREEN P4 ----
+PROC is_dpi_aware=1 awareness=PER_MONITOR
+SCREEN gdi_logpix=144 desktop_phys=1600x900 monitor=1600x900 monitor_dpi=144 work=1600x828@(0,0)
+---- PHASE P4-after-maximize window_count=2 ----
+ENUM hwnd=00000000000C0A20 vis=1 class=FenestraWindow title=[关于 F18] rect=582x736@(76,76) thick=0 maxbox=0 minbox=1
+ENUM hwnd=0000000000A20710 vis=1 class=FenestraWindow title=[F18 Main] rect=1622x850@(-11,-11) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000002208F4 vis=0 class=SoWB_Status title=[] rect=167x29@(1433,799) thick=0 maxbox=0 minbox=0
+ENUM hwnd=0000000000190766 vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=0000000000110788 vis=0 class=SoWB_UI title=[] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000003002CA vis=0 class=Sogou_TSF_UI title=[Sogou_TSF_UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002E0A8E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+DETAIL about-owned hwnd=00000000000C0A20 win=582x736@(76,76) dwm=ok 564x727@(85,76) client=560x680 dpi=144 awareness=PER_MONITOR
+CLAMP P5 requested=566x680@(1500,10)
+DETAIL clamp-probe hwnd=00000000000909E8 win=566x680@(1500,10) dwm=ok 548x671@(1509,10) client=544x624 dpi=144 awareness=PER_MONITOR
+WAITFILE begin
+WAITFILE end
+DONE150

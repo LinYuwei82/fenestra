@@ -1,0 +1,34 @@
+时间戳：2026-12-03 21:25 CST
+原始日志：/Users/lin/Projects/fenestra/build-ci-macos/Testing/Temporary/LastTest.log
+摘录范围：第 730–778 行（"47/64 Testing: quit_guard"），保留关键日志行
+说明：覆盖 Query 可取消 / critical、End + SIGTERM、保存失败等分支；含 app.session_end payload 样本。
+
+```text
+47/64 Testing: quit_guard
+47/64 Test: quit_guard
+Command: "/Users/lin/Projects/fenestra/build-ci-macos/quit_guard_test"
+Directory: /Users/lin/Projects/fenestra/build-ci-macos
+"quit_guard" start time: Dec 03 21:25 CST
+Output:
+----------------------------------------------------------
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+...
+{"level":"info","message":"app.session_end","fields":{{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":true,"critical":false,"proceeding":true}}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"end","reason":"sigterm","source":"sigterm","cancelable":false,"critical":false,"proceeding":true}}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"query","reason":"shutdown","source":"wm_queryendsession","cancelable":false,"critical":true,"proceeding":true}}}
+...
+{"level":"warn","message":"quit_guard.save_failed","fields":{{"index":0}}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"end","reason":"sigterm","source":"wm_endsession","cancelable":false,"critical":false,"proceeding":true}}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"end","reason":"shutdown","source":"wm_endsession","cancelable":false,"critical":false,"proceeding":false}}}
+{"level":"warn","message":"quit_guard.save_failed","fields":{{"index":0}}}
+quit_guard_test: ALL PASS
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"quit_guard" end time: Dec 03 21:25 CST
+"quit_guard" time elapsed: 00:00:00
+----------------------------------------------------------
+```
+
+本文件中的 `...` 表示省略了重复的 `runtime.initialized` 行；`ALL PASS` 与前后时间戳为原文。

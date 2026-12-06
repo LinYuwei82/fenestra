@@ -1,0 +1,5 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"instance.released","fields":{"for":"relaunch"}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"about.window","fields":{"index":1}}
+{"level":"info","message":"window.closed","fields":{{"index":1}}}

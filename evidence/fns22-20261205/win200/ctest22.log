@@ -1,0 +1,53 @@
+Test project D:/fns22/build22
+    Start 53: win32_file_drop
+Could not find executable D:/fns22/build22/Debug/win32_file_drop_test.exe
+Looked in the following places:
+D:/fns22/build22/Debug/win32_file_drop_test.exe
+D:/fns22/build22/Debug/win32_file_drop_test.exe.exe
+D:/fns22/build22/Debug/Debug/win32_file_drop_test.exe
+D:/fns22/build22/Debug/Debug/win32_file_drop_test.exe.exe
+Debug/D:/fns22/build22/Debug/win32_file_drop_test.exe
+Debug/D:/fns22/build22/Debug/win32_file_drop_test.exe.exe
+Unable to find executable: D:/fns22/build22/Debug/win32_file_drop_test.exe
+1/5 Test #53: win32_file_drop ..................***Not Run   0.00 sec
+    Start 54: win32_close_guard
+Could not find executable D:/fns22/build22/Debug/win32_close_guard_test.exe
+Looked in the following places:
+D:/fns22/build22/Debug/win32_close_guard_test.exe
+D:/fns22/build22/Debug/win32_close_guard_test.exe.exe
+D:/fns22/build22/Debug/Debug/win32_close_guard_test.exe
+D:/fns22/build22/Debug/Debug/win32_close_guard_test.exe.exe
+Debug/D:/fns22/build22/Debug/win32_close_guard_test.exe
+Debug/D:/fns22/build22/Debug/win32_close_guard_test.exe.exe
+Unable to find executable: D:/fns22/build22/Debug/win32_close_guard_test.exe
+2/5 Test #54: win32_close_guard ................***Not Run   0.00 sec
+    Start 55: win32_window_lifetime
+3/5 Test #55: win32_window_lifetime ............   Passed    1.64 sec
+    Start 56: win32_quit_threading
+4/5 Test #56: win32_quit_threading .............   Passed    0.65 sec
+    Start 63: win32_file_drop_integration
+Could not find executable D:/fns22/build22/Debug/e2e_guard.exe
+Looked in the following places:
+D:/fns22/build22/Debug/e2e_guard.exe
+D:/fns22/build22/Debug/e2e_guard.exe.exe
+D:/fns22/build22/Debug/Debug/e2e_guard.exe
+D:/fns22/build22/Debug/Debug/e2e_guard.exe.exe
+Debug/D:/fns22/build22/Debug/e2e_guard.exe
+Debug/D:/fns22/build22/Debug/e2e_guard.exe.exe
+Unable to find executable: D:/fns22/build22/Debug/e2e_guard.exe
+5/5 Test #63: win32_file_drop_integration ......***Not Run   0.00 sec
+
+40% tests passed, 3 tests failed out of 5
+
+Label Time Summary:
+gui    =   0.00 sec*proc (1 test)
+
+Total Test time (real) =   2.36 sec
+
+The following tests FAILED:
+	 53 - win32_file_drop (Not Run)
+	 54 - win32_close_guard (Not Run)
+	 63 - win32_file_drop_integration (Not Run)             gui
+Errors while running CTest
+Output from these tests are in: D:/fns22/build22/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.

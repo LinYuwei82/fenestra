@@ -1,0 +1,1875 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/en/getting-started/">
+      
+      
+        <link rel="prev" href="../../migration/">
+      
+      
+        <link rel="next" href="../capability-matrix/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Getting Started - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fenestra-getting-started" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href="../.." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Getting Started
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-build-the-framework-to-get-the-fns-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Build the framework to get the fns CLI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-create-your-first-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Create your first app
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-write-your-first-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Write your first command
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Write your first command">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-command-context-no-global-runtime-pointer-needed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Command context: no global Runtime pointer needed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-timeouts-and-interactive-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Timeouts and interactive commands
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-wiring-register-commands-and-inject-the-frontend-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Wiring: register commands and inject the frontend client
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Wiring: register commands and inject the frontend client">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-add-the-generated-files-to-the-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Add the generated files to the build
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-register-commands-in-maincpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 Register commands in main.cpp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-give-the-page-window__fns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 Give the page window.__fns
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-calling-a-command-from-the-frontend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Calling a command from the frontend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-development-hot-reload-fns-dev" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Development hot reload (fns dev)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-build-and-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Build and package
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-single-instance-file-opening-and-deep-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Single instance, file opening and deep links
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-windows-file-drag-and-drop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Windows file drag and drop
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Windows file drag and drop">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caveats-and-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caveats and costs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#war-story-nothing-happens-when-you-drop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        War story: nothing happens when you drop
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#corroboration-how-tauri-does-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Corroboration: how Tauri does it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-windows-paths-with-non-ascii-chinese-names" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Windows paths with non-ASCII (Chinese) names
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="11. Windows paths with non-ASCII (Chinese) names">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caveats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caveats
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-faq" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. FAQ
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-frameless-windows-and-window-state-persistence-frameless-window-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. Frameless windows and window state persistence {#frameless-window-state}
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-prerequisites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Prerequisites
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-build-the-framework-to-get-the-fns-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Build the framework to get the fns CLI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-create-your-first-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Create your first app
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-write-your-first-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Write your first command
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Write your first command">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-command-context-no-global-runtime-pointer-needed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Command context: no global Runtime pointer needed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-timeouts-and-interactive-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 Timeouts and interactive commands
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-wiring-register-commands-and-inject-the-frontend-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Wiring: register commands and inject the frontend client
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Wiring: register commands and inject the frontend client">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-add-the-generated-files-to-the-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Add the generated files to the build
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-register-commands-in-maincpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 Register commands in main.cpp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-give-the-page-window__fns" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 Give the page window.__fns
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-calling-a-command-from-the-frontend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Calling a command from the frontend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-development-hot-reload-fns-dev" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Development hot reload (fns dev)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-build-and-package" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Build and package
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-single-instance-file-opening-and-deep-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Single instance, file opening and deep links
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-windows-file-drag-and-drop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Windows file drag and drop
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. Windows file drag and drop">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caveats-and-costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caveats and costs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#war-story-nothing-happens-when-you-drop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        War story: nothing happens when you drop
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#corroboration-how-tauri-does-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Corroboration: how Tauri does it
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-windows-paths-with-non-ascii-chinese-names" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Windows paths with non-ASCII (Chinese) names
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="11. Windows paths with non-ASCII (Chinese) names">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caveats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caveats
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-faq" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. FAQ
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-frameless-windows-and-window-state-persistence-frameless-window-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. Frameless windows and window state persistence {#frameless-window-state}
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fenestra-getting-started">Fenestra Getting Started<a class="headerlink" href="#fenestra-getting-started" title="Permanent link">&para;</a></h1>
+<p><a href="../../getting-started/">Chinese version</a></p>
+<p>This tutorial starts from zero: build the Fenestra CLI, create your first app, write a C++ command, call it from the frontend, then run hot reload in development and a production build. Budget about half an hour.</p>
+<p>When you are done you have a windowed app: a button on the page calls a C++ command and renders its return value, frontend changes hot-reload, and frontend assets are embedded into the executable by default. When distributing on Windows, ship <code>WebView2Loader.dll</code> (copied next to the binary at build time) and make sure the WebView2 Runtime is installed.</p>
+<h2 id="1-prerequisites">1. Prerequisites<a class="headerlink" href="#1-prerequisites" title="Permanent link">&para;</a></h2>
+<p>Requirements on every platform:</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Version</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CMake</td>
+<td>&gt;= 3.28</td>
+<td>Building the framework and your app</td>
+</tr>
+<tr>
+<td>C++ compiler</td>
+<td>C++23 capable (MSVC 2022 / Clang 16+ / GCC 13+)</td>
+<td>Compiling the kernel</td>
+</tr>
+<tr>
+<td>Node.js + npm</td>
+<td>&gt;= 20</td>
+<td>Vue / React templates and the built-in Vite HMR</td>
+</tr>
+<tr>
+<td>Git</td>
+<td>Any recent version</td>
+<td>Fetching the repository</td>
+</tr>
+</tbody>
+</table>
+<p>Extra platform dependencies:</p>
+<ul>
+<li><strong>Windows</strong>: install Visual Studio 2022 with the "Desktop development with C++" workload; the system needs the WebView2 Runtime (built into Windows 11, install the Evergreen Runtime on Windows 10).</li>
+<li><strong>macOS</strong>: install the command line tools with <code>xcode-select --install</code>.</li>
+<li><strong>Linux (Debian/Ubuntu)</strong>:</li>
+</ul>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>build-essential<span class="w"> </span>cmake<span class="w"> </span>pkg-config<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>libgtk-3-dev<span class="w"> </span>libwebkit2gtk-4.1-dev<span class="w"> </span>libsecret-1-dev<span class="w"> </span>libzstd-dev
+</code></pre></div>
+<p>The <code>plain</code> template does not need Node.js; the Vue / React templates and the Vite hot reload behind <code>fns dev</code> do.</p>
+<h2 id="2-build-the-framework-to-get-the-fns-cli">2. Build the framework to get the fns CLI<a class="headerlink" href="#2-build-the-framework-to-get-the-fns-cli" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><span class="n">git</span> <span class="n">clone</span> <span class="n">https</span><span class="p">://</span><span class="n">github</span><span class="p">.</span><span class="n">com</span><span class="p">/</span><span class="n">LinYuwei82</span><span class="p">/</span><span class="n">fenestra</span><span class="p">.</span><span class="n">git</span>
+<span class="nb">cd </span><span class="n">fenestra</span>
+
+<span class="n">cmake</span> <span class="n">-S</span> <span class="p">.</span> <span class="n">-B</span> <span class="n">build</span> <span class="n">-G</span> <span class="s2">"Visual Studio 17 2022"</span> <span class="n">-A</span> <span class="n">x64</span>
+<span class="n">cmake</span> <span class="p">-</span><span class="n">-build</span> <span class="n">build</span> <span class="p">-</span><span class="n">-config</span> <span class="n">Release</span> <span class="p">-</span><span class="n">-parallel</span>
+
+<span class="c"># 把 CLI 加入当前终端 PATH</span>
+<span class="nv">$env:Path</span> <span class="p">+=</span> <span class="s2">";$PWD\build\Release"</span>
+<span class="n">fns</span>
+</code></pre></div>
+<p>macOS / Linux:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/LinYuwei82/fenestra.git
+<span class="nb">cd</span><span class="w"> </span>fenestra
+
+cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release
+cmake<span class="w"> </span>--build<span class="w"> </span>build<span class="w"> </span>--parallel
+
+<span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/build:</span><span class="nv">$PATH</span><span class="s2">"</span>
+fns
+</code></pre></div>
+<p>Running <code>fns</code> with no arguments prints usage: <code>init / embed / gen bindings / build / dev</code>.</p>
+<p>Note the absolute path of the framework repository: later app builds need the <code>FENESTRA_ROOT</code> environment variable to point at it.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">$env:FENESTRA_ROOT</span> <span class="p">=</span> <span class="s2">"D:\tools\fenestra"</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">FENESTRA_ROOT</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/tools/fenestra"</span>
+</code></pre></div>
+<h2 id="3-create-your-first-app">3. Create your first app<a class="headerlink" href="#3-create-your-first-app" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><span class="n">fns</span> <span class="n">init</span> <span class="n">hello-fns</span> <span class="p">-</span><span class="n">-template</span> <span class="n">vue</span>
+</code></pre></div>
+<p>Available templates:</p>
+<table>
+<thead>
+<tr>
+<th>Template</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plain</code></td>
+<td>Plain HTML/CSS/JS, no build step</td>
+</tr>
+<tr>
+<td><code>vue</code> / <code>vue-ts</code></td>
+<td>Vue 3 + Vite (JavaScript / TypeScript)</td>
+</tr>
+<tr>
+<td><code>react</code> / <code>react-ts</code></td>
+<td>React + Vite (JavaScript / TypeScript)</td>
+</tr>
+<tr>
+<td><code>vanilla-ts</code></td>
+<td>Vite + TypeScript, no UI framework</td>
+</tr>
+<tr>
+<td><code>svelte</code></td>
+<td>Svelte 5 + Vite</td>
+</tr>
+<tr>
+<td><code>solid</code></td>
+<td>Solid + Vite</td>
+</tr>
+</tbody>
+</table>
+<p>Vue / React templates need their dependencies installed and a <code>frontend/dist</code> produced first, because <code>fns build</code> embeds that directory when present. Run the following from the <code>hello-fns</code> project root:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd </span><span class="n">hello-fns</span><span class="p">\</span><span class="n">frontend</span>
+<span class="n">npm</span> <span class="n">install</span>
+<span class="n">npm</span> <span class="n">run</span> <span class="n">build</span>
+<span class="nb">cd </span><span class="p">..</span>
+</code></pre></div>
+<p><code>fns init</code> generates more than a skeleton: it writes a sample command (<code>src/commands.h/.cpp</code>), the generated artifacts (C++ registry in <code>generated/</code>, TypeScript bindings in <code>frontend/src/generated/</code>) and all the wiring. Running <code>fns build</code> from the <code>hello-fns</code> root (or <code>fns build --dir hello-fns</code> from its parent) is enough to build. The sections below unpack how these commands work.</p>
+<h2 id="4-write-your-first-command">4. Write your first command<a class="headerlink" href="#4-write-your-first-command" title="Permanent link">&para;</a></h2>
+<p>Open <code>hello-fns/src/commands.h</code> as generated by <code>fns init</code> — a function annotated with <code>FNS_COMMAND</code> is a command exposed to the frontend:</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#pragma once</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+
+<span class="cp">#ifndef FNS_COMMAND</span>
+<span class="cp">#define FNS_COMMAND</span>
+<span class="cp">#endif</span>
+
+<span class="n">FNS_COMMAND</span>
+<span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">greet</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="p">);</span>
+</code></pre></div>
+<p>The implementation lives in <code>hello-fns/src/commands.cpp</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">"commands.h"</span>
+
+<span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">greet</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"Hello, "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"!"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>All commands below run from the <code>hello-fns</code> project root. The registry and the TypeScript declarations were already generated by <code>fns init</code>; regenerate them manually after changing <code>commands.h</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="n">fns</span> <span class="n">gen</span> <span class="n">bindings</span> <span class="n">src</span><span class="p">\</span><span class="n">commands</span><span class="p">.</span><span class="nb">h </span><span class="n">generated</span> <span class="p">-</span><span class="n">-ts-out</span> <span class="n">frontend</span><span class="p">\</span><span class="n">src</span><span class="p">\</span><span class="n">generated</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>fns<span class="w"> </span>gen<span class="w"> </span>bindings<span class="w"> </span>src/commands.h<span class="w"> </span>generated<span class="w"> </span>--ts-out<span class="w"> </span>frontend/src/generated
+</code></pre></div>
+<p>Output:</p>
+<ul>
+<li><code>generated/command_registry.gen.cpp</code>: command adapters plus <code>fns::gen::register_commands</code>;</li>
+<li><code>frontend/src/generated/bindings.gen.ts</code>: typed frontend functions that call <code>invoke</code> from <code>@fenestra-js/client</code> internally.</li>
+</ul>
+<p>Because the TypeScript bindings land inside <code>frontend/src/generated</code>, frontend code can reference them by relative path. Omitting <code>--ts-out</code> keeps them next to the registry (which is what the framework repository itself uses to validate generated output).</p>
+<p>The generator maps JSON fields by <strong>parameter name</strong>, so the frontend passes <code>{"name": "..."}</code>; the default capability name is <code>app.greet</code>.</p>
+<p><code>bindings.gen.ts</code> depends on the npm package <code>@fenestra-js/client</code> (located at <code>packages/fenestra-client</code> inside the framework repository — plain JS plus TypeScript types, no native bindings). Current <code>fns init</code> already lists the package in every template's <code>frontend/package.json</code>, with a version range that follows the kernel's stable <code>major.minor.patch</code> (currently <code>^0.1.0</code>); after <code>npm install</code> inside <code>frontend</code> you can import it directly without adding the dependency by hand.</p>
+<p>An older project that is missing the dependency can add it from <code>hello-fns/frontend</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="n">npm</span> <span class="n">install</span> <span class="nv">@fenestra</span><span class="n">-js</span><span class="p">/</span><span class="n">client</span>
+</code></pre></div>
+<p>To stay exactly in sync with the client sources in your current framework worktree (for example when using an API that has not been published yet), replace <code>FENESTRA_ROOT</code> with the real path and switch to the local package:</p>
+<div class="highlight"><pre><span></span><code><span class="n">npm</span> <span class="n">install</span> <span class="s2">"$env:FENESTRA_ROOT\packages\fenestra-client"</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>npm<span class="w"> </span>install<span class="w"> </span><span class="s2">"</span><span class="nv">$FENESTRA_ROOT</span><span class="s2">/packages/fenestra-client"</span>
+</code></pre></div>
+<p>If you use the template's own <code>window.__fns</code> and <code>fns-ipc.js</code>, importing the npm package is not required — but the generated <code>bindings.gen.ts</code> still depends on it.</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// frontend/src/App.ts（与 generated/ 同级）</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">greet</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"./generated/bindings.gen"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">greet</span><span class="p">(</span><span class="s2">"Fenestra"</span><span class="p">);</span><span class="w"> </span><span class="c1">// 类型为 Promise&lt;string&gt;；greet 的运行时结果也是普通文本</span>
+</code></pre></div>
+<p><strong>A generic type is not a runtime conversion.</strong> For a successful response the native client resolves the raw payload and never calls <code>JSON.parse</code>. A string return value such as <code>greet</code> has already had its outer quotes removed and can be displayed as is; numbers, booleans and structured results are still JSON text at runtime even when <code>bindings.gen.ts</code> declares them as <code>Promise&lt;number&gt;</code>, <code>Promise&lt;boolean&gt;</code> or some interface, so convert them explicitly:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">invoke</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@fenestra-js/client"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Number</span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">invoke</span><span class="o">&lt;</span><span class="kt">string</span><span class="o">&gt;</span><span class="p">(</span><span class="s2">"counter.value"</span><span class="p">));</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">invoke</span><span class="o">&lt;</span><span class="kt">string</span><span class="o">&gt;</span><span class="p">(</span><span class="s2">"feature.enabled"</span><span class="p">))</span><span class="w"> </span><span class="kr">as</span><span class="w"> </span><span class="kt">boolean</span><span class="p">;</span>
+<span class="c1">// fs.stat 需已注册、授权，且 path 位于 FsOptions::roots 内。</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">info</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">invoke</span><span class="o">&lt;</span><span class="kt">string</span><span class="o">&gt;</span><span class="p">(</span><span class="s2">"fs.stat"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">path</span><span class="o">:</span><span class="w"> </span><span class="s2">"README.md"</span><span class="w"> </span><span class="p">}))</span><span class="w"> </span><span class="kr">as</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">path</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">;</span>
+<span class="w">  </span><span class="kr">type</span><span class="o">:</span><span class="w"> </span><span class="s2">"file"</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="s2">"dir"</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="s2">"other"</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="s2">"none"</span><span class="p">;</span>
+<span class="w">  </span><span class="nx">size</span><span class="o">:</span><span class="w"> </span><span class="kt">number</span><span class="p">;</span>
+<span class="p">};</span>
+</code></pre></div>
+<p>The code generator's current boundary for complex types is as follows; shapes outside it are <strong>rejected at generation time</strong>: <code>Value::View::require&lt;T&gt;</code> accepts only <code>std::string / int / bool / double</code> as parameters (a struct parameter must be declared in the same header and specialize <code>fns::Codec&lt;T&gt;</code> yourself); return values support <code>std::string</code> / <code>std::string_view</code> / <code>bool</code> / integers up to 32 bits / <code>double</code> (convertible from float) / <strong>64-bit integers</strong> (including <code>std::size_t</code> — framed as a quoted JSON string, mapped to TS <code>string</code> to preserve precision) / <strong>a struct declared in the same header</strong> (fields may be narrow scalars, 64-bit integers, bool, floating point, nested structs, <code>vector</code>, <code>optional</code>, <code>map&lt;std::string, …&gt;</code>; the generator serializes them aggregate-style and the bindings call <code>JSON.parse</code> for you) and the <code>std::expected&lt;T, fns::Error&gt;</code> form of any of those. <code>void</code>, top-level containers / <code>optional</code>, <code>long</code> / <code>unsigned long</code>, undeclared structs and fields outside that matrix are reported per command with the concrete type and the fix, and no files are written at all. For a first command, stick to the scalar types above; the full contract lives in the "Command runtime" section of the <a href="../../api/">API reference</a> — see also the <a href="../../cmdgen-serialization/">command serialization design</a>.</p>
+<h3 id="41-command-context-no-global-runtime-pointer-needed">4.1 Command context: no global Runtime pointer needed<a class="headerlink" href="#41-command-context-no-global-runtime-pointer-needed" title="Permanent link">&para;</a></h3>
+<p>Declare <code>fns::kernel::CommandContext</code> as the <strong>first parameter</strong> and cmdgen injects it at call time — it does not enter the payload, does not appear in the TS bindings, and needs nothing declared in <code>FNS_COMMAND_ARGS</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;fns/kernel/command.h&gt;</span>
+
+<span class="n">FNS_COMMAND</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">set_title</span><span class="p">(</span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">CommandContext</span><span class="w"> </span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">title</span><span class="p">);</span>
+</code></pre></div>
+<p>The context carries three things: <code>ctx.runtime</code> (the host <code>Runtime*</code>, attached when the <code>Runtime</code> that created it is constructed — reach windows, dialogs and other platform capabilities through it), <code>ctx.window_index</code> (the window the call came from; inherits the outer value when omitted) and <code>ctx.cancel</code> (a cooperative cancellation token — <code>stop_requested()</code> becomes true after the frontend <code>AbortSignal</code> aborts or a timeout fires, so long loops should check it periodically and exit early). If you do not need the context, leave the parameter out; both signatures coexist.</p>
+<h3 id="42-timeouts-and-interactive-commands">4.2 Timeouts and interactive commands<a class="headerlink" href="#42-timeouts-and-interactive-commands" title="Permanent link">&para;</a></h3>
+<p>Worker commands default to <code>timeout_ms = 30000</code> and then report a <code>timed_out</code> error. Commands that wait for the user (file dialogs, license input, and the like) opt out of the timeout with the <code>interactive</code> attribute — a late success result is still delivered, and a user cancel at any point still reaches <code>ctx.cancel</code> through a Cancel frame:</p>
+<div class="highlight"><pre><span></span><code><span class="n">FNS_COMMAND_ARGS</span><span class="p">(</span><span class="n">interactive</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="kr">thread</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"worker"</span><span class="p">)</span>
+<span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">pick_export_path</span><span class="p">(</span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">CommandContext</span><span class="w"> </span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">kind</span><span class="p">);</span>
+</code></pre></div>
+<p><code>FNS_COMMAND_ARGS</code> accepts exactly five keys: <code>thread</code>, <code>capability</code>, <code>timeout_ms</code>, <code>sync_ok</code>, <code>interactive</code>. A misspelled key is a generation-time error rather than a silent no-op.</p>
+<p>When you need cancellation or a timeout, call the package's <code>invoke</code> directly with an <code>AbortSignal</code> (every function produced by <code>fns gen bindings</code> also accepts a trailing <code>signal</code> argument):</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">invoke</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@fenestra-js/client"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">controller</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">AbortController</span><span class="p">();</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">task</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">invoke</span><span class="o">&lt;</span><span class="kt">string</span><span class="o">&gt;</span><span class="p">(</span><span class="s2">"report.export"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">format</span><span class="o">:</span><span class="w"> </span><span class="s2">"pdf"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">signal</span><span class="o">:</span><span class="w"> </span><span class="kt">controller.signal</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">controller</span><span class="p">.</span><span class="nx">abort</span><span class="p">();</span><span class="w"> </span><span class="c1">// Promise 以 AbortError 拒绝，内核丢弃结果</span>
+</code></pre></div>
+<h2 id="5-wiring-register-commands-and-inject-the-frontend-client">5. Wiring: register commands and inject the frontend client<a class="headerlink" href="#5-wiring-register-commands-and-inject-the-frontend-client" title="Permanent link">&para;</a></h2>
+<p>Command registration, asset generation, frontend IPC injection, plus the Windows <code>WebView2Loader.dll</code> copy and GUI subsystem setting are all prepared by current <code>fns init</code>. The details below are for manual edits, upgrading older projects and debugging.</p>
+<h3 id="51-add-the-generated-files-to-the-build">5.1 Add the generated files to the build<a class="headerlink" href="#51-add-the-generated-files-to-the-build" title="Permanent link">&para;</a></h3>
+<p>Edit <code>hello-fns/CMakeLists.txt</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">add_executable</span><span class="p">(</span><span class="s">hello-fns</span>
+<span class="w">    </span><span class="s">src/main.cpp</span>
+<span class="w">    </span><span class="s">src/commands.cpp</span>
+<span class="w">    </span><span class="s">generated/assets.gen.cpp</span>
+<span class="w">    </span><span class="s">generated/command_registry.gen.cpp</span><span class="p">)</span>
+
+<span class="c"># 生成的 command_registry.gen.cpp 会 #include "commands.h"</span>
+<span class="nb">target_include_directories</span><span class="p">(</span><span class="s">hello-fns</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">src</span><span class="p">)</span>
+<span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">hello-fns</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">fns_kernel</span><span class="w"> </span><span class="s">fns_platform</span><span class="p">)</span>
+
+<span class="nb">if</span><span class="p">(</span><span class="s">WIN32</span><span class="p">)</span>
+<span class="w">    </span><span class="c"># 链接 fns_platform 不会自动复制 DLL；这两个函数由 Fenestra 顶层 CMake 提供。</span>
+<span class="w">    </span><span class="nb">fns_copy_webview2_loader</span><span class="p">(</span><span class="s">hello-fns</span><span class="p">)</span>
+<span class="w">    </span><span class="c"># 使用 WIN32 子系统并保留标准 main 入口，避免启动时出现控制台黑窗。</span>
+<span class="w">    </span><span class="nb">fns_make_gui_app</span><span class="p">(</span><span class="s">hello-fns</span><span class="p">)</span>
+<span class="nb">endif</span><span class="p">()</span>
+</code></pre></div>
+<p>The CMake that current <code>fns init</code> generates already contains this <code>WIN32</code> wiring. An older project without it needs these lines added manually, then re-run the CMake configure; otherwise Windows builds may be missing <code>WebView2Loader.dll</code>, or the app starts with a console window. These two functions are a convention client apps must call explicitly — not an automatic side effect of the link target.</p>
+<h3 id="52-register-commands-in-maincpp">5.2 Register commands in main.cpp<a class="headerlink" href="#52-register-commands-in-maincpp" title="Permanent link">&para;</a></h3>
+<p>Commands must be registered before <code>initialize()</code>, otherwise calls made by the first rendered frame can miss; capabilities are denied by default, so allow the ones you use explicitly:</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"fns/kernel/platform.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"fns/kernel/runtime.h"</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">fns</span><span class="o">::</span><span class="nn">gen</span><span class="w"> </span><span class="p">{</span>
+<span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;::</span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">AssetProvider</span><span class="o">&gt;</span><span class="w"> </span><span class="n">make_embedded_assets</span><span class="p">();</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">register_commands</span><span class="p">(</span><span class="o">::</span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">CommandRegistry</span><span class="o">&amp;</span><span class="w"> </span><span class="n">registry</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">RuntimeConfig</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
+<span class="w">    </span><span class="n">config</span><span class="p">.</span><span class="n">window</span><span class="p">.</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello-fns"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">config</span><span class="p">.</span><span class="n">asset_provider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">gen</span><span class="o">::</span><span class="n">make_embedded_assets</span><span class="p">();</span>
+<span class="w">    </span><span class="n">config</span><span class="p">.</span><span class="n">start_url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"app://localhost/index.html"</span><span class="p">;</span>
+
+<span class="cp">#if defined(_WIN32)</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">platform</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">make_win32_platform</span><span class="p">();</span>
+<span class="cp">#elif defined(__APPLE__)</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">platform</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">make_cocoa_platform</span><span class="p">();</span>
+<span class="cp">#else</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">platform</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">make_x11_platform</span><span class="p">();</span>
+<span class="cp">#endif</span>
+
+<span class="w">    </span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">Runtime</span><span class="w"> </span><span class="n">runtime</span><span class="p">(</span><span class="n">config</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">platform</span><span class="p">));</span>
+<span class="w">    </span><span class="n">fns</span><span class="o">::</span><span class="n">gen</span><span class="o">::</span><span class="n">register_commands</span><span class="p">(</span><span class="n">runtime</span><span class="p">.</span><span class="n">commands</span><span class="p">());</span>
+<span class="w">    </span><span class="n">runtime</span><span class="p">.</span><span class="n">security</span><span class="p">().</span><span class="n">allow</span><span class="p">(</span><span class="s">"app.greet"</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">runtime</span><span class="p">.</span><span class="n">initialize</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">runtime</span><span class="p">.</span><span class="n">run</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="53-give-the-page-window__fns">5.3 Give the page <code>window.__fns</code><a class="headerlink" href="#53-give-the-page-window__fns" title="Permanent link">&para;</a></h3>
+<p>The frontend client is a self-contained script whose source lives in the framework repository at <code>include/fns/frontend/ipc_client.h</code> (constant <code>kIpcClientJs</code>). <code>fns init</code> writes it as <code>frontend/fns-ipc.js</code> (Vite templates: <code>frontend/src/fns-ipc.js</code>) and imports it at the entry point:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="s2">"./fns-ipc.js"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">createApp</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"vue"</span><span class="p">;</span>
+<span class="k">import</span><span class="w"> </span><span class="nx">App</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"./App.vue"</span><span class="p">;</span>
+
+<span class="nx">createApp</span><span class="p">(</span><span class="nx">App</span><span class="p">).</span><span class="nx">mount</span><span class="p">(</span><span class="s2">"#app"</span><span class="p">);</span>
+</code></pre></div>
+<p>The script defines <code>window.__fns.invoke(method, payload)</code> and <code>window.__fns.onEvent(handler)</code>, wrapping calls in Promises.</p>
+<h2 id="6-calling-a-command-from-the-frontend">6. Calling a command from the frontend<a class="headerlink" href="#6-calling-a-command-from-the-frontend" title="Permanent link">&para;</a></h2>
+<p>The frontend templates shipped by <code>fns init</code> (plain's <code>app.js</code>, Vite templates' <code>App</code> component) already contain a call example. In the vue template's <code>frontend/src/App.vue</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="p">&lt;</span><span class="nt">script</span> <span class="na">setup</span><span class="p">&gt;</span>
+<span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ref</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"vue"</span><span class="p">;</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">reply</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ref</span><span class="p">(</span><span class="s2">"尚未调用"</span><span class="p">);</span>
+
+<span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">callNative</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">reply</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">__fns</span><span class="p">.</span><span class="nx">invoke</span><span class="p">(</span><span class="s2">"greet"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">"Fenestra"</span><span class="w"> </span><span class="p">});</span>
+<span class="p">}</span>
+<span class="p">&lt;/</span><span class="nt">script</span><span class="p">&gt;</span>
+
+<span class="p">&lt;</span><span class="nt">template</span><span class="p">&gt;</span>
+  <span class="p">&lt;</span><span class="nt">main</span><span class="p">&gt;</span>
+    <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>hello-fns<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+    <span class="p">&lt;</span><span class="nt">button</span> <span class="p">@</span><span class="na">click</span><span class="o">=</span><span class="s">"</span><span class="nx">callNative</span><span class="s">"</span><span class="p">&gt;</span>调用 C++ 命令<span class="p">&lt;/</span><span class="nt">button</span><span class="p">&gt;</span>
+    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span><span class="cp">{{</span><span class="w"> </span><span class="nx">reply</span><span class="w"> </span><span class="cp">}}</span><span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+  <span class="p">&lt;/</span><span class="nt">main</span><span class="p">&gt;</span>
+<span class="p">&lt;/</span><span class="nt">template</span><span class="p">&gt;</span>
+
+<span class="p">&lt;</span><span class="nt">style</span><span class="p">&gt;</span>
+<span class="nt">main</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">font-family</span><span class="p">:</span><span class="w"> </span><span class="n">system-ui</span><span class="p">,</span><span class="w"> </span><span class="kc">sans-serif</span><span class="p">;</span><span class="w"> </span><span class="k">margin</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="kt">rem</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="p">&lt;/</span><span class="nt">style</span><span class="p">&gt;</span>
+</code></pre></div>
+<p>Run <code>npm run build</code> again (or go straight to development mode in the next section); clicking the button should display <code>Hello, Fenestra!</code>.</p>
+<h2 id="7-development-hot-reload-fns-dev">7. Development hot reload (fns dev)<a class="headerlink" href="#7-development-hot-reload-fns-dev" title="Permanent link">&para;</a></h2>
+<p>Make sure <code>npm install</code> has been run in <code>hello-fns/frontend</code>, then run this from the <code>hello-fns</code> project root:</p>
+<div class="highlight"><pre><span></span><code><span class="n">fns</span> <span class="n">dev</span>
+</code></pre></div>
+<p>From the parent directory, run <code>fns dev --dir hello-fns</code> instead.</p>
+<p><code>fns dev</code> will:</p>
+<ol>
+<li>Start the built-in Vite inside <code>frontend/</code>, bound to <code>127.0.0.1:5173</code> only;</li>
+<li>Inject <code>FNS_DEV_SERVER_URL</code> so the app loads the Vite page (HMR active);</li>
+<li>Build and launch the app; quitting the app terminates Vite automatically.</li>
+</ol>
+<p>Editing <code>.vue</code>, <code>.js</code> or <code>.css</code> hot-reloads the page with no re-embedding. Common options:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--port &lt;n&gt;</code></td>
+<td>Change the Vite port</td>
+</tr>
+<tr>
+<td><code>--host localhost</code></td>
+<td>Still loopback-only; <code>localhost</code> is acceptable</td>
+</tr>
+<tr>
+<td><code>--strict-csp</code></td>
+<td>Use the production CSP in development too, to surface inline-script problems early</td>
+</tr>
+<tr>
+<td><code>--no-vite</code></td>
+<td>Skip Vite; fall back to directory assets plus auto-reload on file changes</td>
+</tr>
+</tbody>
+</table>
+<p>Binding the dev server to <code>0.0.0.0</code> or any non-loopback address is <strong>hard-rejected</strong>: passing it exits with an error. The development CSP is relaxed for loopback addresses only; production builds always use the strict policy.</p>
+<h2 id="8-build-and-package">8. Build and package<a class="headerlink" href="#8-build-and-package" title="Permanent link">&para;</a></h2>
+<p>From the <code>hello-fns</code> project root, produce the frontend bundle, then embed and compile:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd </span><span class="n">frontend</span>
+<span class="n">npm</span> <span class="n">run</span> <span class="n">build</span>
+<span class="nb">cd </span><span class="p">..</span>
+
+<span class="n">fns</span> <span class="n">build</span>
+</code></pre></div>
+<p>From the parent directory, the last line becomes <code>fns build --dir hello-fns</code>. Artifacts land in the project's own build directory:</p>
+<ul>
+<li>Windows: <code>hello-fns\build\Release\hello-fns.exe</code>, with <code>WebView2Loader.dll</code> copied next to it</li>
+<li>macOS / Linux: <code>hello-fns/build/hello-fns</code> (multi-config generators may place it in <code>build/Release/</code>)</li>
+</ul>
+<p>Frontend assets are embedded into the executable after zstd compression (stored uncompressed automatically when compression would grow them), so your application frontend does not need to ship as a separate directory; optional products such as platform shared libraries, the plugin host and the update module still have to be distributed according to what you actually enabled. Runtime requirements:</p>
+<ul>
+<li>Windows: WebView2 Runtime, plus <code>WebView2Loader.dll</code> next to the binary;</li>
+<li>Linux: <code>libwebkit2gtk-4.1</code> and friends;</li>
+<li>macOS: WKWebView ships with the system.</li>
+</ul>
+<p>An archive is enough for distribution. The commands below assume the current directory is the parent of <code>hello-fns</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">Compress-Archive</span> <span class="n">-Path</span> <span class="n">hello-fns</span><span class="p">\</span><span class="n">build</span><span class="p">\</span><span class="n">Release</span><span class="p">\</span><span class="n">hello-fns</span><span class="p">.</span><span class="n">exe</span><span class="p">,</span> <span class="n">hello-fns</span><span class="p">\</span><span class="n">build</span><span class="p">\</span><span class="n">Release</span><span class="p">\</span><span class="n">WebView2Loader</span><span class="p">.</span><span class="n">dll</span> <span class="n">-DestinationPath</span> <span class="n">hello-fns-windows</span><span class="p">.</span><span class="n">zip</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>tar<span class="w"> </span>-czf<span class="w"> </span>hello-fns-linux.tar.gz<span class="w"> </span>-C<span class="w"> </span>hello-fns/build<span class="w"> </span>hello-fns
+</code></pre></div>
+<p>For finer control, run this from the <code>hello-fns</code> root:</p>
+<div class="highlight"><pre><span></span><code><span class="n">fns</span> <span class="n">embed</span> <span class="n">frontend</span><span class="p">\</span><span class="n">dist</span> <span class="n">generated</span><span class="p">\</span><span class="n">assets</span><span class="p">.</span><span class="n">gen</span><span class="p">.</span><span class="nb">cpp </span> <span class="c"># Vite 模板嵌入构建后的 frontend/dist</span>
+<span class="n">fns</span> <span class="n">embed</span> <span class="n">frontend</span><span class="p">\</span><span class="n">dist</span> <span class="n">generated</span><span class="p">\</span><span class="n">assets</span><span class="p">.</span><span class="n">gen</span><span class="p">.</span><span class="nb">cpp </span><span class="p">-</span><span class="n">-compress</span><span class="p">=</span><span class="n">none</span>   <span class="c"># 仅本地调试：不压缩</span>
+</code></pre></div>
+<p>The <code>plain</code> template has no <code>dist</code> build step — use <code>frontend</code> as the input directory instead.</p>
+<p>Release assets and the whole release chain are handled by the CLI, so you do not need hand-written packaging scripts: <code>fns package --dir .</code> produces artifacts (zip directly, DMG on mac, nsis/msi/deb/appimage forwarded to CPack), <code>fns release --dir . --dry-run</code> prints the stage plan, and <code>fns release --dir .</code> executes it (by default it stops for confirmation before writing anything remote; use <code>--yes</code> in CI). Configuration lives in the <code>[release]</code> section of <code>Fenestra.toml</code>; for the stage chain, resumable state and the signing fallback contract see the "release and code signing" chapter of <code>README.zh-cn.md</code>.</p>
+<h2 id="9-single-instance-file-opening-and-deep-links">9. Single instance, file opening and deep links<a class="headerlink" href="#9-single-instance-file-opening-and-deep-links" title="Permanent link">&para;</a></h2>
+<p>Editors and viewers usually want "double-clicking a document must not open another window — the running instance takes over". These three capabilities wire up together:</p>
+<div class="highlight"><pre><span></span><code><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">RuntimeConfig</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
+<span class="c1">// 非空即启用单实例：第二实例把 startup_args 转发给首实例后退出。</span>
+<span class="n">config</span><span class="p">.</span><span class="n">single_instance_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"com.example.mdpad"</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">config</span><span class="p">.</span><span class="n">startup_args</span><span class="p">.</span><span class="n">assign</span><span class="p">(</span><span class="n">argv</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">argc</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">Runtime</span><span class="w"> </span><span class="n">runtime</span><span class="p">(</span><span class="n">config</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">platform</span><span class="p">));</span>
+<span class="c1">// macOS：接收 Finder 双击 / open -a 的 kAEOpenDocuments；其他平台返回 NotSupported。</span>
+<span class="n">runtime</span><span class="p">.</span><span class="n">enable_file_open_events</span><span class="p">();</span>
+
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">runtime</span><span class="p">.</span><span class="n">initialize</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Secondary 表示参数已转发给首实例，属正常退出路径。</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">runtime</span><span class="p">.</span><span class="n">instance_state</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">InstanceState</span><span class="o">::</span><span class="n">Secondary</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>First instance: <code>initialize()</code> claims leadership automatically and listens on the UI thread; forwarded arguments are published as <code>instance.forwarded</code> (payload is a JSON array of arguments).</li>
+<li>Second instance: <code>initialize()</code> returns false with <code>instance_state() == Secondary</code>, so <code>return 0</code> directly.</li>
+<li>macOS double-click on a cold start: the system delivers documents through an AppleEvent, possibly before page scripts register a listener. Once the frontend is ready, call a command wrapper such as <code>take_pending_documents()</code> to drain the buffered paths, then subscribe to <code>file.opened</code>.</li>
+<li>Windows/Linux: there is no runtime file push (<code>enable_file_open_events()</code> returns <code>NotSupported</code>); double-clicking a document starts a second instance whose path arrives via single-instance forwarding of <code>startup_args</code>, which the app reads from <code>instance.forwarded</code> or the launch arguments.</li>
+<li>On macOS you also have to declare the accepted extensions under <code>CFBundleDocumentTypes</code> in <code>Info.plist</code>, otherwise Launch Services will not deliver anything.</li>
+<li>Deep links work the same way: when <code>deep_link_scheme</code> is non-empty, launch/forwarded arguments get parsed; runtime deep links need an extra <code>enable_deep_link_events()</code> call on macOS only.</li>
+</ul>
+<p><a id="windows-file-drop"></a></p>
+<h2 id="10-windows-file-drag-and-drop">10. Windows file drag and drop<a class="headerlink" href="#10-windows-file-drag-and-drop" title="Permanent link">&para;</a></h2>
+<p><strong>The promise in one sentence</strong>: on Windows, after calling <code>Runtime::set_file_drop_handler</code>, dropping a file into the window fires your callback with real absolute paths. The framework registers the <code>IDropTarget</code> on WebView2's rendering child window (<code>Chrome_RenderWidgetHostHWND</code> first, falling back step by step to <code>Chrome_WidgetWin_1</code>, <code>Chrome_WidgetWin_0</code>, then the controller parent window) and revokes the drop target Chromium registered itself.</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="n">runtime</span><span class="p">.</span><span class="n">set_file_drop_handler</span><span class="p">([](</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">paths</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">paths</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// path 是拖入文件的真实绝对路径（UTF-8）</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">});</span>
+</code></pre></div>
+<ul>
+<li>Call it once the WebView2 controller is ready (for example in the navigation-completed callback); calling earlier returns <code>Failed</code>.</li>
+<li>When the child window is already taken by Chromium (<code>DRAGDROP_E_ALREADYREGISTERED</code>), the framework calls <code>RevokeDragDrop</code> first and registers its own target; if registration on a cross-process window fails it keeps falling back one level up, ending at the controller parent window.</li>
+<li>The drop paths come from <code>DragQueryFile</code>. Besides the C++ callback, the page also receives a JSON message shaped <code>{"type":"file_drop","paths":[...]}</code>.</li>
+<li>Passing an empty callback, <code>set_file_drop_handler({})</code>, revokes the <code>IDropTarget</code> and restores WebView2's native drag and drop.</li>
+</ul>
+<h3 id="caveats-and-costs">Caveats and costs<a class="headerlink" href="#caveats-and-costs" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>In-page HTML5 drag and drop stops working</strong>: once enabled, dropping text/images, <code>dragover</code> highlighting and the page's own <code>drop</code> events no longer follow default browser behaviour. Pointer events are taken over by the window-side native <code>IDropTarget</code> — an unavoidable consequence of owning OLE drag and drop.</li>
+<li><strong>Do not call <code>set_file_drop_enabled(true)</code> afterwards</strong>: that sets <code>AllowExternalDrop</code> back to <code>TRUE</code>, WebView2 steals drag and drop again, and your callback stops firing. To turn the feature off use <code>set_file_drop_handler({})</code>, not re-enabling external drop.</li>
+<li>Files only (<code>CF_HDROP</code>); dropping plain text, HTML or a bitmap does not trigger the path callback.</li>
+<li>Drag and drop behaviour and limits on other platforms are listed in the <a href="../../api/">capability matrix of the API reference</a>; callers should pick a fallback path based on the return value.</li>
+</ul>
+<h3 id="war-story-nothing-happens-when-you-drop">War story: nothing happens when you drop<a class="headerlink" href="#war-story-nothing-happens-when-you-drop" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>Search keywords: <strong>Windows drop no reaction / red prohibited cursor / <code>DragLeave</code> immediately after <code>DragEnter</code> / <code>DROPEFFECT_NONE</code></strong></p>
+</blockquote>
+<p><code>AllowExternalDrop(FALSE)</code> only stops Chromium from creating <strong>new</strong> drop targets; it cannot touch the target already registered on the rendering child window. If you register your <code>IDropTarget</code> on the controller parent window only, the pointer is captured by the rendering child's target as soon as it enters the content area, and that target returns <code>DROPEFFECT_NONE</code> — which looks exactly like a red prohibited cursor, a <code>DragLeave</code> right after <code>DragEnter</code>, and a <code>Drop</code> that never arrives.</p>
+<p><strong>Both dogfood apps, mdpad and mote, hit the same issue</strong>; from the user's side the symptom was "dropping a file does nothing". The fix is the registration order described above: rendering child window first, revoke an existing target and substitute an in-process implementation, then fall back level by level. The full incident record, log signature and fix are in <a href="../../troubleshooting/#windows-file-drop-noop">troubleshooting · Windows file drop no-op</a>.</p>
+<h3 id="corroboration-how-tauri-does-it">Corroboration: how Tauri does it<a class="headerlink" href="#corroboration-how-tauri-does-it" title="Permanent link">&para;</a></h3>
+<p>On Windows, Tauri also takes over drag and drop natively at the window level and disables the webview's own drop capability. That is the common approach across the WebView2 ecosystem and serves as a precedent (this project does not copy its implementation). Interface and registration/revocation details are in the <a href="../../api/">API reference · Windows drop takeover details</a>.</p>
+<p><a id="windows-chinese-path"></a></p>
+<h2 id="11-windows-paths-with-non-ascii-chinese-names">11. Windows paths with non-ASCII (Chinese) names<a class="headerlink" href="#11-windows-paths-with-non-ascii-chinese-names" title="Permanent link">&para;</a></h2>
+<p><strong>The rule in one sentence</strong>: use UTF-8 for paths at the JSON / IPC / log boundaries, and convert to native wide characters (<code>path::native()</code> / <code>std::wstring</code>) immediately when entering the Windows platform layer — do not push <code>path::string()</code> or <code>fs::path(std::string)</code> across those boundaries.</p>
+<p>The typical symptoms are a Chinese file name failing to open or showing up garbled, locating a Chinese directory coming up empty, and a "Save As" prefill that is garbled or blank. One root cause: Windows' <code>path::string()</code> returns an ACP narrow string (usually GBK on Simplified Chinese systems) which then gets handed to <code>utf8_to_utf16</code> as if it were UTF-8; in the other direction <code>fs::path(std::string)</code> decodes UTF-8 bytes using the ACP.</p>
+<p>Wrong:</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// path::string() 是 ACP 窄串，再当 UTF-8 解就是乱码</span>
+<span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">path</span><span class="p">.</span><span class="n">filename</span><span class="p">().</span><span class="n">string</span><span class="p">();</span>
+<span class="n">utf8_to_utf16</span><span class="p">(</span><span class="n">name</span><span class="p">);</span>
+
+<span class="c1">// 前端传来的 UTF-8 被按 ACP 解码，可能落到另一个文件</span>
+<span class="n">fs</span><span class="o">::</span><span class="n">path</span><span class="w"> </span><span class="n">p</span><span class="p">(</span><span class="s">"资料/报告.md"</span><span class="p">);</span>
+</code></pre></div>
+<p>Correct: stay in native wide characters throughout and convert explicitly only at text boundaries.</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 文 → 路径：UTF-8 显式转宽字符</span>
+<span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">wstring</span><span class="w"> </span><span class="n">wide</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">utf8_to_utf16</span><span class="p">(</span><span class="n">utf8_path</span><span class="p">);</span>
+<span class="n">fs</span><span class="o">::</span><span class="n">path</span><span class="w"> </span><span class="nf">p</span><span class="p">(</span><span class="n">wide</span><span class="p">);</span>
+
+<span class="c1">// 路径 → 文本：原生宽字符显式转回 UTF-8</span>
+<span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">utf8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">utf16_to_utf8</span><span class="p">(</span><span class="n">p</span><span class="p">.</span><span class="n">native</span><span class="p">());</span>
+
+<span class="c1">// 对话框预填直接用 native()</span>
+<span class="n">dialog</span><span class="o">-&gt;</span><span class="n">SetFileName</span><span class="p">(</span><span class="n">options</span><span class="p">.</span><span class="n">default_path</span><span class="p">.</span><span class="n">filename</span><span class="p">().</span><span class="n">native</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+<span class="n">SHCreateItemFromParsingName</span><span class="p">(</span><span class="n">options</span><span class="p">.</span><span class="n">default_path</span><span class="p">.</span><span class="n">parent_path</span><span class="p">().</span><span class="n">native</span><span class="p">().</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="p">...);</span>
+</code></pre></div>
+<h3 id="caveats">Caveats<a class="headerlink" href="#caveats" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Do not round-trip narrow strings with <code>filename().string()</code> or <code>parent_path().string()</code>; the built-in <code>fs.read</code> / <code>fs.write</code> / <code>fs.list</code> and <code>show_file_dialog</code> already implement the UTF-8 boundary plus native wide characters.</li>
+<li>The validation functions in <code>dialog.cpp</code> are <code>noexcept</code>: calling <code>path::string()</code> inside them throws on unrepresentable characters and goes straight to <code>std::terminate</code>. Validation must operate on native characters.</li>
+<li>Tests hit the same trap: building an expected path with <code>fs::path(std::string)</code> reads a different file, so a CI failure that looks like "the implementation is buggy" may actually be a broken test. Non-ASCII cases must use the same explicit conversions as the implementation.</li>
+</ul>
+<p>The full incident record, error text and affected locations are in <a href="../../troubleshooting/#windows-chinese-path">troubleshooting · Windows non-ASCII path</a>.</p>
+<h2 id="12-faq">12. FAQ<a class="headerlink" href="#12-faq" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause and fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Configure step reports <code>请设置 FENESTRA_ROOT</code></td>
+<td>The variable is not set in this terminal, or <code>fns build</code> runs in a different terminal than where you set it</td>
+</tr>
+<tr>
+<td>Blank window</td>
+<td>A Vue/React template without <code>npm run build</code>, so <code>frontend/dist</code> does not exist; or page scripts run before <code>__fns</code> is defined</td>
+</tr>
+<tr>
+<td><code>npm run dev</code> fails to start</td>
+<td><code>npm install</code> was not run in <code>frontend/</code>, or the Node.js version is too old</td>
+</tr>
+<tr>
+<td><code>fns dev</code> reports the port is in use</td>
+<td>Use <code>--port</code>, or kill whatever holds 5173</td>
+</tr>
+<tr>
+<td>Command returns <code>Forbidden</code></td>
+<td><code>runtime.security().allow("app.greet")</code> was never called, or the capability name does not match the generated artifacts</td>
+</tr>
+<tr>
+<td>Command returns <code>NotFound</code></td>
+<td><code>generated/command_registry.gen.cpp</code> is missing from the build, or registration happened after <code>initialize()</code></td>
+</tr>
+<tr>
+<td>Passing <code>--host 0.0.0.0</code> errors out immediately</td>
+<td>Expected: the dev server allows local access only</td>
+</tr>
+<tr>
+<td>Dropping a file on a Windows window does nothing (red prohibited cursor)</td>
+<td>Usually an <code>IDropTarget</code> registered on the parent window only, captured instead by the Chromium target on the rendering child window; see <a href="#windows-file-drop">Windows file drag and drop</a></td>
+</tr>
+<tr>
+<td>A Chinese file name fails to open on Windows / shows garbled</td>
+<td>The path boundary lacks explicit UTF-8 &lt;-&gt; native wide-character conversion; see <a href="#windows-chinese-path">Windows paths with non-ASCII names</a></td>
+</tr>
+<tr>
+<td>"Save As" prefill garbled or blank for a Chinese name</td>
+<td>The prefill used <code>filename().string()</code>; use <code>filename().native()</code>; see <a href="#windows-chinese-path">Windows paths with non-ASCII names</a></td>
+</tr>
+<tr>
+<td>Frameless window cannot be dragged by holding the content area</td>
+<td>The WebView swallows pointer events so they never reach the native hit-test — call <code>window.start_drag</code> from <code>mousedown</code> on draggable elements as a fallback; see <a href="#frameless-window-state">Frameless windows and window state</a></td>
+</tr>
+<tr>
+<td>Transparent window drifts between opaque and cut-out</td>
+<td>Windows needs DWM composition enabled, X11 needs a running compositor; otherwise the platform falls back to opaque (observable, no crash); see <a href="#frameless-window-state">Frameless windows and window state</a></td>
+</tr>
+<tr>
+<td>Window position not restored after restart</td>
+<td><code>RuntimeConfig.window_state_file</code> is unset (empty disables the feature), or the snapshot was judged corrupt and rejected wholesale (check <code>window.state_corrupted</code> logs); see <a href="#frameless-window-state">Frameless windows and window state</a></td>
+</tr>
+</tbody>
+</table>
+<p>More interface details in the <a href="../../api/">API reference</a>.</p>
+<h2 id="13-frameless-windows-and-window-state-persistence-frameless-window-state">13. Frameless windows and window state persistence {#frameless-window-state}<a class="headerlink" href="#13-frameless-windows-and-window-state-persistence-frameless-window-state" title="Permanent link">&para;</a></h2>
+<p>The minimal wiring for the two capabilities delivered under fenestra#8 WP3/WP4 (full contract in the
+<a href="../../api/">API reference</a> and
+<a href="../../catchup-window-system/">catchup-window-system.md</a> §3.3/§3.4; every capability is denied by
+default, so the commands you use must be allowed explicitly).</p>
+<p>C++ side:</p>
+<div class="highlight"><pre><span></span><code><span class="n">RuntimeConfig</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
+<span class="n">config</span><span class="p">.</span><span class="n">window_state_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">data_dir</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="s">"window_state.json"</span><span class="p">;</span><span class="w">  </span><span class="c1">// 空＝关闭持久化</span>
+<span class="n">config</span><span class="p">.</span><span class="n">restore_on_start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w">                              </span><span class="c1">// 默认即 true</span>
+<span class="n">config</span><span class="p">.</span><span class="n">window</span><span class="p">.</span><span class="n">frameless</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w">      </span><span class="c1">// 无边框（拖拽/缩放归事件流）</span>
+<span class="n">config</span><span class="p">.</span><span class="n">window</span><span class="p">.</span><span class="n">transparent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w">    </span><span class="c1">// 透明镂空（无 DWM/合成器＝不透明回落）</span>
+<span class="n">Runtime</span><span class="w"> </span><span class="nf">app</span><span class="p">(</span><span class="n">config</span><span class="p">);</span>
+<span class="n">app</span><span class="p">.</span><span class="n">security</span><span class="p">().</span><span class="n">allow</span><span class="p">(</span><span class="s">"window.set_drag_regions"</span><span class="p">);</span>
+<span class="n">app</span><span class="p">.</span><span class="n">security</span><span class="p">().</span><span class="n">allow</span><span class="p">(</span><span class="s">"window.start_drag"</span><span class="p">);</span>
+<span class="n">app</span><span class="p">.</span><span class="n">security</span><span class="p">().</span><span class="n">allow</span><span class="p">(</span><span class="s">"window.get_state"</span><span class="p">);</span>
+<span class="n">app</span><span class="p">.</span><span class="n">security</span><span class="p">().</span><span class="n">allow</span><span class="p">(</span><span class="s">"window.apply_state"</span><span class="p">);</span>
+</code></pre></div>
+<p>Frontend side (drag regions are client-area <strong>physical pixels</strong>, so CSS rects must be multiplied by <code>devicePixelRatio</code>; cut holes out of the rects for your buttons):</p>
+<div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">devicePixelRatio</span><span class="p">;</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">rects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[...</span><span class="nb">document</span><span class="p">.</span><span class="nx">querySelectorAll</span><span class="p">(</span><span class="s2">"[data-drag]"</span><span class="p">)].</span><span class="nx">map</span><span class="p">((</span><span class="nx">el</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">getBoundingClientRect</span><span class="p">();</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">left</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">d</span><span class="p">),</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">top</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">d</span><span class="p">),</span>
+<span class="w">           </span><span class="nx">width</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">width</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">d</span><span class="p">),</span><span class="w"> </span><span class="nx">height</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">d</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+<span class="p">});</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">invoke</span><span class="p">(</span><span class="s2">"window.set_drag_regions"</span><span class="p">,</span><span class="w"> </span><span class="nx">rects</span><span class="p">);</span><span class="w">          </span><span class="c1">// 替换语义，整体生效</span>
+
+<span class="c1">// WebView 吞事件时的兜底通道：按住即拖（Win 走 SC_MOVE 模态环，等价按住标题栏）。</span>
+<span class="nx">titlebar</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s2">"mousedown"</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">invoke</span><span class="p">(</span><span class="s2">"window.start_drag"</span><span class="p">,</span><span class="w"> </span><span class="p">{}));</span>
+</code></pre></div>
+<p>Window state needs no frontend involvement: <code>initialize</code> restores automatically during assembly (clamped into a usable monitor, publishing <code>window.state_restored</code> on success) and snapshots to disk on window close and on exit. For explicit reads and writes use <code>window.get_state</code> / <code>window.apply_state</code> (payload and return shapes in api.md).</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../../migration/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 迁移指南">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                迁移指南
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../capability-matrix/" class="md-footer__link md-footer__link--next" aria-label="下一页: Capability Matrix">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                Capability Matrix
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.footer"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

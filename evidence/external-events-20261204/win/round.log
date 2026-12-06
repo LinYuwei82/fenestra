@@ -1,0 +1,18 @@
+start 2026-12-04T02:15:36.6625726+08:00
+W1 exit=0
+snap w1 exists=True size=574
+W1 dl=1 fo=1 fwd=0
+snap w2p exists=True size=622
+snap w2s exists=True size=296
+W2 primary fwd=1 dl=1 fo=1 procs=1 secondary_state=True
+var f=[D:\ee-round\w1.jsonl] fp=[D:\ee-round\w2p.jsonl] fs=[D:\ee-round\w2s.jsonl] f3=[D:\ee-round\w3.jsonl] f4=[] f5=[] log=[D:\ee-round\round.log] dir=[D:\ee-round] exe=[D:\Projects\ee-harness\build\Release\ee_harness.exe] tp=True
+W3 assoc=yes
+snap w3 exists=True size=586
+W3 fo=1 fwd=1 procs=1
+snap w4 exists=True size=489
+W4 dl=1 fwd=1 procs=1
+snap w5 exists=True size=82
+dirsnap:
+a.err.txt:906,a.out.txt:692,diag.log:2042,doc.fnsa:7,micro.log:82,p1.jsonl:564,p2.fnsa:8,pd.fnsa:7,probe1.log:872,round.log:614,snap-w1.jsonl:574,snap-w2p.jsonl:622,snap-w2s.jsonl:296,snap-w3.jsonl:586,snap-w4.jsonl:489,snap-w5.jsonl:82,w1.jsonl:574,w2p.jsonl:622,w2s.jsonl:296,w3.jsonl:586,w4.jsonl:489,w5.jsonl:82,x3.fnsa:4
+cleanup procs=0 assoc_left=no unregister=ok
+done 2026-12-04T02:16:22.7610448+08:00

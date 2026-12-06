@@ -1,0 +1,1372 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/catchup-release-chain/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>追赶项 C · 发布链收进 fns（fns release 一条龙）— WP-A 设计骨架 - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#c-fnsfns-release-wp-a" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              追赶项 C · 发布链收进 fns（fns release 一条龙）— WP-A 设计骨架
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 目标与非目标
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 零件现状（实物依据，引用前先核）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-fenestratoml-release-fns-init" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Fenestra.toml [release] 段（新增，注释态样例随 fns init 模板）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 管线状态机与幂等续传
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 密钥引用口径（专节）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. 密钥引用口径（专节）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-secret_key_ref" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 引用文法（secret_key_ref）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 落地与生命周期
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 macOS 公证与开发者签名
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#54-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.4 Windows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#55" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.5 公钥分发
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 打包归位裁决（吸收 #20）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-ci-releaseyml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 与 CI release.yml 的关系
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-wp-f" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 旧入口收编（WP-F）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-wp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. WP 切分与判据映射
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-2026-12-05" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 裁决记录（2026-12-05 用户逐条裁定，本文转「已批准」）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="10. 裁决记录（2026-12-05 用户逐条裁定，本文转「已批准」）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#101-5-2026-12-05-5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10.1 §5 二次裁决（2026-12-05 晚，用户逐条改写 → §5 正文已按此重写）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. CI 绿账台账（定账记录，含边界）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="11. CI 绿账台账（定账记录，含边界）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#111-windows-2026-12-05" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.1 Windows 执行链移植（2026-12-05 晚，用户裁「按建议全处理」）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#112-digest-cmdlet-2026-12-05-488eade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.2 digest 面第三层根因＝桩摘要 cmdlet 随环境缺失（2026-12-05 夜，488eade 自诊断哨兵实锚）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="c-fnsfns-release-wp-a">追赶项 C · 发布链收进 fns（fns release 一条龙）— WP-A 设计骨架<a class="headerlink" href="#c-fnsfns-release-wp-a" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>对应 issue #10（含吸收 #20 <code>fns package</code>）。本文原为设计骨架，<strong>2026-12-05 用户裁决 §10 Q1–Q5 与 §5 后转已批准</strong>，
+串行位次＝#9 已关账（评论 7435737235），本单为队列当前档。</p>
+</blockquote>
+<h2 id="1">1. 目标与非目标<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p><strong>目标</strong>
+- 单一入口 <code>fns release</code> 串起：build → 资产打包 → 签名/清单 → 校验 → 上传 GitHub Release → 状态表。
+- 消灭半发布温床：tag 已推但资产/清单未发（lin-notes 半发布规则）；三列状态表（tag / 资产 / 更新清单）缺项显式标红。
+- 断点重跑幂等；未签名清单不可上传。
+- 应用侧发布脚本归位（mdpad DOGFOODING #20：DMG 靠应用侧 ~40 行 hdiutil 自补）。</p>
+<p><strong>非目标</strong>
+- 不重造传输/验签零件：<code>fns-sign</code>（Ed25519 清单签名/校验，tools/sign）、updater（keyring/public_key_hex 验签）、CI <code>release.yml</code> 均为既有真源，本设计只做编排。
+- 不改清单格式：沿用 CI 既有信封产物约定——信封 <code>manifest-&lt;platform&gt;.json</code>（<code>payload</code>/<code>signature</code> base64）＋ payload <code>manifest-&lt;platform&gt;.payload.json</code>（lin-notes 签名信封条目在 CI 侧的落地形态），不另造 <code>.sig</code> 文件，也不做 payload 内嵌签名。
+- v1 不实现 Windows 双链（GitHub + Gitee 镜像）自动化——镜像发布判例（下载即定死清单、每轮二次 dispatch）另案，状态表预留列即可。</p>
+<h2 id="2">2. 零件现状（实物依据，引用前先核）<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>零件</th>
+<th>入口</th>
+<th>凭据面现状</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>构建嵌入</td>
+<td><code>fns build --dir</code>（embed+zstd，CPack 产物）</td>
+<td>无</td>
+</tr>
+<tr>
+<td>清单签名</td>
+<td><code>fns-sign sign --manifest &lt;payload.json&gt; --key &lt;secret.hex&gt;</code>；<code>verify</code> 带 <code>--envelope</code></td>
+<td>明文 hex 私钥<strong>文件路径</strong></td>
+</tr>
+<tr>
+<td>mac 签名</td>
+<td><code>scripts/sign_macos.sh</code></td>
+<td><code>FNS_MACOS_SIGN_P12</code> + <code>FNS_MACOS_SIGN_P12_PASSWORD</code>（临时 keychain，用毕删除）；缺证书打印 skip</td>
+</tr>
+<tr>
+<td>mac 公证</td>
+<td><code>scripts/notarize_macos.sh</code></td>
+<td>双路：<code>FNS_NOTARY_APPLE_ID/PASSWORD(/TEAM_ID)</code> env 或 <code>--keychain-profile</code>；均无则 skip</td>
+</tr>
+<tr>
+<td>win 签名</td>
+<td><code>scripts/sign_windows.ps1</code></td>
+<td><code>FNS_SIGN_PFX_BASE64</code> / <code>FNS_SIGN_PFX_PASSWORD</code>（CI Secrets 注入）或显式参数</td>
+</tr>
+<tr>
+<td>清单生成</td>
+<td><code>scripts/gen_release_manifest.py</code></td>
+<td>无</td>
+</tr>
+<tr>
+<td>SBOM</td>
+<td><code>scripts/gen_sbom.py</code></td>
+<td>无</td>
+</tr>
+<tr>
+<td>应用侧验签</td>
+<td><code>UpdateConfig::public_key_hex</code>（单钥）/ keyring 多钥按 <code>key_id</code> 选择（v2）</td>
+<td>公钥，可入库</td>
+</tr>
+<tr>
+<td>打包缺件</td>
+<td>DMG（应用侧脚本）、NSIS/DEB/AppImage 无统一入口</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-fenestratoml-release-fns-init">3. Fenestra.toml <code>[release]</code> 段（新增，注释态样例随 <code>fns init</code> 模板）<a class="headerlink" href="#3-fenestratoml-release-fns-init" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><span class="k">[release]</span>
+<span class="n">targets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"dmg"</span><span class="p">,</span><span class="w"> </span><span class="s2">"zip"</span><span class="p">,</span><span class="w"> </span><span class="s2">"nsis"</span><span class="p">,</span><span class="w"> </span><span class="s2">"deb"</span><span class="p">,</span><span class="w"> </span><span class="s2">"appimage"</span><span class="p">]</span><span class="w">   </span><span class="c1"># 平台子集由运行环境裁剪，未支持项标灰不报错</span>
+<span class="n">channel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"stable"</span><span class="w">                                     </span><span class="c1"># updater 渠道，进清单与 tag 命名</span>
+<span class="n">secret_key_ref</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"env:FNS_SIGNING_KEY_FILE"</span><span class="w">            </span><span class="c1"># §5.1 前缀白名单（env:/file:），env: 的值＝私钥文件路径</span>
+<span class="n">public_key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;64-hex&gt;"</span><span class="w">                                </span><span class="c1"># 应用侧钉扎公钥（status 子命令回读比对）</span>
+<span class="n">github_repo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"owner/name"</span><span class="w">                             </span><span class="c1"># 上传目标；缺省取 git remote 探测</span>
+<span class="n">tag_prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"v"</span><span class="w">                                       </span><span class="c1"># tag = &lt;prefix&gt;&lt;version&gt;</span>
+<span class="n">notarize_profile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"fns-notary"</span><span class="w">                        </span><span class="c1"># 可选；mac 公证 keychain-profile 名（§5.3）</span>
+<span class="n">notes_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"CHANGELOG.md"</span><span class="w">                            </span><span class="c1"># 可选；Release 正文</span>
+</code></pre></div>
+<ul>
+<li>解析纪律：与 kernel 配置同源（strip_comment/parse_list 判例＝CLI 与 kernel 调用点必须同步改＋互引测试）。</li>
+<li>缺 <code>[release]</code> 段：<code>fns release</code> 报 invalid 并打印修复字段清单，不猜默认。</li>
+</ul>
+<h2 id="4">4. 管线状态机与幂等续传<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<p>阶段（每阶段落 marker 到 <code>.fns-release/&lt;version&gt;/state.json</code>，重跑跳过已完成且校验通过的阶段）：</p>
+<div class="highlight"><pre><span></span><code>plan → build → package → sign(binary) → manifest → sign(manifest) → verify → upload-assets → tag → publish-release → status
+</code></pre></div>
+<ul>
+<li><strong>远端判等以线上为准</strong>：<code>upload-assets</code> 前先列远端 Release 资产，用 GitHub 服务端 <code>digest</code> 免下载比对（发布判例卡），同内容跳过重传；同名异内容＝报错停手，不覆盖。</li>
+<li><strong>tag/资产/清单原子性</strong>：<code>tag</code> 与 <code>publish-release</code> 之间任何失败，状态表把后续列标红并给出续跑命令；<code>fns release status</code> 可独立复查实况（tag 存在？Release 存在？资产数？manifest.sig 可验签？）。</li>
+<li><strong>未签禁传</strong>：<code>upload-assets</code>/<code>publish-release</code> 的前置断言＝逐 payload↔信封 经 <code>fns-sign verify --envelope</code> 本地通过；<strong>零信封＝未签，上传阶段不可达</strong>。二进制 authenticode/codesign 缺失按 §5.3/§5.4 分级。</li>
+<li><code>--dry-run</code>：走完 plan→（只读探测：远端 Release/tag 实况、凭据可用性）打印完整计划表，零写操作（对齐 protocol_registration 惯例）。</li>
+<li><strong>默认安全侧（P6 legacy 规则）</strong>：到达 <code>upload-assets</code> 前停等交互确认；<code>--yes</code> 跳过（CI 用）；<code>--dry-run</code> 全只读。翻默认须晚于真实发布验收且独立成笔。</li>
+</ul>
+<h2 id="5">5. 密钥引用口径（专节）<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<h3 id="51-secret_key_ref">5.1 引用文法（<code>secret_key_ref</code>）<a class="headerlink" href="#51-secret_key_ref" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>前缀白名单，只支持两种</strong>（2026-12-05 裁决，替换原「三种 + 64-hex 黑名单」）：</li>
+<li><code>env:VAR</code> —— 环境变量承载<strong>私钥文件路径</strong>（不是明文值）。CI Secret 注入路径或直接值均可，但要由 VAR 以路径形式表达。</li>
+<li><code>file:PATH</code> —— 直接路径（支持 <code>~</code>）；指向仓外文件。</li>
+<li>凡不带 <code>env:</code>/<code>file:</code> 前缀者——含任何形态的内联明文、以及 <code>keychain:</code> 等未来前缀——一律报「前缀不在白名单」并拒绝。<strong>不再按值的形状（64/128-hex）判定是否疑似明文</strong>：形状黑名单在合法路径值上会误判，也挡不住改形的明文，白名单一次覆盖。</li>
+<li><code>keychain:SERVICE/ACCOUNT</code> 的 v2 预留<strong>移除</strong>（需要时在白名单里加前缀即可，不影响现有文法）。</li>
+<li>私钥永不进 toml、日志、错误文案：错误只打印引用名与状态，不回显解析值。</li>
+</ul>
+<h3 id="52">5.2 落地与生命周期<a class="headerlink" href="#52" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>fns release</code> 解析引用得到私钥内容后<strong>物化为临时 hex 文件</strong>（系统临时目录、随机名 <code>T_fns_sign_*.hex</code>、<code>0600</code>），传给 <code>fns-sign --key</code>；<strong>任何退出路径（含失败早退）由 RAII 析构删除</strong>，不留残件。fns-sign 本体不改接口。</li>
+<li>启动自检＝<strong>入库防泄漏门禁，不调 git</strong>（原「<code>git ls-files</code> / 工作树根」判据作废）：git 是否可达、工作树根在哪、路径大小写与符号链接都属跨平台变量，门禁判据不能建在它上面。改为<strong>路径硬编码检查</strong>＝候选路径（<code>weakly_canonical</code>）是否落在<strong>项目目录</strong>（toml 所在目录）之内；</li>
+<li>落在项目外 → 放行。</li>
+<li>落在项目内但被项目 <code>.gitignore</code> 规则覆盖 → 放行并打印命中规则（兜底＝用户已明确表达不入库）。</li>
+<li>落在项目内且未被覆盖 → 报错停手，修复建议＝把私钥移出项目目录，或在 <code>.gitignore</code> 覆盖该路径。</li>
+<li><code>.gitignore</code> 匹配为<strong>粗粒度子集</strong>（注释、<code>!</code> 取反、<code>dir/</code> 前缀、根锚 <code>/pat</code>、段内 <code>*</code>、无斜杠模式按 basename、最后命中者胜出），非完整 gitignore 引擎——它是兜底门禁，精度不足只会更保守，不会放行应拦的路径。</li>
+<li><code>fns init</code> 模板注释同步给出 <code>.gitignore</code> 追加示例（<code>*.key.hex</code> / <code>secrets/</code>）。</li>
+</ul>
+<h3 id="53-macos">5.3 macOS 公证与开发者签名<a class="headerlink" href="#53-macos" title="Permanent link">&para;</a></h3>
+<ul>
+<li>沿用既有双路，<strong>不引入第三处来源</strong>：<code>sign_macos.sh</code> 的 P12 env 对、<code>notarize_macos.sh</code> 的 env 或 keychain-profile。<code>[release].notarize_profile</code> 只是把 profile 名从环境变量约定升级为配置声明；env 兜底不变。</li>
+<li>缺凭据＝<strong>分级降级</strong>：codesign/notarize 缺失 → 该步标记 <code>skipped(no-credential)</code> 并进状态表黄列；<strong>清单签名（§5.1/§5.2）不可降级</strong>，缺私钥直接红列停手。</li>
+</ul>
+<h3 id="54-windows">5.4 Windows<a class="headerlink" href="#54-windows" title="Permanent link">&para;</a></h3>
+<ul>
+<li>沿用 <code>FNS_SIGN_PFX_BASE64</code>/<code>FNS_SIGN_PFX_PASSWORD</code>（CI Secrets）或显式参数。本地无证书环境如实走 <code>skipped(no-credential)</code> 黄列，<strong>不强求交叉验证</strong>。</li>
+<li>验收口径保留：Windows 签名路径未在 Windows 真机实测则如实标注，不得以 mac 交叉结果代替。</li>
+</ul>
+<h3 id="55">5.5 公钥分发<a class="headerlink" href="#55" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>public_key</code> 是<strong>可入库</strong>的公开材料，v1 <strong>只支持单公钥钉扎</strong>（<code>UpdateConfig::public_key_hex</code>，写入应用 <code>[updater]</code> 段）。updater 侧的多钥 keyring/<code>key_id</code> 选钥（§2 表）<strong>不纳入发布链</strong>：<code>fns release</code> 不生成、不校验多钥材料，<code>status</code> 只按配置的单个 <code>public_key</code> 验签。</li>
+<li><code>fns release status</code> 校验链：线上 <code>manifest</code> 信封用配置公钥本地重验签通过；不通过＝红列（版本以线上为准）。另含 Q2 的 tag/清单 <code>version</code> 一致性校验。</li>
+</ul>
+<h2 id="6-20">6. 打包归位裁决（吸收 #20）<a class="headerlink" href="#6-20" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>产物</th>
+<th>归位</th>
+<th>依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DMG</td>
+<td><strong>收进 <code>fns package</code></strong>（hdiutil＋拖拽布局，收编 mdpad ~40 行）</td>
+<td>「分发者不重写」；mac 段无平台无关性顾虑，脚本已成熟</td>
+</tr>
+<tr>
+<td>zip（便携）</td>
+<td><code>fns package</code> 直出（CPack 已有能力）</td>
+<td>散装脚本无增益</td>
+</tr>
+<tr>
+<td>NSIS / MSI</td>
+<td>沿用 CPack 生成器，<code>fns package</code> 只做开关转发</td>
+<td>CI 已验证</td>
+</tr>
+<tr>
+<td>DEB / AppImage</td>
+<td>同上；AppImage 收编 <code>package_appimage.sh</code></td>
+<td>脚本已存在</td>
+</tr>
+<tr>
+<td><strong>判据</strong></td>
+<td>mdpad 删应用侧 DMG 脚本后仍能一条 <code>fns release</code> 出全资产</td>
+<td>狗粮即验收</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-ci-releaseyml">7. 与 CI release.yml 的关系<a class="headerlink" href="#7-ci-releaseyml" title="Permanent link">&para;</a></h2>
+<ul>
+<li>单一真源（Q4 已裁）：<code>release.yml</code> 的手动链步骤改为调用 <code>fns release --yes</code>；禁止两套上传/判等逻辑并存。workflow 侧只做凭据注入（§5.4 env）与触发编排。</li>
+<li>（2026-12-06 落地，<code>70d110c</code>）按本节口径实现为<strong>默认 off 双通道开关</strong>：仓库变量 <code>FNS_RELEASE_SINGLE_SOURCE=true</code> 常规开启，或 dispatch <code>release_single_source</code> 单次试产，且仅 <code>GITHUB_REF_TYPE==tag</code> 时接管（beta 的 <code>vX.Y.Z-beta.&lt;run&gt;</code> tag 由 meta 现场生成，v2 表达不了 ⇒ 继续走 legacy 步骤；Gitee/npm 渠道保留脚本编排，不在 v1 范围）。开启后 publish job 用「state.json 预置续传」两跑制：平台 job 仍产 build/package/sign(binary) 物 → publish job 物化私钥（<code>RUNNER_TEMP</code> 0600，项目目录外）＋现场合成 <code>[release]</code> toml → 第一跑无 <code>--yes</code> 停交互门（零远端写、产清单）→ Compose notes 覆写 → 第二跑 <code>--yes</code> 续传发布。publish 终态对等 legacy：stable 发布带 <code>--latest</code>。<strong>行为收紧项</strong>：v2 下私钥引用缺失＝assemble 硬停（legacy 是「无 key 照发未签」）；未签清单禁传硬断言（verify 零信封）保持不变且有变异锚。翻默认须独立成笔且晚于实机验收（发布链开关默认 legacy 纪律），手动发布门（job <code>if</code>）逐字未动。</li>
+<li>（2026-12-06 新增两层门・<strong>默认安全拦截</strong>）publish 侧此前只有 job 级 <code>if</code>（触发面），后果＝推 <code>v*</code> tag 那一刻 stable 就真发（latest＋stable 清单，不可逆），中间没有人工核对窗口。现补<strong>层 2 放行面＝Gate 0 步骤</strong>：publish job 在 <code>download-artifact</code> 之后、链模式解析／<code>gen_release_manifest.py</code>／<code>fns release</code>／<code>gh release</code>／Gitee／npm 全部之前，检查仓库变量 <code>FNS_PUBLISH_APPROVE</code>——<strong>未设或不为 <code>true</code> ⇒ 本 job 红在门（门前零清单、零 notes、零发布工程目录＝硬断言，门位置若被后续改动挪到写副作用之后则这一步自己变红）</strong>，同时把四平台产物的 sha256 清单与放行/收手命令写进步骤 summary。真发流程因此变为：推 tag → 四平台构建绿 → publish 停在 Gate 0（远端零写）→ 人工核 digest → <code>gh variable set FNS_PUBLISH_APPROVE --body true</code> ＋ 只重跑 publish job（产物走已上传 artifact，不重建）→ 真发 → <code>gh variable delete</code> 收门，下一本 tag 恢复默认拦截。门同时覆盖 stable（tag）与 beta（dispatch）两支。</li>
+<li><strong>纪律偏离声明</strong>：上一条「翻默认须独立成笔（发布链开关默认 legacy 纪律）」在此<strong>刻意不适用</strong>——旧行为就是无人值守直发，正是要挡的对象，故本门默认＝拦。要翻成默认放行须另笔并写明理由。</li>
+<li><strong>实现选型（实测依据）</strong>：个人（非组织）仓的 environment 保护规则不支持评审人——<code>PUT /repos/{owner}/{repo}/environments/publish</code> 带 <code>required_reviewers</code> 回 <strong>422 <code>"not permitted keys"</code></strong>，唯一可用的 <code>wait_timer</code> 又随回读字段 <code>can_admins_bypass=true</code> 对管理员可绕过。故真门用仓库变量实现；publish job 仍挂 <code>environment: publish</code>（<code>wait_timer</code> 设 0），只作部署日志归位与将来仓迁组织后加装真评审人的接口面。workflow 头注释同口径写明。</li>
+<li>（2026-12-06 新增，<strong>默认关</strong>）发版正文机制化＝仓库变量 <code>FNS_NOTES_MIRROR</code>。动因是 v0.3.0 轮实测到的两处信息面缺口：①<code>Compose release notes</code> 是纯自动拼装、<strong>没有自由文本入口</strong>，「两本 perf 比值门红账／<code>#31</code>／<code>#32</code>／Windows <code>-unsigned</code>」这类如实声明只能发布后由 <code>gh release edit</code> 人工补；②Gitee 步正文是硬写的一行标题（<code>"Fenestra ${VERSION} (${CHANNEL})"</code>），与 GitHub 侧必然不同源，而镜像站写接口要访问令牌＝开发位无 <code>GITEE_TOKEN</code> 时补不上（本轮 Gitee 正文就停在一行标题）。开关开后：Compose 步之后追加版本化文件 <code>release-notes.d/&lt;tag&gt;.md</code> 进 <code>release-notes.md</code>（GitHub 正文自动含特殊声明），Gitee 步正文改由同一片段供。位置安全性＝该追加步在 Gate 0 <strong>之后</strong>（门前零 notes 的硬断言与门位置反向锚逐字不动）。<strong>边界</strong>：单一真源支（<code>FNS_RELEASE_SINGLE_SOURCE=true</code>）的 GitHub 正文真源是 release 工程的 <code>[release].notes_file</code>（<code>tools/cli/src/release_pipeline.cpp:81-91</code> 解析，指向不存在的文件即 <code>fail</code>），两门同开时须把该字段指到同一片段才算四面同源——属 WP-F 后续，本开关不覆盖。<strong>翻默认＝实机验收后另笔</strong>（发布链开关默认 legacy 纪律）。</li>
+<li>（2026-12-06 新增，<strong>仅手动触发</strong>）历史正文补写件＝<code>.github/workflows/gitee-notes-sync.yml</code>：把 GitHub Release 线上正文单向同步到 Gitee 同名发行版，专治 <code>FNS_NOTES_MIRROR</code> 生效之前已发布版本的旧句（v0.3.0 即此例）。触发面只有 <code>workflow_dispatch</code>（输入 <code>tag</code>）⇒ 主流水线与发布链零耦合，不存在自动路径；<code>permissions: contents: read</code>、同 tag 串行不取消。<strong>有意收窄</strong>：不创建 Gitee 发行版（查不到 id 即红，缺附件的半发布不属本件）、不碰附件／<code>target_commitish</code>／<code>prerelease</code>，<code>tag_name</code> 仅同值回传（实测 Gitee PATCH 缺该字段直接 400 <code>tag_name is missing</code>）、GitHub 正文读空即红（绝不退回占位一行，否则会把好正文盖坏）。API 形态沿用 relayup <code>gitee-mirror.yml</code> 的已实证写法（<code>PATCH /repos/{owner}/{repo}/releases/{id}</code> ＋ <code>--data-urlencode body=</code>），令牌同发布链复用 <code>secrets.GITEE_TOKEN</code>（缺令牌＝首步显式红，不静默跳过）。本机干跑五路径＋变异锚闭环：正文逐字相同地下发 1 次 PATCH／GitHub 空正文＝零 PATCH／Gitee 无发行版＝零 PATCH／PATCH 非 200＝红且回显响应／线上回读字符数≠GitHub＝红；变异＝整块删去 HTTP 判据后 403 变假绿（证明判据承重）。与上一条的分工＝<code>FNS_NOTES_MIRROR</code> 管「新版发版时自动同源」，本件管「事后对齐／补写」，互不依赖。</li>
+</ul>
+<h2 id="8-wp-f">8. 旧入口收编（WP-F）<a class="headerlink" href="#8-wp-f" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>scripts/gen_release_manifest.py</code>、<code>sign_macos.sh</code>、<code>notarize_macos.sh</code>、<code>sign_windows.ps1</code>、<code>package_appimage.sh</code>：<code>fns release</code> 首版<strong>继续调用</strong>（编排壳），收编稳定一个版本后加 deprecation 提示，删除按清理逐项确认制。</li>
+<li>（2026-12-06 落地，<code>4eca438</code>）deprecation 提示已加：五脚本单独调用时 stderr 打 <code>[deprecated]</code>（包工具指向 <code>fns package</code>，余指 <code>fns release --dir &lt;项目根&gt;</code>；<code>sign_windows.ps1</code> 提示为 ASCII-only 以免疫 cp1252 控制台）。契约两侧＝脚本尊重 <code>FNS_ORCHESTRATION</code> ＋ CLI 调用点置标记（python/bash/pwsh 三形态），编排调用 stdout 判据不被新行污染；测设双侧防假绿：直接调用面在 <code>test_cli_release.cmake</code> 节 12，调用点面在 <code>test_cli_release_exec.cmake</code> 场景 2a/2b（旁证文件＋失败回显桩），均变异实测可红。脚本删除仍未执行（清理逐项确认制）。</li>
+<li>README getting-started 打包节 + migration.md 同步；<code>fns-sign</code> 接口不动故不在收编清单。</li>
+</ul>
+<h2 id="9-wp">9. WP 切分与判据映射<a class="headerlink" href="#9-wp" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>WP</th>
+<th>交付</th>
+<th>issue 判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B</td>
+<td><code>[release]</code> 解析＋<code>--dry-run</code>＋<code>status</code>（含单测，CLI/kernel 同源互引测试）</td>
+<td>dry-run 惯例对齐</td>
+</tr>
+<tr>
+<td>C</td>
+<td><code>fns package</code> 各产物（DMG 收编）</td>
+<td>判据＝分发者不重写（§6）</td>
+</tr>
+<tr>
+<td>D</td>
+<td>状态机＋密钥引用（§5）＋digest 判等＋幂等续传</td>
+<td>断点重跑不重复/残缺；未签清单不上传</td>
+</tr>
+<tr>
+<td>E</td>
+<td>真实发布验收环（<strong>等发布词</strong>；showcase 或 mdpad）</td>
+<td>三列全绿＋端到端升级 relaunch；win 签名按 §5.4 口径</td>
+</tr>
+<tr>
+<td>F</td>
+<td>旧入口弃用/删＋文档＋定账关账</td>
+<td>脚本收编＋README/migration 同步</td>
+</tr>
+</tbody>
+</table>
+<h2 id="10-2026-12-05">10. 裁决记录（2026-12-05 用户逐条裁定，本文转「已批准」）<a class="headerlink" href="#10-2026-12-05" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Q1</strong>＝<code>targets</code> 中当前环境不产出的项（如非 mac 机上的 dmg）：<strong>标灰跳过，不报错</strong>。</li>
+<li><strong>Q2</strong>＝tag <code>&lt;prefix&gt;&lt;version&gt;</code> 与清单 <code>version</code> 一致性校验<strong>进 <code>fns release status</code></strong>（不一致＝红列）。</li>
+<li><strong>Q3</strong>＝v1 <strong>不做</strong> <code>--only &lt;stage&gt;</code> 单步模式；只保留 <code>--dry-run</code> / <code>--yes</code>，单步调试靠 <code>.fns-release/&lt;version&gt;/state.json</code> 手工续跑。</li>
+<li><strong>Q4</strong>＝CI <code>release.yml</code> 收敛方向＝<strong>workflow 调 <code>fns release --yes</code>，单一真源</strong>，禁止两套上传/判等逻辑并存（§7 定稿）。</li>
+<li><strong>Q5</strong>＝Gitee 镜像状态列 <strong>v1 仅在状态表预留空列</strong>，实装另案。</li>
+<li>§5 密钥引用口径无异议，按原文执行。<strong>［该行已被同日 §10.1 二次裁决取代；归档保留，不删。］</strong></li>
+</ul>
+<h3 id="101-5-2026-12-05-5">10.1 §5 二次裁决（2026-12-05 晚，用户逐条改写 → §5 正文已按此重写）<a class="headerlink" href="#101-5-2026-12-05-5" title="Permanent link">&para;</a></h3>
+<p>用户原文：</p>
+<blockquote>
+<p>5.1：只写 env: 和 file:，用"前缀白名单"取代"64-hex 黑名单"，强制 env: 存路径。
+5.2：临时文件用完即删（0600）；启动自检改为"路径硬编码检查"，用 .gitignore 兜底，不跨平台调 Git。
+5.3：macOS 双路复用，公证缺失降级黄列，清单签名缺失直接红列。
+5.4：Windows 走现成 PFX 环境变量，没证书降级黄列，不强求交叉验证。
+5.5：v1 只支持单公钥钉扎，砍掉 key_id 多钥机制，保留 fns release status 验签。</p>
+</blockquote>
+<p>相对 <strong>WP-B 已实现代码</strong>的落地差分（5.3/5.4 确认原行为，无改动）：</p>
+<table>
+<thead>
+<tr>
+<th>裁决</th>
+<th>作废的原口径</th>
+<th>代码改动点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5.1</td>
+<td><code>keychain:</code> v2 预留行；<code>env:</code> 兼容 128-hex 直接值（<code>SecretRefState::kValueOk</code>）；按值形状判「疑似明文入库」</td>
+<td>枚举删 <code>kValueOk</code>；<code>probe_secret_ref</code>＝纯前缀白名单（非白名单一律 <code>kBadRef</code>）；<code>SecretKeyFile::prepare</code> 只把引用解析成路径，文件<strong>内容</strong>仍校验 128-hex</td>
+</tr>
+<tr>
+<td>5.2</td>
+<td><code>git rev-parse --show-toplevel</code> 定工作树根＋<code>git ls-files</code> 判仓内；「仅加 .gitignore 不解除门禁」</td>
+<td>删 <code>worktree_root()</code>；<code>probe_ref_path</code> 锚点＝<strong>项目目录</strong>（toml 所在目录，<code>weakly_canonical</code>）；新增 <code>path_covered_by_ignore_file</code>（<code>cli_common</code>，粗粒度子集）作为兜底放行；错误文案不含值</td>
+</tr>
+<tr>
+<td>5.5</td>
+<td>文档暗示发布链会消费多钥 keyring</td>
+<td><code>status</code>/<code>verify</code> 只用 <code>[release].public_key</code> 单钥验签（实现即此，文档收口）</td>
+</tr>
+</tbody>
+</table>
+<p>判据影响＝WP-B 的 <code>cli_release</code> 用例须同步改：<code>env:</code> 的值改为私钥文件路径；「128-hex 形态」断言删除（改为白名单外任意值被拒）；「仓内」断言改为项目目录锚点，并新增 <code>.gitignore</code> 兜底放行用例。</p>
+<h2 id="11-ci">11. CI 绿账台账（定账记录，含边界）<a class="headerlink" href="#11-ci" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p>记法纪律：绿账必钉 40 位 sha ＋ 必写明<strong>验证面</strong>（哪个平台/哪条 run 集）。禁止以「全绿」二字脱离边界流传；
+后续任何引用「基线全绿」的地方，须同时复述该行的边界列。判据来源＝per-job API 明细
+（<code>actions/runs/&lt;id&gt;/jobs</code>），Skipped ≠ Passed。</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>sha</th>
+<th>日期</th>
+<th>run 集</th>
+<th>per-job 结果</th>
+<th>验证面</th>
+<th><strong>边界（未包含）</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a34037b64def99150113871391ff6f3d96ef164b</code></td>
+<td>2026-12-05</td>
+<td>CI #47510911712 · docs #47510909668 · Release #47510909683</td>
+<td>3 条 run 全 <code>completed/success</code>，无 skipped、无红（CI 7 job＋Release 5 job＋docs）</td>
+<td><strong>macOS/Linux 面</strong>＋Windows 二进制构建面（Release-windows 编译/资产）</td>
+<td><strong>不含 Windows 发布执行链验证</strong>：该 sha 下 <code>cli_release_exec</code> 仍按「非 WIN32」注册，Windows 上没有跑过这条用例；同轮 Win200 真机移植时撞出产品红（<code>stage_manifest</code> 用 <code>where python3</code> 判存在，Store 应用执行别名恒在 PATH 但执行退 9009），根修随后续 sha 另行定账</td>
+</tr>
+<tr>
+<td><code>4d82027ad9fbac191368680c0216772367600607</code>（annotated tag <code>v0.3.0</code>，tag 对象 <code>c1e080752c004a028d32f7428ba6318e9e8d99ec</code>）</td>
+<td>2026-12-06</td>
+<td>push 面：CI #47647852059 · docs #47647851971 · Release #47647852197；tag 面：Release #47649229511（attempt=2）</td>
+<td>CI <strong>7/7 success</strong>（含 <code>perf (windows-2022)</code>）＋docs deploy success＋push 轮 Release 四构建 job success 且 <strong>publish=<code>completed/skipped</code></strong>；tag 轮 publish＝<strong>step5 Gate 0 <code>completed/failure</code></strong>（清单生成与四处远端写全 <code>completed/skipped</code>）→ 设 <code>FNS_PUBLISH_APPROVE=true</code> 后 <code>gh run rerun --job</code> 的新实例 <code>146086898035</code> 全链 <code>success</code></td>
+<td><strong>发布链端到端（stable 真发）</strong>：GitHub Release <code>471180450</code>＝10 资产、<code>releases/latest</code>→v0.3.0、<code>target_commitish</code> 钉本 sha、四件二进制服务端 <code>digest</code> 与本地 <code>shasum -a 256</code> 复算逐字相同；Gitee <code>1415695</code>＝12 资产（10＋自动源码档 2），四件重新下载后 sha256 与 GitHub 逐字相同；npm <code>@fenestra-js/client@0.3.0</code>（<code>dist-tags.latest=0.3.0</code>，publish time <code>2026-12-06T12:53:10Z</code>）；stable mac 清单 payload 解码＝<code>version:0.3.0 / release_seq:236 / channel:stable / sha256:9e9162ff… / size:589942</code></td>
+<td><strong>不含 Windows Authenticode</strong>（<code>FNS_ATS_*</code>／<code>FNS_SIGN_PFX_*</code> 凭据缺位，资产带 <code>-unsigned</code>＝预期兜底）；<strong>不含 mac 包内 CLI 可运行性</strong>＝<code>fenestra#32</code>（<code>bin/fns</code>／<code>bin/fns_plugin_host</code> 硬引 homebrew <code>libzstd</code> 绝对路径且未随包，Hardened Runtime 库校验拒载；v0.2.1 同状非回归）；<strong>不否证两本 perf 比值门红账</strong>（<code>4c088bd</code>／<code>4cc9f0b</code> 仍在册，见 <code>docs/perf-gate-history-median.md</code> §6／§6.1；本行绿＝同一 sha 的自然样本，不覆写红账）；<strong>包内版本字段失真另立 <code>fenestra#33</code></strong>（<code>CPACK_PACKAGE_VERSION "0.1.0"</code> 硬写⇒linux tar 顶层目录 <code>Fenestra-0.1.0-Linux/</code>、windows 便携 zip <code>Fenestra-0.1.0-win64/</code>）；<code>soak-nightly</code> 履历仍记「未跑」</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>本行为 a34037b 的定账封口</strong>：这笔干净基线＝WP-B/C/D 代码＋§5 二次裁决 docs 落地后的 macOS/Linux 全链绿。</li>
+<li><strong>Windows 执行链绿账另开一行</strong>：判据＝Windows 注册的 <code>cli_release_exec</code> 在 CI Windows runner 与 Win200 真机
+  双双 Passed（含交互门停止断言），钉新 HEAD；在该行写下之前，不得据 a34037b 推断 Windows 执行链已验证，
+  亦不得发版。</li>
+<li>
+<p><strong>未注册 ≠ 通过（Windows 面专用口径）</strong>：<code>cli_release_exec</code> 用 <code>if(TARGET fns-sign)</code> 守卫注册，而 CI 的
+  第一次 ctest（<code>ci.yml</code> windows job 的 <code>build</code>）<strong>未开</strong> <code>FENESTRA_ENABLE_UPDATER</code>，该用例在其中根本不存在；
+  唯一覆盖点＝带 <code>-DFENESTRA_ENABLE_UPDATER=ON</code> 的 <code>build-pack</code> 那一次 ctest。故 Windows 绿账只认
+  run 级日志里的 <code>cli_release_exec ... Passed</code> 行，不认 job 的 <code>success</code> 结论。</p>
+</li>
+<li>
+<p><strong>Gate 0 的验收账（v0.3.0 轮首次 live）</strong>：推 <code>v*</code> tag 后 publish job 红在 <code>5. Gate 0</code>（红在步骤而非 job 被跳过，
+  这样才能单独 rerun），同轮 GitHub／Gitee／npm 三处零写（<code>release not found</code>／releases 列表按 tag 0 命中／
+  <code>dist-tags.latest</code> 仍旧版）＝「门前零远端写」那条反向锚在真发链上兑现，不只是 YAML 静态读。放行配方＝
+  <code>gh variable set FNS_PUBLISH_APPROVE --body true</code> ＋ <code>gh run rerun &lt;run&gt; --job &lt;publish job id&gt;</code>；
+  发完<strong>必须</strong> <code>gh variable delete FNS_PUBLISH_APPROVE</code> 收门（不收＝下一本 tag 又回到自动直发），
+  回读判据＝<code>gh variable list</code> 只剩非发布类变量。</p>
+</li>
+<li><strong>重跑的判读坑</strong>：<code>gh run rerun --job</code> 会<strong>另开一个新 job id</strong>，旧实例永久保留 attempt-1 的步骤历史
+  （旧实例仍显示 step5 failure＝正常残像，不是「门没放行」）；判定放行结果必须读新实例的 <code>steps[]</code>。
+  步骤明细端点＝<code>GET /actions/jobs/&lt;job_id&gt;</code>（<code>/actions/runs/{run}/jobs/{job}/steps</code> 恒 404）。</li>
+<li>
+<p><strong>镜像站正文的边界</strong>：<code>Compose release notes</code> 步骤是纯自动拼装、无自由文本入口，如实段靠发布后
+  <code>gh release edit</code> 追加；Gitee 侧写接口需访问令牌，<strong>本仓开发位无 <code>GITEE_TOKEN</code></strong>（令牌只存在于 CI secrets，
+  值不可读）⇒ Gitee Release 正文若需与 GitHub 对齐，只能由持票会话或网页人工粘贴，不得据「GitHub 已补」
+  推断镜像正文同步。</p>
+</li>
+<li>
+<p><strong>2026-12-06 追记（此边界已闭合）</strong>：Gitee v0.3.0 正文已通过手动同步补齐＝<strong>2560 字符</strong>（GitHub 线上 2561，
+  差一个尾换行；五锚逐字命中＝<code>4c088bd</code>／<code>#31</code>／<code>#32</code>／<code>-unsigned</code>／<code>release_seq：236</code>；12 件资产与 <code>tag_name</code>
+  原样未动）。通路＝本仓新增 dispatch-only 件 <code>.github/workflows/gitee-notes-sync.yml</code>（真源取 GitHub Release
+  正文，只 PATCH <code>body</code>/<code>name</code>/<code>tag_name</code>，不建发行版、不传附件），run <code>47657538907</code> 四步全绿；首跑
+  <code>47657415346</code> 红在 <code>400 tag_name is missing</code>＝<strong>守卫拦在写之前、远端零写</strong>，形状根修随 <code>9aa817f</code>。
+  ⇒ 上条「只能人工粘贴」在有 CI 令牌可借的今日形态下已不是唯一选项；但 <code>FNS_NOTES_MIRROR</code> 仍默认关
+  （vars 实测只剩 <code>FNS_WINDOWS_NSIS</code>），下版要自动同源仍须<strong>提前写</strong> <code>release-notes.d/&lt;tag&gt;.md</code>（不写＝按设计
+  降级为 Compose 自动段，不红），且 beta 的现场生成 tag 名拿不到追加段。</p>
+</li>
+</ul>
+<h3 id="111-windows-2026-12-05">11.1 Windows 执行链移植（2026-12-05 晚，用户裁「按建议全处理」）<a class="headerlink" href="#111-windows-2026-12-05" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>sha</th>
+<th>日期</th>
+<th>面</th>
+<th>判据</th>
+<th>边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>3e33c58bc1e9aa5fea862650f6837572a058147e</code></td>
+<td>2026-12-05</td>
+<td><strong>Windows 发布执行链（真机）</strong></td>
+<td>Win200（12600K，MSVC）<code>ctest -R cli_</code> 7/7，其中 <code>cli_release_exec</code> 18.91s 全链跑到 <code>status</code> 绿（交互门停手／续传／digest 判等／未签禁传／私钥不留残件均在 Windows 面生效）；证据 <code>docs/evidence/fns10-win-stub-20261205/</code></td>
+<td><strong>CI Windows runner 定账在途</strong>，本行只封真机；mac 同笔 7/7 已回归</td>
+</tr>
+</tbody>
+</table>
+<p>移植过程中撞出的两处产品红（均为 Windows 独有，mac/Linux 不可见，已随本笔根修）：</p>
+<ol>
+<li><code>stage_manifest</code> 以 <code>tool_on_path("python3")</code> 判解释器存在＝Windows 上恒真（Microsoft Store 应用执行
+   别名在 PATH），实际执行退 <strong>9009</strong> 且永远落不到 <code>python</code> 兜底。判据改为「在 PATH 上 <strong>且</strong> 跑通
+   <code>-c print(1)</code>」才选中。</li>
+<li><code>cmd /c</code> 对「首字符是引号」的命令串剥掉首尾两个引号，程序名尾巴留一个残引号＝<code>ERROR_INVALID_NAME</code>，
+   <strong>子进程根本不启动</strong>（真机特征＝回显是 GBK 码页的 cmd 错误行，而非被调程序自己的 ASCII 输出）。
+   命中 5 处构造点：<code>package_command</code>、<code>build</code>（<code>rel_quote(ctx.self)</code>）、<code>sign(manifest)</code>、<code>verify</code>
+   （<code>rel_quote(ctx.signer)</code>）、<code>status</code> 清单复查（<code>release.cpp</code> 手拼引号）。集中式修于
+   <code>proc.cpp::spawnable()</code>＝仅当命令串以引号开头时整串再包一层；首 token 未加引号的既有绿路径
+   （<code>pwsh -File</code>／<code>set X=&amp;&amp;</code>／<code>git -C</code>／<code>certutil</code>／<code>where</code>）一字未动。</li>
+</ol>
+<p>判修三（测试桩自身，非产品）＝PowerShell 变量名<strong>大小写不敏感</strong>：<code>$A</code>（assets 目录）被同区块的
+<code>$a = @($args)</code> 覆盖成数组，<code>$T</code>（tag 清单文件）被 <code>$t</code>（解析出的 tag 名）覆盖，表现为 upload 报
+<code>Destination</code> 类型转换失败、download 拼出相对路径。桩内一律改用不相交的名字并全量扫描冲突。</p>
+<h3 id="112-digest-cmdlet-2026-12-05-488eade">11.2 digest 面第三层根因＝桩摘要 cmdlet 随环境缺失（2026-12-05 夜，<code>488eade</code> 自诊断哨兵实锚）<a class="headerlink" href="#112-digest-cmdlet-2026-12-05-488eade" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>sha</th>
+<th>日期</th>
+<th>面</th>
+<th>判据</th>
+<th>边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>9b63422d22fe9128b5b3cfecdb99b0c346bd6ded</code></td>
+<td>2026-12-05</td>
+<td>Windows 发布执行链（真机，新桩 certutil 摘要）</td>
+<td>Win200 <code>D:\fns10f</code>＝<code>488eade</code> 树＋同步本笔 <code>scripts/test_cli_release_exec.cmake</code>（无 C++ 差异），<code>ctest -C Release -R cli_release_exec</code> <strong>Passed 26.75s</strong>；另单测 <code>HexOf</code>＝certutil 主路对 <code>fns-digest-probe</code> 产出 <code>fb4c2b87…</code>＝本机 <code>shasum -a 256</code> 独立值，VALID/MATCH/EXPECT 全 True；证据 <code>docs/evidence/fns10-win-stub-20261205/win200-9b63422-ctest-cli.log</code> · <code>…-hexof-probe.log</code></td>
+<td><strong>CI Windows runner 面仍未定账</strong>（被下述 configure 红遮住，非本笔判据）</td>
+</tr>
+</tbody>
+</table>
+<p>哨兵兑现＝<code>488eade</code> 埋的产生侧自诊断在 CI windows 直接吐出真因：</p>
+<div class="highlight"><pre><span></span><code>fns: upload-assets: 远端 digest 格式无法解析（预期 sha256: 前缀，§4：不覆盖，停手）
+name=stub-linux-9.9.9.zip raw=digest-fail:stub-linux-9.9.9.zip:The term 'Get-FileHash' is not
+recognized as the name of a cmdlet, function, script file, or operable program.
+</code></pre></div>
+<p>三层链至此收口：<strong>①<code>python3</code> Store 别名退 9009 → ②<code>cmd /c</code> 剥首尾引号 → ③桩摘要 cmdlet 缺失</strong>。
+第③层是<strong>测试桩对 PowerShell 模块自动加载的隐依赖</strong>，不是产品码——<code>cli_release_exec</code> 上 Windows 的
+第一笔（<code>3e33c58</code>）在 Win200 真机绿、在 hosted runner 红，症状同为「digest 面拿不到摘要」。
+根修＝<code>HexOf</code> 改 <strong>certutil 主／Get-FileHash 后备</strong>（certutil 是系统 exe，且与产品
+<code>release_remote.cpp::local_sha256</code> 同口径），两路皆失仍落 <code>digest-fail:</code> 哨兵，永不再伪装成半发布冲突。</p>
+<ul>
+<li><strong><code>488eade</code> 的产品侧格式守卫已 mutation 实测</strong>：删守卫 ⇒ mac <code>cli_release_exec</code> 在 <code>:404</code>
+  <code>[chain_bad] output lacks marker /远端 digest 格式无法解析/</code> 红；还原＋<code>touch</code> ⇒ <code>cli_</code> 7/7。</li>
+<li><strong>CI 面在 <code>9b63422</code> 全 job 早退红＝与执行链无关的 configure 阻塞</strong>：<code>d43ccbc</code> 往 <code>CMakeLists.txt:1361</code>
+  加了 <code>add_executable(system_showcase examples/system_showcase/main.cpp)</code> 却漏 <code>git add</code> 该源文件，
+  干净检出（<code>git archive HEAD</code>）configure 即 <code>Cannot find source file</code> 红，CI 各 job 停在 ~150 行的
+  配置步（无 ctest 输出）。判据教训＝<strong>引用路径必须核 tracked</strong>（工作树里有、仓里没有＝本地全绿而 CI 全红）。
+  并行会话已自行补提 <code>2754735</code>。<strong>故 Windows CI 绿账须以包含 <code>2754735</code> 的已推 HEAD 重开</strong>，
+  <code>9b63422</code> 两本 run（CI #47522027786 · Release #47522027815）不作数、不写绿。</li>
+<li><strong><code>async_ipc</code> 间歇红（非本链，仅锚定不阻断）</strong>：同一断言对 <code>:202 / :204</code>（<code>timed-&gt;type == Error</code>／
+  payload <code>{"code":"timed_out"}</code>，而 <code>:203 id == 12</code> 过）已出现<strong>三处</strong>＝<code>6ee7ef2</code>、CI@<code>3c49ba6</code>、
+  Release@<code>488eade</code>（第三处本轮直读 per-job 日志实锚），均 macos job；<code>9b63422</code> 批<strong>未新增</strong>锚点
+  （该批 macos job 停在 configure，根本没跑到 ctest）。<strong>未能在本机复现</strong>＝40 个 <code>yes</code> 过载 × 30 轮原用例 0/30；把
+  deadline 收到 1ms 让 timer 与 handler 只差 1ms 亦 0/30。最合理解释＝CI 上 timer 线程被饿过 handler
+  睡眠（<code>finish()</code> 在任务未终结时不复查 deadline，迟到的成功结果便赢过时限），但该机制<strong>未证明</strong>，
+  故本轮<strong>不提任何内核改动</strong>（曾写的 <code>finish()</code> deadline 复查在两组对照实验里都不改变结果，已回退）。
+  Windows/Linux 面结论不受此行影响。</li>
+</ul>
+<blockquote>
+<p><strong>2026-12-06 勘误（翻根）</strong>：本稿写作时根 <code>README.md</code> 即中文全册手册；现根 <code>README.md</code> 为英文落地页（提交 <code>5a1cca3</code>），
+手册在 <code>README.zh-cn.md</code>。本稿内不带行号的 <code>README</code> 引用按此理解；带行号的锚按两段位移换算（684 行逐行实测）：原行号 ≤ 396 → 现文 = 原 − 10（手册头部英文摘要块删除所致）；原行号 ≥ 397 → 现文 = 原 − 8（#10 WP-F 在「发布与代码签名」章追加 2 行）。
+旧第 17 行起逐行对齐，684 行仅 3 处不符＝被改写的「文档」英文入口行、旧 447 行（#10 WP-F 重写）与旧 695 行（许可笔 Apache-2.0→MIT）。个别锚在翻根前已随手册正文增长而漂移，引用前回 <code>README.zh-cn.md</code> 现文核对。
+历史段落不改写，仅本条追加。</p>
+</blockquote>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

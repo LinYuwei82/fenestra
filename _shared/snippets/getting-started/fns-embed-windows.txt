@@ -1,0 +1,4 @@
+```powershell
+fns embed frontend\dist generated\assets.gen.cpp  # Vite 模板嵌入构建后的 frontend/dist
+fns embed frontend\dist generated\assets.gen.cpp --compress=none   # 仅本地调试：不压缩
+```

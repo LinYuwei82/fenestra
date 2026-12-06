@@ -1,0 +1,12 @@
+```js
+const d = window.devicePixelRatio;
+const rects = [...document.querySelectorAll("[data-drag]")].map((el) => {
+  const r = el.getBoundingClientRect();
+  return { x: Math.round(r.left * d), y: Math.round(r.top * d),
+           width: Math.round(r.width * d), height: Math.round(r.height * d) };
+});
+await invoke("window.set_drag_regions", rects);          // 替换语义，整体生效
+
+// WebView 吞事件时的兜底通道：按住即拖（Win 走 SC_MOVE 模态环，等价按住标题栏）。
+titlebar.addEventListener("mousedown", () => invoke("window.start_drag", {}));
+```

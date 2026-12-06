@@ -1,0 +1,10 @@
+ee_harness[11542] artifact.deep_link_events ok
+ee_harness[11542] artifact.file_open_events ok
+ee_harness[11542] deep_link.opened fenestra-ee://cold2?a=1
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+ee_harness[11542] artifact.instance_state primary
+ee_harness[11542] pending.deep_link fenestra-ee://cold2?a=1
+ee_harness[11542] file.opened ["fenestra-ee://cold2?a=1"]
+ee_harness[11542] file.opened ["/tmp/doc.fnsa"]
+ee_harness[11542] artifact.quit page-timeout
+rc=0

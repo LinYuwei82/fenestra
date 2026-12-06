@@ -1,0 +1,39 @@
+```cpp
+struct PlatformInfo { std::string_view name; std::string_view webview; bool supported; };
+
+struct SessionEndInfo {
+    SessionEndPhase phase = SessionEndPhase::End;   // Query / End
+    SessionEndReason reason = SessionEndReason::Unknown;  // Unknown / Shutdown / Logoff / Sigterm
+    std::string_view source = "unknown";  // wm_queryendsession / gtk_query_end / sigterm 等
+    bool cancelable = false;              // 仅 Windows Query 且非 CRITICAL
+    bool critical = false;                // Windows ENDSESSION_CRITICAL
+    bool proceeding = true;               // 仅 End 有意义（WM_ENDSESSION 的 wParam）
+};
+
+class Platform {
+    virtual PlatformInfo info() const = 0;
+    virtual Result<std::unique_ptr<Window>> create_window(const WindowOptions&) = 0;
+    virtual Result<std::unique_ptr<WebView>> create_webview(Window&) = 0;
+    virtual void configure_webview_user_data(std::string_view app_id,
+                                             std::string_view override_dir);  // 仅 WebView2，须在创建 WebView 前调用
+    virtual int run() = 0;
+    virtual void quit() = 0;
+    virtual void post(std::function<void()> task) = 0;   // 投递到平台主线程
+    virtual void set_exit_on_last_window_closed(bool exit);  // 默认 YES
+    virtual void set_quit_request_handler(std::function<bool()>);  // 应用级退出（macOS）
+    virtual bool quit_guard_supported() const;            // 仅 macOS 为 true
+    virtual void request_app_terminate();                 // 确认后重入终止流程
+    virtual bool confirm_dialog(Window&, const ConfirmDialogOptions&);  // UI 线程模态二选一
+    virtual ConfirmDialogChoice confirm_save_dialog(Window&, const ConfirmDialogOptions&);  // 三选一：保存/不保存/取消
+    virtual void set_session_end_handler(SessionEndHandler);  // 系统会话结束（UI 线程同步）
+    virtual bool session_end_query_supported() const;     // 能否在 Query 阶段同步否决，仅 Win32
+    virtual bool simulate_webview_crash(WebView&);      // 诊断/测试用
+    virtual bool simulate_file_drop(WebView&, std::vector<std::string> paths);  // Windows：合成 CF_HDROP
+    // 系统集成可选能力：托盘、通知、剪贴板、钥匙串、菜单栏（默认不支持）
+    // 剪贴板新增：clipboard_set_html / clipboard_get_html /
+    //            clipboard_set_image_png / clipboard_get_image_png（图片统一 PNG 字节）
+    // 无障碍可选能力：accessibility_support / accessibility_preferences（默认不支持）
+    // 开机自启可选能力（#8 WP2）：configure_autostart / autostart_supported /
+    //   set_autostart / autostart_enabled（默认不支持；状态一律回读系统真值）
+};
+```

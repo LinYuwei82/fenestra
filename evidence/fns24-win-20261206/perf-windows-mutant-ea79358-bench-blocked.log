@@ -1,0 +1,30 @@
+2026-12-05T16:05:17.8063775Z env:
+2026-12-05T16:05:17.8063914Z   FNS_BENCH_BUDGET: off
+2026-12-05T16:05:17.8064072Z ##[endgroup]
+2026-12-05T16:05:18.2708898Z fns_bench: startup_us=350.33 dispatch_ns=73.3 wire_ns=491.3 asset_ns=1384.8 config_us=0.98 metrics_ns=24.4 rss_kb=5972 ctrl_memcpy_ns=1137.7
+2026-12-05T16:05:18.2710322Z fns_bench: OK
+2026-12-05T16:05:19.0055347Z fns_bench: startup_us=358.15 dispatch_ns=73.7 wire_ns=484.1 asset_ns=3999.7 config_us=0.98 metrics_ns=23.6 rss_kb=5588 ctrl_memcpy_ns=1136.6
+2026-12-05T16:05:19.0055996Z fns_bench: OK
+2026-12-05T16:05:19.7711589Z fns_bench: startup_us=361.19 dispatch_ns=73.5 wire_ns=484.0 asset_ns=4171.2 config_us=0.97 metrics_ns=24.4 rss_kb=5464 ctrl_memcpy_ns=1138.5
+2026-12-05T16:05:19.7712929Z fns_bench: OK
+2026-12-05T16:05:20.4104421Z build-perf/Release/fns_bench.exe: 805888 bytes (limit 3145728)
+2026-12-05T16:05:20.4104793Z OK: binary within size budget
+2026-12-05T16:05:20.7454843Z bench_history: 检测到性能回归：
+2026-12-05T16:05:20.7455172Z   - asset_ns
+2026-12-05T16:05:20.7455376Z   - asset_over_ctrl
+2026-12-05T16:05:20.7456210Z bench_history: BLOCKED——asset/ctrl 比值超历史中值容忍（真回归形态，非池级慢窗）
+2026-12-05T16:05:20.7456915Z ### 性能基准（Windows，commit `78875ec39edf`）
+2026-12-05T16:05:20.7457129Z 
+2026-12-05T16:05:20.7457325Z | 指标 | 本次 | 基线（窗口中值） | 变化 |
+2026-12-05T16:05:20.7457584Z | --- | ---: | ---: | ---: |
+2026-12-05T16:05:20.7457829Z | startup_us | 358.15 | 462.30 | -22.5% |
+2026-12-05T16:05:20.7458117Z | dispatch_ns | 73.50 | 82.40 | -10.8% |
+2026-12-05T16:05:20.7458391Z | wire_ns | 484.10 | 566.55 | -14.6% |
+2026-12-05T16:05:20.7458857Z | asset_ns | 3999.70 | 1699.95 | +135.3% ⚠️ |
+2026-12-05T16:05:20.7459157Z | config_us | 0.98 | 1.24 | -21.0% |
+2026-12-05T16:05:20.7459446Z | metrics_ns | 24.40 | 30.80 | -20.8% |
+2026-12-05T16:05:20.7459719Z | rss_kb | 5588.00 | 5580.00 | +0.1% |
+2026-12-05T16:05:20.7460029Z | ctrl_memcpy_ns | 1137.70 | 1421.05 | -19.9% |
+2026-12-05T16:05:20.7460343Z | asset_over_ctrl | 3.52 | 1.24 | +184.8% ⚠️ |
+2026-12-05T16:05:20.7460482Z 
+2026-12-05T16:05:20.7595948Z ##[error]Process completed with exit code 1.

@@ -1,0 +1,12 @@
+# -Oz 真生效的后置证明：flags.make 的 CXX_FLAGS（工程 Release 默认是 -O3，故必须覆盖 CMAKE_CXX_FLAGS_RELEASE）
+
+## /tmp/fns-relsize（第一版误用 -DCMAKE_CXX_FLAGS="-Oz"，被 -O3 覆盖）
+CXX_FLAGS = -Oz -Oz -DNDEBUG -std=c++23 -arch arm64 -ffile-prefix-map=/Users/lin/Projects/fenestra=. -fdebug-prefix-map=/Users/lin/Projects/fenestra=. -fmacro-prefix-map=/Users/lin/Projects/fenestra=. -Wall -Wextra -Werror
+
+## 三档 profile 的 [profile.release]
+default: (无 profile 段)
+opt:  opt-level="s" lto="fat" codegen-units=1 panic="abort" strip=true
+z:    opt-level="z" 其余同上
+
+## 默认 Release 基线（/tmp/fns-relsize）
+CXX_FLAGS = -O3 -DNDEBUG -std=c++23 -arch arm64 -ffile-prefix-map=/Users/lin/Projects/fenestra=. -fdebug-prefix-map=/Users/lin/Projects/fenestra=. -fmacro-prefix-map=/Users/lin/Projects/fenestra=. -Wall -Wextra -Werror

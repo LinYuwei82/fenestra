@@ -1,0 +1,6 @@
+wp4 install v=0.3.2 start inst=D:\wp4\app
+renamed live app.exe -> app.exe.old
+installed app.exe (from app_new.exe)
+removed app.exe.old
+registry Uninstall entry written DisplayVersion=0.3.2
+wp4 install v=0.3.2 done

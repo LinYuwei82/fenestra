@@ -1,0 +1,14 @@
+# 分诊一（会话内逐字抓取 2026-12-06 00:0x；远端原件 D:\fns8ip\ipa1.out＋ipa2/ipruna 尾部，
+# 已被终轮覆写，此为收证时读到的原始行）。判据＝页内脚本执行＋通道对象在位，但帧集空。
+MARK_RC=1
+SHOWCASE CLAIM state=1 id="fns8ip-win-a"
+SHOWCASE FOCUS request=1 ok=1 active=1
+SHOWCASE FORWARDED payload=["fenestra://page/only"]
+SHOWCASE PAGE index=0 ok=1 events="[]"
+SHOWCASE PAGE index=1 ok=1 events="[]"
+SHOWCASE VERDICT only_target=0 target_hits=0 other_hits=0 pages_read=2
+SHOWCASE EXITED mode="instance-page"
+----SEC----
+{"level":"info","message":"instance.forwarded","fields":{"args":1}}
+SHOWCASE CLAIM state=2 id="fns8ip-win-a"
+SEC_RC=0

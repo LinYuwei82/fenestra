@@ -1,0 +1,3 @@
+{"level":"info","message":"window.state_restored","fields":{"index":0,"clamped":true}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"window.state_saved","fields":{"windows":1}}

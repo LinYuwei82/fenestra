@@ -1,0 +1,3 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"hotkey.registered","fields":{"id":"showcase-1","combo":"Ctrl+Alt+F12"}}
+{"level":"info","message":"hotkey.pressed","fields":{"id":"showcase-1","combo":"Ctrl+Alt+F12"}}

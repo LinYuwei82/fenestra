@@ -1,0 +1,40 @@
+时间戳：2026-12-03 20:09:56 启动 → 20:10:17 双保存 → 20:14:54 新 boot
+原始日志：
+  /Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/198fb85dbd89043e7496823ad38c6c77/output.log
+  /Users/lin/Library/Application Support/Trae CN/ModularData/ai-agent/command-execution/64b830b6711a50370ca7c508c362f73b/output.log
+说明：真实关机（poweroff）。同一秒先收到 logind_prepare_for_shutdown，再收到 SIGTERM，
+      两次都在 End 回调中同步保存成功（ok=true）。journal 明确记录 sudo systemctl poweroff。
+
+```text
+BOOT=2026-12-03 20:14:43
+REPORT
+{"at":"2026-12-03T20:09:56","kind":"start","result":"cancel","save":"end","pid":1764}
+{"at":"2026-12-03T20:09:56","kind":"before_initialize"}
+{"at":"2026-12-03T20:09:56","kind":"platform_created"}
+{"at":"2026-12-03T20:09:56","kind":"initialized"}
+{"at":"2026-12-03T20:09:56","kind":"ready","dirty":true}
+{"at":"2026-12-03T20:10:17","kind":"bus","payload":{"phase":"end","reason":"shutdown","source":"logind_prepare_for_shutdown","cancelable":false,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T20:10:17","kind":"save","source":"end","ok":true,"error":"Success"}
+{"at":"2026-12-03T20:10:17","kind":"bus","payload":{"phase":"end","reason":"sigterm","source":"sigterm","cancelable":false,"critical":false,"proceeding":true}}
+{"at":"2026-12-03T20:10:17","kind":"save","source":"end","ok":true,"error":"Success"}
+STATE
+{"saved":true,"source":"end","sequence":1}
+STDOUT
+{"level":"warn","message":"quit_guard.unsupported","fields":{"platform":"x11"}}
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"end","reason":"shutdown","source":"logind_prepare_for_shutdown","cancelable":false,"critical":false,"proceeding":true}}}
+{"level":"info","message":"app.session_end","fields":{{"phase":"end","reason":"sigterm","source":"sigterm","cancelable":false,"critical":false,"proceeding":true}}}
+```
+
+```text
+Dec 03 20:10:17 debian sudo[1836]:      lin : PWD=/home/lin ; USER=root ; COMMAND=/usr/bin/systemctl poweroff
+Dec 03 20:10:17 debian systemd[818]: Reached target shutdown.target - Shutdown.
+Dec 03 20:10:17 debian systemd[818]: Finished systemd-exit.service - Exit the Session.
+```
+
+```text
+BOOTS
+ -2 b31a0cb513f446daa7b61a55bfd5fa76 Sun 2026-11-29 19:18:32 CST Thu 2026-12-03 19:15:03 CST
+ -1 fb5ece9a93d3484cbbe1e039d99920dc Thu 2026-12-03 19:15:28 CST Thu 2026-12-03 20:10:17 CST
+  0 f9b4b8c304b244708ae54f7743d0a231 Thu 2026-12-03 20:14:54 CST Thu 2026-12-03 20:15:35 CST
+```

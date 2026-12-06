@@ -1,0 +1,36 @@
+```cpp
+#include <memory>
+#include <utility>
+
+#include "fns/kernel/platform.h"
+#include "fns/kernel/runtime.h"
+
+namespace fns::gen {
+std::unique_ptr<::fns::kernel::AssetProvider> make_embedded_assets();
+void register_commands(::fns::kernel::CommandRegistry& registry);
+}
+
+int main() {
+    fns::kernel::RuntimeConfig config;
+    config.window.title = "hello-fns";
+    config.asset_provider = fns::gen::make_embedded_assets();
+    config.start_url = "app://localhost/index.html";
+
+#if defined(_WIN32)
+    auto platform = fns::kernel::make_win32_platform();
+#elif defined(__APPLE__)
+    auto platform = fns::kernel::make_cocoa_platform();
+#else
+    auto platform = fns::kernel::make_x11_platform();
+#endif
+
+    fns::kernel::Runtime runtime(config, std::move(platform));
+    fns::gen::register_commands(runtime.commands());
+    runtime.security().allow("app.greet");
+
+    if (!runtime.initialize()) {
+        return 1;
+    }
+    return runtime.run();
+}
+```

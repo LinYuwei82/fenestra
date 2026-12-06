@@ -1,0 +1,115 @@
+Start testing: Dec 05 19:46 中国标准时间
+----------------------------------------------------------
+51/100 Testing: cli_templates
+51/100 Test: cli_templates
+Command: "C:/Program Files/CMake/bin/cmake.exe" "-DCLI=D:/fns10d/build/Release/fns.exe" "-DOUT=D:/fns10d/build/cli-templates" "-DEXPECTED_CLIENT_VERSION=0.1.0" "-P" "D:/fns10d/scripts/test_cli_templates.cmake"
+Directory: D:/fns10d/build
+"cli_templates" start time: Dec 05 19:46 中国标准时间
+Output:
+----------------------------------------------------------
+-- CLI templates verified
+<end of output>
+Test time =   0.15 sec
+----------------------------------------------------------
+Test Passed.
+"cli_templates" end time: Dec 05 19:46 中国标准时间
+"cli_templates" time elapsed: 00:00:00
+----------------------------------------------------------
+
+52/100 Testing: cli_gen
+52/100 Test: cli_gen
+Command: "C:/Program Files/CMake/bin/cmake.exe" "-DCLI=D:/fns10d/build/Release/fns.exe" "-DINPUT=D:/fns10d/examples/demo_commands.h" "-DOUT=D:/fns10d/build/cli-gen" "-P" "D:/fns10d/scripts/test_cli_gen.cmake"
+Directory: D:/fns10d/build
+"cli_gen" start time: Dec 05 19:46 中国标准时间
+Output:
+----------------------------------------------------------
+-- CLI bindings generation verified
+<end of output>
+Test time =   0.05 sec
+----------------------------------------------------------
+Test Passed.
+"cli_gen" end time: Dec 05 19:46 中国标准时间
+"cli_gen" time elapsed: 00:00:00
+----------------------------------------------------------
+
+53/100 Testing: cli_build_errors
+53/100 Test: cli_build_errors
+Command: "C:/Program Files/CMake/bin/cmake.exe" "-DCLI=D:/fns10d/build/Release/fns.exe" "-DOUT=D:/fns10d/build/cli-build-errors" "-P" "D:/fns10d/scripts/test_cli_build_errors.cmake"
+Directory: D:/fns10d/build
+"cli_build_errors" start time: Dec 05 19:46 中国标准时间
+Output:
+----------------------------------------------------------
+-- CLI build error context verified
+<end of output>
+Test time =   2.02 sec
+----------------------------------------------------------
+Test Passed.
+"cli_build_errors" end time: Dec 05 19:46 中国标准时间
+"cli_build_errors" time elapsed: 00:00:02
+----------------------------------------------------------
+
+54/100 Testing: cli_package_resources
+54/100 Test: cli_package_resources
+Command: "C:/Program Files/CMake/bin/cmake.exe" "-DCLI=D:/fns10d/build/Release/fns.exe" "-DOUT=D:/fns10d/build/pkgres_probe" "-P" "D:/fns10d/scripts/test_cli_package_resources.cmake"
+Directory: D:/fns10d/build
+"cli_package_resources" start time: Dec 05 19:46 中国标准时间
+Output:
+----------------------------------------------------------
+-- CLI package resources verified
+<end of output>
+Test time =   4.53 sec
+----------------------------------------------------------
+Test Passed.
+"cli_package_resources" end time: Dec 05 19:46 中国标准时间
+"cli_package_resources" time elapsed: 00:00:04
+----------------------------------------------------------
+
+55/100 Testing: cli_release
+55/100 Test: cli_release
+Command: "C:/Program Files/CMake/bin/cmake.exe" "-DCLI=D:/fns10d/build/Release/fns.exe" "-DOUT=D:/fns10d/build/release_probe" "-P" "D:/fns10d/scripts/test_cli_release.cmake"
+Directory: D:/fns10d/build
+"cli_release" start time: Dec 05 19:46 中国标准时间
+Output:
+----------------------------------------------------------
+-- test_cli_release: all cases passed
+<end of output>
+Test time =   1.02 sec
+----------------------------------------------------------
+Test Passed.
+"cli_release" end time: Dec 05 19:46 中国标准时间
+"cli_release" time elapsed: 00:00:01
+----------------------------------------------------------
+
+56/100 Testing: cli_release_exec
+56/100 Test: cli_release_exec
+Command: "C:/Program Files/CMake/bin/cmake.exe" "-DCLI=D:/fns10d/build/Release/fns.exe" "-DSIGNER=D:/fns10d/build/Release/fns-sign.exe" "-DROOT=D:/fns10d" "-DOUT=D:/fns10d/build/release_exec_probe" "-P" "D:/fns10d/scripts/test_cli_release_exec.cmake"
+Directory: D:/fns10d/build
+"cli_release_exec" start time: Dec 05 19:46 中国标准时间
+Output:
+----------------------------------------------------------
+-- test_cli_release_exec: all cases passed
+<end of output>
+Test time =  18.91 sec
+----------------------------------------------------------
+Test Passed.
+"cli_release_exec" end time: Dec 05 19:46 中国标准时间
+"cli_release_exec" time elapsed: 00:00:18
+----------------------------------------------------------
+
+57/100 Testing: cli_package
+57/100 Test: cli_package
+Command: "C:/Program Files/CMake/bin/cmake.exe" "-DCLI=D:/fns10d/build/Release/fns.exe" "-DOUT=D:/fns10d/build/package_probe" "-P" "D:/fns10d/scripts/test_cli_package.cmake"
+Directory: D:/fns10d/build
+"cli_package" start time: Dec 05 19:46 中国标准时间
+Output:
+----------------------------------------------------------
+-- test_cli_package: all cases passed
+<end of output>
+Test time =   0.33 sec
+----------------------------------------------------------
+Test Passed.
+"cli_package" end time: Dec 05 19:46 中国标准时间
+"cli_package" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 05 19:46 中国标准时间

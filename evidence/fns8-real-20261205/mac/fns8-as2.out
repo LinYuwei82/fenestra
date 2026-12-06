@@ -1,0 +1,3 @@
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+SHOWCASE SET action=on status=ok
+SHOWCASE GET enabled=1

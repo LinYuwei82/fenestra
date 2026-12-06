@@ -1,0 +1,10 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+
+** (system_showcase:56460): CRITICAL **: 21:25:59.960: Cannot register URI scheme app more than once
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE SUMMARY rounds=3

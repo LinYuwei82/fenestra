@@ -1,0 +1,14 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"info","message":"about.window","fields":{"index":1}}
+CYCLE_OPEN 0 about_count=1
+AUTO_MOTE_CLOSE_ABOUT window=0x14bf08d00
+{"level":"info","message":"window.closed","fields":{{"index":1}}}
+{"level":"info","message":"about.window","fields":{"index":2}}
+CYCLE_OPEN 1 about_count=1
+AUTO_MOTE_CLOSE_ABOUT window=0x14cb0d630
+{"level":"info","message":"window.closed","fields":{{"index":2}}}
+{"level":"info","message":"about.window","fields":{"index":3}}
+CYCLE_OPEN 2 about_count=1
+AUTO_MOTE_CLOSE_ABOUT window=0x14bf0ec20
+{"level":"info","message":"window.closed","fields":{{"index":3}}}
+AUTO_MOTE_TERMINATE cycles=3

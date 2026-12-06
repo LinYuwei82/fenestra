@@ -1,0 +1,4 @@
+{"t":1796320046773,"pid":17501,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796320046773,"pid":17501,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796320046773,"pid":17501,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796320046773,"pid":17501,"topic":"artifact.initialize","payload":"failed"}

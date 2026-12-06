@@ -1,0 +1,6 @@
+{"t":1796321737894,"pid":15376,"topic":"artifact.deep_link_events","payload":"not_supported_or_failed"}
+{"t":1796321737894,"pid":15376,"topic":"artifact.file_open_events","payload":"not_supported_or_failed"}
+{"t":1796321737965,"pid":15376,"topic":"deep_link.opened","payload":"fenestra-ee://cold?x=1"}
+{"t":1796321737966,"pid":15376,"topic":"file.opened","payload":"[\"D:\\\\ee-round\\\\doc.fnsa\"]"}
+{"t":1796321737966,"pid":15376,"topic":"artifact.instance_state","payload":"primary"}
+{"t":1796321750183,"pid":15376,"topic":"artifact.quit","payload":"page-timeout"}

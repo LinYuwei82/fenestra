@@ -1,0 +1,894 @@
+Test project D:/projects/fenestra-phaseB/build
+      Start  1: frame_codec
+Could not find executable D:/projects/fenestra-phaseB/build/Release/frame_codec_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/frame_codec_test.exe
+D:/projects/fenestra-phaseB/build/Release/frame_codec_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/frame_codec_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/frame_codec_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/frame_codec_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/frame_codec_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/frame_codec_test.exe
+ 1/77 Test  #1: frame_codec ......................***Not Run   0.00 sec
+      Start  2: cmdgen
+Could not find executable D:/projects/fenestra-phaseB/build/Release/cmdgen_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/cmdgen_test.exe
+D:/projects/fenestra-phaseB/build/Release/cmdgen_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/cmdgen_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/cmdgen_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/cmdgen_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/cmdgen_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/cmdgen_test.exe
+ 2/77 Test  #2: cmdgen ...........................***Not Run   0.00 sec
+      Start  3: updater
+Could not find executable D:/projects/fenestra-phaseB/build/Release/updater_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/updater_test.exe
+D:/projects/fenestra-phaseB/build/Release/updater_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/updater_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/updater_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/updater_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/updater_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/updater_test.exe
+ 3/77 Test  #3: updater ..........................***Not Run   0.00 sec
+      Start  4: apply
+ 4/77 Test  #4: apply ............................   Passed    0.02 sec
+      Start  5: relaunch_win
+ 5/77 Test  #5: relaunch_win .....................   Passed    3.19 sec
+      Start  6: http
+Could not find executable D:/projects/fenestra-phaseB/build/Release/http_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/http_test.exe
+D:/projects/fenestra-phaseB/build/Release/http_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/http_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/http_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/http_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/http_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/http_test.exe
+ 6/77 Test  #6: http .............................***Not Run   0.00 sec
+      Start  7: http_body
+Could not find executable D:/projects/fenestra-phaseB/build/Release/http_body_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/http_body_test.exe
+D:/projects/fenestra-phaseB/build/Release/http_body_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/http_body_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/http_body_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/http_body_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/http_body_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/http_body_test.exe
+ 7/77 Test  #7: http_body ........................***Not Run   0.00 sec
+      Start  8: http_stream
+Could not find executable D:/projects/fenestra-phaseB/build/Release/http_stream_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/http_stream_test.exe
+D:/projects/fenestra-phaseB/build/Release/http_stream_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/http_stream_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/http_stream_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/http_stream_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/http_stream_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/http_stream_test.exe
+ 8/77 Test  #8: http_stream ......................***Not Run   0.00 sec
+      Start  9: sign
+Could not find executable D:/projects/fenestra-phaseB/build/Release/sign_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/sign_test.exe
+D:/projects/fenestra-phaseB/build/Release/sign_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/sign_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/sign_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/sign_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/sign_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/sign_test.exe
+ 9/77 Test  #9: sign .............................***Not Run   0.00 sec
+      Start 10: channel
+Could not find executable D:/projects/fenestra-phaseB/build/Release/channel_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/channel_test.exe
+D:/projects/fenestra-phaseB/build/Release/channel_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/channel_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/channel_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/channel_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/channel_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/channel_test.exe
+10/77 Test #10: channel ..........................***Not Run   0.00 sec
+      Start 11: keyring
+Could not find executable D:/projects/fenestra-phaseB/build/Release/keyring_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/keyring_test.exe
+D:/projects/fenestra-phaseB/build/Release/keyring_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/keyring_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/keyring_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/keyring_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/keyring_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/keyring_test.exe
+11/77 Test #11: keyring ..........................***Not Run   0.00 sec
+      Start 12: kernel_headers
+Could not find executable D:/projects/fenestra-phaseB/build/Release/kernel_headers_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/kernel_headers_test.exe
+D:/projects/fenestra-phaseB/build/Release/kernel_headers_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/kernel_headers_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/kernel_headers_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/kernel_headers_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/kernel_headers_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/kernel_headers_test.exe
+12/77 Test #12: kernel_headers ...................***Not Run   0.00 sec
+      Start 13: platform_stub
+Could not find executable D:/projects/fenestra-phaseB/build/Release/platform_stub_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/platform_stub_test.exe
+D:/projects/fenestra-phaseB/build/Release/platform_stub_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/platform_stub_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/platform_stub_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/platform_stub_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/platform_stub_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/platform_stub_test.exe
+13/77 Test #13: platform_stub ....................***Not Run   0.00 sec
+      Start 14: runtime
+Could not find executable D:/projects/fenestra-phaseB/build/Release/runtime_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/runtime_test.exe
+D:/projects/fenestra-phaseB/build/Release/runtime_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/runtime_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/runtime_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/runtime_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/runtime_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/runtime_test.exe
+14/77 Test #14: runtime ..........................***Not Run   0.00 sec
+      Start 15: ipc
+Could not find executable D:/projects/fenestra-phaseB/build/Release/ipc_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/ipc_test.exe
+D:/projects/fenestra-phaseB/build/Release/ipc_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/ipc_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/ipc_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/ipc_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/ipc_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/ipc_test.exe
+15/77 Test #15: ipc ..............................***Not Run   0.00 sec
+      Start 16: async_ipc
+Could not find executable D:/projects/fenestra-phaseB/build/Release/async_ipc_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/async_ipc_test.exe
+D:/projects/fenestra-phaseB/build/Release/async_ipc_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/async_ipc_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/async_ipc_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/async_ipc_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/async_ipc_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/async_ipc_test.exe
+16/77 Test #16: async_ipc ........................***Not Run   0.00 sec
+      Start 17: async_ipc_contract
+Could not find executable D:/projects/fenestra-phaseB/build/Release/async_ipc_contract_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/async_ipc_contract_test.exe
+D:/projects/fenestra-phaseB/build/Release/async_ipc_contract_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/async_ipc_contract_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/async_ipc_contract_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/async_ipc_contract_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/async_ipc_contract_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/async_ipc_contract_test.exe
+17/77 Test #17: async_ipc_contract ...............***Not Run   0.00 sec
+      Start 18: events_security
+Could not find executable D:/projects/fenestra-phaseB/build/Release/events_security_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/events_security_test.exe
+D:/projects/fenestra-phaseB/build/Release/events_security_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/events_security_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/events_security_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/events_security_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/events_security_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/events_security_test.exe
+18/77 Test #18: events_security ..................***Not Run   0.00 sec
+      Start 19: asset
+Could not find executable D:/projects/fenestra-phaseB/build/Release/asset_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/asset_test.exe
+D:/projects/fenestra-phaseB/build/Release/asset_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/asset_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/asset_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/asset_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/asset_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/asset_test.exe
+19/77 Test #19: asset ............................***Not Run   0.00 sec
+      Start 20: fs_commands
+Could not find executable D:/projects/fenestra-phaseB/build/Release/fs_commands_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/fs_commands_test.exe
+D:/projects/fenestra-phaseB/build/Release/fs_commands_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/fs_commands_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/fs_commands_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/fs_commands_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/fs_commands_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/fs_commands_test.exe
+20/77 Test #20: fs_commands ......................***Not Run   0.00 sec
+      Start 21: about
+Could not find executable D:/projects/fenestra-phaseB/build/Release/about_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/about_test.exe
+D:/projects/fenestra-phaseB/build/Release/about_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/about_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/about_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/about_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/about_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/about_test.exe
+21/77 Test #21: about ............................***Not Run   0.00 sec
+      Start 22: asset_bundle
+Could not find executable D:/projects/fenestra-phaseB/build/Release/asset_bundle_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/asset_bundle_test.exe
+D:/projects/fenestra-phaseB/build/Release/asset_bundle_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/asset_bundle_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/asset_bundle_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/asset_bundle_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/asset_bundle_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/asset_bundle_test.exe
+22/77 Test #22: asset_bundle .....................***Not Run   0.00 sec
+      Start 23: dev_reload
+Could not find executable D:/projects/fenestra-phaseB/build/Release/dev_reload_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/dev_reload_test.exe
+D:/projects/fenestra-phaseB/build/Release/dev_reload_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/dev_reload_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/dev_reload_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/dev_reload_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/dev_reload_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/dev_reload_test.exe
+23/77 Test #23: dev_reload .......................***Not Run   0.00 sec
+      Start 24: csp
+Could not find executable D:/projects/fenestra-phaseB/build/Release/csp_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/csp_test.exe
+D:/projects/fenestra-phaseB/build/Release/csp_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/csp_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/csp_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/csp_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/csp_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/csp_test.exe
+24/77 Test #24: csp ..............................***Not Run   0.00 sec
+      Start 25: navigation
+Could not find executable D:/projects/fenestra-phaseB/build/Release/navigation_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/navigation_test.exe
+D:/projects/fenestra-phaseB/build/Release/navigation_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/navigation_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/navigation_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/navigation_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/navigation_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/navigation_test.exe
+25/77 Test #25: navigation .......................***Not Run   0.00 sec
+      Start 26: single_instance
+26/77 Test #26: single_instance ..................   Passed    3.14 sec
+      Start 27: event_forwarding
+Could not find executable D:/projects/fenestra-phaseB/build/Release/event_forwarding_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/event_forwarding_test.exe
+D:/projects/fenestra-phaseB/build/Release/event_forwarding_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/event_forwarding_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/event_forwarding_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/event_forwarding_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/event_forwarding_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/event_forwarding_test.exe
+27/77 Test #27: event_forwarding .................***Not Run   0.00 sec
+      Start 28: observability
+Could not find executable D:/projects/fenestra-phaseB/build/Release/observability_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/observability_test.exe
+D:/projects/fenestra-phaseB/build/Release/observability_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/observability_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/observability_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/observability_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/observability_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/observability_test.exe
+28/77 Test #28: observability ....................***Not Run   0.00 sec
+      Start 29: log_file
+Could not find executable D:/projects/fenestra-phaseB/build/Release/log_file_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/log_file_test.exe
+D:/projects/fenestra-phaseB/build/Release/log_file_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/log_file_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/log_file_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/log_file_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/log_file_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/log_file_test.exe
+29/77 Test #29: log_file .........................***Not Run   0.00 sec
+      Start 30: crash
+Could not find executable D:/projects/fenestra-phaseB/build/Release/crash_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/crash_test.exe
+D:/projects/fenestra-phaseB/build/Release/crash_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/crash_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/crash_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/crash_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/crash_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/crash_test.exe
+30/77 Test #30: crash ............................***Not Run   0.00 sec
+      Start 31: config
+Could not find executable D:/projects/fenestra-phaseB/build/Release/config_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/config_test.exe
+D:/projects/fenestra-phaseB/build/Release/config_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/config_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/config_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/config_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/config_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/config_test.exe
+31/77 Test #31: config ...........................***Not Run   0.00 sec
+      Start 32: webview_user_data
+Could not find executable D:/projects/fenestra-phaseB/build/Release/webview_user_data_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/webview_user_data_test.exe
+D:/projects/fenestra-phaseB/build/Release/webview_user_data_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/webview_user_data_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/webview_user_data_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/webview_user_data_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/webview_user_data_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/webview_user_data_test.exe
+32/77 Test #32: webview_user_data ................***Not Run   0.00 sec
+      Start 33: state
+Could not find executable D:/projects/fenestra-phaseB/build/Release/state_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/state_test.exe
+D:/projects/fenestra-phaseB/build/Release/state_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/state_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/state_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/state_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/state_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/state_test.exe
+33/77 Test #33: state ............................***Not Run   0.00 sec
+      Start 34: database
+Could not find executable D:/projects/fenestra-phaseB/build/Release/database_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/database_test.exe
+D:/projects/fenestra-phaseB/build/Release/database_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/database_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/database_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/database_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/database_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/database_test.exe
+34/77 Test #34: database .........................***Not Run   0.00 sec
+      Start 35: cli_templates
+35/77 Test #35: cli_templates ....................***Failed    0.03 sec
+CMake Error at D:/projects/fenestra-phaseB/scripts/test_cli_templates.cmake:86 (message):
+  fns init without --template failed (no such file or directory):
+
+
+
+      Start 36: cli_gen
+36/77 Test #36: cli_gen ..........................***Failed    0.03 sec
+CMake Error at D:/projects/fenestra-phaseB/scripts/test_cli_gen.cmake:12 (message):
+  fns gen bindings failed (no such file or directory):
+
+
+
+      Start 37: cli_build_errors
+37/77 Test #37: cli_build_errors .................***Failed    0.03 sec
+CMake Error at D:/projects/fenestra-phaseB/scripts/test_cli_build_errors.cmake:29 (message):
+  fns build swallowed the compiler error:
+
+
+
+      Start 38: icon
+Could not find executable D:/projects/fenestra-phaseB/build/Release/icon_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/icon_test.exe
+D:/projects/fenestra-phaseB/build/Release/icon_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/icon_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/icon_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/icon_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/icon_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/icon_test.exe
+38/77 Test #38: icon .............................***Not Run   0.00 sec
+      Start 39: i18n
+Could not find executable D:/projects/fenestra-phaseB/build/Release/i18n_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/i18n_test.exe
+D:/projects/fenestra-phaseB/build/Release/i18n_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/i18n_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/i18n_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/i18n_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/i18n_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/i18n_test.exe
+39/77 Test #39: i18n .............................***Not Run   0.00 sec
+      Start 40: system
+Could not find executable D:/projects/fenestra-phaseB/build/Release/system_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/system_test.exe
+D:/projects/fenestra-phaseB/build/Release/system_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/system_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/system_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/system_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/system_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/system_test.exe
+40/77 Test #40: system ...........................***Not Run   0.00 sec
+      Start 41: accessibility
+Could not find executable D:/projects/fenestra-phaseB/build/Release/accessibility_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/accessibility_test.exe
+D:/projects/fenestra-phaseB/build/Release/accessibility_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/accessibility_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/accessibility_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/accessibility_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/accessibility_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/accessibility_test.exe
+41/77 Test #41: accessibility ....................***Not Run   0.00 sec
+      Start 42: plugin
+Could not find executable D:/projects/fenestra-phaseB/build/Release/plugin_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/plugin_test.exe
+D:/projects/fenestra-phaseB/build/Release/plugin_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/plugin_test.exe
+42/77 Test #42: plugin ...........................***Not Run   0.00 sec
+      Start 43: plugin_manifest
+Could not find executable D:/projects/fenestra-phaseB/build/Release/plugin_manifest_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/plugin_manifest_test.exe
+D:/projects/fenestra-phaseB/build/Release/plugin_manifest_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_manifest_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_manifest_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_manifest_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_manifest_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/plugin_manifest_test.exe
+43/77 Test #43: plugin_manifest ..................***Not Run   0.00 sec
+      Start 44: plugin_install
+Could not find executable D:/projects/fenestra-phaseB/build/Release/plugin_install_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/plugin_install_test.exe
+D:/projects/fenestra-phaseB/build/Release/plugin_install_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_install_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_install_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_install_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_install_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/plugin_install_test.exe
+44/77 Test #44: plugin_install ...................***Not Run   0.00 sec
+      Start 45: plugin_signature
+Could not find executable D:/projects/fenestra-phaseB/build/Release/plugin_signature_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/plugin_signature_test.exe
+D:/projects/fenestra-phaseB/build/Release/plugin_signature_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_signature_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_signature_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_signature_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_signature_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/plugin_signature_test.exe
+45/77 Test #45: plugin_signature .................***Not Run   0.00 sec
+      Start 46: plugin_host
+Could not find executable D:/projects/fenestra-phaseB/build/Release/plugin_host_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/plugin_host_test.exe
+D:/projects/fenestra-phaseB/build/Release/plugin_host_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_host_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_host_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_host_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_host_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/plugin_host_test.exe
+46/77 Test #46: plugin_host ......................***Not Run   0.00 sec
+      Start 47: plugin_host_restart
+Could not find executable D:/projects/fenestra-phaseB/build/Release/plugin_host_restart_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/plugin_host_restart_test.exe
+D:/projects/fenestra-phaseB/build/Release/plugin_host_restart_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_host_restart_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_host_restart_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_host_restart_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_host_restart_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/plugin_host_restart_test.exe
+47/77 Test #47: plugin_host_restart ..............***Not Run   0.00 sec
+      Start 48: plugin_host_reload
+Could not find executable D:/projects/fenestra-phaseB/build/Release/plugin_host_reload_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/plugin_host_reload_test.exe
+D:/projects/fenestra-phaseB/build/Release/plugin_host_reload_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_host_reload_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/plugin_host_reload_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_host_reload_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/plugin_host_reload_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/plugin_host_reload_test.exe
+48/77 Test #48: plugin_host_reload ...............***Not Run   0.00 sec
+      Start 49: system_ui
+Could not find executable D:/projects/fenestra-phaseB/build/Release/system_ui_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/system_ui_test.exe
+D:/projects/fenestra-phaseB/build/Release/system_ui_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/system_ui_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/system_ui_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/system_ui_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/system_ui_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/system_ui_test.exe
+49/77 Test #49: system_ui ........................***Not Run   0.00 sec
+      Start 50: dialog
+Could not find executable D:/projects/fenestra-phaseB/build/Release/dialog_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/dialog_test.exe
+D:/projects/fenestra-phaseB/build/Release/dialog_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/dialog_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/dialog_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/dialog_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/dialog_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/dialog_test.exe
+50/77 Test #50: dialog ...........................***Not Run   0.00 sec
+      Start 51: clipboard_rich
+Could not find executable D:/projects/fenestra-phaseB/build/Release/clipboard_rich_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/clipboard_rich_test.exe
+D:/projects/fenestra-phaseB/build/Release/clipboard_rich_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/clipboard_rich_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/clipboard_rich_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/clipboard_rich_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/clipboard_rich_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/clipboard_rich_test.exe
+51/77 Test #51: clipboard_rich ...................***Not Run   0.00 sec
+      Start 52: webview_eval
+Could not find executable D:/projects/fenestra-phaseB/build/Release/webview_eval_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/webview_eval_test.exe
+D:/projects/fenestra-phaseB/build/Release/webview_eval_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/webview_eval_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/webview_eval_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/webview_eval_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/webview_eval_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/webview_eval_test.exe
+52/77 Test #52: webview_eval .....................***Not Run   0.00 sec
+      Start 53: file_drop
+Could not find executable D:/projects/fenestra-phaseB/build/Release/file_drop_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/file_drop_test.exe
+D:/projects/fenestra-phaseB/build/Release/file_drop_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/file_drop_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/file_drop_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/file_drop_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/file_drop_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/file_drop_test.exe
+53/77 Test #53: file_drop ........................***Not Run   0.00 sec
+      Start 54: pdf_export
+Could not find executable D:/projects/fenestra-phaseB/build/Release/pdf_export_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/pdf_export_test.exe
+D:/projects/fenestra-phaseB/build/Release/pdf_export_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/pdf_export_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/pdf_export_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/pdf_export_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/pdf_export_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/pdf_export_test.exe
+54/77 Test #54: pdf_export .......................***Not Run   0.00 sec
+      Start 55: standard_edit_menu
+Could not find executable D:/projects/fenestra-phaseB/build/Release/standard_edit_menu_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/standard_edit_menu_test.exe
+D:/projects/fenestra-phaseB/build/Release/standard_edit_menu_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/standard_edit_menu_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/standard_edit_menu_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/standard_edit_menu_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/standard_edit_menu_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/standard_edit_menu_test.exe
+55/77 Test #55: standard_edit_menu ...............***Not Run   0.00 sec
+      Start 56: quit_guard
+Could not find executable D:/projects/fenestra-phaseB/build/Release/quit_guard_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/quit_guard_test.exe
+D:/projects/fenestra-phaseB/build/Release/quit_guard_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/quit_guard_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/quit_guard_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/quit_guard_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/quit_guard_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/quit_guard_test.exe
+56/77 Test #56: quit_guard .......................***Not Run   0.00 sec
+      Start 57: win32_file_drop
+Could not find executable D:/projects/fenestra-phaseB/build/Release/win32_file_drop_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/win32_file_drop_test.exe
+D:/projects/fenestra-phaseB/build/Release/win32_file_drop_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/win32_file_drop_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/win32_file_drop_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/win32_file_drop_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/win32_file_drop_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/win32_file_drop_test.exe
+57/77 Test #57: win32_file_drop ..................***Not Run   0.00 sec
+      Start 58: win32_close_guard
+Could not find executable D:/projects/fenestra-phaseB/build/Release/win32_close_guard_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/win32_close_guard_test.exe
+D:/projects/fenestra-phaseB/build/Release/win32_close_guard_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/win32_close_guard_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/win32_close_guard_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/win32_close_guard_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/win32_close_guard_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/win32_close_guard_test.exe
+58/77 Test #58: win32_close_guard ................***Not Run   0.00 sec
+      Start 59: file_association
+Could not find executable D:/projects/fenestra-phaseB/build/Release/file_association_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/file_association_test.exe
+D:/projects/fenestra-phaseB/build/Release/file_association_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/file_association_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/file_association_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/file_association_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/file_association_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/file_association_test.exe
+59/77 Test #59: file_association .................***Not Run   0.00 sec
+      Start 60: protocol_registration
+Could not find executable D:/projects/fenestra-phaseB/build/Release/protocol_registration_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/protocol_registration_test.exe
+D:/projects/fenestra-phaseB/build/Release/protocol_registration_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/protocol_registration_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/protocol_registration_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/protocol_registration_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/protocol_registration_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/protocol_registration_test.exe
+60/77 Test #60: protocol_registration ............***Not Run   0.00 sec
+      Start 61: secret_store
+Could not find executable D:/projects/fenestra-phaseB/build/Release/secret_store_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/secret_store_test.exe
+D:/projects/fenestra-phaseB/build/Release/secret_store_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/secret_store_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/secret_store_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/secret_store_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/secret_store_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/secret_store_test.exe
+61/77 Test #61: secret_store .....................***Not Run   0.00 sec
+      Start 62: dev_metrics_panel
+Could not find executable D:/projects/fenestra-phaseB/build/Release/dev_metrics_panel_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/dev_metrics_panel_test.exe
+D:/projects/fenestra-phaseB/build/Release/dev_metrics_panel_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/dev_metrics_panel_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/dev_metrics_panel_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/dev_metrics_panel_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/dev_metrics_panel_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/dev_metrics_panel_test.exe
+62/77 Test #62: dev_metrics_panel ................***Not Run   0.00 sec
+      Start 63: generated_registry
+Could not find executable D:/projects/fenestra-phaseB/build/Release/generated_registry_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/generated_registry_test.exe
+D:/projects/fenestra-phaseB/build/Release/generated_registry_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/generated_registry_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/generated_registry_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/generated_registry_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/generated_registry_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/generated_registry_test.exe
+63/77 Test #63: generated_registry ...............***Not Run   0.00 sec
+      Start 64: resource_leak
+Could not find executable D:/projects/fenestra-phaseB/build/Release/resource_leak_test.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/resource_leak_test.exe
+D:/projects/fenestra-phaseB/build/Release/resource_leak_test.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/resource_leak_test.exe
+D:/projects/fenestra-phaseB/build/Release/Release/resource_leak_test.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/resource_leak_test.exe
+Release/D:/projects/fenestra-phaseB/build/Release/resource_leak_test.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/resource_leak_test.exe
+64/77 Test #64: resource_leak ....................***Not Run   0.00 sec
+      Start 65: win32_file_drop_integration
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+65/77 Test #65: win32_file_drop_integration ......***Not Run   0.00 sec
+      Start 66: e2e_webview
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+66/77 Test #66: e2e_webview ......................***Not Run   0.00 sec
+      Start 67: e2e_ipc
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+67/77 Test #67: e2e_ipc ..........................***Not Run   0.00 sec
+      Start 68: e2e_generated
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+68/77 Test #68: e2e_generated ....................***Not Run   0.00 sec
+      Start 69: e2e_asset
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+69/77 Test #69: e2e_asset ........................***Not Run   0.00 sec
+      Start 70: e2e_multi_window
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+70/77 Test #70: e2e_multi_window .................***Not Run   0.00 sec
+      Start 71: e2e_directory
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+71/77 Test #71: e2e_directory ....................***Not Run   0.00 sec
+      Start 72: e2e_directory_concurrent
+Could not find executable D:/projects/fenestra-phaseB/build/Release/directory_smoke_concurrent.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/directory_smoke_concurrent.exe
+D:/projects/fenestra-phaseB/build/Release/directory_smoke_concurrent.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/directory_smoke_concurrent.exe
+D:/projects/fenestra-phaseB/build/Release/Release/directory_smoke_concurrent.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/directory_smoke_concurrent.exe
+Release/D:/projects/fenestra-phaseB/build/Release/directory_smoke_concurrent.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/directory_smoke_concurrent.exe
+72/77 Test #72: e2e_directory_concurrent .........***Not Run   0.00 sec
+      Start 73: e2e_not_found
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+73/77 Test #73: e2e_not_found ....................***Not Run   0.00 sec
+      Start 74: e2e_async_ipc
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+74/77 Test #74: e2e_async_ipc ....................***Not Run   0.00 sec
+      Start 75: e2e_update
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+75/77 Test #75: e2e_update .......................***Not Run   0.00 sec
+      Start 76: e2e_acceptance_windows
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+76/77 Test #76: e2e_acceptance_windows ...........***Not Run   0.00 sec
+      Start 77: e2e_webview_leak
+Could not find executable D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Looked in the following places:
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe
+D:/projects/fenestra-phaseB/build/Release/Release/e2e_guard.exe.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+Release/D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe.exe
+Unable to find executable: D:/projects/fenestra-phaseB/build/Release/e2e_guard.exe
+77/77 Test #77: e2e_webview_leak .................***Not Run   0.00 sec
+
+4% tests passed, 74 tests failed out of 77
+
+Label Time Summary:
+e2e    =   0.00 sec*proc (12 tests)
+gui    =   0.00 sec*proc (12 tests)
+
+Total Test time (real) =   6.49 sec
+
+The following tests FAILED:
+	  1 - frame_codec (Not Run)
+	  2 - cmdgen (Not Run)
+	  3 - updater (Not Run)
+	  6 - http (Not Run)
+	  7 - http_body (Not Run)
+	  8 - http_stream (Not Run)
+	  9 - sign (Not Run)
+	 10 - channel (Not Run)
+	 11 - keyring (Not Run)
+	 12 - kernel_headers (Not Run)
+	 13 - platform_stub (Not Run)
+	 14 - runtime (Not Run)
+	 15 - ipc (Not Run)
+	 16 - async_ipc (Not Run)
+	 17 - async_ipc_contract (Not Run)
+	 18 - events_security (Not Run)
+	 19 - asset (Not Run)
+	 20 - fs_commands (Not Run)
+	 21 - about (Not Run)
+	 22 - asset_bundle (Not Run)
+	 23 - dev_reload (Not Run)
+	 24 - csp (Not Run)
+	 25 - navigation (Not Run)
+	 27 - event_forwarding (Not Run)
+	 28 - observability (Not Run)
+	 29 - log_file (Not Run)
+	 30 - crash (Not Run)
+	 31 - config (Not Run)
+	 32 - webview_user_data (Not Run)
+	 33 - state (Not Run)
+	 34 - database (Not Run)
+	 35 - cli_templates (Failed)
+	 36 - cli_gen (Failed)
+	 37 - cli_build_errors (Failed)
+	 38 - icon (Not Run)
+	 39 - i18n (Not Run)
+	 40 - system (Not Run)
+	 41 - accessibility (Not Run)
+	 42 - plugin (Not Run)
+	 43 - plugin_manifest (Not Run)
+	 44 - plugin_install (Not Run)
+	 45 - plugin_signature (Not Run)
+	 46 - plugin_host (Not Run)
+	 47 - plugin_host_restart (Not Run)
+	 48 - plugin_host_reload (Not Run)
+	 49 - system_ui (Not Run)
+	 50 - dialog (Not Run)
+	 51 - clipboard_rich (Not Run)
+	 52 - webview_eval (Not Run)
+	 53 - file_drop (Not Run)
+	 54 - pdf_export (Not Run)
+	 55 - standard_edit_menu (Not Run)
+	 56 - quit_guard (Not Run)
+	 57 - win32_file_drop (Not Run)
+	 58 - win32_close_guard (Not Run)
+	 59 - file_association (Not Run)
+	 60 - protocol_registration (Not Run)
+	 61 - secret_store (Not Run)
+	 62 - dev_metrics_panel (Not Run)
+	 63 - generated_registry (Not Run)
+	 64 - resource_leak (Not Run)
+	 65 - win32_file_drop_integration (Not Run)             gui
+	 66 - e2e_webview (Not Run)                             e2e gui
+	 67 - e2e_ipc (Not Run)                                 e2e gui
+	 68 - e2e_generated (Not Run)                           e2e gui
+	 69 - e2e_asset (Not Run)                               e2e gui
+	 70 - e2e_multi_window (Not Run)                        e2e gui
+	 71 - e2e_directory (Not Run)                           e2e gui
+	 72 - e2e_directory_concurrent (Not Run)                e2e
+	 73 - e2e_not_found (Not Run)                           e2e gui
+	 74 - e2e_async_ipc (Not Run)                           e2e gui
+	 75 - e2e_update (Not Run)                              e2e gui
+	 76 - e2e_acceptance_windows (Not Run)                  e2e gui
+	 77 - e2e_webview_leak (Not Run)                        e2e gui
+Errors while running CTest

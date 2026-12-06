@@ -1,0 +1,4 @@
+SHOWCASE CLAIM state=1 id="fns8r-inst"
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE FORWARDED payload=["deep://demo"]
+{"level":"info","message":"instance.command","fields":{"args":1}}

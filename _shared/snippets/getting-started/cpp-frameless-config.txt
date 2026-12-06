@@ -1,0 +1,12 @@
+```cpp
+RuntimeConfig config;
+config.window_state_file = data_dir / "window_state.json";  // 空＝关闭持久化
+config.restore_on_start = true;                              // 默认即 true
+config.window.frameless = true;      // 无边框（拖拽/缩放归事件流）
+config.window.transparent = true;    // 透明镂空（无 DWM/合成器＝不透明回落）
+Runtime app(config);
+app.security().allow("window.set_drag_regions");
+app.security().allow("window.start_drag");
+app.security().allow("window.get_state");
+app.security().allow("window.apply_state");
+```
