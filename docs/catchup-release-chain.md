@@ -106,6 +106,9 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 
 - 单一真源（Q4 已裁）：`release.yml` 的手动链步骤改为调用 `fns release --yes`；禁止两套上传/判等逻辑并存。workflow 侧只做凭据注入（§5.4 env）与触发编排。
 - （2026-12-06 落地，`70d110c`）按本节口径实现为**默认 off 双通道开关**：仓库变量 `FNS_RELEASE_SINGLE_SOURCE=true` 常规开启，或 dispatch `release_single_source` 单次试产，且仅 `GITHUB_REF_TYPE==tag` 时接管（beta 的 `vX.Y.Z-beta.<run>` tag 由 meta 现场生成，v2 表达不了 ⇒ 继续走 legacy 步骤；Gitee/npm 渠道保留脚本编排，不在 v1 范围）。开启后 publish job 用「state.json 预置续传」两跑制：平台 job 仍产 build/package/sign(binary) 物 → publish job 物化私钥（`RUNNER_TEMP` 0600，项目目录外）＋现场合成 `[release]` toml → 第一跑无 `--yes` 停交互门（零远端写、产清单）→ Compose notes 覆写 → 第二跑 `--yes` 续传发布。publish 终态对等 legacy：stable 发布带 `--latest`。**行为收紧项**：v2 下私钥引用缺失＝assemble 硬停（legacy 是「无 key 照发未签」）；未签清单禁传硬断言（verify 零信封）保持不变且有变异锚。翻默认须独立成笔且晚于实机验收（发布链开关默认 legacy 纪律），手动发布门（job `if`）逐字未动。
+- （2026-12-06 新增两层门・**默认安全拦截**）publish 侧此前只有 job 级 `if`（触发面），后果＝推 `v*` tag 那一刻 stable 就真发（latest＋stable 清单，不可逆），中间没有人工核对窗口。现补**层 2 放行面＝Gate 0 步骤**：publish job 在 `download-artifact` 之后、链模式解析／`gen_release_manifest.py`／`fns release`／`gh release`／Gitee／npm 全部之前，检查仓库变量 `FNS_PUBLISH_APPROVE`——**未设或不为 `true` ⇒ 本 job 红在门（门前零清单、零 notes、零发布工程目录＝硬断言，门位置若被后续改动挪到写副作用之后则这一步自己变红）**，同时把四平台产物的 sha256 清单与放行/收手命令写进步骤 summary。真发流程因此变为：推 tag → 四平台构建绿 → publish 停在 Gate 0（远端零写）→ 人工核 digest → `gh variable set FNS_PUBLISH_APPROVE --body true` ＋ 只重跑 publish job（产物走已上传 artifact，不重建）→ 真发 → `gh variable delete` 收门，下一本 tag 恢复默认拦截。门同时覆盖 stable（tag）与 beta（dispatch）两支。
+  - **纪律偏离声明**：上一条「翻默认须独立成笔（发布链开关默认 legacy 纪律）」在此**刻意不适用**——旧行为就是无人值守直发，正是要挡的对象，故本门默认＝拦。要翻成默认放行须另笔并写明理由。
+  - **实现选型（实测依据）**：个人（非组织）仓的 environment 保护规则不支持评审人——`PUT /repos/{owner}/{repo}/environments/publish` 带 `required_reviewers` 回 **422 `"not permitted keys"`**，唯一可用的 `wait_timer` 又随回读字段 `can_admins_bypass=true` 对管理员可绕过。故真门用仓库变量实现；publish job 仍挂 `environment: publish`（`wait_timer` 设 0），只作部署日志归位与将来仓迁组织后加装真评审人的接口面。workflow 头注释同口径写明。
 
 ## 8. 旧入口收编（WP-F）
 
