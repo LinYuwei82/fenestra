@@ -1,0 +1,6 @@
+Linux debian 6.12.115+deb13.1-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.115-2 (2026-11-01) x86_64 GNU/Linux
+g++ (Debian 14.2.0-19) 14.2.0
+cmake version 3.31.6
+2.54.3
+3.24.49
+13.8
