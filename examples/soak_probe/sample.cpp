@@ -271,12 +271,17 @@ Sample take_sample(long long t_ms, int round) {
     // Windows 无 zombie 进程态，zombie 通道在该平台不可判定（勿当 0 判绿）。
     sample.zombies = unknown();
 #elif defined(__APPLE__)
-    task_basic_info info{};
-    mach_msg_type_number_t count = TASK_BASIC_INFO_COUNT;
+    // RSS 通道口径＝phys_footprint（dirty＋compressed＋swapped），不是
+    // task_basic_info.resident_size。判例（2026-12-06，ctest 复跑 #89）：rss 锚每轮真驻留
+    // 4 MiB，resident_size 却在中后段被内存压缩打回去（59328→17968 KiB），锚漏抓＝门件
+    // 间歇红。phys_footprint 把压缩量计入，驻留物不会凭空消失，与 Instruments/活动监视器
+    // 同口径，对产品侧真实泄漏同样成立（取不到时保持 NA，绝不按 0 参与门限）。
+    task_vm_info vm_info{};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     const kern_return_t kr =
-        task_info(mach_task_self(), TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&info), &count);
-    if (kr == KERN_SUCCESS) {
-        sample.rss_kb = known(static_cast<long long>(info.resident_size / 1024));
+        task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&vm_info), &count);
+    if (kr == KERN_SUCCESS && vm_info.phys_footprint > 0) {
+        sample.rss_kb = known(static_cast<long long>(vm_info.phys_footprint / 1024));
     }
     const int self = static_cast<int>(getpid());
     const int bytes = proc_pidinfo(self, PROC_PIDLISTFDS, 0, nullptr, 0);
