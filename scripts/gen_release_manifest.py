@@ -27,6 +27,15 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
+# #10 WP-F 弃用提示（§7/§8）：fns release 编排调用会置 FNS_ORCHESTRATION=1 抑制本行，
+# 只走 stderr＝stdout 的清单行判据（CI tee/CLI 回显）不受影响。
+if not os.environ.get("FNS_ORCHESTRATION"):
+    print(
+        "[deprecated] scripts/gen_release_manifest.py 是旧发布入口，现仅作 fns release 的编排壳；"
+        "单独使用请改用 'fns release --dir <项目根>'（docs/catchup-release-chain.md §7/§8）",
+        file=sys.stderr,
+    )
+
 # 产物名 -> 清单平台名；顺序即匹配优先级。
 PLATFORMS = (("windows", "windows"), ("macos", "macos"), ("linux", "linux"))
 ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".appimage", ".dmg", ".pkg", ".exe")

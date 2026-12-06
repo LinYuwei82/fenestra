@@ -1,6 +1,6 @@
 # 验证 fns release WP-B（#10）：[release] 解析、密钥引用口径（§5.1/§5.2）、dry-run
 # 计划表与 Q1 标灰、参数纪律。全部只读本地判定，不触网（远端探测走真机轮）。
-# 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录> -P test_cli_release.cmake
+# 用法: cmake -DCLI=<fns 可执行文件> -DOUT=<临时目录> [-DROOT=<仓根，弃用提示节必需>] -P test_cli_release.cmake
 
 file(REMOVE_RECURSE "${OUT}")
 file(MAKE_DIRECTORY "${OUT}")
@@ -266,6 +266,110 @@ if(APPLE)
         EXPECT_CODE "keychain-profile=fns-notary（未验证 profile 存在性）" OUT prof_none_out)
     if(prof_none_out MATCHES "env 凭据不完整")
         message(FATAL_ERROR "全缺也点名缺项（profile 已在位）＝噪声: ${prof_none_out}")
+    endif()
+endif()
+
+# 12) #10 WP-F 弃用提示（脚本半边契约）：直接调用＝stderr 一条 [deprecated] 且含改法指向
+#     fns release，stdout 零污染、退出码语义不变；FNS_ORCHESTRATION=1（CLI 调用形态）＝静默。
+#     调用点半边（CLI 置标记）＝cli_release_exec 2a/2b 旁证。Windows ps1 面在 CI windows
+#     runner 实测；mac 本面跑不到＝如实待收，不放永绿断言。
+if(DEFINED ROOT)
+    set(dep_scripts "${ROOT}/scripts")
+    set(dep_dir "${OUT}/deprecation")
+    file(MAKE_DIRECTORY "${dep_dir}/assets" "${dep_dir}/manifests" "${dep_dir}/appimage")
+    file(WRITE "${dep_dir}/assets/Fenestra-9.9.9-macos-unsigned.zip" "dep-artifact\n")
+    file(WRITE "${dep_dir}/plain.bin" "not-macho\n")
+
+    # dep_probe(NAME x MARKED? COMMAND ...)：直调判据（捕获口径同 release_run＝文件中转免码页）。
+    function(dep_probe)
+        cmake_parse_arguments(DP "MARKED" "NAME" "COMMAND" ${ARGN})
+        if(DP_MARKED)
+            set(ENV{FNS_ORCHESTRATION} "1")
+        else()
+            unset(ENV{FNS_ORCHESTRATION})
+        endif()
+        execute_process(COMMAND ${DP_COMMAND}
+            OUTPUT_FILE "${dep_dir}/${DP_NAME}.out"
+            ERROR_FILE "${dep_dir}/${DP_NAME}.err"
+            RESULT_VARIABLE dep_result)
+        unset(ENV{FNS_ORCHESTRATION})
+        file(READ "${dep_dir}/${DP_NAME}.out" dep_out)
+        file(READ "${dep_dir}/${DP_NAME}.err" dep_err)
+        if(NOT dep_result EQUAL 0)
+            message(FATAL_ERROR "[dep:${DP_NAME}] exit ${dep_result} != 0: ${dep_err}")
+        endif()
+        if(dep_out MATCHES "\\[deprecated\\]")
+            message(FATAL_ERROR "[dep:${DP_NAME}] 提示混进 stdout＝既有 stdout 判据被污染: ${dep_out}")
+        endif()
+        if(DP_MARKED)
+            if(dep_err MATCHES "\\[deprecated\\]")
+                message(FATAL_ERROR "[dep:${DP_NAME}] FNS_ORCHESTRATION=1 仍出提示＝抑制契约破裂")
+            endif()
+        else()
+            if(NOT dep_err MATCHES "\\[deprecated\\]")
+                message(FATAL_ERROR "[dep:${DP_NAME}] 直接调用缺弃用提示（stderr）: ${dep_err}")
+            endif()
+            if(NOT dep_err MATCHES "fns (release|package)")
+                message(FATAL_ERROR "[dep:${DP_NAME}] 提示缺改法指向: ${dep_err}")
+            endif()
+        endif()
+    endfunction()
+
+    # 无凭据面压掉本机环境变量，防「本地配了凭据把探针当真签/真公证」。
+    set(ENV{FNS_MACOS_SIGN_P12_BASE64} "")
+    set(ENV{FNS_MACOS_SIGN_P12_PASSWORD} "")
+    set(ENV{FNS_NOTARY_APPLE_ID} "")
+    set(ENV{FNS_NOTARY_PASSWORD} "")
+    set(ENV{FNS_NOTARY_TEAM_ID} "")
+    set(ENV{FNS_SIGN_PFX_BASE64} "")
+    set(ENV{FNS_SIGN_PFX_PASSWORD} "")
+    set(ENV{FNS_ATS_ENDPOINT} "")
+    set(ENV{FNS_ATS_ACCOUNT} "")
+    set(ENV{FNS_ATS_PROFILE} "")
+
+    find_program(DEP_PYTHON3 python3)
+    if(DEP_PYTHON3)
+        dep_probe(NAME gen COMMAND "${DEP_PYTHON3}" "${dep_scripts}/gen_release_manifest.py"
+            --assets "${dep_dir}/assets" --out-dir "${dep_dir}/manifests"
+            --version 9.9.9 --release-seq 1 --channel stable
+            --base-url "http://example.invalid/releases/download/v9.9.9" --notes "dep")
+        dep_probe(MARKED NAME gen-m COMMAND "${DEP_PYTHON3}"
+            "${dep_scripts}/gen_release_manifest.py"
+            --assets "${dep_dir}/assets" --out-dir "${dep_dir}/manifests"
+            --version 9.9.9 --release-seq 1 --channel stable
+            --base-url "http://example.invalid/releases/download/v9.9.9" --notes "dep")
+        # 清单产出仍生成（提示不影响功能）＝stdout 判据通道非空的反向证明。
+        file(GLOB dep_manifests "${dep_dir}/manifests/manifest-macos.payload.json")
+        if(NOT dep_manifests)
+            message(FATAL_ERROR "[dep:gen] payload 未产出＝弃用提示改动伤了功能")
+        endif()
+    endif()
+    if(APPLE)
+        dep_probe(NAME sign-mac COMMAND bash "${dep_scripts}/sign_macos.sh"
+            --path "${dep_dir}/plain.bin")
+        dep_probe(MARKED NAME sign-mac-m COMMAND bash "${dep_scripts}/sign_macos.sh"
+            --path "${dep_dir}/plain.bin")
+        dep_probe(NAME notary COMMAND bash "${dep_scripts}/notarize_macos.sh"
+            --artifact "${dep_dir}/assets/Fenestra-9.9.9-macos-unsigned.zip"
+            --profile fns-dep-probe-absent)
+        dep_probe(MARKED NAME notary-m COMMAND bash "${dep_scripts}/notarize_macos.sh"
+            --artifact "${dep_dir}/assets/Fenestra-9.9.9-macos-unsigned.zip"
+            --profile fns-dep-probe-absent)
+    endif()
+    if(UNIX AND NOT APPLE)
+        dep_probe(NAME appimage COMMAND bash "${dep_scripts}/package_appimage.sh"
+            --binary /bin/true --name depdemo --output "${dep_dir}/appimage" --stage-only)
+        dep_probe(MARKED NAME appimage-m COMMAND bash "${dep_scripts}/package_appimage.sh"
+            --binary /bin/true --name depdemo --output "${dep_dir}/appimage" --stage-only)
+    endif()
+    if(WIN32)
+        find_program(DEP_PWSH pwsh)
+        if(DEP_PWSH)
+            dep_probe(NAME sign-win COMMAND "${DEP_PWSH}" -NoProfile -File
+                "${dep_scripts}/sign_windows.ps1" -Path "${dep_dir}/plain.bin")
+            dep_probe(MARKED NAME sign-win-m COMMAND "${DEP_PWSH}" -NoProfile -File
+                "${dep_scripts}/sign_windows.ps1" -Path "${dep_dir}/plain.bin")
+        endif()
     endif()
 endif()
 

@@ -304,13 +304,17 @@ endif()
 if(WIN32)
     # Windows 面同形 no-op：sign(binary) 在 windows 令牌下只走 pwsh 分支（§5.4），
     # 回显 signed 会触发重跑 package（夹具无真 build 目录）＝故意走 skipped(no-credential)。
+    # orch-win.txt＝CLI 置 FNS_ORCHESTRATION 的旁证（弃用提示抑制契约，#10 WP-F）。
     file(WRITE "${OUT}/fake-root/scripts/sign_windows.ps1"
+         "$dir = Split-Path -Parent $MyInvocation.MyCommand.Path\r\n"
+         "Set-Content -LiteralPath (Join-Path $dir 'orch-win.txt') -Value ('orch=' + $(if ($env:FNS_ORCHESTRATION) { $env:FNS_ORCHESTRATION } else { 'absent' }))\r\n"
          "Write-Output 'sign_windows: status: skipped(no-credential)'\r\nexit 0\r\n")
 endif()
-file(WRITE "${OUT}/fake-root/scripts/sign_macos.sh" "#!/bin/sh
+file(WRITE "${OUT}/fake-root/scripts/sign_macos.sh" [==[#!/bin/sh
+echo "orch=${FNS_ORCHESTRATION:-absent}" > "$(dirname "$0")/orch-mac.txt"
 echo 'sign_macos: status: skipped(no-credential)'
 exit 0
-")
+]==])
 
 # —— 夹具：项目 toml（secret_key_ref 走 §5.1 白名单的 env: 路径形态）——
 function(make_project name public_key)
@@ -516,6 +520,52 @@ if(leftovers)
 endif()
 if(EXISTS "${OUT}/chain/.fns-release/9.9.9/public.hex")
     message(FATAL_ERROR "verify 的 public.hex 未删除")
+endif()
+
+# 2a) #10 WP-F 编排标记旁证：CLI 调真实签名脚本时必置 FNS_ORCHESTRATION=1（弃用提示抑制
+#     契约的调用点半边；半边＝test_cli_release 的直接调用面）。变异＝去掉调用点前缀，本案红。
+if(APPLE)
+    if(NOT EXISTS "${OUT}/fake-root/scripts/orch-mac.txt")
+        message(FATAL_ERROR "sign_macos 桩未落旁证（调用点未跑到？）")
+    endif()
+    file(READ "${OUT}/fake-root/scripts/orch-mac.txt" orch_mac)
+    if(NOT orch_mac MATCHES "orch=1")
+        message(FATAL_ERROR "CLI 调 sign_macos.sh 未置 FNS_ORCHESTRATION=1: ${orch_mac}")
+    endif()
+endif()
+if(WIN32)
+    if(NOT EXISTS "${OUT}/fake-root/scripts/orch-win.txt")
+        message(FATAL_ERROR "sign_windows 桩未落旁证（调用点未跑到？）")
+    endif()
+    file(READ "${OUT}/fake-root/scripts/orch-win.txt" orch_win)
+    if(NOT orch_win MATCHES "orch=1")
+        message(FATAL_ERROR "CLI 调 sign_windows.ps1 未置 FNS_ORCHESTRATION=1: ${orch_win}")
+    endif()
+endif()
+
+# 2b) 清单调用面＝CLI 的 python 前缀须带 FNS_ORCHESTRATION=1。python3 桩过 -c 探测后在
+#     清单调用处退出码 1＝CLI 失败回显路径（成功路径吞子输出＝假绿温床），回显行含标记实况。
+#     变异＝python_child_env_prefix 去掉标记 ⇒ 输出变 FNS_ORCHESTRATION= 空值，本案红。
+if(WIN32)
+    file(WRITE "${OUT}/stubbin/python3.cmd"
+         "@echo off\r\nif \"%1\"==\"-c\" (echo 1& exit /b 0)\r\n"
+         "echo stub-python: FNS_ORCHESTRATION=%FNS_ORCHESTRATION% 1>&2\r\nexit /b 1\r\n")
+else()
+    file(WRITE "${OUT}/stubbin/python3" [==[#!/bin/sh
+if [ "$1" = -c ]; then echo 1; exit 0; fi
+echo "stub-python: FNS_ORCHESTRATION=${FNS_ORCHESTRATION:-absent}" 1>&2
+exit 1
+]==])
+    execute_process(COMMAND chmod +x "${OUT}/stubbin/python3")
+endif()
+make_project(pystub "${PUB64}")
+seed_state(pystub 3 "plan,build,package,sign(binary)" 1)
+chain_run(NAME pystub GH gh-py TAGS tags-main EXPECT_CODE "stub-python: FNS_ORCHESTRATION=1"
+    OUT py_out)
+if(WIN32)
+    file(REMOVE "${OUT}/stubbin/python3.cmd")
+else()
+    file(REMOVE "${OUT}/stubbin/python3")
 endif()
 
 # 3) 幂等续跑：同一命令重跑＝全阶段跳过、零新远端写、status 复查通过。

@@ -66,9 +66,9 @@ void report_sign_status(const std::string& label, const Captured& out) {
 // cp1252 控制台会 UnicodeEncodeError 退 1，Windows hosted runner 真机判例），由 CLI 侧兜住。
 std::string python_child_env_prefix() {
 #if defined(_WIN32)
-    return "set FNS_UPDATE_SIGNING_KEY=&& set PYTHONIOENCODING=utf-8&& ";
+    return "set FNS_UPDATE_SIGNING_KEY=&& set FNS_ORCHESTRATION=1&& set PYTHONIOENCODING=utf-8&& ";
 #else
-    return "env -u FNS_UPDATE_SIGNING_KEY PYTHONIOENCODING=utf-8 ";
+    return "env -u FNS_UPDATE_SIGNING_KEY FNS_ORCHESTRATION=1 PYTHONIOENCODING=utf-8 ";
 #endif
 }
 
@@ -277,7 +277,8 @@ void stage_sign_binary(ReleaseCtx& ctx) {
     const fs::path sign_windows = ctx.scripts / "sign_windows.ps1";
     bool macos_signed = false;
     if (platform == "macos" && fs::is_regular_file(sign_macos, ec)) {
-        const Captured out = run_capture("bash " + rel_quote(sign_macos.string()) + " --path " +
+        const Captured out = run_capture("FNS_ORCHESTRATION=1 bash " +
+                                             rel_quote(sign_macos.string()) + " --path " +
                                              rel_quote(ctx.assets.string()) + " 2>&1",
                                          true);
         report_sign_status("macos codesign", out);
@@ -289,7 +290,8 @@ void stage_sign_binary(ReleaseCtx& ctx) {
             if (!name.ends_with(".dmg") && !name.ends_with(".app")) {
                 continue;
             }
-            std::string command = "bash " + rel_quote(notarize.string()) + " --artifact " +
+            std::string command = "FNS_ORCHESTRATION=1 bash " +
+                                  rel_quote(notarize.string()) + " --artifact " +
                                   rel_quote(name);
             if (!ctx.cfg.notarize_profile.empty()) {
                 command += " --profile " + rel_quote(ctx.cfg.notarize_profile);
@@ -310,7 +312,8 @@ void stage_sign_binary(ReleaseCtx& ctx) {
         return;
     }
     // Windows 签的是 build 产物目录（zip 内的二进制签了等于没签），签成功后重出资产。
-    const Captured out = run_capture("pwsh -NoProfile -File " + rel_quote(sign_windows.string()) +
+    const Captured out = run_capture("set FNS_ORCHESTRATION=1&& pwsh -NoProfile -File " +
+                                         rel_quote(sign_windows.string()) +
                                          " -Path " +
                                          rel_quote((ctx.project / "build" / "Release").string()) +
                                          " 2>&1",

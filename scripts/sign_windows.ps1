@@ -38,6 +38,12 @@ param(
     [string]$AtsTimestampUrl = $env:FNS_ATS_TIMESTAMP_URL
 )
 
+# #10 WP-F deprecation notice (§7/§8): kept ASCII-only (BOM-less PS5.1 safety); fns release
+# orchestration sets FNS_ORCHESTRATION=1 to suppress. stderr only — stdout status: lines untouched.
+if (-not $env:FNS_ORCHESTRATION) {
+    [Console]::Error.WriteLine('[deprecated] scripts/sign_windows.ps1 is a legacy release entry, now only the fns release orchestration shell; prefer "fns release --dir <project>" (docs/catchup-release-chain.md sec 7/8)')
+}
+
 $ErrorActionPreference = 'Stop'
 # signtool/winget 的 stderr 在 PS7.3+ 会被 Stop 当终止错误；统一降级为退出码判定。
 if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {

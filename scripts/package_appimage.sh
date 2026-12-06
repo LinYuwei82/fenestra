@@ -2,6 +2,12 @@
 # 使用 linuxdeploy 生成 AppImage。--stage-only 仅准备 AppDir，便于 CI 无 FUSE 环境验证。
 set -euo pipefail
 
+# #10 WP-F 弃用提示（§7/§8）：fns package 已内置 AppDir 组装，本脚本仅留手动/CI 冒烟；
+# fns 编排调用若存在会置 FNS_ORCHESTRATION=1 抑制本行。
+if [[ -z "${FNS_ORCHESTRATION:-}" ]]; then
+    echo "[deprecated] scripts/package_appimage.sh 是旧发布入口，AppImage 组装已由 fns package 收编；单独使用请改用 'fns package --dir <项目根>' 或 'fns release --dir <项目根>'（docs/catchup-release-chain.md §7/§8）" >&2
+fi
+
 BINARY=""
 NAME="Fenestra"
 OUTPUT="."

@@ -1006,9 +1006,11 @@ add_test(NAME cli_package_resources
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_package_resources.cmake)
 
 # CLI [release] 解析＋dry-run＋参数纪律（#10 WP-B；远端探测走真机轮，单测不触网）。
+# ROOT＝旧入口弃用提示节的脚本定位（#10 WP-F）。
 add_test(NAME cli_release
     COMMAND ${CMAKE_COMMAND}
         -DCLI=$<TARGET_FILE:fns_cli>
+        -DROOT=${CMAKE_CURRENT_SOURCE_DIR}
         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/release_probe
         -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_cli_release.cmake)
 

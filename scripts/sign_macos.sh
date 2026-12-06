@@ -13,6 +13,11 @@
 set -eu
 set -o pipefail
 
+# #10 WP-F 弃用提示（§7/§8）：fns 编排调用会置 FNS_ORCHESTRATION=1 抑制本行，stdout 判据不受影响。
+if [[ -z "${FNS_ORCHESTRATION:-}" ]]; then
+    echo "[deprecated] scripts/sign_macos.sh 是旧发布入口，现仅作 fns release 的编排壳；单独使用请改用 'fns release --dir <项目根>'（docs/catchup-release-chain.md §7/§8）" >&2
+fi
+
 path="build"
 identity="${FNS_MACOS_SIGN_IDENTITY:-}"
 entitlements=""
