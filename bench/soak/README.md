@@ -21,6 +21,7 @@ stdout 解析后追加：
 | `na_channels` | 本平台**本就没有取值面**的通道及原因（NA ≠ 0：读不出来的通道不进指标集，也绝不折算成 0） |
 | `sparse_channels` | 可读样本不足一半的通道：结论一律「不可判定」 |
 | `metrics` | 逐通道中值＋`*_last`＋`*_peak`（暖机样本与 `kind=teardown` 行都不进曲线） |
+| `metrics.rss_kb` | **macOS 侧口径分界（2026-12-06）**：本笔根修前取 `task_basic_info.resident_size`，之后取 `task_vm_info.phys_footprint`（含压缩＋换出量，与 Instruments／活动监视器同口径）。两者跨口径不可直接比大小，故分界前后的行属不同基线族——趋势门本身按「同桶最近 N 条」取中值，遇到分界只会进换代告警，不会据此拦截 |
 
 ## 记录与对比
 

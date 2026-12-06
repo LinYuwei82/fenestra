@@ -1,0 +1,34 @@
+# 经 ctest 注册面连跑 3 次 soak_anchor_rss（修后二进制，各跑一次 -R '^soak_anchor_rss$'）
+--- run 1 ---
+Test project /Users/lin/Projects/fns-soak/build-soak-t
+    Start 89: soak_anchor_rss
+1/1 Test #89: soak_anchor_rss ..................   Passed   19.60 sec
+
+100% tests passed out of 1
+
+Label Time Summary:
+soak    =  19.60 sec*proc (1 test)
+
+Total Test time (real) =  19.61 sec
+--- run 2 ---
+Test project /Users/lin/Projects/fns-soak/build-soak-t
+    Start 89: soak_anchor_rss
+1/1 Test #89: soak_anchor_rss ..................   Passed   19.47 sec
+
+100% tests passed out of 1
+
+Label Time Summary:
+soak    =  19.47 sec*proc (1 test)
+
+Total Test time (real) =  19.47 sec
+--- run 3 ---
+Test project /Users/lin/Projects/fns-soak/build-soak-t
+    Start 89: soak_anchor_rss
+1/1 Test #89: soak_anchor_rss ..................   Passed   19.47 sec
+
+100% tests passed out of 1
+
+Label Time Summary:
+soak    =  19.47 sec*proc (1 test)
+
+Total Test time (real) =  19.47 sec

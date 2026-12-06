@@ -1,0 +1,14 @@
+# 修后（`edce7a8` 之后）两个构建目录的新鲜度与零警告复算：$ cmake --build <dir> --target soak_probe
+--- build-soak ---
+ninja: no work to do.
+--- build-soak-t ---
+[ 76%] Built target fns_kernel
+[ 79%] Built target fns_platform_null
+[ 91%] Built target fns_platform_cocoa
+[100%] Built target soak_probe
+--- 源码 vs 二进制 mtime ---
+-rwxr-xr-x@ 1 lin  staff  1226264 Dec  6 15:18 build-soak-t/soak_probe
+-rwxr-xr-x@ 1 lin  staff  1226264 Dec  6 15:18 build-soak/soak_probe
+-rw-r--r--@ 1 lin  staff    11284 Dec  6 15:18 examples/soak_probe/sample.cpp
+--- build-soak-t 全量构建原文警告计数 ---
+0
