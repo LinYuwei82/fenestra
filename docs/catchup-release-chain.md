@@ -191,6 +191,15 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
   值不可读）⇒ Gitee Release 正文若需与 GitHub 对齐，只能由持票会话或网页人工粘贴，不得据「GitHub 已补」
   推断镜像正文同步。
 
+- **2026-12-06 追记（此边界已闭合）**：Gitee v0.3.0 正文已通过手动同步补齐＝**2560 字符**（GitHub 线上 2561，
+  差一个尾换行；五锚逐字命中＝`4c088bd`／`#31`／`#32`／`-unsigned`／`release_seq：236`；12 件资产与 `tag_name`
+  原样未动）。通路＝本仓新增 dispatch-only 件 `.github/workflows/gitee-notes-sync.yml`（真源取 GitHub Release
+  正文，只 PATCH `body`/`name`/`tag_name`，不建发行版、不传附件），run `47657538907` 四步全绿；首跑
+  `47657415346` 红在 `400 tag_name is missing`＝**守卫拦在写之前、远端零写**，形状根修随 `9aa817f`。
+  ⇒ 上条「只能人工粘贴」在有 CI 令牌可借的今日形态下已不是唯一选项；但 `FNS_NOTES_MIRROR` 仍默认关
+  （vars 实测只剩 `FNS_WINDOWS_NSIS`），下版要自动同源仍须**提前写** `release-notes.d/<tag>.md`（不写＝按设计
+  降级为 Compose 自动段，不红），且 beta 的现场生成 tag 名拿不到追加段。
+
 ### 11.1 Windows 执行链移植（2026-12-05 晚，用户裁「按建议全处理」）
 
 | sha | 日期 | 面 | 判据 | 边界 |
