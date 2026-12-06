@@ -58,6 +58,10 @@
    死的是输入面**，不是协议。
 4. 原生侧独立佐证：`xwininfo -root -tree` 里 toplevel 1280x800 的唯一子窗是 **`1x1+-1+-1`**
    （`x11-run8-wininfo-tree.txt`）。
+   > （2026-12-06 #27 修法轮勘正）该子窗实测 `Class: InputOnly`＝WebKitGTK 常驻辅助窗（IME/表面助手），
+   > 修复前后都存在、不随 webview 分配变化（`fns27-x11-20261206/l2-run2b-wininfo-detail.txt`）＝
+   > **本 webkit 版本上子窗几何不是有效判别器**；主判别以上方第 3 条页内 `innerHeight`＋点击回执为准。
+   > 本条当时与修复态仍同向（修复后档 `l2-run2b` toplevel `IsViewable` 同值），不推翻结论，只降格佐证层级。
 5. 源码根因：`src/platform/linux/x11_window.h:25` 建的是**竖向** `GtkBox`（`box_`）作为 `content()`，
    而 `src/platform/linux/x11_webview.cpp:37` 用 `gtk_container_add()` 往里塞 webview。GTK3 对
    `GtkBox` 调 `gtk_container_add` 等价 `gtk_box_pack_start(box, child, FALSE, FALSE, 0)`＝
