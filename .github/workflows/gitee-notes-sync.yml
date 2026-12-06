@@ -1,0 +1,115 @@
+name: Gitee Notes Sync
+
+# 用途：把 GitHub Release 的正文单向同步到 Gitee 同名 Release（只改 body/name）。
+# 用于补写已发布版本的历史正文（如 v0.3.0 发版时开发位无令牌留下的旧句）。
+#
+# 触发面＝仅 workflow_dispatch ⇒ push/PR/定时主流水线零影响；远端写必须人工显式
+# 给出 tag 才会发生，不存在「顺手替你发版」的路径。
+#
+# 边界（有意收窄）：
+#   - 不创建 Gitee 发行版：查不到 id 即红。只补正文而附件缺失＝半发布，那属于发布链的活。
+#   - 不上传/删除附件，不动 tag、不动 target_commitish、不动 prerelease 位。
+#   - GitHub 正文读不到或为空即红，绝不退回占位一行（否则会把好正文盖坏）。
+#   - 幂等：多次 dispatch 的结果＝GitHub 线上正文的副本，可重跑。
+#
+# 与 FNS_NOTES_MIRROR 的分工：后者让「新版本的发版流水线」自动把版本化追加段并进正文并
+# 同源供 Gitee（见 release.yml 头注与 docs/catchup-release-chain.md §7）；本工作流是
+# 事后对齐／补写的运维件，两者互不依赖。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已发布到 GitHub 的 tag（例如 v0.3.0）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# 同一 tag 不并发，避免两次重跑同时 PATCH 同一发行版。
+concurrency:
+  group: gitee-notes-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: gitee-notes (dispatch-only)
+    runs-on: ubuntu-latest
+    env:
+      HAS_GITEE_TOKEN: ${{ secrets.GITEE_TOKEN != '' }}
+      TAG: ${{ inputs.tag }}
+      GH_REPO: ${{ github.repository }}
+      GITEE_OWNER: ${{ vars.GITEE_OWNER }}
+      GITEE_REPO: ${{ vars.GITEE_REPO }}
+    steps:
+      - name: Require Gitee token
+        if: env.HAS_GITEE_TOKEN != 'true'
+        shell: bash
+        run: |
+          echo "::error::需要与发布链共用的 GITEE_TOKEN（secrets 未配置）"
+          exit 1
+
+      - name: Sync release body to Gitee
+        shell: bash
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          owner="${GITEE_OWNER:-lin-yuwei168}"
+          repo="${GITEE_REPO:-fenestra}"
+          api="https://gitee.com/api/v5/repos/${owner}/${repo}"
+
+          # 1) 真源＝GitHub 线上正文（不重算 Compose，避免与已发布内容漂移）。
+          curl -sS --max-time 60 --retry 3 --retry-delay 5 \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GH_REPO}/releases/tags/${TAG}" \
+            -o "${RUNNER_TEMP}/gh-release.json"
+          body=$(python3 -c 'import json,sys;print(json.loads(sys.stdin.read(),strict=False).get("body") or "")' \
+            < "${RUNNER_TEMP}/gh-release.json")
+          if [ -z "${body:-}" ]; then
+            echo "::error::GitHub 正文为空或读取失败＝拒绝写入 Gitee（不得盖成占位一行）"
+            exit 1
+          fi
+          gh_chars=$(printf '%s' "$body" | python3 -c 'import sys;print(len(sys.stdin.read().strip()))')
+          echo "GitHub 正文（去首尾空白）：${gh_chars} 字符"
+
+          # 2) 只更新已存在的 Gitee 发行版（公开读即可，无需令牌）。
+          rid=$(curl -sS --max-time 60 --retry 3 --retry-delay 5 "${api}/releases/tags/${TAG}" \
+            | python3 -c 'import sys,json;print(json.loads(sys.stdin.read(),strict=False).get("id",""))')
+          if [ -z "${rid:-}" ]; then
+            echo "::error::Gitee 上没有 ${TAG} 的发行版＝拒绝只补正文（缺附件的半发布应走发布链）"
+            exit 1
+          fi
+          echo "Gitee release id=${rid}"
+
+          # 3) 写正文（name 与 tag 同值，与发布链创建时的形态一致）。
+          code=$(curl -sS --max-time 60 --retry 3 --retry-delay 5 \
+            -o "${RUNNER_TEMP}/release-update.json" -w '%{http_code}' \
+            -X PATCH "${api}/releases/${rid}" \
+            --data-urlencode "access_token=${GITEE_TOKEN}" \
+            --data-urlencode "name=${TAG}" \
+            --data-urlencode "body=${body}")
+          echo "PATCH -> HTTP ${code}"
+          if [ "${code}" != "200" ]; then
+            echo "::error::Gitee PATCH 返回 HTTP ${code}（响应体见下）"
+            cat "${RUNNER_TEMP}/release-update.json"
+            exit 1
+          fi
+
+          # 4) 后置判据：公开回读两站正文（去首尾空白后）字符数必须相等。
+          back=$(curl -sS --max-time 60 "${api}/releases/tags/${TAG}" \
+            | python3 -c 'import sys,json;print(json.loads(sys.stdin.read(),strict=False).get("body") or "")')
+          back_chars=$(printf '%s' "$back" | python3 -c 'import sys;print(len(sys.stdin.read().strip()))')
+          echo "Gitee 线上回读（去首尾空白）：${back_chars} 字符"
+          if [ "${back_chars}" != "${gh_chars}" ]; then
+            echo "::error::回读 ${back_chars} ≠ GitHub ${gh_chars}＝正文未对齐"
+            exit 1
+          fi
+
+          {
+            echo "- Gitee 正文同步：\`${TAG}\`（id \`${rid}\`）"
+            echo "- 两站正文一致：${gh_chars} 字符（去首尾空白后逐字同长度）"
+          } >> "$GITHUB_STEP_SUMMARY"
