@@ -158,6 +158,7 @@ config.activate_on_forward = true;          // 默认值
 
 - 新增 `fns package` 与 `fns release`（`--dry-run` / `--yes` / `status`）：产物打包与「构建→签名→清单→验签→上传→打 tag→发布」整条链可在本地一条命令跑完，进度落项目内 `.fns-release/<version>/state.json`，重跑同一条命令＝从停住的阶段续跑。
 - **不迁移也有兼容**：`scripts/gen_release_manifest.py`、`sign_macos.sh`、`notarize_macos.sh`、`sign_windows.ps1`、`package_appimage.sh` 仍是 `fns release` 的编排壳，本轮未加弃用提示、未删除；既有 CI 步骤与手工脚本流程照常可用。
+- （2026-12-06 追记，fenestra#10 WP-F）上一条「本轮未加弃用提示」是写作时点快照：现旧入口单独调用时会在 stderr 打 `[deprecated]` 提示（指向 `fns release --dir <项目根>`，`package_appimage.sh` 另指 `fns package`）；`fns release` 的编排调用自动置 `FNS_ORCHESTRATION=1` 抑制提示，stdout 判据不受新行影响。脚本删除仍未执行（清理逐项确认制）。CI `release.yml` 同步新增单一真源通道：仓库变量 `FNS_RELEASE_SINGLE_SOURCE=true` 或 dispatch `release_single_source` 勾选、且仅 `v*` tag 触发时生效，**默认关闭＝发布行为与旧版逐字一致**；beta/main 触发与 Gitee/npm 渠道不受影响。
 - 私钥引用口径：`[release].secret_key_ref` 只接受 `env:VAR`（值＝私钥文件路径）与 `file:PATH`，不再接受直接把十六进制私钥写进配置；`.fns-release/` 与私钥文件应留在 `.gitignore` 覆盖范围内。
 
 ## 7. 构建与产物

@@ -105,10 +105,12 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 ## 7. 与 CI release.yml 的关系
 
 - 单一真源（Q4 已裁）：`release.yml` 的手动链步骤改为调用 `fns release --yes`；禁止两套上传/判等逻辑并存。workflow 侧只做凭据注入（§5.4 env）与触发编排。
+- （2026-12-06 落地，`70d110c`）按本节口径实现为**默认 off 双通道开关**：仓库变量 `FNS_RELEASE_SINGLE_SOURCE=true` 常规开启，或 dispatch `release_single_source` 单次试产，且仅 `GITHUB_REF_TYPE==tag` 时接管（beta 的 `vX.Y.Z-beta.<run>` tag 由 meta 现场生成，v2 表达不了 ⇒ 继续走 legacy 步骤；Gitee/npm 渠道保留脚本编排，不在 v1 范围）。开启后 publish job 用「state.json 预置续传」两跑制：平台 job 仍产 build/package/sign(binary) 物 → publish job 物化私钥（`RUNNER_TEMP` 0600，项目目录外）＋现场合成 `[release]` toml → 第一跑无 `--yes` 停交互门（零远端写、产清单）→ Compose notes 覆写 → 第二跑 `--yes` 续传发布。publish 终态对等 legacy：stable 发布带 `--latest`。**行为收紧项**：v2 下私钥引用缺失＝assemble 硬停（legacy 是「无 key 照发未签」）；未签清单禁传硬断言（verify 零信封）保持不变且有变异锚。翻默认须独立成笔且晚于实机验收（发布链开关默认 legacy 纪律），手动发布门（job `if`）逐字未动。
 
 ## 8. 旧入口收编（WP-F）
 
 - `scripts/gen_release_manifest.py`、`sign_macos.sh`、`notarize_macos.sh`、`sign_windows.ps1`、`package_appimage.sh`：`fns release` 首版**继续调用**（编排壳），收编稳定一个版本后加 deprecation 提示，删除按清理逐项确认制。
+- （2026-12-06 落地，`4eca438`）deprecation 提示已加：五脚本单独调用时 stderr 打 `[deprecated]`（包工具指向 `fns package`，余指 `fns release --dir <项目根>`；`sign_windows.ps1` 提示为 ASCII-only 以免疫 cp1252 控制台）。契约两侧＝脚本尊重 `FNS_ORCHESTRATION` ＋ CLI 调用点置标记（python/bash/pwsh 三形态），编排调用 stdout 判据不被新行污染；测设双侧防假绿：直接调用面在 `test_cli_release.cmake` 节 12，调用点面在 `test_cli_release_exec.cmake` 场景 2a/2b（旁证文件＋失败回显桩），均变异实测可红。脚本删除仍未执行（清理逐项确认制）。
 - README getting-started 打包节 + migration.md 同步；`fns-sign` 接口不动故不在收编清单。
 
 ## 9. WP 切分与判据映射

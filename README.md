@@ -394,6 +394,8 @@ bash scripts/notarize_macos.sh --artifact build/Fenestra-macos.zip
 
 Windows NSIS 安装包（`windows-x64.exe`，脚本 `packaging/fenestra.nsi`）由开关控制，**默认关闭＝发布行为与旧版一致（仅 zip）**：仓库变量 `FNS_WINDOWS_NSIS=true` 常规开启，或手动 dispatch 运行时的 `windows_nsis` 输入单次试产。开启后 windows 清单 `url` 指向 NSIS `.exe`（zip 仍作为手动下载产物共存），翻默认须晚于真机 `update_check → download → apply → relaunch` 全链验收（fenestra#20）。
 
+GitHub 发布链的执行体有第二条通道（**默认关闭＝仍走旧散装脚本步骤**）：仓库变量 `FNS_RELEASE_SINGLE_SOURCE=true` 常规开启，或手动 dispatch 的 `release_single_source` 输入单次试产，且仅对推送 `v*` tag 的 stable 触发生效（beta 的 tag 序列暂不由该通道表达）。开启后 publish job 用 `fns release` 单一真源跑「清单→验签→上传→打 tag→发布」（state.json 续传：上传前先在交互门停手产出清单，再过 `--yes` 续跑）；Gitee/npm 渠道仍由脚本编排。翻默认独立成笔且晚于 CI 实账（fenestra#10 WP-F）。
+
 - `manifest-<platform>.json`：Ed25519 签名信封，可直接作为 `manifest_url`；
 - `manifest-<platform>.payload.json`：签名前的原始 payload，便于审计。
 
@@ -444,7 +446,7 @@ fns release status --dir <project>         # 线上 tag/Release/资产/清单验
 - 资产判等只信服务端 digest：同名同 digest＝跳过，同名异内容＝停手不覆盖，避免半发布被抹平。
 - 私钥引用只接受前缀白名单 `env:VAR`（变量的值＝私钥文件路径）与 `file:PATH`；签名期物化为系统临时目录下 0600 随机名文件，阶段结束即删。引用就近落在项目目录内且未被 `.gitignore` 覆盖时拒跑。
 - 分级降级如实回显：macOS 公证缺失＝黄列继续、清单签名缺失＝红列；Windows 无 PFX 凭据＝黄列。不冒充绿。
-- 旧脚本仍是编排壳：`fns release` 调用 `scripts/gen_release_manifest.py`、`sign_macos.sh`、`notarize_macos.sh`、`sign_windows.ps1`、`package_appimage.sh`，本版本**未弃用、未删除**；CI `.github/workflows/release.yml` 仍走既有步骤，收敛为「workflow 只注入凭据＋调 `fns release --yes`」需另行翻默认。
+- 旧脚本仍是编排壳：`fns release` 调用 `scripts/gen_release_manifest.py`、`sign_macos.sh`、`notarize_macos.sh`、`sign_windows.ps1`、`package_appimage.sh`；这些脚本被单独调用时会打 `[deprecated]` 提示（stderr，指向 `fns release` / `fns package`），编排调用自动抑制，脚本本身未删除（删除走清理逐项确认制）。CI `.github/workflows/release.yml` 已加单一真源开关（`FNS_RELEASE_SINGLE_SOURCE` / dispatch `release_single_source`，默认关闭仍走既有步骤，见上文「发布流程」）。
 
 ## 资源协议（app://）
 
