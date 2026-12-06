@@ -655,5 +655,6 @@ Risk notes (file facts only, no product judgement):
 | [#11](https://github.com/LinYuwei82/fenestra/issues/11) | English documentation + 2–3 real showcase applications |
 | [#12](https://github.com/LinYuwei82/fenestra/issues/12) | Frame-codec fuzz + macOS/Linux real-machine acceptance + long-run soak evidence |
 | [#28](https://github.com/LinYuwei82/fenestra/issues/28) | Window runtime primitives / material effects / generic message box / http streaming (design draft = `docs/catchup-window-system.md` §9, not yet approved) |
+| [#29](https://github.com/LinYuwei82/fenestra/issues/29) | Size-benchmark history: same-machine Tauri control / cross-platform × delivery-artifact measurement / making size tiers part of release and its cost (mac arm64 baseline archived in `docs/evidence/fns-size-20261206/`; Windows / Debian and the delivery-artifact surface untested) |
 
 Relationship to sections 4/5: after catch-up item #8 lands, §2 of this matrix and the per-capability entries must be backfilled according to the §1 status vocabulary; "an issue was opened" never stands in for any verification tier.
