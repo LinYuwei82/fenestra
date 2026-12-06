@@ -40,7 +40,9 @@
 | `soak-mac-host-rerun-2h-summary.md` | 本轮归档摘要。**其中的 `rss_kb 28849 vs 基线 69836 → -58.7%` 属跨口径合成数字，无物理含义**（`69836`＝修前两条 host 档中值），见下「读法与边界」 |
 | `build-rerun-verify.log` | 重跑前的构建新鲜度复核单行原文：`ninja: no work to do.` ⇒ 本轮二进制与 ⑤ 重放后 clean 重编产物同物 |
 | `soak-curve-rerun.txt`／`soak-curve-prev.txt` | 同一复算脚本（`WARMUP=6`、RSS 步差 eps 64 KiB）对修后／修前两档长跑的输出：逐通道 first／last／min／median／max／distinct／`longest_rise`＋残留通道取值集合。**`longest_rise` 单位为步**，正文样本数＝步＋1 |
-| `rss-caliber-probe.md` | 口径分界的同机最小实测：只读映射触发 64 MiB 文件页 ⇒ `resident_size` +65552 KiB 而 `phys_footprint` +32 KiB；写脏 64 MiB 匿名页 ⇒ 后者才 +65584 KiB。含 `-O1` 死写消除的反锚说明（无读回屏障时两通道纹丝不动） |
+| `rss-caliber-probe.md` | 口径分界的同机最小实测：只读映射触发 64 MiB 文件页 ⇒ `resident_size` +65552 KiB 而 `phys_footprint` +32 KiB；写脏 64 MiB 匿名页 ⇒ 后者才 +65584 KiB。含 `-O1` 死写消除的反锚说明（无读回屏障时两通道纹丝不动）与探针源码内联 |
+| `soak-curve.py` | 曲线复算脚本原件（对 `fns_soak: kind=round` 行逐通道出 first／last／min／median／max／distinct／`longest_rise`＋残留取值集合）。口径：`WARMUP=6`、RSS 步差 eps 64 KiB、`kind=teardown` 不进曲线、**`longest_rise` 单位为步**。自证＝`python3 soak-curve.py soak-mac-host-rerun-2h.log` 与 `soak-curve-rerun.txt` 逐字节相同 |
+| `soak-run-wrapper.sh` | ≥2h 长跑的外壳脚本：把 `fns_soak_binary: sha256=… tree_commit=…` 与末行 `exit_code=$?` 写进同一 stdout 文件——即 §2.5.1「退出码实测档」的来历 |
 
 ## 读法与边界
 
