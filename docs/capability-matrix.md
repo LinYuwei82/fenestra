@@ -718,8 +718,9 @@ NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 `Locat
 - X11 webview 输入面（#14 复现 → #27 修法）：复现档 `docs/evidence/fns14-x11-20261206/`（含 2026-12-06
   wininfo 佐证勘正）；修法＝`src/platform/linux/x11_webview.cpp` `gtk_box_pack_start(TRUE,TRUE,0)`＋
   `tests/gtk_window_lifetime_test.cpp` 分配断言，真机档 `docs/evidence/fns27-x11-20261206/`
-  （Debian13 Xvfb 三件同向＋变异还原双向锚＋ctest 85/85）；码笔 `feae5c4`（分支
-  `fix/x11-webview-fill`，**未推、CI 定账未收＝勿称绿**；CI ubuntu 无 X 该断言 77 跳过，判据落真机档）
+  （Debian13 Xvfb 三件同向＋变异还原双向锚＋ctest 85/85）；码笔已等价重放为
+  `c9ce8b8` 上主干（`patch-id --stable` 同 `feae5c4`，两侧同顶）＋CI 7/7 定账已收
+  （ubuntu 无 X 该断言 77 跳过如实记，判据仍落真机档；Release publish=skipped＋0 tag）
 - 尺寸对标（#29）：mac arm64 基线 `docs/evidence/fns-size-20261206/`；Windows 平台面／交付面／
   反向锚／真机验收四档 `docs/evidence/fns29-size-20261206/`（同机 ladder／NSIS 实产／strip 等价
   no-op 发现）；Debian13 三面未测＝待裁，见 §7 追记
@@ -794,7 +795,7 @@ NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 `Locat
 | [#28](https://github.com/LinYuwei82/fenestra/issues/28) | 窗口运行时原语 / 材质效果 / 通用消息框 / http 流式（设计稿＝`docs/catchup-window-system.md` §9，未批准） |
 | [#29](https://github.com/LinYuwei82/fenestra/issues/29) | 尺寸对标履历：Tauri 同机对照 / 跨平台×交付产物实测 / 体积档发布化与代价（mac arm64 基线档已入库＝`docs/evidence/fns-size-20261206/`；Windows 同机 ladder／交付面／反向锚／真机验收四档已入库＝`docs/evidence/fns29-size-20261206/`（2026-12-06）；Debian13 三面未测＝待时段裁定；体积档产品化＝待裁项，未据此入账） |
 
-（2026-12-06 追记，非追赶项而是 bug 线）**X11 webview 输入面 1 像素塌高**：#14 复现档收口后另立 [#27](https://github.com/LinYuwei82/fenestra/issues/27)（`bug`），修法＝`gtk_box_pack_start(TRUE,TRUE,0)` 终结竖排盒塌高，真机三件同向＋变异还原双向锚已入库＝`docs/evidence/fns27-x11-20261206/`；码笔 `feae5c4`（分支 `fix/x11-webview-fill`）**未推**，CI 定账未收＝该行保持「真机绿／CI 待收」不称全绿；#14 档「wininfo 子窗几何」佐证口径已同笔勘正（`1x1` 子窗＝WebKitGTK InputOnly 常驻辅助窗，非分配证据）。
+（2026-12-06 追记，非追赶项而是 bug 线）**X11 webview 输入面 1 像素塌高**：#14 复现档收口后另立 [#27](https://github.com/LinYuwei82/fenestra/issues/27)（`bug`），修法＝`gtk_box_pack_start(TRUE,TRUE,0)` 终结竖排盒塌高，真机三件同向＋变异还原双向锚已入库＝`docs/evidence/fns27-x11-20261206/`（含 MANIFEST 70/70）；码笔已等价重放为 `c9ce8b8` 上主干（`patch-id --stable` 同 `feae5c4`，github／gitee 同顶，旧分支链不复推）＋CI 7/7 定账已收（ubuntu 无 X 该断言 77 跳过如实记；windows `cli_release_exec` Passed 日志锚＋三面 FAILED 0 命中；Release publish=skipped＋0 tag），该行口径＝「真机绿＋CI 已收（断言 CI 面不可判定）」；#14 档「wininfo 子窗几何」佐证口径已同笔勘正（`1x1` 子窗＝WebKitGTK InputOnly 常驻辅助窗，非分配证据）。
 
 与第 4/5 节的关系：追赶项 #8 落地后须按第 1 节状态口径回写第 2 节总览矩阵与各能力条目，不得以"已建 issue"充当任何验证层级。
 

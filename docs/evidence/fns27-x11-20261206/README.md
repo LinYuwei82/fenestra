@@ -58,3 +58,18 @@
 
 - 物理鼠标真点／真 WM 会话（承 #14 未覆盖项，本轮同口径）。
 - mac/windows CI 面＝该 TU 不在其编译分支（CMakeLists 平台门），本笔改动对其无编译影响，最终确认在 CI 定账。
+
+## 入库追记（2026-12-06）
+
+本目录为 `/tmp/fns-L2-evidence/` 工作副本的入库真源：整档 71 件＝原件 70 件
+（`diff -r` 逐字节全等复核通过）＋ `MANIFEST`（70 件 sha256，名称未填充空格，
+`shasum -a 256 -c MANIFEST` 全 OK）。原始证据件一律未转码、未改写。
+
+## 勘误追记（2026-12-06 提交后复核笔）
+
+上方档位索引把 run3 档写成含「ready 负载 `innerHeight: 800`／`elemAt`」——归属错位：
+run3 四件不含负载字段（该轮只收结论线，非漏采），负载字段盘上载体＝run6
+`l2-run6-clickprobe-fixed-recheck.click-probe.json`（`"innerHeight":800`／
+`"elemAt":"fns-ext-probe"`）；修复前 `innerHeight:1` 同字段原件在 #14 档案 run13。
+run3 仅保结论线 `clicked=1 rejected=2 conclusive=1`。其余 69 件未动，MANIFEST 已随
+本追记重算。
