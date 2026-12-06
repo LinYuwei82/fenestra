@@ -135,3 +135,26 @@ issue 原文要求「可找一个外部测试者」。当前无外部测试者�
 - WP-H 判据实测：英文侧逐短语回指中文原文，溯源脚本 **29 项全 FOUND、0 MISS**（`/tmp/fns-wph-trace.sh`）；`all green`／`fully verified`／`passed` 在根 README 共 2 处命中，**均出现在「不把未验写成已验」的否定句内**（`:54`、`:55`），无肯定式全绿措辞；根 README 的 14 个链接目标与 15 个反引号路径/命令存在性逐个核，MISS 为空；`scripts/check_docs_i18n_parity.py` → `OK: 3 篇…`（exit 0）；`mkdocs build --strict` → exit 0，构建告警/错误 **0 行**（日志里唯一含 "warning" 的行＝mkdocs CLI 的 2.0 预告横幅，非构建告警）。
 - WP-I 清单补充（本轮实测新见）：`docs/en/` 三页含 "README" 表述共 **3** 处——`docs/en/api.md:476` 指的是**他仓** `desktop/README.md`（不是本仓根 README，勿改）；`docs/en/capability-matrix.md:216`「README auto-update chapter」与 `docs/en/getting-started.md:222`「release and code signing chapter of the README」在翻根后语义目标已是 `README.zh-cn.md`，属 WP-I 的活引用改指，且这两页受 parity 闸约束 ⇒ 须中英两侧同批改。
 - 触发面复核：本批改到 `docs/catchup-docs-en.md` ⇒ `docs.yml` 会点着（paths 含 `docs/**`），与 §8.4「只改根 README 才跳过 docs 流水线」的分支判断一致。
+
+### 8.6 重放记账（2026-12-06 追评，仅追加，不改写 §8.1–§8.5）
+
+本批五笔落定后，远端 main 已被另一车道推进三笔（`0c04af9` / `de61fd4` / `6730580`＝#10 WP-F 发布链单一真源），
+两支同源 sha 因此变更，并把 §8.5 的两个数字口径覆写：
+
+- **sha 映射**（旧＝重放前，均已作废；新＝钉在 `6730580` 之上）：`d185d54`→`cde894b`（设计稿 §8）、
+  `43df90a`→`ed1bc9f`（WP-H 翻根）、`d0ef32b`→`01f17c8`（WP-I）、`71b8906`→`fd33754`（英文 matrix #29 行）、
+  `307bef5`→`c28d4ed`（史料勘误）。两侧远端实测同顶 `6730580c65`（github／origin＝gitee），本批仍未推。
+- **唯一冲突＝根 `README.md` 整篇**（对方在 700→702 行版本上改了「发布与代码签名」章）。确定性解法＝
+  根 `README.md` 取本批的英文落地页（78 行），`README.zh-cn.md` 取对方版本重放 WP-H 整形补丁。三项后置判据全中：
+  手册 **692** 行；与 §8.5 那版手册比只多对方 3 行（`:387-388` 新增＋`:439` 改写，零丢失）；
+  与对方根 README 比只剩翻根整形 3 处（开关行、摘要块删除、「文档」入口行）。
+- **§8.5 的行数口径按此覆写**：`README.zh-cn.md` 不是 700→690，重放后是 **702→692**。
+- **锚位移由单段变两段**（684 行逐行实测，仅 2 处不符＝被改写的「文档」英文入口行与旧 447 行本身）：
+  原行号 ≤ 396 → 现文 = 原 − 10；原行号 ≥ 397 → 现文 = 原 − 8（对方那 2 行落在发布章）。
+  ⇒ 六篇史料勘误的位移段已改写为两段式，引用 `43df90a` 的三处改指 `ed1bc9f`；受影响的现位数字重钉为
+  `docs/capability-matrix.md`「自动更新」章 `:534-684`、`docs/updater-win-apply.md` NSIS 口径 `:649`／`:667`、
+  `docs/cmdgen-serialization.md` 绑定生成段 `:506`（`:26` 在位移点之前，不变）。每个重钉值都按现文取过一次正向锚，非推理。
+- **§8.5 的 parity 表述需勘正**（本轮变异实测）：`check_docs_i18n_parity.py` 只比片段序列、显式锚集合、H2 计数、
+  以及「英文正文反引号外无中文」，**不比正文语义**。⇒ 「这两页受 parity 闸约束，须中英两侧同批改」不成立：
+  只改英文那行、中文不动，闸门仍 exit 0；往英文散文里塞中文才会 FAIL（实测后已按字节还原）。
+  「中英同批」因此是**人为纪律而非门禁**，本批照旧同批执行，但记账不再把它写成闸能保证的事。
