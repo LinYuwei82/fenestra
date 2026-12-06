@@ -57,6 +57,7 @@ CI 的 `quality` / `perf` / `bench-history` 任务会在 PR 上执行同样的�
 - 升级工具链 / runner 镜像视为可复现性变更：同步 `.github/workflows/ci.yml` 与 README 的「工具链与可复现构建」表格。
 - 公开接口变更：同步 [docs/api.md](docs/api.md)；面向新用户的流程变更：同步 [docs/getting-started.md](docs/getting-started.md) 与 README。
 - 英文文档（`docs/en/`）不复制代码：可执行内容一律放 `docs/_shared/snippets/` 并用 `--8<-- "…"` 引用，中英两篇共用同一份片段；一致性由 `scripts/check_docs_i18n_parity.py` 在 `docs` 流水线把关（设计见 [docs/catchup-docs-en.md](docs/catchup-docs-en.md)）。
+- 根 `README.en.md` 是英文落地页（入口性质），不在上述 parity 闸内：只允许出现中文 README 与 `docs/` 中文页已入账的表述，不新增能力声明、不把未验项写成已验；能力口径变更一律先改中文侧再同步它，涉及命令与配置的细节直接链回中文页而不内联复制。
 - 诊断事件（`Diagnostic`）新增字段需遵循「发生了什么 + 具体哪个值 + 改哪个配置字段」三要素约定。
 
 ## 提交约定
