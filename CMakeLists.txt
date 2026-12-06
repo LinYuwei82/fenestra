@@ -1580,6 +1580,99 @@ if(WIN32)
 endif()
 endif()
 
+# ---------- 长跑探针（#12 长跑半边，默认关闭） ----------
+# 本段为 soak 车道新增的唯一连续块（跨车道冲突点，hunk 已交回主会话）。
+# 默认 OFF：主流水线既不编译也不注册这些用例——新增门一律不得拦截主流水线。
+# 判定与阈值真源＝examples/soak_probe/verdict.cpp（门限口径对齐 examples/leak_probe
+# 与 scripts/bench_history.py）；归档面＝scripts/soak_history.py。
+# 实跑纪律：本机 ≥2h 档必须独占机器窗口，与任何 ctest／perf／体积读数串行，
+# 且使用独立 build 目录（build-soak），故此处用例全部 RUN_SERIAL。
+option(FENESTRA_ENABLE_SOAK
+    "Build the soak_probe long-run harness (needs an exclusive machine window for the >=2h run)" OFF)
+if(FENESTRA_ENABLE_SOAK)
+    add_executable(soak_probe
+        examples/soak_probe/main.cpp
+        examples/soak_probe/cli.cpp
+        examples/soak_probe/round.cpp
+        examples/soak_probe/planes.cpp
+        examples/soak_probe/fixtures.cpp
+        examples/soak_probe/sample.cpp
+        examples/soak_probe/verdict.cpp
+        examples/soak_probe/mutation.cpp)
+    if(APPLE)
+        # 宿主档把进程降为 accessory，长跑期间不抢前台焦点。
+        target_sources(soak_probe PRIVATE examples/soak_probe/appkit_host.mm)
+    endif()
+    target_include_directories(soak_probe PRIVATE examples/soak_probe)
+    # 观测只走 include/fns/** 公开 API：链当前平台真实后端＋null 后端（--platform null
+    # 档，无显示依赖）；kernel 由两者 PUBLIC 传递引入，不重复列（否则 ld 报重复库）。
+    target_link_libraries(soak_probe PRIVATE fns_platform fns_platform_null)
+    if(WIN32)
+        target_link_libraries(soak_probe PRIVATE psapi)
+        fns_copy_webview2_loader(soak_probe)
+    endif()
+    # 僵尸通道的变异锚需要显式开闸：与产品 spawn_detached 的双 fork 回收相反，
+    # 只在本探针里造残留（未开时 mutate_supported 报「不可判定」而非假绿）。
+    target_compile_definitions(soak_probe PRIVATE FNS_SOAK_DEBUG_ZOMBIE)
+    fns_apply_warnings(soak_probe)
+
+    if(FENESTRA_BUILD_TESTS)
+        set(fns_soak_env "FNS_STRICT_CSP=1")
+        if(UNIX AND NOT APPLE)
+            list(APPEND fns_soak_env
+                "WEBKIT_DISABLE_COMPOSITING_MODE=1"
+                "WEBKIT_DISABLE_DMABUF_RENDERER=1")
+        endif()
+
+        # 短档（无显示依赖）：验曲线通道可读、判定可落地、拆除面回落。
+        # 20 轮×1s，暖机 4 → 判定样本 16 ≥ min-samples 12。
+        add_test(NAME soak_gate_null
+            COMMAND soak_probe --platform null --duration 20 --interval 1
+                    --label gate-null --churn-windows 2)
+        set_tests_properties(soak_gate_null PROPERTIES
+            TIMEOUT 600 RUN_SERIAL TRUE ENVIRONMENT "${fns_soak_env}" LABELS "soak;e2e")
+
+        # 短档（宿主后端）：真窗口建销＋WebView 拆除面只在宿主档可判定。
+        # Windows 无桌面会话经 e2e_guard 退 77＝Skipped，跳过绝不记作通过。
+        add_test(NAME soak_gate_host
+            COMMAND ${FNS_E2E_LAUNCHER} soak_probe --platform host --duration 90 --interval 5
+                    --label gate-host --churn-windows 1)
+        set_tests_properties(soak_gate_host PROPERTIES
+            TIMEOUT 600 RUN_SERIAL TRUE ENVIRONMENT "${fns_soak_env}" LABELS "soak;e2e;gui")
+        if(WIN32)
+            set_property(TEST soak_gate_host PROPERTY SKIP_RETURN_CODE 77)
+        endif()
+
+        # 变异锚（判据「阈值判定逻辑有变异锚：人为制造单调增长时必红」）：
+        # 锚未抓住时探针退 5，用例红。门限沿用默认值，证明出厂判定本身能抓。
+        add_test(NAME soak_anchor_rss
+            COMMAND soak_probe --platform null --duration 20 --interval 1
+                    --anchor rss --label anchor-rss)
+        add_test(NAME soak_anchor_slot
+            COMMAND soak_probe --platform null --duration 20 --interval 1
+                    --anchor slot --label anchor-slot)
+        # POSIX 无 Win32 句柄表：该锚在 posix 侧退化为线程通道（同形状可判定面），
+        # 探针内部已按平台注明，故两平台都注册。
+        add_test(NAME soak_anchor_handle
+            COMMAND soak_probe --platform null --duration 20 --interval 1
+                    --anchor handle --label anchor-handle)
+        set_tests_properties(soak_anchor_rss soak_anchor_slot soak_anchor_handle PROPERTIES
+            TIMEOUT 600 RUN_SERIAL TRUE LABELS "soak")
+
+        if(NOT WIN32)
+            # fd 与 zombie 两个面 Win32 本就没有取值面（NA），注册了只会得到「不可判定」。
+            add_test(NAME soak_anchor_fd
+                COMMAND soak_probe --platform null --duration 20 --interval 1
+                        --anchor fd --label anchor-fd)
+            add_test(NAME soak_anchor_zombie
+                COMMAND soak_probe --platform null --duration 20 --interval 1
+                        --anchor zombie --label anchor-zombie)
+            set_tests_properties(soak_anchor_fd soak_anchor_zombie PROPERTIES
+                TIMEOUT 600 RUN_SERIAL TRUE LABELS "soak")
+        endif()
+    endif()
+endif()
+
 # ---------- 安装与打包 ----------
 # 默认生成安装规则；CPack 产物按平台选择可用生成器：
 # Windows -> ZIP（可选 WIX/MSI），macOS -> TGZ + DragNDrop(DMG)，Linux -> TGZ（可选 DEB）。
