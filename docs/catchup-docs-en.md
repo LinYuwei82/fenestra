@@ -92,3 +92,36 @@ issue 原文要求「可找一个外部测试者」。当前无外部测试者�
 | CI | `docs.yml` 现为「parity 脚本 → `gh-deploy --force --strict`」；`mkdocs.yml` 启用 `pymdownx.snippets`（`base_path: [docs]` + `check_paths: true`）并加 `English` nav 分组 |
 
 顺带记录一处既有渲染事实（非本轮引入，抽取前后 HTML 相同）：中文教程「平台额外依赖」列表里 `- **Linux（Debian/Ubuntu）**：` 之下的缩进围栏，被 superfences 提到列表外渲染成独立代码块。英文版同位置同形态，读者观感一致，暂不改结构。
+
+## 8. 翻根裁决（2026-12-06 追评 · 澄清 §3.1 A③ 的适用范围）
+
+### 8.1 触发与现场实测
+
+- 渲染事实：GitHub / Gitee 仓库首页渲染**默认分支的 `README.md`**。官方 About READMEs 现行文本只写多份 README 按目录优先级取一份（`.github` → 根 → `docs`），页内 `language` / `locale` 零命中，**没有 README 语言版本或按访客语言自动切换的机制** ⇒ 英文访客除非主动点开关行，首页拿不到任何英文。
+- 盘量（对 `f99a0be` 实测）：`README.md` ＝ 700 行 / 7,412 个汉字 / 52,884 字节 / 34 个 fenced 代码块；`特性` 一节 24 条要点含单条 1,100 字级长句。全仓引用 `README.md` 共 **37 处 / 22 文件**，其中活文档 26 处、史料 11 处（`docs/verification/session-end-2026-12-03.md` 与四篇 `catchup-*.md`）。
+
+### 8.2 裁决
+
+- **采纳「搬运式翻根」**：根 `README.md` ＝ 英文瘦落地页（现 `README.en.md` 的 75 行内容提升为根），中文 700 行整篇 `git mv` 为 `README.zh-cn.md`，两文件顶部双向开关。英文侧零新增声明（沿用 §7.1 的逐句溯源表）。
+- **否决「根 README 全量对译」**：`--8<--` 片段只在 mkdocs 构建期展开，GitHub 渲染原样输出，故 34 个代码块要么复制成**无门禁的第二真源**（正与本设计稿 A② 的初衷相反），要么额外做「构建期从中文版生成英文代码块」的工具＋闸门；叠加 200–300 处能力声明的逐条回核，成本与风险均高于收益。
+- 与 §3.1 A③ 的关系：A③ 当年被否的是「把存量中文正文改成 include」，**本裁决不动中文正文语义**，`docs/en/` 仍按 A② 共用片段真源；变的只是根 README 的语言分工与首页可见性。据此 A③ 的否决结论继续有效，仅在此标明适用边界。
+
+### 8.3 分批与各自判据
+
+| 批 | 内容 | 判据（全部实测） |
+| --- | --- | --- |
+| WP-G | 本节设计稿（裁决＋边界＋分批） | 无代码改动；数字与引用面均给出实测命令 |
+| WP-H | 文件互换＋顶部开关 | `git diff --stat` 只出现 rename 与新建；英文页 10 个短语逐个回指中文原文（脚本 FOUND）；`all green` / `fully verified` / `passed` 0 命中；链接与反引号路径逐个存在性核 |
+| WP-I | 26 处活引用改指 | 先分类（指「手册内容」→ `README.zh-cn.md`；指「项目入口」→ 留 `README.md`），占位保护，变换前后各存快照并以 diff 作后置判据；`docs/api.md` 那 1 处须**先声明新基线锚**（原锚＝反展开逐字节等于 `4c088bd`，改后改钉「等于 `4c088bd` ＋声明的该处 hunk」）；改完复跑 parity 与 `--strict` |
+| WP-J | 11 处史料不动正文 | 只在涉事文件末尾追加一行 dated 勘误（写作时根 README 为中文手册，此后根 README 为英文、手册移 `README.zh-cn.md`），不改写历史段落 |
+| WP-K | 英文深内容按章铺 `docs/en/` | 每章一批，一律走 A② 机制：中文原块抽 `docs/_shared/snippets/<page>/`、中英同序 include、四例变异必红（缺 H2／片段名拼错／散文夹中文／内联代码块）、`mkdocs build --strict` 0 警告、H2 与锚点集合对齐、未验项照写未验 |
+
+章节次序建议（按对外检索价值）：`发布与代码签名`（122 行）→ `自动更新`（151 行）→ `工程 CLI（fns）`（43 行）→ `性能基准`（24 行）→ `帧协议摘要`（14 行）。
+
+待裁单列：`packages/fenestra-client/README.md`（npm 发布件内含的中文说明）是否同批双语——它跨打包面，建议单独立项，不在 WP-H 顺路改。
+
+### 8.4 时机、触发面与边界
+
+- 每批等上一批 CI 收账后再推（本轮 `f99a0be` 的 `CI` 尚在途）。
+- 触发面实测：`docs/**` 与 `mkdocs.yml` 改动点 `docs.yml`（parity 红门 → `gh-deploy --force --strict`）；只改根 README 点 `ci.yml` ＋ `release.yml`（`docs.yml` 的 paths 过滤会跳过）。`release.yml` 的 `publish` 门默认 `false`，`5d6caf5` 与 `f99a0be` 两本均实测 `publish = skipped` ＋两侧 0 tag。
+- 边界（不做）：不改 `theme.language`、不上 material 语言切换器（B② 仍留后续 WP）、不动 `docs/evidence/**`、不把根 README 变成第二份命令真源（命令一律链回中文页或走 `docs/en/` 片段）。
