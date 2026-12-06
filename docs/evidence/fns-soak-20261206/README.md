@@ -22,7 +22,7 @@
 | `anchor-null-rss.log` | 变异锚 rss：`reasons=rss_growth=48064>24576;rss_monotonic_run=14`、`caught=true`、`rc=0`（重放树最终二进制，`phys_footprint` 口径） |
 | `anchor-rss-repeat-{1,2,3}.log` | 同一 rss 锚连跑 3 次：`rss_growth=48032／48568／48392`，全部 `caught=true`／`rc=0`＝漏抓已否证 |
 | `anchor-rss-miss-before-phys-footprint.log` | 判例原件：根修前补跑 ctest 注册面，`#89 soak_anchor_rss` `Failed`、`fns_soak_anchor: mutate=rss caught=false expected=red verdict=pass`，且曲线 `rss_kb` 从 59328（round 11）塌到 17968（round 19）（md5 `bf23a2c87be12a68d4a59d08d09f35e2`） |
-| `ctest-anchor-rss-3x.log` | 同锚经 ctest 注册面连跑 3 次（`Passed` 19.46／19.47／19.47 s） |
+| `ctest-anchor-rss-3x.log` | 同锚经 ctest 注册面连跑 3 次（`Passed` 19.46／19.47／19.47 s）。**另有一组更早的三连跑 `19.60／19.47／19.47 s` 未入库**（被本组取代，逐行核对仅那三个时刻值不同），其 `/tmp` 原件随 2026-12-06 清理轮删除——需要第 4 组样本时按此说明补跑，勿据本件声称「只跑过三连」 |
 | `anchor-null-slot.log` | 变异锚 slot（建窗不关）：`reasons=live_window_growth=19`、`caught=true` |
 | `anchor-null-handle.log` | 变异锚 handle：macOS 无 Win32 句柄表 ⇒ 同形状改挂线程通道，`reasons=threads_growth=12>8;threads_monotonic_run=14` |
 | `anchor-null-fd.log` | 变异锚 fd（`dup` 驻留）：`reasons=fds_growth=25>8` |
@@ -36,7 +36,7 @@
 | `build-after-fix.log` | 重放后构建原文：`build-soak`（ninja）强制重编全部探针 TU＋`build-soak-t`（make）`--clean-first` 重编，两处 **warning 计数 0**；新鲜度复算（`no work to do`／`Built target`）、源码与二进制 mtime 对照、以及 `4c088bd..d44ec0a` 对本探针的源影响面清单（只有 linux x11 两文件） |
 | `python-mutants.md` | 归档门件的三枚变异探针原文（NA→0／`harness_fail` 判式／`MIN_TREND_SAMPLES`）：命中数==1 才落刀、红因＝点名用例 `FAILED (failures=1)`、还原后 `Ran 13 tests`/`OK` 且收尾 md5 与原始一致 |
 | `soak-mac-host-rerun-2h.log` | **修后口径（`phys_footprint`）的 ≥2h 长跑原件**：270 行、sha256 `06aaeb13f1a7bc62f17e22e238e73e3d431cb9f7e44726ca26e1832ec0e80b14`。260/260 轮跑满、`verdict=pass decidable=true reasons=`（零红因）、`loop_exit=0 ui_pumped=true`；首段含 wrapper 落的 `fns_soak_binary: sha256=2570e2e0… tree_commit=4cc9f0b` 与末段 **`exit_code=0`**（§2.5 那档缺的退出码实测档在此补齐） |
-| `soak-mac-host-rerun-2h.stderr.log` | 同轮 stderr 原文（260 行） |
+| `soak-mac-host-rerun-2h.stderr.log` | 同轮 stderr 原文（260 行）。**与 `soak-mac-host-2h.stderr.log` 逐字节相同不是误拷**：每轮 stderr 是不含 label／时刻的固定 warn 行（`{"level":"warn","message":"dialog.wrong_thread",…}`），260 轮同形 ⇒ 两轮流必然同内容；差异证据在 stdout（轮值与 label 不同） |
 | `soak-mac-host-rerun-2h-summary.md` | 本轮归档摘要。**其中的 `rss_kb 28849 vs 基线 69836 → -58.7%` 属跨口径合成数字，无物理含义**（`69836`＝修前两条 host 档中值），见下「读法与边界」 |
 | `build-rerun-verify.log` | 重跑前的构建新鲜度复核单行原文：`ninja: no work to do.` ⇒ 本轮二进制与 ⑤ 重放后 clean 重编产物同物 |
 | `soak-curve-rerun.txt`／`soak-curve-prev.txt` | 同一复算脚本（`WARMUP=6`、RSS 步差 eps 64 KiB）对修后／修前两档长跑的输出：逐通道 first／last／min／median／max／distinct／`longest_rise`＋残留通道取值集合。**`longest_rise` 单位为步**，正文样本数＝步＋1 |
