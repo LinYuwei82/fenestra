@@ -1,7 +1,7 @@
 # Fenestra
 
 [![CI](https://github.com/LinYuwei82/fenestra/actions/workflows/ci.yml/badge.svg)](https://github.com/LinYuwei82/fenestra/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > **The Chinese pages are the source of truth.** [README.md](README.md), `docs/capability-matrix.md`
 > and every other `docs/*.md` page define each capability row, platform status and verification tier;
@@ -67,7 +67,7 @@ installed and findable by CMake; the exact commands are in the "zstd" and "Build
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
 
 ## Repository
 

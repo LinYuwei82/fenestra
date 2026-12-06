@@ -1,7 +1,7 @@
 # Fenestra
 
 [![CI](https://github.com/LinYuwei82/fenestra/actions/workflows/ci.yml/badge.svg)](https://github.com/LinYuwei82/fenestra/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **English**: [README.en.md](README.en.md) —— 英文落地页（仅作入口，能力口径仍以本页与 `docs/` 中文页为准）。
 
@@ -694,7 +694,7 @@ if (auto path = updater.download_now(*info, "downloads/update.zip")) {
 
 ## 许可证
 
-本项目采用 [Apache-2.0](LICENSE) 许可证。
+本项目采用 [MIT](LICENSE) 许可证。
 
 ## 仓库
 
