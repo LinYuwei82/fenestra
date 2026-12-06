@@ -262,6 +262,17 @@ build-perf/Release/fns_bench.exe: 805888 bytes (limit 3145728) → OK: binary wi
 （首枚＝`4c088bd`）。**`perf (windows-2022)` 红账保持红**，§3 缺口第 6 条口径不变，本页任何段落不得被
 读成「稳定面全绿」。
 
+两条同轮补账（08:0xZ–08:2xZ 实测）：
+
+- **`bench-history` 作业的 `skipped` ＝ 连坐，非独立红**：该作业 `needs: perf` 且无 `always()`
+  （`.github/workflows/ci.yml` 内 `bench-history: needs: perf` 块），故 `perf (windows-2022)` 一红它整作业
+  不启动（API 侧 `started_at 08:02:41Z > completed_at 08:02:40Z` ＝从未真跑）。父顶 `d44ec0a` 该作业
+  `success`。附带影响：**本轮没有新 bench 样本回写 `bench-history` 分支**，窗口中值不因这红而位移。
+- **第 5 本自然样本＝同树转绿**：本链上主干后另一会话在其上又推 `758ac8b`（纯 docs i18n，`4cc9f0b` 是其
+  祖先），其 run `47626129392` 的 `perf (windows-2022)` ＝ **success**（08:06Z 起，晚本红 4 分钟、同 runner
+  池）。同码不同窗 ⇒ 间歇型补强；但按 §6.1 口径，「后一本绿」**不反驳**「同 job 单通道双峰」这一缺陷形态，
+  也**不覆写** `4cc9f0b` 这本红账——它只是序列里的第 5 本（绿）。
+
 ### 2.7 挂链重放与读数归属（dated 2026-12-06T07:4xZ–07:5xZ）
 
 本车道原五笔基线为 `4c088bd`，为并入两侧主干现顶（实测 `github`／`origin` 的 `main` 同为
