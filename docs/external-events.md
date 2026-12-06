@@ -304,3 +304,10 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
 | Windows `CreateProcessW`+`ExitProcess` 真机（拉起新进程 + argv 断言 + 父进程终止 + 互斥体让位交接） | 已自动验证 | H255 `relaunch_win_test` ALL PASS：S1 不让位 relaunch 不返回+argv 往返、S2 让位后 child Primary+argv 往返、S3 holder 存活期 child Secondary（竞态实证）；`docs/evidence/relaunch-20261204/win/`；apply/single_instance 同机 Passed |
 | mdpad 应用级 macOS 更新全链路（有路径 dirty 回写不丢、无路径 dirty 中止不假装、重启后文档恢复；顺带补双击不双开验收） | 真机验证（2026-12-04，219 显示器前真人两步） | 0.1.0→0.2.0 端到端通过：① 有路径 dirty 按原路径回写不丢（重启后 `~/Documents/e2e-open.md` 仍在且含追加文本）；② 单实例让位日志 `instance.released for:relaunch`；③ `execv` 原位重启 PID 保留（5986）并携带文档参数→重启即文档恢复（截图 `manual/01-reopened-0.2.0.png`）；④ `mdpad.app.old` 交换备份生成；验签链 069eddadc9e24647…、包体 sha256 7151aaf0…。无路径 dirty 中止分支代码路径已由 ctest 覆盖（真人无法构造"无路径"，未做该子场景真机复现）。首跑因 0.2.0 zip 未保留 `.app` 父目录（`swap_app_bundle` 需顶层 `*.app`）报「安装失败」——属 fixture 打包问题、非 #6 代码缺陷，`ditto -c -k --keepParent` 重打包后通过。证据 `docs/evidence/relaunch-20261204/mac-arm64-219/manual/`（`mdpad-update-e2e.log`＋`SUMMARY.txt`＋截图）；全链路搭建与 run 脚本同目录 |
 | mdpad Windows/Linux 更新端到端 | 未验证 | 无打包脚本（§13.3 平台现状口径），不假装已验 |
+
+> **2026-12-06 勘误（翻根）**：本稿写作时根 `README.md` 即中文全册手册；现根 `README.md` 为英文落地页（提交 `43df90a`），
+> 手册在 `README.zh-cn.md`。本稿内不带行号的 `README` 引用按此理解；带行号的锚按「现文行号 = 原行号 − 10」位移
+> （手册头部英文摘要块删除所致；旧第 17 行起逐行实测对齐，摘要块自身与「文档」章的英文入口行除外），个别锚在翻根前已随手册正文增长而漂移，引用前回 `README.zh-cn.md` 现文核对。
+> 历史段落不改写，仅本条追加。
+> 本稿 `README.md:176`（「Windows/Linux 无打包脚本」）在翻根前已不对应该措辞（实测：旧 176 行是模板命令示例，手册现文零命中「无打包脚本」）；
+> 该口径的真源是本稿自身的 §13.3 平台现状表，勿再指向根 README。

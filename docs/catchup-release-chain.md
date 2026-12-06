@@ -232,3 +232,8 @@ recognized as the name of a cmdlet, function, script file, or operable program.
 
 
 
+
+> **2026-12-06 勘误（翻根）**：本稿写作时根 `README.md` 即中文全册手册；现根 `README.md` 为英文落地页（提交 `43df90a`），
+> 手册在 `README.zh-cn.md`。本稿内不带行号的 `README` 引用按此理解；带行号的锚按「现文行号 = 原行号 − 10」位移
+> （手册头部英文摘要块删除所致；旧第 17 行起逐行实测对齐，摘要块自身与「文档」章的英文入口行除外），个别锚在翻根前已随手册正文增长而漂移，引用前回 `README.zh-cn.md` 现文核对。
+> 历史段落不改写，仅本条追加。
