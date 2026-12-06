@@ -224,9 +224,43 @@ Linux 长跑镜像固定在 `ubuntu-26.04`：`ubuntu-24.04` 的 apt clang 18 因
 | ctest 注册面 | **有履历**：`build-soak-t`（`TESTS=ON`＋`SOAK=ON`，重放后 clean 重编 0 警告）`ctest -R '^soak_'` 7/7 `Passed`，原件 `ctest-soak-gates.log`；首次补跑（修前口径）的 `#89` 间歇红另存 `anchor-rss-miss-before-phys-footprint.log` |
 | 五枚锚（探针侧非恒绿） | **有履历**：挂链重放后最终二进制重跑，5/5 `caught=true`／`rc=0`，原件 `anchor-null-{rss,slot,handle,fd,zombie}.log`（§2.4） |
 | 归档门三枚变异探针（门侧非恒绿） | **有履历**：`python-mutants.md`——各枚只让点名用例 `FAILED (failures=1)`，还原后 `Ran 13 tests`/`OK`，收尾 md5 与原始一致 |
-| `soak-nightly` dispatch／schedule | **未跑**：`.github/workflows/soak-nightly.yml` 只存在于本车道分支，未 push、无任何 Actions 运行记录 ⇒ 按纪律写「未跑」，不得凭 YAML 存在称有履历 |
+| `soak-nightly` dispatch／schedule | **仍未跑**（push 前该 YAML 只存在于本车道分支，故原记「未 push」）。**dated 2026-12-06 推送后复核**：workflow 已在主干登记（api id `205224183`，`name=soak-nightly`，`state=active`，**`total_count=0`** 条运行记录），但 cron `30 5 * * *` 的当日时点早于本次 push（07:52Z），故首个自然触发要等次日；dispatch 未手跑 ⇒ 履历**仍写「未跑」**，不得凭登记状态称有账 |
 | 趋势门累计 | **未达门**：同桶（macos/host）历史 2 条（短档＋长跑），`MIN_TREND_SAMPLES=5` 以下一律降级为告警 |
-| 主流水线 | 未拦截：`FENESTRA_ENABLE_SOAK` 默认 `OFF`，ci 矩阵不编译也不注册 soak 用例；quality job 只新增 `test_soak_history.py` 这一步纯 Python 契约回归 |
+| 主流水线 | 未拦截：`FENESTRA_ENABLE_SOAK` 默认 `OFF`，ci 矩阵不编译也不注册 soak 用例；quality job 只新增 `test_soak_history.py` 这一步纯 Python 契约回归。**已获 CI 实测补强**（见下条 push 定账）：`windows` job 的 ctest 注册 **88 例中无 `soak_`**、该 job 日志全文 grep `soak` **0 命中** ⇒ 「默认 OFF ⇒ 主流水线零影响」由主张转为实测；`quality` 作业含新步仍 `success` |
+| 本链上主干后的首本 CI 定账（`@4cc9f0b`） | **五绿一红**：`quality`／`windows`／`unix (macos-latest)`／`unix (ubuntu-24.04)`／`perf (ubuntu-24.04)` ＝ `success`，`perf (windows-2022)` ＝ `failure`（**§6 那条测设缺陷的又一枚自然样本，非本链引入**，判据见 §2.6.1）；`docs` run `deploy` ＝ `success`；`Release` run ＝ `meta`／`macos`／`linux`／`windows` 全 `success` 且 **`publish => skipped`**、两侧 0 tag 指向该 sha |
+
+#### 2.6.1 push 定账的日志判据（dated 2026-12-06T07:52Z–08:20Z，sha `4cc9f0b`）
+
+红面原文（run `47625334520`，job `perf (windows-2022)`，步 6 `Benchmark and size budget`）：
+
+```
+bench_history: 检测到性能回归：asset_ns / asset_over_ctrl / metrics_ns / startup_us
+bench_history: BLOCKED——asset/ctrl 比值超历史中值容忍（真回归形态，非池级慢窗）
+| asset_over_ctrl | 3.17 | 1.17 | +170.8% ⚠️ |   | asset_ns | 4523.70 | 1304.65 | +246.7% ⚠️ |
+| startup_us | 546.72 | 345.96 | +58.0% ⚠️ |     | ctrl_memcpy_ns | 1425.50 | 1139.30 | +25.1% |
+build-perf/Release/fns_bench.exe: 805888 bytes (limit 3145728) → OK: binary within size budget
+```
+
+同 job 三轮原值：`asset_ns` ＝ **1849.0／4523.7／4567.8**（极差 2.47×），`ctrl_memcpy_ns` ＝
+**1464.2／1425.5／1410.9**（极差 3.6%）⇒ 逐行配对比值 1.26／3.17／3.24，**中值落慢侧 3.17** >
+窗口中值 1.17 × 1.30 ＝ 1.52 ⇒ `exit 1`。
+
+**归属＝`docs/perf-gate-history-median.md` §6 的测设缺陷，非本链引入**，三证：
+
+1. **被测码路径 diff 为空**：`git diff --name-only d44ec0a..4cc9f0b` 过滤 `^src/|^include/|^bench/|^tools/|bench_history.py`
+   ＝ 0 命中（本链新增的 `bench/history/soak.jsonl`／`bench/soak/README.md` 不在 perf 门读取面——该步只读
+   `bench/history/history.jsonl`）；且 `fns_bench.exe` 与父顶**同尺寸 805888 字节**。
+2. **形状命中 §6 两条定位**：本 job 的 ctrl 相对父顶 468→1425（≈3×）＝池级慢窗，asset 在其上再 2.5×，
+   且轮 1 的 1849 落回历史正常带＝§6 第 1 条（分配器／页压力型慢窗只放大 asset，比值不豁免）＋第 2 条
+   （3 样本双峰时「逐行配对取中值」失稳）。§6 修法候选 a／b／c 仍按裁定**挂起另笔**，本页不据此放宽断言。
+3. **父顶对照面同 workflow 全绿**：`d44ec0a`（run `47623564469`，07:38Z）per-job **7/7 success**，其三轮
+   `asset_ns` 736.2／580.3／584.7 对 `ctrl` 621.4／468.5／474.0 → 比值 1.19／1.24／1.23，中值 **1.23**
+   对窗口中值 1.15（+7.2%）＝绿。父顶绿不被本行覆写，本行红也不被父顶绿否证。
+
+**样本计数（以 sha 为准，避免编号歧义）**：该门 §6 以来的自然样本序列＝`4c088bd` 红 → `f103434` 绿 →
+`d44ec0a` 绿 → `4cc9f0b` 红，故本轮＝**第 4 本 push 样本／「同 job 单通道双峰误拦」形态的第 2 枚红**
+（首枚＝`4c088bd`）。**`perf (windows-2022)` 红账保持红**，§3 缺口第 6 条口径不变，本页任何段落不得被
+读成「稳定面全绿」。
 
 ### 2.7 挂链重放与读数归属（dated 2026-12-06T07:4xZ–07:5xZ）
 
