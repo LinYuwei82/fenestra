@@ -717,6 +717,25 @@ opt.auth = [](std::string_view url, std::vector<fns::updater::HttpHeaderEntry>& 
 
 顺序＝静态头先入表、回调在同一张表上追加（也可以整表重写，例如按 host 收窄凭据）；组装处只钉一条＝**空名头一律丢掉**。回调返回 `false`＝`AuthFailed` 且连接不发出去。清单 GET 与产物下载／续传走同一套组装。另两条与档位绑定的硬门：Simple 档清单地址与产物地址一律要求 HTTPS（否则 `InsecureTransport`，且**不发出请求**），High 档因内容已被签名钉住，不强制 TLS。
 
+清单不从 `opt.feed_url` 取（自家网关、缓存清单、把别家格式翻成 v2）时，宿主注入一个 `FeedSource`，此时上面那两格**不会**替它带凭据——凭据跟着源走。公开的 `make_http_feed_source` 收同样的两参（默认空＝不带头的旧行为）：
+
+```cpp
+auto feed = fns::updater::make_http_feed_source(
+    http, "https://mirror.example.test/fenestra/feed.json",
+    {{"Authorization", "Bearer <long-lived token>"}},  // 静态头先入表
+    [](std::string_view url, std::vector<fns::updater::HttpHeaderEntry>& headers) {
+        const auto signed_url = make_presigned_url(url);
+        if (!signed_url) {
+            return false;  // 否决＝AuthFailed，且这次连接根本不发出去
+        }
+        headers.push_back({"X-Signature", *signed_url});
+        return true;
+    });
+fns::updater::AutoUpdater updater(opt, http, store, nullptr, std::move(feed));
+```
+
+给了凭据，源内走的就是与内置路径**同一次** `compose_request_headers`，所以静态先入、同名由回调改写、空名剔除这套顺序完全一致；不给则它调不带请求头的 `get(url)`，与旧行为逐字同。**不随凭据一起来的是档位门**：Simple 的清单 HTTPS 前缀门只判内置路径，注入的源不经它——要这道门就在自己的源里加一次 `url_is_https` 判定，或直接复用 `make_electron_feed_source`（它对 HTTPS 是无条件要求，不看档位）。自己写 `FeedSource` 类同理：凭据与传输层由注入方自负，而取回的文本仍旧**先验签再解析**，信任序不因来源改变（注入既不绕过验签，也不绕过 schema 认领）。
+
 #### 三档安装策略
 
 `UpdaterOptions::install_policy` 决定"下载完之后什么时候装"。electron 的 `nextLaunchInstall` 语义就是默认档，`fns/updater/electron_compat.h` 给了同义别名（`electron::kOnNextLaunch` 与 `electron::installPendingUpdateIfAvailable()`，均为纯别名，不另开实现路）：
