@@ -623,7 +623,7 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 **应用与重启**：安装必须由调用方显式选择策略（无默认派发重载）：Windows NSIS 静默安装＋装后版本回读、绿色便携树整树替换、macOS `.app` 目录交换（`ditto` 保留签名资源）、Linux AppImage 原地替换。`relaunch(exe, argv)` 在 POSIX 走 `execv` 替换进程、Windows 走 `CreateProcessW` + `ExitProcess`，**成功一律不返回，返回即失败**；调用前须先 `Runtime::release_single_instance()`。DEB/RPM 明确走系统包管理器，框架不负责。
 
-> **状态口径**：v2 能力按「未验证」起账，逐条补真机（Windows／macOS／Debian13）后才升档；发布链侧的清单生成与签名改造见 [12 CI 与发布链](../code-wiki/12-ci-release.md) 与 `docs/updater-v2-rebuild-plan.md` 各 WP 台账。
+> **状态口径**：v2 能力按「未验证」起账，逐条补真机（Windows／macOS／Debian13）后才升档；发布链侧的清单生成与签名改造见 `code-wiki/12-ci-release.md` 与 `docs/updater-v2-rebuild-plan.md` 各 WP 台账。
 
 > dated 复核（2026-12-07 · WP-11 后）：本节 `CMakeLists.txt` 锚整体 **+2**——WP-11 只在 `:100-101` 给
 > `fns_cli` 源列表插了一行 `tools/cli/src/release_trust.cpp`（含注释），其后的行号全部后移，**用例数不变**。

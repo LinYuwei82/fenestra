@@ -1427,7 +1427,7 @@ Other `UpdaterOptions` defaults: `security_level = Simple`, `auto_download = fal
 
 **Apply and relaunch**: installation requires the caller to select a strategy explicitly (there is no default-dispatch overload): silent Windows NSIS install with post-install version read-back, whole-directory replacement for portable trees, the macOS `.app` directory swap (`ditto` preserves signed resources), and Linux in-place AppImage replacement. `relaunch(exe, argv)` uses POSIX `execv` to replace the process, or Windows `CreateProcessW` + `ExitProcess`; **success never returns, returning means failure**, and `Runtime::release_single_instance()` must be called first. DEB/RPM explicitly go through system package managers; the framework does not own them.
 
-> **Evidence status**: every v2 capability starts its account as "unverified" and is only upgraded after real-machine runs (Windows / macOS / Debian13); the release-chain side of manifest generation and signing is described in [12 CI and the release chain](../code-wiki/en/12-ci-release.md) and the per-WP accounts in `docs/updater-v2-rebuild-plan.md`.
+> **Evidence status**: every v2 capability starts its account as "unverified" and is only upgraded after real-machine runs (Windows / macOS / Debian13); the release-chain side of manifest generation and signing is described in `code-wiki/en/12-ci-release.md` and the per-WP accounts in `docs/updater-v2-rebuild-plan.md`.
 
 > dated re-check (2026-12-07, after WP-11): the `CMakeLists.txt` anchors in this section moved **+2** across the
 > board. WP-11 only inserted one source line, `tools/cli/src/release_trust.cpp` (plus its comment), into the
