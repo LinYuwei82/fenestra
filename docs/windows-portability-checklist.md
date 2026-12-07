@@ -156,6 +156,27 @@ D1 能潜伏至今正是因为这条：本地 mac 绿＋CI 不编＝缺陷无人
 
 ---
 
+## D9 测试里的编译期锚用 `CHECK`：MSVC 是 C4127，`/WX` 直接抬成编译错
+
+- **症状**：CI run `47826472586` 的 windows／step 9「Package build (updater, signing tools)」与
+  Release run `47826472565` 的 windows／Build **同因**红，整本日志只有这一条：
+  `updater\tests\cancel_event_test.cpp(127,5): warning C4127: conditional expression is constant`
+  ＋同位置 `error C2220: the following warning is treated as an error`。
+- **根因**：每个 v2 测试自带 `#define CHECK(cond)` 展开成 `if (!(cond))`。当被断言的是
+  **编译期事实**（此处＝electron 别名 `kOnNextLaunch` 就是默认档 `InstallPolicy::DeferredAtStartup`），
+  条件恒真／恒假。clang／gcc 默认不对 `if` 的常量条件报警，MSVC 报 C4127；
+  `fns_apply_warnings` 统一带 `/WX` ⇒ 警告即错误。**mac／Linux 全绿完全不覆盖这一条**（同 §0 的口径）。
+- **修法**：编译期可判定的锚一律 `static_assert`（违规在编译期就拦，比运行期 CHECK 更强）；
+  只有需要真跑一遍才知道的事实才留 `CHECK`。落点＝`updater/tests/cancel_event_test.cpp:127-129`
+  （修笔 `0934bcd`）。**不加豁免位**（`#pragma warning(disable:4127)`／`/wd4127` 违本仓「结构修法优先」规）。
+- **面覆盖怎么证**（这条最容易漏成「撞到一个算一个」）：把该步日志的 TU 回显清单拉出来比对——
+  本次 `build-pack` 编译了 275 个源文件，`updater/tests/*.cpp` **26/26 全在其中**，
+  而整本 error 只有 1 条 ⇒ 同类站点在 v2 测试面已穷尽。取清单时要先 `tr -d '\r'`
+  （Windows 日志是 CRLF，行尾锚 `$` 不加处理会 0 命中而误判成「没编到」）。
+- **后置锚**：修后顶端 `0934bcd` 的 Release windows＝`completed/success`（该腿与 build-pack 同旗标同树）。
+
+---
+
 ## 复用清单（下次在中文 Windows 上跑 v2 之前）
 
 1. 无旗标 `cmake -S . -B build-rel -G "Visual Studio 17 2022" -A x64`＋全量 build＋`ctest -C Release`：
@@ -167,3 +188,5 @@ D1 能潜伏至今正是因为这条：本地 mac 绿＋CI 不编＝缺陷无人
 4. 报「Windows 面绿」必须带日志名与测试号（如 `#57 Passed 32.72s`），并说明码页环境。
 5. 改 workflow 的 windows 步骤时先跑 `python3 scripts/check_workflow_shell_channel.py`：
    未写 `shell:` 的 windows 步骤默认 pwsh，反斜杠续行会让构建旗标静默丢失（D8）。
+6. 新写测试锚点时先问「这条件编译期能不能判定」：能就用 `static_assert`，用 `CHECK` 会在
+   Windows 侧变成 C4127＋/WX 的编译错，而 mac／Linux 永远看不见（D9）。
