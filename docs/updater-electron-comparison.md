@@ -14,6 +14,15 @@
 > **§12.1–§12.8 一字不删**＝原口径、在途登记、撤回记录全部留在台账里。
 > **行号口径自此分两面**：本笔改写过的格子按现测树 **`4ab6b16`**（WP-11 之后的文档面顶端）逐格 `grep -n` 复核，
 > 结果与替换前原文一并列在 §12.9；未被本笔触及的格子仍按文首声明的 `01e8245` 读（其漂移由 §12.8 登记，未在本笔重测）。
+>
+> **dated 2026-12-07（主线定账轮）· 行号口径再加一面**：上句的 `4ab6b16` 之后，`CMakeLists.txt` 与 `feed.h`
+> 又被两笔代码改动推移过——WP-12（`ce63e02`）在 `CMakeLists.txt` 插 9 行（规则＝**≤408 不变／409–578 +2／≥579 +9**，
+> 总行 2020→2029），线 A（`aaa1f12`）给 `feed.h` 加 `#include <vector>` 后**同文件内位移不统一**
+> （`class FeedSource` 15→16、`make_http_feed_source` 23-24→28-31、`make_static_feed_source` 27→34）。
+> 凡本稿引用的 `CMakeLists.txt:409` 及其后行号、以及上述 `feed.h` 三格，按这两条换算；
+> 权威逐格表＝`docs/updater-v2-rebuild-plan.md` §24／§24.1 与 `/tmp/fns-cmake-shift-20261207.md`。
+> **五态势计数已随之改**：24 项 v2 单测 → **25 项**；`ctest -N` 五档实测 **88／113／115／99／126**（§24.1）。
+
 
 > 状态：**对比稿（2026-12-07 盘上实测，含 §12 勘误与锚点重算）**。本稿不做实现动作；v2 的残项队列以
 > `docs/updater-v2-rebuild-plan.md` §17 为准，本稿只回答「与 electron-updater 差在哪儿、差得有道理吗」。
@@ -205,9 +214,11 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
 3. **partial 无 TTL/LRU 清扫**：只在失败路径删自己那一份（`updater/src/download.cpp` 的 `remove_quietly`
    八个调用点 `:156/:180/:196/:284/:289/:299/:312/:323`，本笔现测；原记「六处」），全模块 `ttl`／`lru`／`prune` 0 命中，
    跨版本残留会长期堆积。
-4. **无 v2 侧 e2e**：`update_smoke` 仍链 `fns_updater_back`（`CMakeLists.txt:1639-1640`，门在 `:1638`，
-   e2e 注册 `fns_add_e2e_test(update_back update_smoke)` 在 `:1732`；原锚 `:1597/:1596/:1690` 属 `01e8245` 树）；
-   v2 最接近端到端的是 `release_chain_v2` 契约探针（`CMakeLists.txt:612`）与 24 项 v2 单测（`:428-578`）。
+4. **无 v2 侧 e2e**：`update_smoke` 仍链 `fns_updater_back`（`CMakeLists.txt:1648-1649`，门在 `:1647`，
+   e2e 注册 `fns_add_e2e_test(update_back update_smoke)` 在 `:1741`；原锚 `:1597/:1596/:1690` 属 `01e8245` 树。
+   **本格 dated 2026-12-07 按 `ce63e02` 重算＝该线之后整体 +9**，换算表见 `docs/updater-v2-rebuild-plan.md` §24）；
+   v2 最接近端到端的是 `release_chain_v2` 契约探针（`CMakeLists.txt:621`）与 **25 项** v2 单测
+   （`add_test` 区间 `:430-580`，WP-12 新增的 `async_download` 登记在 `:587`）。
 5. **能力矩阵归零**：v1 攒的 mdpad 真机 0.1.0→0.2.0 PASS **不能移接到 v2 名下**；三平台退出安装真机各一条未跑。
 6. **文档面已收口**：`README.zh-cn.md:393`／`:399` 写 v2 单份清单、`:539` 起「自动更新（可选模块）」章、
    `:552-556` Simple 档三处已知收窄、`:565` 起「5 分钟接入（Simple 档，默认）」、`:648` `files[]` 保持数组
