@@ -124,7 +124,9 @@ fs::path write_package(const fs::path& dir, std::string_view content, std::strin
 
 int main() {
     // ---------- 别名锚：onNextLaunch 就是本模块的默认档 ----------
-    CHECK(kOnNextLaunch == InstallPolicy::DeferredAtStartup);
+    // 编译期事实用 static_assert：CHECK 的常量条件在 MSVC＋/WX 下是 C4127（CI windows Build 实测）。
+    static_assert(kOnNextLaunch == InstallPolicy::DeferredAtStartup,
+                  "electron 别名必须等于本模块默认档");
     {
         UpdaterOptions opts;
         CHECK(opts.install_policy == kOnNextLaunch);
