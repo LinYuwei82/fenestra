@@ -299,3 +299,55 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
 - **残项（交 WP-4）**：feed 取回（`HttpFeedSource`）、`sha512`（v2 自有件，当前清单只在解析期校形态）、
   流式下载与断点续传（裁决 B 四类回退触发）、`Content-Range` 解析进 fuzz 面。
 
+## 14. 落地轮（dated 2026-12-07 · WP-4 下载层）
+
+- **码笔＝`90aebe0`，格式笔＝`b0886a9`**（均在本地，**未推**：推送／tag 一样等明示词）。
+- **范围**：`crypto/{include/fns/crypto/sha512.h,src/sha512.cpp}`（流式 SHA-512，FIPS 180-5）、
+  `include/fns/kernel/http_range.h`＋`src/http/http_range.cpp`（`parse_content_range`／`find_header`／
+  `accepts_byte_ranges`，放 ungated 的 `fns_http` 以便 kernel 侧直测）、`updater/{feed,download}.{h,cpp}`、
+  kernel 流式接口新增 `on_head` 头回调＋2xx 交付门（curl／winhttp／apple／none 四平台同形），
+  `http_iface_test` 据此同步。新用例 5 本：`sha512`／`http_range`／`download`／`download_verify`／`feed`。
+- **五面账（本机实测）**：开门全量 ctest **112/112**（较 §13 的 107 ＝＋5 本，构建 0 编译告警——
+  日志内 38 条全是既有的 `ld: warning: ignoring duplicate libraries`，与更新器门无关，已按 `link.txt` 属主分责）；
+  默认 OFF **88/88**（86→88 的两本＝`sha512`／`http_range` 不进门，按 §3「共用件先中立化」设计如此）＋ 0 个 `libfns_updater*`；
+  `check_line_limit.py` OK（新件最大 `download.cpp` 325／`download_test.cpp` 329）；
+  `format.sh --check` rc=0；`fuzz_seed_replay` **32 条**（25→32＝`range_*` 七枚种）。
+- **裁决 B 四类回退落点**（每类既有用例也有变异锚，不只写注释；引用均为落笔时盘上行号）：
+
+  | 触发 | 实现位点 | 用例（`updater/tests/download_test.cpp`） | 期望的可观测量 |
+  | --- | --- | --- | --- |
+  | ① 服务端忽略 Range 回 200 | `download.cpp:208` 带内截断＋摘要清空 | `:97` 块 | 就地转全量：`requests.size()==1`（`:109`），不回开盘重发 |
+  | ② `206` 回显起点≠盘上偏移 | `download.cpp:233` | `:118` 块 | 本段作废＝该轮 **`delivered==0`**（`:144`）＋第二轮开盘即空 |
+  | ② `206` 回显 total≠清单长度 | `download.cpp:233` 同支 | `:148` 块（含 `:173` 无 `Content-Range` 的无从判定支） | 同上：服务端给的不是这个包 |
+  | ③ `416` 且盘上长度≠清单长度 | `download.cpp:277` | `:189` 块 | 删不可信前缀后全量重下（`:209` 第二轮 `range` 缺省）＋错误页 body 不入包 |
+  | ④ 校验类失败（Size／Hash） | `download.cpp:293`／`:304` | `:217`／`:243` 块 | `prefix_at_retry==0`——坏前缀不带进新档 |
+
+- **`kMaxAttempts=2` 封顶有硬断言**：`download_verify_test.cpp:98` 钉「一轮续传＋一轮全量，封顶两次」，
+  防后续把重试改成无界（无界重试在持久 5xx 下会挂住前台检查）。
+- **七把变异锚闭环**（刀落上→点名用例先红→`cmp` 字节级还原→真重链→回绿；红点行号即点名断言）：
+  A `buffered_ <= 112` → `<` ⇒ `sha512` 红（`pattern-len-111`，钉填充边界）；
+  B `status == 200` → `201` ⇒ `download_test.cpp:109`（忽略 Range 的识别）；
+  C `parsed->start != resume_from` → `>` ⇒ `:144`（回显不符必须作废本段）；
+  D `head_status == 416` → `415` ⇒ `:208/:209/:213/:214`；
+  E HashMismatch 分支 `use_range || truncated_to_full` → `&&` ⇒ `:235/:236/:239/:240`；
+  F 进度压制条件改成恒真 ⇒ `:55/:56/:94/:114/:214`（事件数与终态各算各的）；
+  G `feed_prefix(partial, resume_from, …)` 的偏移改成 `0` ⇒ `:88/:89/:91`（钉「流式哈希覆盖盘上前缀」，
+  否则续传成品正确但摘要只算了后半段）。
+- **测设四处按实况纠正**（首轮红都是我的期望错，不是实现错，逐条回源码重推后改判据）：
+  ① `bytes 0-4/5` 是**合法尾段**（闭区间末位＝`total-1`），越界判据是 `end>=total`；
+  ② 「坏前缀后盘上无残留」不能看 `partial_count`——下载层在发请求**之前**就已 trunc 开档，钩子时刻恒为 1，
+  改成 `partial_bytes==0`（第二轮开盘即空）；
+  ③ `size==0` 清单的进度事件数是 5 不是 4：无 `declared` 就无压制，末块照常上报，校验通过后再发一次完成信号；
+  ④ 非法 digest 的 partial 名里 `<` 与 `>` **都**映射成 `_`（`a b_u_x_y.invalid.partial`），用独立小程序实测取真值。
+- **一处为让锚可落而改的测桩设计**：Fake 原先累计「交付给 sink 的字节」，于是 C 刀（回显不符仍收下）
+  最终成品仍正确——尺寸／哈希网在末尾替它兜住，断言变成空断言。改成只累计**被接收方收下**的字节
+  （sink 返 false 即不计），C 刀才在 `:144` 精确显形。教训＝**净在下游，观测必须挪到刀所在的那一层**。
+- **格式判定版本坑（覆写本轮先前结论）**：本机裸 `clang-format` 是 23.1.6，与 CI 固定的 21.1.8 判定不同；
+  先前「我的文件干净」是按 23.1.6 读的，换 `format.sh`（优先取 `.venv-fmt/bin/clang-format`）重跑才显出
+  `http_range.h` 注释折行与 `plugin_signature.cpp:103-104`（后者系 WP-0 把 `fns::updater::` 改写成
+  `fns::crypto::` 少一列所致，随 `b0886a9` 修）。判据一律走 `scripts/format.sh`，且 `--check` 的 rc 要显式取：
+  `format.sh --check | tail` 会把 rc=1 吞成 0。
+- **残项（交 WP-5）**：事件流（`events.h`）、`UpdaterService` 轮询／退避／单飞（Q2 默认全关）、
+  `quit_and_install` 与 `ApplyStrategy` 四实现＋`relaunch`、安装策略三档，
+  以及裁决 C 要求的 WP-5 侧信任根用例（事件序断言里也要有「验签先于解析」的计数反向锚）。
+
