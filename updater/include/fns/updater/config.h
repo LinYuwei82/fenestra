@@ -59,6 +59,8 @@ struct UpdaterOptions {
     std::chrono::seconds poll_interval{0};  // 0＝不轮询
     // 开箱即用＝Simple：只要清单不带信封就走「HTTPS＋摘要＋包体签名」三条证据，接一条
     // electron 发布链无需配密钥。要清单本身也防篡改／防重放就把这里改成 High 并登记公钥。
+    // Windows 侧的坑：自家发布物若未 Authenticode 签名，Simple 的第 ③ 条会拒装自家包——
+    // 要么补 FNS_ATS_*／FNS_SIGN_PFX_* 凭据重新签名，要么这里显式设 High＋登记清单公钥。
     SecurityLevel security_level = SecurityLevel::Simple;
     // 清单与包体请求都附带的静态请求头（鉴权用 Simple 档跑私有源时的最省写法）。
     std::vector<HttpHeaderEntry> headers;
