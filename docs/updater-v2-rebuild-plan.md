@@ -1,0 +1,224 @@
+# fns_updater 推倒重建方案：旧档转备用 ＋ electron 形 × 签名心 的新更新器
+
+> 状态：**已批准（2026-12-07 主轴认可＋§11 四点裁决落档）／WP-0 实施中**（先设计后实现；本文件批准前不动代码／不 `git mv`）。
+> 来源：2026-12-07 会话四条裁决——① 信任根不降级（保留 Ed25519 信封＋`release_seq`，只照搬 electron 的**形态**）；
+> ② 旧模块改名 `fns_updater_back`，可编译但默认 OFF；③ 首轮范围＝feed＋事件流＋自动下载/退出安装＋多产物，
+> **不做** blockmap 字节差量、**不做** GitHub/S3 provider 生态；④ **不考虑兼容性**（仅狗粮、无客户），
+> 下游 mdpad／mote 随新模块迁移，不要求保住旧调用点。
+> 体例对齐 `docs/updater-win-apply.md` 与 `docs/updater-electron-direction.md`（裁决 D1…Dn，工包 WP-x）。
+> 行号锚点对 main `f683412` 逐条实测复核。
+
+## 1. 目标与边界
+
+**一句话**：把 `updater/` 整块转为冻结备用的 `fns_updater_back`，另起一个**按 electron-updater 的使用手感
+从零写**的 `fns_updater`——`AutoUpdater` 对象＋事件流＋自动下载＋退出安装＋多产物 feed；
+但清单仍是**我们的签名信封**，信任根一格不动。
+
+**明确不做**：
+
+- **不做 blockmap／字节级差量**：前提仍不成立（旧落盘纪律是失败即删、装完不留参照物），且复用系统 WebView 的包体
+  在几百 KB～几 MB 量级，省下的带宽接近零、换来的却是全模块最大的一处解码器攻击面。重开条件：某狗粮应用交付包
+  实测 ≥ 50 MB，或带宽受限下发面成为一等需求。
+- **不做 provider 生态**：首轮只有 `HttpFeedSource`（URL 直连）。provider 做成可插拔接口即可，不内置 GitHub/S3/Keygen。
+- **不新增「通道可信」档**：不接受裸 `latest.yml` 作为客户端真源；electron 字段语义只作为**信封内 payload 的字段命名**
+  与**发布链输入格式**存在（见 D4）。
+- **不保留 v1 的 `[[deprecated]]` 重载与兼容闸门**：既然不要兼容性，`apply_update(package)`／`relaunch(exe)`
+  单参重载在新模块里**不存在**，`scripts/check_deprecated_apply.py` 的豁免面随之重写（见 §7）。
+
+## 2. 现状盘点（证据，main `f683412`）
+
+| 事实 | 锚点 |
+| --- | --- |
+| target 与门都在根 CMake（**无** `updater/CMakeLists.txt`）：`option(FENESTRA_ENABLE_UPDATER … OFF)` ＋ `add_library(fns_updater STATIC …14 TU…)` ＋ `PUBLIC fns_crypto fns_http` | `CMakeLists.txt:233`、`:235-253`、门尾 `:360` |
+| **改名会打断默认构建的四类未门控耦合**：`fns_crypto`（恒构建）直接编 `updater/third_party/tweetnacl/tweetnacl.c`、`updater/src/tweetnacl_randombytes.cpp`、`updater/src/signature_tweetnacl.cpp`，并把 `updater/include` 设为 PUBLIC 包含目录 | `CMakeLists.txt:59-64` |
+| 内核直接吃更新器头：`src/kernel/plugin_signature.cpp:15` 含 `fns/updater/signature.h`；`plugin_signature_test`／`plugin_install_test`／`plugin_host_test`／`plugin_host_reload_test` 链 `fns_crypto` 并用同一头 | `src/kernel/plugin_signature.cpp:15`；`tests/`（四件） |
+| 未门控测试借用更新器目录里的服务器桩：`http_commands_test` 编 `updater/tests/local_http_server.cpp`（并 `namespace server = updater_test;`）、`leak_probe` 用 `updater_test::LocalHttpServer` | `CMakeLists.txt:877-882`、`tests/http_commands_test.cpp:47`、`:1536-1540`、`examples/leak_probe/main.cpp:271-276` |
+| **发布签名工具在更新器门内**：`add_executable(fns-sign …)` ＋ `PRIVATE updater/src` ＋ `target_link_libraries(fns-sign PRIVATE fns_updater)` | `CMakeLists.txt:355-358` |
+| 发布链三处依赖 fns-sign 存在：`cli_release_exec` 测试仅在 `if(TARGET fns-sign)` 下注册；`release.yml` 在 publish 作业里 `--target fns-sign` 并以 `--signer build-sign/fns-sign` 调用 | `CMakeLists.txt:1020-1028`；`.github/workflows/release.yml:470-471`、`:491` |
+| 门控引用面：`FENESTRA_ENABLE_UPDATER` 共 **31 处／17 件**（CMake 5 处、presets 1、ci.yml 2、release.yml 4、README/api/code-wiki/设计稿/证据 harness 若干） | `CMakeLists.txt:233,234,1372,1384,1465`；`CMakePresets.json:30`；`ci.yml:43,122`；`release.yml:135,245,325,470` |
+| 字符串 `fns_updater` 共 **66 处／20 件**（其中 CMakeLists 18 处，其余为文档／历史证据日志） | grep 计数（历史证据 13 个 `docs/evidence/` 目录属**只读存档**，不随改名重写） |
+| 更新器测试矩阵 12 项（`updater`／`apply`／`pe_detect`／`nsis_verify`／`relaunch_win`／`http`／`http_body`／`http_stream`／`sign`／`channel`／`keyring` ＋ e2e `update_smoke`） | `CMakeLists.txt:261-352`、`:1372-1376`、`:1465-1467` |
+| 代码量：公开头 670 行／10 件，实现 2582 行／18 件 | `updater/include/fns/updater/`、`updater/src/` |
+| 真实下游只有两家：**mdpad**（`CMakeLists.txt:20,31,91`＋`src/commands.cpp:195/373/381`＋`tests/updater_verify_test.cpp`）与 **mote**（`native/CMakeLists.txt:21-24`＋`shell/win/updater_win_fenestra_flow.inc:41/61/135/172-181`，用到 `download_async`/`AsyncDownload`/`Keyring`/`make_system_http_client`/`NsisOptions`）。两家都走 `add_subdirectory(${FENESTRA_ROOT})` **吃活工作树**，不是 pin 住的 submodule ⇒ 改名当天它们的构建即红 | 实测 grep |
+| **xiaotu-inventory 不链 fenestra 更新器**（无 `fns/updater` include、无 `fns_updater` 目标引用）——旧盘点把它算作受影响面，本轮勘正为**不受影响** | `xiaotu-inventory/` grep 0 命中 |
+| 契约正文分布：`README.zh-cn.md:536-542`＋`:559-680`、`docs/api.md:556-584`、`docs/en/api.md:1359-1422`、能力矩阵中英对偶、`docs/external-events.md` 6 处、`code-wiki/` 4 对镜像件、`docs/cpp-desktop-framework.html:1549` | 逐件 grep |
+| 闸门硬编路径：`check_deprecated_apply.py` 豁免 `updater/tests/apply_test.cpp:18` 与 `updater/third_party/:22` 并按 v1 签名正则；`check_line_limit.py:13` 豁免 `updater/third_party/`；`gen_sbom.py:12` 把 `updater/third_party` 列为依赖根 | 三脚本原文 |
+| 仓内**无** `_back`／`_legacy`／`_compat` 命名先例；现有「留着但不参与默认构建」的先例只有门默认 OFF（`FENESTRA_ENABLE_{FUZZING,BENCH,SOAK,SQLITE,UPDATER}`） | grep 0 命中 |
+
+## 3. D1 · 先把共用件从中立化，再改名（顺序硬约束）
+
+`updater/` 目前既装「更新器」又装「被内核与未门控测试借用的密码学／测试桩」。若直接 `git mv updater updater-back`，
+红的是**默认构建**和 `http_commands_test`／`leak_probe`／四个 plugin 测试，而不是更新器自己——这会把一次改名变成全矩阵红。
+因此第一步（WP-0）只做搬迁，不改任何行为：
+
+- 密码学件迁入中立目录 `crypto/`：`updater/third_party/tweetnacl/` → `crypto/third_party/tweetnacl/`；
+  `updater/src/{tweetnacl_randombytes,signature_tweetnacl}.cpp` → `crypto/src/`；
+  `updater/include/fns/updater/signature.h` → `crypto/include/fns/crypto/signature.h`。
+  `fns_crypto` 源路径与 PUBLIC 包含目录改指 `crypto/include`（`CMakeLists.txt:59-64`），
+  同批改写 `src/kernel/plugin_signature.cpp:15` 与四个 plugin 测试的 include。
+  命名空间由 `fns::updater::{verify_ed25519,sign_ed25519,encode_hex,decode_hex}` 改为 `fns::crypto::…`。
+- 测试桩迁出：`updater/tests/local_http_server.{h,cpp}` → `tests/support/local_http_server.*`，
+  命名空间改 `fns_test_support`，同批改 `tests/http_commands_test.cpp:47` 与 `examples/leak_probe/main.cpp:271-276`。
+- 脚本豁免面同批跟上：`check_line_limit.py:13`、`check_deprecated_apply.py:22`、`gen_sbom.py:12` 的 `updater/third_party/`
+  改 `crypto/third_party/`（**结构修法，不加抑制开关**）。
+
+> WP-0 单独成笔、单独推：判据是「默认构建＋全 ctest 与改名前逐条同集」，更新器行为零变化。这样改名笔的红只可能来自改名本身。
+
+## 4. D2 · 旧档改名（`fns_updater_back`）
+
+- 目录 `updater/` → `updater-back/`，头 `include/fns/updater/*` → `include/fns/updater_back/*`，
+  命名空间 `fns::updater` → `fns::updater_back`（新模块独占 `fns::updater` 这个名字，避免两套语义同名）。
+- 目标 `fns_updater` → `fns_updater_back`；门 `FENESTRA_ENABLE_UPDATER` → **新模块占用原名**，
+  旧档另起 `FENESTRA_ENABLE_UPDATER_BACK`（默认 OFF）。
+- 12 项旧测试**全部保留并继续可跑**（ctest 名加 `_back` 后缀，避免与新模块用例名撞车）——这是「备用件仍然活着」的代价，
+  也是新模块回归时的对照组。
+- **fns-sign 暂留旧语义**：WP-1～WP-5 期间 `fns-sign` 继续链 `fns_updater_back` 并产 v1 信封，
+  只是把它从更新器门里搬进自己的门 `FENESTRA_ENABLE_SIGN`（默认 ON，供 `release.yml` 与 `cli_release_exec` 用）。
+  理由：中途任何一刻发布链都必须能签能发，不能把 `release.yml:470-491` 打红。切换到新 feed 在 WP-6 一次性完成。
+- `docs/evidence/` 里 13 个历史证据目录**不改写**（它们是对当时那次运行的记录，含旧名与旧行号）；
+  刚提交的 `docs/updater-electron-direction.md` 的行号锚会在改名后全部失效 ⇒ 在 WP-1 同笔给它追加 **dated 勘误段**
+  （历史段落不改写，只追加「旧锚按现树换算」的说明，沿用 `docs/updater-win-apply.md:168-173` 的翻根勘误体例）。
+
+## 5. D3 · 新 `fns_updater` 的形态（electron 形 × 签名心）
+
+新模块**不复用** `updater.cpp` 的编排代码，只复用中立库（`fns_crypto`／`fns_http`／kernel 传输层）。
+首轮 TU 划分（每件都要在 500 行门内，`scripts/check_line_limit.py:14`）：
+
+| 头／TU | 职责 | 对应 electron 概念 |
+| --- | --- | --- |
+| `config.h` `UpdaterOptions` | feed URL、渠道、当前版本、keyring、状态存储、`auto_download`／`poll_interval`／`install_policy` | `autoUpdater` 构造期配置 |
+| `feed.h` `FeedSource`＋`HttpFeedSource` | 取信封、解析 v2 清单（字段名对齐 electron：`version` / `files[]` / `path` / `sha512` / `size` / `releaseNotes` / `channel`） | `latest.yml` 提供方 |
+| `events.h` | 事件枚举 `Checking / UpToDate / Available / DownloadProgress / Downloaded / Applying / Applied / Error` ＋ `subscribe()` 句柄 | `checking-for-update`／`update-available`／`download-progress`／`update-downloaded`／`error` |
+| `updater.h` `AutoUpdater` | `check_for_updates()` / `download_update()` / `quit_and_install()` 三个动作型入口 | `checkForUpdates` / `downloadUpdate` / `quitAndInstall` |
+| `service.h` `UpdaterService` | 轮询＋指数退避＋抖动＋**单飞**、自动下载、退出安装策略、错误抑制 | `autoDownload` / `autoInstallOnAppQuit` |
+| `download.h` | 流式下载、**断点续传**（`Range`＋按目标摘要键控的 `.partial`）、进度语义、取消 | 差量的替代收益面 |
+| `apply.h` | `ApplyStrategy` 四件（NSIS／绿色整树／`.app` bundle／AppImage）＋ `relaunch(exe, argv)`，行为照 v1 语义重写 | Squirrel/NSIS 移交安装器 |
+| `manifest.h`／`keyring.h`／`state.h`／`error.h`／`version.h`／`channel.h`／`http.h` | 信封与顺序纪律、多密钥、游标、错误码 | electron **没有**的那一格（信任根） |
+
+**顺序纪律与 v1 完全一致，且仍是硬约束**：取信封 → Ed25519 验签 → 解析 → `release_seq`／渠道／版本判定 →
+下载（流式校验＋原子落盘）→ 显式 apply → relaunch。校验仍是编排内部步骤，**不**提供可单独调用的公共 API。
+
+**行为默认值**（这是「从零」真正能获得的东西——v1 的「纯手动」契约可以正式改写）：
+`auto_download = true`、`poll_interval = 24h`、`install_policy` 见 §9 Q1；
+旧 README 那句「不包含自动轮询，也不执行安装器」（`updater/include/fns/updater/updater.h:76` 与
+`README.zh-cn.md:554`）在新模块里作废，改写成新契约（WP-7）。
+
+## 6. D4 · 新 feed 与发布链
+
+- payload 仍是 `{"payload","signature"}` 统一信封，`payload` 里新增 **`files[]` 多产物**
+  （`role = package | resources`，各带 `path`/`sha512`/`size`）与 `releaseNotes`；单产物旧清单在 v2 下不再被新模块认领。
+- 摘要维度补 **`sha512`**（实现进 `crypto/`，与 `sha256.cpp` 同规格＋自带向量用例），
+  客户端按字段声明的算法分派，不再有「清单里只有 64-hex sha256」的硬假设。
+- `fns-sign` 补 `key_id` 输出（v1 至今不写 `key_id`，多密钥轮换等于空转），并把 v2 清单生成搬进
+  `scripts/gen_release_manifest.py`；`--from-latest-yml` 作为**发布链侧**输入（PyYAML 只在 Python 一侧，客户端零新解析器）。
+- 发布链其余环节不动：`release.yml` 的 publish 门 0（`vars.FNS_PUBLISH_APPROVE`）、Gitee 正文同步件、npm 发布判据
+  都按现状态保持；本方案**不含任何发布/tag 动作**。
+
+## 7. D5 · 门禁与 CI 同步（改名不是只改 CMake）
+
+| 面 | 现值 | 本轮改法 |
+| --- | --- | --- |
+| `scripts/check_deprecated_apply.py` | 豁免 `updater/tests/apply_test.cpp`、按 v1 单参重载正则扫 `updater/` | 新模块无重载 ⇒ 闸门作用域改指 `updater-back/`（或直接删除该门并留 dated 说明），**不放宽到新模块** |
+| `scripts/check_line_limit.py:13`／`gen_sbom.py:12` | 豁免／依赖根写死 `updater/third_party/` | 随 WP-0 改 `crypto/third_party/` |
+| `ci.yml:41-43`（windows build-pack）／`:122`（unix） | `-DFENESTRA_ENABLE_UPDATER=ON` 编 v1 | 默认编**新**模块；另在 windows build-pack 同一步追加 `-DFENESTRA_ENABLE_UPDATER_BACK=ON` 跑旧 12 项，保证旧档「可编译」不是一句空话 |
+| `CMakePresets.json:30`（`ci-windows-pack`） | 带 updater ON | 同批改 preset，避免 CI 与本地预设漂移 |
+| `release.yml:135/245/325/470-471/491` | 三平台 build-rel 开 updater ＋ publish 作业签 fns-sign | WP-1～WP-5 期间继续指旧档（发布链不断）；WP-6 切 v2 清单与 `fns-sign` 新语义，切完立刻跑一次 dispatch 演练验证签名链 |
+| 体积门 `scripts/check_binary_size.py` | 默认构建不含更新器（门 OFF） | 不变；新模块同样在 `FENESTRA_ENABLE_UPDATER` 门内，默认零体积增量 |
+
+## 8. 工包分解（批准后按此序执行）
+
+| WP | 内容 | 依赖 | 收口判据要点 |
+| --- | --- | --- | --- |
+| **WP-0** | 共用件中立化（tweetnacl／signature.h → `crypto/`；`local_http_server` → `tests/support/`；三脚本豁免面） | 无 | 默认构建＋全 ctest 用例集与改名前**逐条同集**；更新器零行为变化；`fns::updater` 里不再有密码学原语声明 |
+| **WP-1** | 改名笔：`updater/` → `updater-back/`、target／option／12 测试／66 处字符串／31 处门引用；`fns-sign` 独立出门；`updater-electron-direction.md` dated 勘误 | WP-0 | 两侧推平后 CI 三面绿；旧档 `-DFENESTRA_ENABLE_UPDATER_BACK=ON` 全 12 项仍 Passed；`grep -rn "fns/updater/"` 在 `updater-back/` 内 0 命中 |
+| **WP-2** | 新骨架：`config.h`／`error.h`／`version.h`／`channel.h`／`http.h` ＋ 空 `AutoUpdater` ＋ CMake target 落回原名 | WP-1 | 默认 OFF、开门即编译通过；每件 TU ≤500 行；错误码表与文案有对应用例 |
+| **WP-3** | 信任根：v2 信封解析＋`keyring`（`KeyPurpose`+`key_id`）＋`state`（游标幂等）＋顺序纪律 | WP-2 | 「签名不过 ⇒ profile 永不被调用」反向锚；同 seq 同版本放行／同 seq 异版本 `ReplayDetected` 两条用例；`fns-sign` 产 `key_id` 后客户端读通 |
+| **WP-4** | feed＋下载：`HttpFeedSource`、`files[]` 多产物、`sha512` 算法维度、流式下载＋**断点续传**（`Range`／`.partial` 键控／传输失败留、校验失败删） | WP-3 | 四条续传用例（206 续、忽略 Range 回 200 全量、坏前缀 `HashMismatch` 且 partial 被删、416 边界）＋对应变异锚各一条；`Content-Range` 解析进 fuzz 面 |
+| **WP-5** | 事件流＋`UpdaterService`（轮询／退避／单飞／自动下载）＋ `ApplyStrategy` 四件＋`relaunch` | WP-4 | 事件序列断言（进度末次必在校验与落盘之后）；`pre_apply` 返回 false ⇒ `Cancelled` 且保留包；relaunch argv 往返用例；退出安装按 Q1 选定档落三平台真机各一条 |
+| **WP-6** | 发布链切 v2：`gen_release_manifest.py` 出 `files[]`/`sha512`/`releaseNotes`、`--from-latest-yml` 输入、`fns-sign` 新语义、`tools/cli` release 段游标来源同步 | WP-4（字段面） | 同一份 electron `latest.yml` 经发布链产出**可验签**清单；`cli_release_exec` 与 `release.yml` dispatch 演练绿；旧 v1 清单被新模块明确拒绝（`UnsupportedSchema`），不静默放行 |
+| **WP-7** | 文档与能力矩阵收口（中英对偶） | WP-2…WP-6 | `check_docs_i18n_parity.py` 绿；「不包含自动轮询」改写为新契约；新模块每格能力按「未验证」起账，逐条补真机才升档 |
+| **WP-8** | 下游迁移（mdpad／mote 各一笔＋真机验收） | WP-5（＋WP-6 若走新 feed） | 跨仓影响**另立跟踪 issue 只放指针**，不在本仓复制正文；`updater-electron-direction.md` 里 xiaotu 不受影响这条同步勘正 |
+
+拆 issue 纪律：一个 WP 一个 issue；发布／tag 判据一律不进这些 issue（等明示词）；
+WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
+
+## 9. 待你裁的四点（批准本稿时一并裁定）
+
+> **本节四点已由 §11 裁决轮（dated 2026-12-07）定档，以 §11 为准**；原问保留不改写，供后续复核对照。
+1. **Q1 `install_policy` 默认档**（新模块无兼容包袱，这是纯产品选择）：
+   a) `ApplyThenExit`——点退出才装；b) `Relaunch`——装完直接重启；
+   c) **`DeferredAtStartup`**——退出路径不装，下次启动早期补装后重启一次。
+   事实约束：macOS/Windows 的退出与 `WM_QUERYENDSESSION` 可取消，**Linux 会话结束/SIGTERM 只收得到最终通知**，
+   所以只有 c 在三平台都能兑现承诺；本稿倾向 c，但默认值由你定。
+2. **Q2 轮询与自动下载是否真开**：`auto_download = true` ＋ `poll_interval = 24h` 是 electron 的手感，
+   也是框架第一次让更新在后台发生。要不要更保守（默认不轮询，宿主显式开）？
+3. **Q3 schema 号**：新清单叫 `schema: 2`（延续 v1 谱系、旧客户端可明确拒绝）还是换 `format` 字段开新谱系？
+   本稿倾向前者，理由是 `UnsupportedSchema` 这条错误码已在，拒绝路径有现成用例可循。
+4. **Q4 旧档 CI 档位**：`fns_updater_back` 的 12 项测试是**每轮全矩阵跑**（windows＋unix 两侧），
+   还是只在 windows build-pack 跑一档？前者更保险，后者省 CI 时间。本稿按后者写（§7 表），若你要前者我改表。
+
+## 10. 风险与回退
+
+- **最大风险不是新模块写不好，是中途把发布链打红**：`fns-sign` 现居更新器门内且被 `release.yml` publish 作业直接点名
+  （`:470-471`、`:491`），所以 WP-1 必须先给它独立门、WP-6 才切语义。任何把两步合并的写法都会出现
+  「main 上签不出清单」的窗口。
+- **默认构建被打红的风险**由 WP-0 消除（tweetnacl／测试桩先中立化）。
+- **狗粮应用中断风险**：改名后 mdpad／mote 对 fenestra 活工作树的构建立刻红（它们不是 pin 的 submodule）。
+  回退姿势：`updater-back` 全量可编（默认 OFF，开 `_BACK` 门即回到 v1 行为），mdpad 可临时切回旧 fenestra 提交构建；
+  本方案不含 mdpad 重发版动作，等发布词。
+- **能力矩阵归零**：新模块首轮一律「有实现＋单测，无真机验收」，v1 攒下的 mdpad 真机 0.1.0→0.2.0 PASS
+  这类证据**不能移接到新模块名下**，只能作为旧档证据保留。
+
+## 11. 裁决轮（dated 2026-12-07，本节为准）
+
+> 授权口径：主轴认可；Q1–Q4 按下述定档；并要求「不兼容落成删代码」「WP-0/WP-1 各自独立可回退 commit」。
+> 用户明示「不用等回复，从头到尾执行」——本稿其余处不再另问，执行中遇到的新分叉按「仅狗粮、无客户」取更严的一档，
+> 事后在此追加 dated 记录。**发布／tag 仍需明示词**，不在授权范围内。
+
+### 11.1 Q1–Q4 定档
+
+- **Q1 安装落点**：默认 `DeferredAtStartup`——退出路径一行安装代码都不做，包留本地，下次启动早期补装后重启一次。
+  策略集三档，命名与平台可承诺范围如下（写进 `README.zh-cn.md` 自动更新章与 `docs/api.md`，不得只留在代码注释里）：
+
+  | 策略 | 语义 | macOS | Windows | Linux |
+  | --- | --- | --- | --- | --- |
+  | `DeferredAtStartup`（默认） | 退出不装，下次启动补装＋重启一次 | 可 | 可 | 可 |
+  | `ImmediateOnQuit`（可选，即原「点退出才装」档） | 退出前装完再正常退出 | 可（Cmd+Q 可取消） | 可（另覆盖可取消的 `WM_QUERYENDSESSION`） | **不可承诺**：会话结束／SIGTERM 只收得到最终通知 |
+  | `RelaunchNow` | 装完直接重启，把「退出」变「重启」 | 需宿主先让单实例锁 | 同左 | 同左 |
+
+- **Q2 轮询与自动下载**：**首轮默认全关**——`poll_interval = 0`（不轮询）、`auto_download = false`。
+  `UpdaterService` 的能力与开关都在，但首版不把高副作用行为默认打开；真机跑通后若要翻默认，**必另笔且晚于实账**，
+  沿用本仓「发布链开关默认走旧行为」的同一纪律。
+- **Q3 清单谱系**：**开新谱系，不复用 v1 身份**。payload 版本字段写 `schema: 2`，但 profile 认领按
+  `schema + product + format` 三元组，新模块只认领 `format: "fns-v2"`；v1 清单在新模块下**明确拒绝**（`UnsupportedSchema`），
+  绝不静默按 v2 语义解释。**配套硬要求**：防重放游标按 `format` 分键存储（否则 v1 与 v2 的 `release_seq` 会互相污染，
+  把「见过 v1 seq=5」当成「见过 v2 seq=5」）。
+- **Q4 旧档测试档位**：`fns_updater_back` 的 12 项只在 **windows `build-pack` 一档**跑（`ci.yml:41-43` 同一步追加
+  `-DFENESTRA_ENABLE_UPDATER_BACK=ON`），不进 unix／macos 全矩阵；另设**每周 nightly ＋ dispatch-only 全跑入口**
+  （沿用本仓 `fuzz-nightly.yml`／`soak-nightly.yml` 的体例），保证备用回归不只在 PR 前一瞬间被证明活着。
+
+### 11.2 补充裁决（覆写 §7 表首行）
+
+- **A · 不兼容＝删代码，不是留后门**：删除 `scripts/check_deprecated_apply.py` 与 `ci.yml:340-342` 的
+  「Check deprecated updater apply usage」步骤——新模块根本没有单参重载，这道门对新模块是空断言；
+  旧档 `updater-back/` 内的重载与其豁免测试原样冻结保留，**不**在新模块复刻任何 v1 兼容面。
+- **B · 续传失败必须回退全量重下**，且任何路径都不得把半截件当完整包。四类触发（同一 attempt 预算内降级，不额外加次数）：
+  ① 服务端忽略 `Range` 回 200 → 截断 partial 从头写；② `Content-Range` echo 的 start ≠ 磁盘偏移或 total ≠ 清单 `size`
+  （`size==0` 时只校 start）→ 删 partial 全量重下；③ `416` 且磁盘长度 ≠ 清单 `size` → 删 partial 重下；
+  ④ 任何**校验类**失败（`SizeMismatch`／`HashMismatch`）→ 删 partial（坏前缀永久续不上＝静默死循环）。
+  只有**传输类**失败与取消保留 partial。
+- **C · 信任根三条进验收，不靠文档声明**：
+  ①「先验签后解析」——WP-3 用例：篡改 payload 任一字节 ⇒ 断言 profile `parse()` 调用计数为 0 且错误为 `SignatureInvalid`，
+  变异锚＝把验签挪到解析之后必须红；②「`release_seq` 回滚保护」——WP-3 用例：同 seq 异版本 ⇒ `ReplayDetected`、
+  游标回退 ⇒ `DowngradeRejected`/`ReplayDetected`（按实现取一），变异锚＝游标只大不回；
+  ③「`KeyPurpose`+`key_id` 隔离」——WP-4/WP-5 各一条：用 Appcast 公钥签的清单必须验不过，`key_id` 缺失时按 v1 兼容取唯一
+  Manifest 键、多键时必须 `KeyAmbiguous`。三条都要留**反向锚**（用例故意配错密钥必须红），不接受永绿断言。
+- **D · commit 切分**：WP-0 与 WP-1 各一个独立 commit、各自单独推；WP-0 收口判据＝改前／改后 `ctest -N` **用例名逐条同集**
+  ＋全量 ctest 同绿（基线留档 `/tmp/wp0-base-list.txt`、`/tmp/wp0-base-ctest.log`），更新器零行为变化。
+- **E · 下游缓冲窗**：WP-1 落地后到 WP-8 之间，`FENESTRA_ENABLE_UPDATER`（新）与 `FENESTRA_ENABLE_UPDATER_BACK`（旧）
+  **必须能同时 ON 且各自编译通过**（命名空间 `fns::updater` vs `fns::updater_back`、ctest 名带 `_back` 后缀即已隔离），
+  让 mdpad／mote 有一个明确回退姿势：改链 `fns_updater_back` 即回到 v1 行为。WP-8 动手前先产出两家的**调用点→新 API 映射表**
+  （mote 比 mdpad 深：`download_async`／`AsyncDownload`／`Keyring`／`make_system_http_client`／`NsisOptions`），
+  逐项确认新 API 有对应物才动下游。
+- **F · 受影响面勘正入文档**：WP-7 在能力矩阵与 `README.zh-cn.md` 里写明 **xiaotu-inventory 不链接 fenestra 更新器**
+  （实测 include 与 target 引用均 0 命中），受影响面只有 mdpad 与 mote，避免后人按旧盘点误判。
