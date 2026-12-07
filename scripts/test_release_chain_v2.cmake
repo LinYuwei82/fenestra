@@ -32,18 +32,35 @@ file(WRITE "${OUT}/assets/Fenestra-${VERSION}-macos.zip" "mac zip universal byte
 file(WRITE "${OUT}/assets/Fenestra-${VERSION}-linux-x64.AppImage" "linux appimage bytes")
 file(WRITE "${OUT}/assets/Fenestra-${VERSION}-linux-x64.tar.gz" "linux tarball bytes")
 
+# ---------- 捕获口径：OUTPUT_FILE＋file(READ) ----------
+# 与 test_cli_release／test_cli_package 同规（那份的行 29 注释是原始判例）：Windows 上
+# execute_process 的 OUTPUT_VARIABLE 会把子进程字节按系统 ANSI 码页转成 UTF-8——GBK 真机
+# （chcp 936）上「latest.yml 核对一致」这类中文判据因此永不匹配（2026-12-07 H255 实测：
+# 同一串 UTF-8 字节，落盘＝原字节，经 OUTPUT_VARIABLE＝被按 cp936 解码后重编码）。
+function(cap_run outvar errvar rcvar)
+    set(cap_out "${OUT}/.cap-out")
+    set(cap_err "${OUT}/.cap-err")
+    file(WRITE "${cap_out}" "")
+    file(WRITE "${cap_err}" "")
+    execute_process(COMMAND ${ARGN} OUTPUT_FILE "${cap_out}" ERROR_FILE "${cap_err}"
+                    RESULT_VARIABLE cap_rc)
+    file(READ "${cap_out}" cap_out_text)
+    file(READ "${cap_err}" cap_err_text)
+    set(${outvar} "${cap_out_text}" PARENT_SCOPE)
+    set(${errvar} "${cap_err_text}" PARENT_SCOPE)
+    set(${rcvar} "${cap_rc}" PARENT_SCOPE)
+endfunction()
+
 # ---------- 1) 扫描模式：payload＋信封 ----------
 # 扫描模式跑一遍生成器（ARGS 透传 --key-id／--from-latest-yml 等）。
 function(run_gen name outdir)
     set(ENV{FNS_UPDATE_SIGNING_KEY} "${SIGNING_KEY}")
     set(ENV{FNS_ORCHESTRATION} 1)
-    execute_process(
-        COMMAND "${PYTHON3}" "${ROOT}/scripts/gen_release_manifest.py"
-                --assets "${OUT}/assets" --out-dir "${outdir}"
-                --version "${VERSION}" --release-seq 7 --channel stable
-                --base-url "${BASE_URL}" --notes "Fenestra ${VERSION} (stable)"
-                --product "${PRODUCT}" ${ARGN} --signer "${SIGNER}"
-        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    cap_run(out err rc "${PYTHON3}" "${ROOT}/scripts/gen_release_manifest.py"
+            --assets "${OUT}/assets" --out-dir "${outdir}"
+            --version "${VERSION}" --release-seq 7 --channel stable
+            --base-url "${BASE_URL}" --notes "Fenestra ${VERSION} (stable)"
+            --product "${PRODUCT}" ${ARGN} --signer "${SIGNER}")
     if(NOT rc EQUAL 0)
         message(FATAL_ERROR "[${name}] 清单生成退出 ${rc}\n${out}\n${err}")
     endif()
@@ -68,11 +85,9 @@ if(ENVELOPE MATCHES "-----BEGIN")
 endif()
 
 # ---------- 2) 客户端读通（真信封）＋四类必拒 ----------
-execute_process(
-    COMMAND "${PROBE}" "${OUT}/scan/manifest-feed.json"
-            "${OUT}/scan/manifest-feed.payload.json" "${ASSET_WINDOWS_EXE}"
-            "${PRODUCT}" "${VERSION}" 7 "${KEY_ID}" "${OUT}/probe"
-    RESULT_VARIABLE probe_rc OUTPUT_VARIABLE probe_out ERROR_VARIABLE probe_err)
+cap_run(probe_out probe_err probe_rc "${PROBE}" "${OUT}/scan/manifest-feed.json"
+        "${OUT}/scan/manifest-feed.payload.json" "${ASSET_WINDOWS_EXE}"
+        "${PRODUCT}" "${VERSION}" 7 "${KEY_ID}" "${OUT}/probe")
 if(NOT probe_rc EQUAL 0)
     message(FATAL_ERROR "[probe] 未通过（exit ${probe_rc}）\n${probe_out}\n${probe_err}")
 endif()
@@ -108,22 +123,18 @@ lines += [f"path: {payload['files'][0]['url'].rsplit('/', 1)[-1]}",
           "releaseDate: '2026-12-07T00:00:00.000Z'"]
 pathlib.Path(sys.argv[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
 ]])
-execute_process(
-    COMMAND "${PYTHON3}" "${OUT}/to_yml.py" "${OUT}/scan/manifest-feed.payload.json"
-            "${OUT}/latest.yml"
-    RESULT_VARIABLE yml_rc OUTPUT_VARIABLE yml_out ERROR_VARIABLE yml_err)
+cap_run(yml_out yml_err yml_rc "${PYTHON3}" "${OUT}/to_yml.py"
+        "${OUT}/scan/manifest-feed.payload.json" "${OUT}/latest.yml")
 if(NOT yml_rc EQUAL 0)
     message(FATAL_ERROR "[fixture] latest.yml 生成失败: ${yml_out}${yml_err}")
 endif()
 # 同 seq／同输入⇒两模式必须产出逐字节相同的清单（否则清单口径有了两个真源）。
-execute_process(
-    COMMAND "${PYTHON3}" "${ROOT}/scripts/gen_release_manifest.py"
-            --assets "${OUT}/assets" --out-dir "${OUT}/fromyml"
-            --version "${VERSION}" --release-seq 7 --channel stable
-            --base-url "${BASE_URL}" --notes "Fenestra ${VERSION} (stable)"
-            --product "${PRODUCT}"
-            --key-id "${KEY_ID}" --from-latest-yml "${OUT}/latest.yml" --signer "${SIGNER}"
-    RESULT_VARIABLE ry_rc OUTPUT_VARIABLE ry_out ERROR_VARIABLE ry_err)
+cap_run(ry_out ry_err ry_rc "${PYTHON3}" "${ROOT}/scripts/gen_release_manifest.py"
+        --assets "${OUT}/assets" --out-dir "${OUT}/fromyml"
+        --version "${VERSION}" --release-seq 7 --channel stable
+        --base-url "${BASE_URL}" --notes "Fenestra ${VERSION} (stable)"
+        --product "${PRODUCT}"
+        --key-id "${KEY_ID}" --from-latest-yml "${OUT}/latest.yml" --signer "${SIGNER}")
 if(NOT ry_rc EQUAL 0)
     message(FATAL_ERROR "[from-yml] 生成失败（exit ${ry_rc}）: ${ry_out}${ry_err}")
 endif()
@@ -144,20 +155,16 @@ if(NOT ry_out MATCHES "latest.yml 核对一致")
 endif()
 
 # ---------- 5) 反向锚：latest.yml 摘要与盘上不符＝必须停手（不得照抄错误摘要） ----------
-execute_process(
-    COMMAND "${PYTHON3}" "${OUT}/to_yml.py" "${OUT}/scan/manifest-feed.payload.json"
-            "${OUT}/latest-bad.yml" --tamper
-    RESULT_VARIABLE bad_rc OUTPUT_VARIABLE bad_out ERROR_VARIABLE bad_err)
+cap_run(bad_out bad_err bad_rc "${PYTHON3}" "${OUT}/to_yml.py"
+        "${OUT}/scan/manifest-feed.payload.json" "${OUT}/latest-bad.yml" --tamper)
 if(NOT bad_rc EQUAL 0)
     message(FATAL_ERROR "[fixture] 篡改版 latest.yml 生成失败: ${bad_out}${bad_err}")
 endif()
-execute_process(
-    COMMAND "${PYTHON3}" "${ROOT}/scripts/gen_release_manifest.py"
-            --assets "${OUT}/assets" --out-dir "${OUT}/bad"
-            --version "${VERSION}" --release-seq 9 --channel stable
-            --base-url "${BASE_URL}" --product "${PRODUCT}"
-            --from-latest-yml "${OUT}/latest-bad.yml" --signer "${SIGNER}"
-    RESULT_VARIABLE tam_rc OUTPUT_VARIABLE tam_out ERROR_VARIABLE tam_err)
+cap_run(tam_out tam_err tam_rc "${PYTHON3}" "${ROOT}/scripts/gen_release_manifest.py"
+        --assets "${OUT}/assets" --out-dir "${OUT}/bad"
+        --version "${VERSION}" --release-seq 9 --channel stable
+        --base-url "${BASE_URL}" --product "${PRODUCT}"
+        --from-latest-yml "${OUT}/latest-bad.yml" --signer "${SIGNER}")
 if(tam_rc EQUAL 0)
     message(FATAL_ERROR "[反向锚] 摘要不符仍退出 0＝latest.yml 被无条件采信")
 endif()
@@ -169,10 +176,8 @@ endif()
 file(WRITE "${OUT}/v1-payload.json"
      "{\"schema\":1,\"product\":\"chain\",\"version\":\"1.4.2\",\"release_seq\":7,\"channel\":\"stable\",\"url\":\"${BASE_URL}/a.exe\",\"sha256\":\"00\",\"size\":1,\"notes\":\"\"}")
 file(WRITE "${OUT}/secret.hex" "${SIGNING_KEY}\n")
-execute_process(
-    COMMAND "${SIGNER}" sign --manifest "${OUT}/v1-payload.json" --key "${OUT}/secret.hex"
-            --out "${OUT}/v1-envelope.json"
-    RESULT_VARIABLE v1_rc OUTPUT_VARIABLE v1_out ERROR_VARIABLE v1_err)
+cap_run(v1_out v1_err v1_rc "${SIGNER}" sign --manifest "${OUT}/v1-payload.json"
+        --key "${OUT}/secret.hex" --out "${OUT}/v1-envelope.json")
 if(v1_rc EQUAL 0)
     message(FATAL_ERROR "[反向锚] fns-sign 仍肯签 schema 1 清单")
 endif()
@@ -185,19 +190,17 @@ endif()
 
 # ---------- 7) verify 通道：公钥重验＋key_id 一致；换标签必须红 ----------
 file(WRITE "${OUT}/public.hex" "${PUBLIC_KEY}\n")
-execute_process(
-    COMMAND "${SIGNER}" verify --manifest "${OUT}/scan/manifest-feed.payload.json"
-            --envelope "${OUT}/scan/manifest-feed.json" --key "${OUT}/public.hex"
-            --key-id "${KEY_ID}"
-    RESULT_VARIABLE vf_rc OUTPUT_VARIABLE vf_out ERROR_VARIABLE vf_err)
+cap_run(vf_out vf_err vf_rc "${SIGNER}" verify
+        --manifest "${OUT}/scan/manifest-feed.payload.json"
+        --envelope "${OUT}/scan/manifest-feed.json" --key "${OUT}/public.hex"
+        --key-id "${KEY_ID}")
 if(NOT vf_rc EQUAL 0)
     message(FATAL_ERROR "[verify] 正向验签失败: ${vf_out}${vf_err}")
 endif()
-execute_process(
-    COMMAND "${SIGNER}" verify --manifest "${OUT}/scan/manifest-feed.payload.json"
-            --envelope "${OUT}/scan/manifest-feed.json" --key "${OUT}/public.hex"
-            --key-id "other-label"
-    RESULT_VARIABLE vf2_rc OUTPUT_VARIABLE vf2_out ERROR_VARIABLE vf2_err)
+cap_run(vf2_out vf2_err vf2_rc "${SIGNER}" verify
+        --manifest "${OUT}/scan/manifest-feed.payload.json"
+        --envelope "${OUT}/scan/manifest-feed.json" --key "${OUT}/public.hex"
+        --key-id "other-label")
 if(vf2_rc EQUAL 0)
     message(FATAL_ERROR "[反向锚] key_id 不符仍验签通过（多钥轮换形同空转）")
 endif()
