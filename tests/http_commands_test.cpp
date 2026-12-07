@@ -88,7 +88,7 @@ class FakeTransport final : public HttpTransport {
     }
 
     std::expected<int, HttpError> stream(const HttpRequest&, const fns::kernel::HttpChunkSink&,
-                                         std::stop_token) override {
+                                         std::stop_token, const fns::kernel::HttpHeadSink&) override {
         return std::unexpected(HttpError::UnsupportedPlatform);
     }
 

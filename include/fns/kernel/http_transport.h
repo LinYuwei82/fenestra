@@ -6,13 +6,15 @@
 // 做逐跳白名单校验）。updater-back 侧 fns/updater_back/http.h 保留原抽象，系统实现改为
 // 对本网关的适配（API 不破）。
 //
-// 契约（各平台实现同一口径，由 updater-back 的 http_*_back_test ＋ kernel http_commands_test 钉住）：
+// 契约（各平台实现同一口径，由 updater-back 的 http_*_back_test ＋ kernel http_commands_test
+// 钉住）：
 //   • send()：同步请求；非 2xx 不是错误，原样返回 status/headers/body；网络失败＝
 //     Network；到 timeout_ms＝Network（与抽取前一致，不设独立超时码）。
 //   • max_redirects > 0＝传输层自动跟随（上限以平台为准）；＝0＝不跟随，3xx 连同
 //     Location 原样返回，由命令层驱动跳转环。
-//   • stream()：分块交付。sink 只在确认 200 后调用；非 200 零交付并回 status；
-//     stop 只在块间检查，取消后不得再调 sink；服务端截断必须报错。
+//   • stream()：分块交付。sink 只在确认 2xx（含区间续传的 206）后调用；非 2xx 零交付并回
+//     status；on_head 在状态码确定后、首块之前调用（见 HttpHeadSink）；stop 只在块间检查，
+//     取消后不得再调 sink；服务端截断必须报错。
 //   • max_response_bytes > 0：send 累计超限即停止读取并置 truncated（已收字节保留）。
 
 #include <cstddef>
@@ -73,6 +75,11 @@ constexpr std::string_view to_string(HttpError code) noexcept {
 // 流式响应块接收器：返回 false 表示调用方要求中止，流式读取以 Cancelled 结束。
 using HttpChunkSink = std::function<bool(std::span<const std::byte> chunk)>;
 
+// 响应头到达回调：状态码确定之后、该响应的任何体块交付之前调用，参数为状态码与该跳响应头。
+// 自动跟随重定向时每一跳都可能调用一次，最后一次对应实际交付体的响应；调用方须可重入。
+// 断点续传靠它判断 206／200／416，而无需先把整包读进内存。
+using HttpHeadSink = std::function<void(int status, const std::vector<HttpHeaderEntry>& headers)>;
+
 // 网络传输抽象；测试注入 Fake，生产走 make_system_http_transport()。
 class HttpTransport {
    public:
@@ -80,10 +87,12 @@ class HttpTransport {
 
     virtual std::expected<HttpResponse, HttpError> send(const HttpRequest& request) = 0;
 
-    // 流式 GET（updater 下载专用形态）：返回最终状态码；交付闸门见文件头契约。
+    // 流式 GET（下载专用形态）：返回最终状态码；交付闸门见文件头契约。
+    // on_head 为空＝不回调（既有调用方行为不变）。
     virtual std::expected<int, HttpError> stream(const HttpRequest& request,
                                                  const HttpChunkSink& sink,
-                                                 std::stop_token stop = {}) = 0;
+                                                 std::stop_token stop = {},
+                                                 const HttpHeadSink& on_head = {}) = 0;
 };
 
 // 系统实现选型：Windows WinHTTP／macOS NSURLSession／Linux libcurl

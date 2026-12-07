@@ -43,13 +43,18 @@ class SystemHttpClient final : public HttpClient {
         return std::move(*response);
     }
 
-    std::expected<void, UpdateError> get_stream(std::string_view url, const HttpChunkSink& sink,
+    std::expected<void, UpdateError> get_stream(const StreamRequest& request,
+                                                const HttpChunkSink& sink,
                                                 std::stop_token stop) override {
-        auto status = transport_->stream(make_request(url), sink, stop);
+        fns::kernel::HttpRequest outgoing = make_request(request.url);
+        // 条件请求头（Range 等）原样追加；UA 仍由 make_request 单列。
+        outgoing.headers = request.headers;
+        auto status = transport_->stream(outgoing, sink, stop, request.on_head);
         if (!status) {
             return std::unexpected(map_error(status.error()));
         }
-        if (*status != 200) {
+        // 非 2xx 交回调用方区分（416 与 404 的处置完全不同），不在适配层压成单一 HttpStatus。
+        if (*status < 200 || *status > 299) {
             return std::unexpected(UpdateError::HttpStatus);
         }
         return {};

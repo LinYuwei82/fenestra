@@ -9,6 +9,7 @@
 #include "cmdgen/parser.h"
 #include "fns/ipc/base64.h"
 #include "fns/ipc/frame_codec.h"
+#include "fns/kernel/http_range.h"
 
 namespace fns::fuzz {
 namespace {
@@ -77,6 +78,33 @@ std::uint32_t check_cmdgen_parse(std::string_view source) {
     return 0;
 }
 
+// Content-Range 解析面（#12 续传判定）：任意输入不得崩溃；解析成功则要求区间自洽，
+// 且「按解析结果重编码再解析」逐字段相等——回环不稳＝206 判定会随往返漂移。
+std::uint32_t check_content_range(std::string_view text) {
+    const auto parsed = fns::kernel::parse_content_range(text);
+    if (!parsed) {
+        return 0;  // 拒绝即安全：调用方据此回退全量重下。
+    }
+    if (parsed->start > parsed->end) {
+        return kRangeInvariantBroken;
+    }
+    if (parsed->total_known && (parsed->end >= parsed->total || parsed->start >= parsed->total)) {
+        return kRangeInvariantBroken;
+    }
+    const std::string canonical = "bytes " + std::to_string(parsed->start) + "-" +
+                                  std::to_string(parsed->end) +
+                                  (parsed->total_known ? "/" + std::to_string(parsed->total)
+                                                       : "/*");
+    const auto again = fns::kernel::parse_content_range(canonical);
+    if (!again) {
+        return kRangeInvariantBroken;
+    }
+    return (again->start == parsed->start && again->end == parsed->end &&
+            again->total_known == parsed->total_known && again->total == parsed->total)
+               ? 0u
+               : kRangeInvariantBroken;
+}
+
 }  // namespace
 
 std::uint32_t run_once(const std::uint8_t* data, std::size_t size) {
@@ -96,6 +124,8 @@ std::uint32_t run_once(const std::uint8_t* data, std::size_t size) {
             return check_text_channel(text);
         case kTargetCmdgenParse:
             return check_cmdgen_parse(text);
+        case kTargetContentRange:
+            return check_content_range(text);
         default:
             return kUnknownTarget;
     }

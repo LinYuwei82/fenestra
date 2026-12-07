@@ -21,17 +21,29 @@ struct StreamState {
     const HttpChunkSink* sink = nullptr;
     std::stop_token stop;
     bool cancelled = false;
-    // 流式契约开关：非 200 时一个块都不交付（见 http_transport.h）。
-    bool zero_deliver_on_non_200 = false;
+    // 流式契约开关：非 2xx 时一个块都不交付（见 http_transport.h）。206 属正常交付。
+    bool deliver_only_2xx = false;
     long status = 0;
     bool rejected = false;
-    // send 路径的响应头采集（重定向自动跟随时只留最终一跳）。
+    // send 路径的响应头采集（重定向自动跟随时只留最终一跳）；stream 侧为 on_head 也采集。
     std::vector<HttpHeaderEntry>* headers = nullptr;
+    // 响应头回调：每个「状态行已定且有数据可交付」的响应调用一次，重定向逐跳各一次。
+    const HttpHeadSink* on_head = nullptr;
+    bool head_fired = false;
     // 响应体上限闸门：超限即停读并置 truncated（返回码借用 cancelled 之外的独立旗）。
     std::size_t max_bytes = 0;
     std::size_t received = 0;
     bool tripped = false;
 };
+
+// 头回调统一入口：只在 stream 路径（headers／on_head 齐备）触发，且每跳一次。
+void fire_head(StreamState* state) {
+    if (state->on_head == nullptr || state->headers == nullptr || state->head_fired) {
+        return;
+    }
+    state->head_fired = true;
+    (*state->on_head)(static_cast<int>(state->status), *state->headers);
+}
 
 // HEADERFUNCTION：记录状态行（新跳即清空上一跳头）＋采集响应头。
 std::size_t on_header(char* data, std::size_t size, std::size_t count, void* user_data) {
@@ -46,7 +58,8 @@ std::size_t on_header(char* data, std::size_t size, std::size_t count, void* use
         if (state->headers != nullptr) {
             state->headers->clear();
         }
-        return bytes;  // 状态行与空行不算头。
+        state->head_fired = false;  // 新跳＝新响应，头回调需对最终交付体的那一跳再发一次。
+        return bytes;               // 状态行与空行不算头。
     }
     if (state->headers == nullptr || line == "\r\n" || line == "\n") {
         return bytes;
@@ -76,7 +89,8 @@ std::size_t on_chunk(char* data, std::size_t size, std::size_t count, void* user
         state->cancelled = true;
         return 0;
     }
-    if (state->zero_deliver_on_non_200 && state->status != 200) {
+    fire_head(state);
+    if (state->deliver_only_2xx && (state->status < 200 || state->status > 299)) {
         // 流式契约：错误页 body 一个字节都不进 sink；状态码交回调用方映射。
         state->rejected = true;
         return 0;
@@ -135,14 +149,24 @@ class CurlTransport final : public HttpTransport {
     }
 
     std::expected<int, HttpError> stream(const HttpRequest& request, const HttpChunkSink& sink,
-                                         std::stop_token stop) override {
+                                         std::stop_token stop,
+                                         const HttpHeadSink& on_head) override {
+        // 头采集只为 on_head 服务（无回调时不采集，省一次 vector 构造）。
+        std::vector<HttpHeaderEntry> headers;
         StreamState state;
         state.sink = &sink;
         state.stop = stop;
-        state.zero_deliver_on_non_200 = true;
+        state.deliver_only_2xx = true;
+        state.headers = on_head ? &headers : nullptr;
+        state.on_head = on_head ? &on_head : nullptr;
         auto status = perform(request, state);
         if (!status) {
             return std::unexpected(status.error());
+        }
+        // 无体响应（416／204）走不到 WRITEFUNCTION：在此补发，保证「有状态码必有头回调」。
+        if (!state.head_fired && state.on_head != nullptr) {
+            state.head_fired = true;
+            (*state.on_head)(static_cast<int>(*status), headers);
         }
         return static_cast<int>(*status);
     }

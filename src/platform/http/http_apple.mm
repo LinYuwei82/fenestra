@@ -43,13 +43,16 @@ struct FnsHttpState {
     std::stop_token stop;
     bool cancelled = false;
     bool failed = false;
-    bool rejected = false;  // 流式非 200 零交付闸门命中。
-    bool zero_deliver_on_non_200 = false;
+    bool rejected = false;  // 流式非 2xx 零交付闸门命中。
+    bool deliver_only_2xx = false;
     bool truncated = false;
     int status = 0;
     std::size_t max_bytes = 0;
     std::size_t received = 0;
     std::vector<fns::kernel::HttpHeaderEntry>* headers = nullptr;
+    // 响应头回调：状态码与响应头确定后、任何体块交付前触发一次（重定向逐跳各一次）。
+    const fns::kernel::HttpHeadSink* on_head = nullptr;
+    bool head_fired = false;
     bool manual_redirects = false;
     std::string body;  // send 路径的采集缓冲。
 };
@@ -97,8 +100,12 @@ struct FnsHttpState {
                                                [http.allHeaderFields objectForKey:name])});
             }
         }
-        if (state->zero_deliver_on_non_200 && state->status != 200) {
-            // 流式契约：非 200 一个块都不交付，Cancel 后 didReceiveData 不再回调。
+        if (state->on_head != nullptr && state->headers != nullptr && !state->head_fired) {
+            state->head_fired = true;
+            (*state->on_head)(state->status, *state->headers);
+        }
+        if (state->deliver_only_2xx && (state->status < 200 || state->status > 299)) {
+            // 流式契约：非 2xx 一个块都不交付，Cancel 后 didReceiveData 不再回调。
             state->rejected = true;
             completionHandler(NSURLSessionResponseCancel);
             return;
@@ -188,11 +195,16 @@ class AppleHttpTransport final : public HttpTransport {
     }
 
     std::expected<int, HttpError> stream(const HttpRequest& request, const HttpChunkSink& sink,
-                                         std::stop_token stop) override {
+                                        std::stop_token stop,
+                                        const HttpHeadSink& on_head) override {
+        std::vector<fns::kernel::HttpHeaderEntry> headers;
         FnsHttpState state;
         state.sink = &sink;
         state.stop = stop;
-        state.zero_deliver_on_non_200 = true;
+        state.deliver_only_2xx = true;
+        // 头采集只为 on_head 服务；无回调时保持原样不采集。
+        state.headers = on_head ? &headers : nullptr;
+        state.on_head = on_head ? &on_head : nullptr;
         // 下载路径恒自动跟随（适配层保证 max_redirects>0），上限由系统自限。
         state.manual_redirects = false;
         auto done = run(request, &state);

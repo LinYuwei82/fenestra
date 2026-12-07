@@ -11,29 +11,42 @@ namespace fns::updater {
 
 AutoUpdater::AutoUpdater(UpdaterOptions options, std::shared_ptr<HttpClient> client,
                          std::shared_ptr<ReleaseStateStore> store,
-                         std::shared_ptr<const ManifestProfile> profile)
+                         std::shared_ptr<const ManifestProfile> profile,
+                         std::shared_ptr<FeedSource> feed)
     : options_(std::move(options)),
       client_(client ? std::move(client) : make_system_http_client()),
       store_(std::move(store)),
       // profile 的产品收窄取 options.product：清单声明了别的 product 时不认领。
-      profile_(profile ? std::move(profile) : make_v2_profile(options_.product)) {
+      profile_(profile ? std::move(profile) : make_v2_profile(options_.product)),
+      feed_(std::move(feed)),
+      downloader_(std::make_shared<UpdateDownloader>(client_, options_.download_dir)) {
     if (!store_) {
         store_ = make_file_release_state_store(options_.state_path);
     }
 }
 
 std::expected<std::optional<UpdateInfo>, UpdateError> AutoUpdater::check_for_updates() {
-    // 第一步：取清单。非 200 与网络失败都不进入解析。
-    auto response = client_->get(options_.feed_url);
-    if (!response) {
-        return std::unexpected(response.error());
-    }
-    if (response->status != 200) {
-        return std::unexpected(UpdateError::HttpStatus);
+    // 第一步：取清单。非 200 与网络失败都不进入解析；注入源与 HTTP 源在此同形。
+    std::string body;
+    if (feed_) {
+        auto fetched = feed_->fetch();
+        if (!fetched) {
+            return std::unexpected(fetched.error());
+        }
+        body = std::move(*fetched);
+    } else {
+        auto response = client_->get(options_.feed_url);
+        if (!response) {
+            return std::unexpected(response.error());
+        }
+        if (response->status != 200) {
+            return std::unexpected(UpdateError::HttpStatus);
+        }
+        body = std::move(response->body);
     }
 
     // 第二步：解外层信封并严格解码 base64。此处只碰外层两格，尚未读任何清单字段。
-    auto envelope = decode_envelope(response->body);
+    auto envelope = decode_envelope(body);
     if (!envelope) {
         return std::unexpected(envelope.error());
     }
@@ -100,6 +113,14 @@ std::expected<std::optional<UpdateInfo>, UpdateError> AutoUpdater::check_for_upd
         return std::optional<UpdateInfo>{};
     }
     return std::optional<UpdateInfo>{std::move(*info)};
+}
+
+const UpdateDownloader& AutoUpdater::downloader() const { return *downloader_; }
+
+std::expected<DownloadResult, UpdateError> AutoUpdater::download_update(
+    const UpdateInfo& info, std::string_view platform, std::string_view arch,
+    const DownloadProgress& progress, std::stop_token stop) const {
+    return downloader_->download(info, platform, arch, progress, stop);
 }
 
 }  // namespace fns::updater

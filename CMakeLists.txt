@@ -59,6 +59,7 @@ fns_apply_warnings(fns_ipc)
 enable_language(C)
 add_library(fns_crypto STATIC
     crypto/third_party/tweetnacl/tweetnacl.c
+    crypto/src/sha512.cpp
     crypto/src/tweetnacl_randombytes.cpp
     crypto/src/signature_tweetnacl.cpp
 )
@@ -149,9 +150,13 @@ target_link_libraries(cmdgen_phase2_test PRIVATE fns_cmdgen)
 fns_apply_warnings(cmdgen_phase2_test)
 
 # #12 WP-A：seed 语料回放（不带 sanitizer，任意编译器），三平台常开回归门禁。
+# Content-Range 解析直接编入夹具（不链 fns_http）：语料面要覆盖被测函数本身，
+# 又不把平台传输实现（WinHTTP/NSURLSession/libcurl）牵进 fuzz 目标。
 add_executable(fns_frame_fuzz_replay
     tests/fuzz/fuzz_harness.cpp
-    tests/fuzz/fuzz_replay_main.cpp)
+    tests/fuzz/fuzz_replay_main.cpp
+    src/http/http_range.cpp)
+target_include_directories(fns_frame_fuzz_replay PRIVATE include)
 target_link_libraries(fns_frame_fuzz_replay PRIVATE fns_ipc fns_cmdgen)
 fns_apply_warnings(fns_frame_fuzz_replay)
 
@@ -161,6 +166,12 @@ add_test(NAME cmdgen COMMAND cmdgen_test)
 add_test(NAME cmdgen_phase2 COMMAND cmdgen_phase2_test)
 add_test(NAME fuzz_seed_replay
     COMMAND fns_frame_fuzz_replay ${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz/seeds)
+
+# Content-Range／响应头解析（#12 续传判定面）：纯函数，恒编译。
+add_executable(http_range_test tests/http_range_test.cpp)
+target_link_libraries(http_range_test PRIVATE fns_http)
+fns_apply_warnings(http_range_test)
+add_test(NAME http_range COMMAND http_range_test)
 endif()
 
 # ---------- Fuzz（#12 WP-A，默认关闭，仅 Clang） ----------
@@ -176,7 +187,9 @@ if(FENESTRA_ENABLE_FUZZING)
     target_compile_options(fns_cmdgen PRIVATE -fsanitize=fuzzer-no-link,address)
     add_executable(fns_frame_fuzz
         tests/fuzz/fuzz_harness.cpp
-        tests/fuzz/fuzz_libfuzzer_main.cpp)
+        tests/fuzz/fuzz_libfuzzer_main.cpp
+        src/http/http_range.cpp)
+    target_include_directories(fns_frame_fuzz PRIVATE include)
     target_link_libraries(fns_frame_fuzz PRIVATE fns_ipc fns_cmdgen)
     target_compile_options(fns_frame_fuzz PRIVATE -fsanitize=fuzzer,address)
     target_link_options(fns_frame_fuzz PRIVATE -fsanitize=fuzzer,address)
@@ -225,6 +238,7 @@ endif()
 
 add_library(fns_http STATIC
     ${FNS_HTTP_TRANSPORT}
+    src/http/http_range.cpp
 )
 target_include_directories(fns_http PUBLIC include)
 target_link_libraries(fns_http PUBLIC ${FNS_HTTP_PLATFORM_LIB})
@@ -374,6 +388,9 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/keyring.cpp
         updater/src/state.cpp
         updater/src/updater.cpp
+        # WP-4 取数与下载：清单来源抽象＋流式下载（断点续传／SHA-512 边下边算）。
+        updater/src/feed.cpp
+        updater/src/download.cpp
     )
     target_include_directories(fns_updater PUBLIC updater/include)
     target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
@@ -440,6 +457,26 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(trust_test PRIVATE fns_updater)
     fns_apply_warnings(trust_test)
     add_test(NAME trust COMMAND trust_test)
+
+    # WP-4 下载层：续传四类回退（裁决 B）与校验/命名面分两个 TU，共用桩在 download_test_support.h。
+    add_executable(download_test updater/tests/download_test.cpp)
+    target_include_directories(download_test PRIVATE updater/src)
+    target_link_libraries(download_test PRIVATE fns_updater)
+    fns_apply_warnings(download_test)
+    add_test(NAME download COMMAND download_test)
+
+    add_executable(download_verify_test updater/tests/download_verify_test.cpp)
+    target_include_directories(download_verify_test PRIVATE updater/src)
+    target_link_libraries(download_verify_test PRIVATE fns_updater)
+    fns_apply_warnings(download_verify_test)
+    add_test(NAME download_verify COMMAND download_verify_test)
+
+    # WP-4 清单来源：注入源与 HTTP 源同受信任根约束（不绕验签、不绕 schema、失败不双取）。
+    add_executable(feed_test updater/tests/feed_test.cpp)
+    target_include_directories(feed_test PRIVATE updater/src)
+    target_link_libraries(feed_test PRIVATE fns_updater)
+    fns_apply_warnings(feed_test)
+    add_test(NAME feed COMMAND feed_test)
     endif()
 
 endif()
@@ -1045,6 +1082,12 @@ add_executable(crash_test tests/crash_test.cpp)
 target_link_libraries(crash_test PRIVATE fns_kernel)
 fns_apply_warnings(crash_test)
 add_test(NAME crash COMMAND crash_test)
+
+# SHA-512：更新器下载校验与签名链共用的算法根（fns_crypto 恒编译，故本用例不受更新器开关影响）。
+add_executable(sha512_test tests/sha512_test.cpp)
+target_link_libraries(sha512_test PRIVATE fns_crypto)
+fns_apply_warnings(sha512_test)
+add_test(NAME sha512 COMMAND sha512_test)
 
 # 配置：Fenestra.toml 子集解析。
 add_executable(config_test tests/config_test.cpp)

@@ -176,11 +176,15 @@ class WinHttpTransport final : public HttpTransport {
     }
 
     std::expected<int, HttpError> stream(const HttpRequest& request, const HttpChunkSink& sink,
-                                         std::stop_token stop) override {
+                                         std::stop_token stop,
+                                         const HttpHeadSink& on_head) override {
         int status = 0;
         bool truncated = false;
-        // 流式路径非 200 零交付（契约见 http_transport.h），status 原样回给调用方映射。
-        auto performed = perform(request, sink, stop, status, truncated, nullptr, true);
+        // 流式路径非 2xx 零交付（契约见 http_transport.h），status 原样回给调用方映射。
+        // 需要 on_head 时同步采集响应头，二者共用同一次查询结果。
+        std::vector<HttpHeaderEntry> headers;
+        auto performed = perform(request, sink, stop, status, truncated,
+                                 on_head ? &headers : nullptr, true, on_head ? &on_head : nullptr);
         if (!performed) {
             return std::unexpected(performed.error());
         }
@@ -191,7 +195,8 @@ class WinHttpTransport final : public HttpTransport {
     std::expected<void, HttpError> perform(const HttpRequest& request, const HttpChunkSink& sink,
                                            std::stop_token stop, int& status, bool& truncated,
                                            std::vector<HttpHeaderEntry>* headers,
-                                           bool zero_deliver_on_non_200) {
+                                           bool deliver_only_2xx,
+                                           const HttpHeadSink* on_head = nullptr) {
         auto wide_url = to_wide(request.url);
         if (!wide_url) {
             return std::unexpected(wide_url.error());
@@ -295,7 +300,12 @@ class WinHttpTransport final : public HttpTransport {
         if (headers != nullptr) {
             collect_headers(request_handle.get(), *headers);
         }
-        if (zero_deliver_on_non_200 && status != 200) {
+        // 头回调先于交付闸门：非 2xx（416／404）同样要让调用方看到状态与响应头。
+        // 重定向自动跟随时 WinHttpReceiveResponse 只给出最终响应，故本处一次即够。
+        if (on_head != nullptr && headers != nullptr) {
+            (*on_head)(status, *headers);
+        }
+        if (deliver_only_2xx && (status < 200 || status > 299)) {
             // 流式契约：错误页 body 一个字节都不进 sink。
             return {};
         }

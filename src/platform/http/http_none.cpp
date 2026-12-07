@@ -16,9 +16,11 @@ class UnsupportedHttpTransport final : public HttpTransport {
     }
 
     std::expected<int, HttpError> stream(const HttpRequest& /*request*/, const HttpChunkSink& sink,
-                                         std::stop_token stop) override {
+                                         std::stop_token stop,
+                                         const HttpHeadSink& on_head) override {
         (void)sink;
         (void)stop;
+        (void)on_head;
         return std::unexpected(HttpError::UnsupportedPlatform);
     }
 };

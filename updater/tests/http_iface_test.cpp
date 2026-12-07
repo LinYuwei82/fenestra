@@ -91,7 +91,7 @@ int main() {
     {
         FakeClient client(make_response(200, "abcdefgh"), UpdateError::Network);
         Recorder rec;
-        auto result = client.get_stream("https://example.test/pkg", rec.sink());
+        auto result = client.get_stream(fns::updater::StreamRequest{"https://example.test/pkg"}, rec.sink());
         CHECK(result.has_value());
         CHECK(rec.calls == 1);
         CHECK(rec.data.size() == 8);
@@ -103,7 +103,7 @@ int main() {
     {
         FakeClient client(make_response(200, ""), UpdateError::Network);
         Recorder rec;
-        CHECK(client.get_stream("https://example.test/empty", rec.sink()).has_value());
+        CHECK(client.get_stream(fns::updater::StreamRequest{"https://example.test/empty"}, rec.sink()).has_value());
         CHECK(rec.calls == 0);
     }
 
@@ -111,7 +111,7 @@ int main() {
     {
         FakeClient client(make_response(404, "<html>not found</html>"), UpdateError::Network);
         Recorder rec;
-        auto result = client.get_stream("https://example.test/missing", rec.sink());
+        auto result = client.get_stream(fns::updater::StreamRequest{"https://example.test/missing"}, rec.sink());
         CHECK(!result.has_value());
         CHECK(result.error() == UpdateError::HttpStatus);
         CHECK(rec.calls == 0);
@@ -122,7 +122,7 @@ int main() {
         FakeClient client(make_response(200, "x"), UpdateError::Network);
         client.fail_with_error_ = true;
         Recorder rec;
-        auto result = client.get_stream("https://example.test/down", rec.sink());
+        auto result = client.get_stream(fns::updater::StreamRequest{"https://example.test/down"}, rec.sink());
         CHECK(!result.has_value());
         CHECK(result.error() == UpdateError::Network);
         CHECK(rec.calls == 0);
@@ -133,7 +133,7 @@ int main() {
         FakeClient client(make_response(200, "abcdefgh"), UpdateError::Network);
         Recorder rec;
         rec.abort_at = 1;
-        auto result = client.get_stream("https://example.test/pkg", rec.sink());
+        auto result = client.get_stream(fns::updater::StreamRequest{"https://example.test/pkg"}, rec.sink());
         CHECK(!result.has_value());
         CHECK(result.error() == UpdateError::Cancelled);
         CHECK(rec.calls == 1);
@@ -146,7 +146,7 @@ int main() {
         Recorder rec;
         std::stop_source source;
         source.request_stop();
-        auto result = client.get_stream("https://example.test/pkg", rec.sink(),
+        auto result = client.get_stream(fns::updater::StreamRequest{"https://example.test/pkg"}, rec.sink(),
                                         source.get_token());
         CHECK(!result.has_value());
         CHECK(result.error() == UpdateError::Cancelled);
@@ -154,7 +154,48 @@ int main() {
         CHECK(rec.calls == 0);
     }
 
-    // 8) 系统客户端可构造（平台缺实现时返回占位对象，调用侧按 UnsupportedPlatform 处理）。
+    // 8) 退回实现也必须发 on_head：下载层靠它区分 206／200，缺这次回调＝续传判定失效。
+    {
+        HttpResponse response = make_response(206, "abcdefgh");
+        response.headers.push_back({"Content-Range", "bytes 4-11/12"});
+        FakeClient client(std::move(response), UpdateError::Network);
+        Recorder rec;
+        int head_status = 0;
+        std::string head_value;
+        auto request = fns::updater::StreamRequest{"https://example.test/range"};
+        request.on_head = [&](int status, const std::vector<fns::updater::HttpHeaderEntry>& headers) {
+            head_status = status;
+            for (const auto& entry : headers) {
+                if (entry.name == "Content-Range") {
+                    head_value = entry.value;
+                }
+            }
+            // 头回调必须先于任何块交付（否则已写入的字节无法判归）。
+            CHECK(rec.calls == 0);
+        };
+        CHECK(client.get_stream(request, rec.sink()).has_value());
+        CHECK(head_status == 206);
+        CHECK(head_value == "bytes 4-11/12");
+        CHECK(rec.calls == 1);
+    }
+
+    // 9) 非 2xx 时 on_head 仍发一次、且零交付（416 的处置依赖「看得见状态码」）。
+    {
+        FakeClient client(make_response(416, "<html>range out</html>"), UpdateError::Network);
+        Recorder rec;
+        int head_calls = 0;
+        auto request = fns::updater::StreamRequest{"https://example.test/416"};
+        request.on_head = [&](int, const std::vector<fns::updater::HttpHeaderEntry>&) {
+            ++head_calls;
+        };
+        auto result = client.get_stream(request, rec.sink());
+        CHECK(!result.has_value());
+        CHECK(result.error() == UpdateError::HttpStatus);
+        CHECK(head_calls == 1);
+        CHECK(rec.calls == 0);
+    }
+
+    // 10) 系统客户端可构造（平台缺实现时返回占位对象，调用侧按 UnsupportedPlatform 处理）。
     CHECK(fns::updater::make_system_http_client() != nullptr);
 
     std::printf("http_iface_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
