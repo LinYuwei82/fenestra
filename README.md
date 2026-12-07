@@ -30,7 +30,8 @@ This repository is a **compilable, complete implementation**, containing:
 - **Optional extensions**: a separate-process plugin host, an updater module, and packaging, signing
   and release scripts. The updater ships in two trust tiers: **Simple** (the default — HTTPS plus
   SHA-512 plus the operating system's own package signature, no keys to configure, and it reads a
-  plain JSON manifest in the shape electron-updater publishes) and **High** (opt-in Ed25519 manifest
+  plain JSON manifest in the shape electron-updater publishes, and it also consumes an electron-builder
+  `latest.yml` directly through `make_electron_feed_source()`) and **High** (opt-in Ed25519 manifest
   envelope with a replay cursor, which electron-updater does not offer). Full text in
   [README.zh-cn.md](README.zh-cn.md#自动更新可选模块).
 

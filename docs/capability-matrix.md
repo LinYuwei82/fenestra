@@ -224,6 +224,20 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 > `manifest-feed.json` 一并属 WP-8 范围；**`xiaotu-inventory` 不链接本仓更新器**（上表行内已列文件级
 > 自研链证据），故 v2 的破坏性变更对它无影响——此条从推断改为已核对。
 
+> **2026-12-07 复核（WP-9／WP-10 轮，覆写上表补记 ①②的行数与档位）**：
+> ①′ v2 单测＝**24 项**（上列 22 项＋`electron_feed`／`electron_chain`），`add_test` 实测范围
+> `CMakeLists.txt:426-576`，契约 `release_chain_v2` :610（块 :599-618）；模块门仍 :378。
+> ②′ macOS 五态势（全新 `build-cnt10-*` 树重测）＝默认 OFF **88**／仅 v2 **112**／v2+SIGN **114**／
+> 仅归档 **99**／三档全开 **125**；ASan 更新器子集 **24/24**（全量 ASan 唯一红＝窗口域已知档
+> `cocoa_window_lifetime`）；变异锚逐档闭环（WP-5 §16／WP-6 §17／WP-9 §20／WP-10 §21）。
+> ③′ 新增能力＝客户端可**直接读 electron-builder 的 `latest.yml`**（`make_electron_feed_source`，
+> 适配层接在 `FeedSource` 缝上，信任序与 `updater.cpp` 零改动）；该通道只在 **Simple 档＋未登记公钥**
+> 时有意义，且清单地址**无条件要求 HTTPS**。四条如实语义差照旧（stagingPercentage 忽略、releaseNotes
+> 单行、预发布版本拒读、blockmap 不读）——真源 `docs/updater-v2-rebuild-plan.md` §21、
+> `code-wiki/08-updater.md` §10。
+> ④′ 上文 ③「真机面全未验」的判定**不变**：本轮全部证据仍是本机面（macOS ctest／ASan／变异），
+> Windows 与 Debian13 的 v2 全链无实拍，CI 定账未收，不得据此升档。
+
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
 | `xiaotu-inventory` | 未用 | 非 Fenestra 应用；自研更新链：`core/{include,src}/*update*`（`update.h` / `update_engine.*` / `update_signature.*`）、`shell/win/updater_win.cpp`、`shell/win/shell_relayup.cpp`、`shell/mac/updater.mm`（Sparkle），见 `README.md` 与 `shell/win/README.md`「自动更新桥」 |

@@ -253,6 +253,26 @@ Chinese source.
 > not link this repository's updater** (its self-built chain is cited per file in the row above), so the
 > breaking v2 changes do not reach it — that point moves from inference to a checked fact.
 
+> **Re-check 2026-12-07 (WP-9 / WP-10 round; overwrites the case counts and postures in items (1) and
+> (2) above)**:
+> (1') v2 unit tests = **24 cases** (the 22 listed plus `electron_feed` and `electron_chain`); the
+> measured `add_test` span is `CMakeLists.txt:426-576`, the contract case `release_chain_v2` sits at
+> :610 (block :599-618) and the module gate is still :378.
+> (2') The five macOS postures, re-measured in fresh `build-cnt10-*` trees: default OFF **88** / v2-only
+> **112** / v2+SIGN **114** / archive-only **99** / all three gates **125**. The ASan updater subset is
+> **24/24** (the only red in the full ASan suite remains the known window-domain case
+> `cocoa_window_lifetime`), and mutation anchors stay closed per stage (plan sections 16, 17, 20 and 21).
+> (3') New capability: the client can now **read an electron-builder `latest.yml` directly**
+> (`make_electron_feed_source`) - an adapter on the `FeedSource` seam, with zero lines changed in the
+> trust order and in `updater.cpp`. That channel is only meaningful under **Simple with no registered
+> public key**, and it **requires HTTPS unconditionally** for the feed address. The four honest semantic
+> gaps stand: stagingPercentage is ignored, releaseNotes is single-line, prerelease versions are refused,
+> blockmap is not read. Sources of truth: `docs/updater-v2-rebuild-plan.md` section 21 (Chinese, the
+> only account) and `code-wiki/en/08-updater.md` section 10.
+> (4') Item (3) above is **unchanged**: all evidence in this round is still local-machine (macOS ctest,
+> ASan, mutations). Windows and Debian13 have no v2 end-to-end capture and CI is not booked, so no row
+> may be upgraded from a local green.
+
 Chinese source: §3.7.
 
 ### 3.8 About page

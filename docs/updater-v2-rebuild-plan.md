@@ -22,6 +22,9 @@
 - **不做 provider 生态**：首轮只有 `HttpFeedSource`（URL 直连）。provider 做成可插拔接口即可，不内置 GitHub/S3/Keygen。
 - **不新增「通道可信」档**：不接受裸 `latest.yml` 作为客户端真源；electron 字段语义只作为**信封内 payload 的字段命名**
   与**发布链输入格式**存在（见 D4）。
+  > dated 覆写（2026-12-07 · 定调第二阶）：本条的「不吃 `latest.yml`」已被用户「降维兼容」定调的第二阶要求覆写＝
+  > 客户端**读** `latest.yml`（WP-10，§21）。覆写的只是「读得到」这一格；「裸 yml 不构成新的可信档」的原意仍在——
+  > 读取面只在 Simple 档的「无信封」分支生效、恒要求 HTTPS、且身份判定/渠道/游标一格不绕（§21 的接入面用例）。
 - **不保留 v1 的 `[[deprecated]]` 重载与兼容闸门**：既然不要兼容性，`apply_update(package)`／`relaunch(exe)`
   单参重载在新模块里**不存在**，`scripts/check_deprecated_apply.py` 的豁免面随之重写（见 §7）。
 
@@ -632,3 +635,66 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   Linux 恒 `Unsupported`。**架构位裁决**：本轮**不抽 `DownloadStrategy` 类**——`HttpClient::get_stream`
   ＋`on_head`＋Range 头已经是可插拔的取回缝，另立抽象会重测已收口的 WP-4；bsdiff/bspatch 落地时再从这条缝
   抽层。鉴权缝以 `AuthChallenge`（`http.h:41`）形式保留；`files[]` 数组保持不扁平。
+
+## 21. 落地轮（dated 2026-12-07 · WP-10 降维兼容第二阶①：客户端吃 electron `latest.yml`）
+
+- **触发**＝「终极定调」第二阶第①件（吃 electron `latest.yml`，轻量 YAML 解析进 feed 层）。本笔**只做①**，
+  第二阶②「傻瓜发布工具」未动。§1 那条「不新增『通道可信』档／不接受裸 `latest.yml`」已在原处加 dated 覆写块，
+  归档文字不删。
+- **形态裁决（本轮最重要的取舍）**：electron 读取面做成 **`FeedSource` 适配器**，不是编排层的第二个分支。
+  适配器把 `latest.yml` 规范化成 v2 **裸清单体**（`schema:2`＋`format:"fns-v2"`＋`version`＋`release_seq`＋
+  `files[]`），其余一切沿用现路。实证＝本笔 `git diff --name-only` 对 `updater.cpp`／`manifest.cpp`／
+  `download.cpp` **0 行改动**，只新增 `updater/src/electron_feed.cpp`（`CMakeLists.txt:406`）＋两个测试
+  （`:566-576`）＋注册（`:570`／`:576`）。理由：WP-3／WP-4／WP-5／WP-9 的信任根锚全部是「编排顺序」级断言，
+  在编排里加档位分支＝每一处都要重测；挂在来源缝上则「注入源不绕过验签／不绕过身份」这组既有断言天然覆盖新链路。
+- **真源锚点（本笔现测）**：
+  | 面 | 锚 |
+  | --- | --- |
+  | 公开 API：纯转换／选项格／源工厂 | `electron_feed.h:33`（`electron_yml_to_v2_payload`）、`:39-46`（`ElectronFeedOptions`）、`:53`（`make_electron_feed_source`） |
+  | 状态机：顶层键→`files` 块→条目字段 | `electron_feed.cpp:120` 起；`in_files` 开合 `:165/:169`；缩进越界 `:189`；`opens_block` 定义 `:114`，用于顶层 `:171` 与条目 `:207` |
+  | 地址解析 | `resolve_url` `:60-90`（scheme 原样 `:69-71`、站点根 `:80-82`、目录基准 `:83-89`） |
+  | 摘要／体积就地校形 | `digest->size() != 64` `:276`；`parse_uint` `:40-56`（含溢出）＋调用 `:281` |
+  | 旧形态兜底 | `:228-234`（无 `files[]` 时 `path`＋`sha512` 合成单格，缺任一即 `InvalidManifest`） |
+  | 序号派生 | `electron_seq` `:95-106`（`(major<<32)｜(minor<<16)｜patch`，`minor/patch>0xFFFF` 或 `seq==0` 拒） |
+  | 平台盖章 | `:296-302`（`platform`／`arch` 非空才写；盖章的意义＝别平台请求落空而非取首格） |
+  | 源的传输门 | `:320-321`（HTTPS）／`:324-326`（`compose_request_headers`→`AuthFailed`）／`:333`（非 200→`HttpStatus`） |
+- **YAML 子集口径**＝与发布侧 `scripts/gen_release_manifest.py:read_latest_yml`（`:133-179`）同源，**两处有意分歧**：
+  ① 消费侧对**未知标量**宽容跳过（electron-builder 会加 `blockMapSize`／`stagingPercentage` 一类字段；生产侧照旧
+  逐键报错，因为发清单的人必须知道自己写了什么）；② 消费侧吃 electron-builder ≤26 的**旧形态**（无 `files[]`）。
+  严格性一点没让：`files[]` 之外的任何缩进块、条目内嵌套、裸 `-` 起条目、`files: [ … ]` 行内流式、
+  `releaseNotes: |`／`>` 块标量、缺 `url`／`sha512`、非 base64 或长度≠64 的摘要、非十进制／溢出的 `size`、
+  预发布版本号（`1.2.3-beta.1`）、`0.0.0`（占用游标哨兵）——一律 `InvalidManifest`，共 19 格逐个钉住
+  （`electron_feed_test.cpp:93-151`）。
+- **序号口径与代价（如实记）**：`latest.yml` 没有发布序号格，故按版本打包出一个单调值，好让游标／防重放原样复用。
+  代价＝electron 谱系**无法表达「同一版本号重发包体」**（那种下发会被判 `AlreadySeen`），必须换版本号或改用自建签名清单。
+- **安全水位（与 §20 的两档口径一致）**：electron 清单不签名，故源的 HTTPS 门**不看 `SecurityLevel`**
+  （`electron_feed.cpp:320-321`）——明文通道上「改清单」与「改包」无法区分，传输层是这份清单唯一的作者性证据。
+  Simple 且宿主登记了密钥、或整档切 High，裸 yml 一律 `InvalidEnvelope`＝适配器不是降级后门（接入面 §9 三格钉住）。
+- **用例账（v2 单元 22 → 24）**：读取面 `electron_feed_test.cpp` 七组（`:22/:50/:80/:93/:154/:175/:193`）＋
+  接入面 `electron_chain_test.cpp` 三组（`:30/:75/:128`）；公共桩在 `electron_feed_test_support.h`
+  （yml 样本 `:38`、序号口径 `:67`、记录请求头的取数桩 `:74`、`parse_as_v2` 通路 `:130`）——
+  两 TU 共用同一套构造器，否则「读取面绿」与「整条链绿」各测各的桩。
+- **变异锚（七把刀，逐把现测；每把都先证「真重编了 `electron_feed.cpp.o`」再读红因）**：
+  | 刀 | 变异 | 红点 |
+  | --- | --- | --- |
+  | M1 | `if (!digest || digest->size() != 64)` → `if (!digest)` | `FAIL: 摘要长度不对 竟被接受`（`electron_feed_test.cpp:93` 组内唯一红，其余 18 格仍拦得住） |
+  | M2 | 盖章条件 `!platform.empty()` → `false` | `:40`（`platform == "windows"`）＋ `:44`（`select_artifact(…, "macos", "arm64") == nullopt`）＝反向锚真承载 |
+  | M3 | 源的 HTTPS 门 `!url_is_https(...)` → `false` | 接入面 `:122`（`client->requests == 0`）＋「明文 yml 期望 insecure transport」两格 |
+  | M4 | 序号打包去掉 `minor<<16` | 读取面 `:30/:89`＋`FAIL: 1.2.0 序号未前进`；接入面 `:55/:57/:63/:70`（游标三格）＝共 7 格 |
+  | M5 | 条目 `opens_block(entry_value)` → `false` | `FAIL: 条目内嵌套 竟被接受`（单格红＝证明该守卫只承载这一格） |
+  | M6 | 站点根解析 `origin + out` → `out` | `:75`（`/pkg/app.exe` 解析） |
+  | M7 | 旧形态兜底条件 → `true`（等于关掉兜底） | `:84/:85/:87/:88/:89`（旧形态组全红）＝证明兜底分支真被执行，不是死代码 |
+  每把还原后 `FEED-RESTORE-RC=0`＋`CHAIN-RESTORE-RC=0`（日志 `/tmp/wp10-mut3.log`）；判例＝首轮 M3/M5/M7 曾因
+  `.o` 与源同秒未被重编而读到上一把的残留红，改 `touch -t +20S` 强制时间差后才采信。
+- **五态势再算（全新 binaryDir，macOS／Release／`ctest -N`）**：三门全关 **88**／仅 v2 **112**／v2+SIGN **114**／
+  仅 BACK **99**／三档全开 **125**（目录 `build-cnt10-*`）。**本行覆写 §20 的 88/110/112/99/123**＝差额恰为
+  v2 单元 +2（`CMakeLists.txt:570/:576`），§20 按 dated 留档不删。
+- **ASan 面（本笔实测）**：`build-asan-wp10` 以 `-fsanitize=address -fno-omit-frame-pointer -g`＋链接同旗标 configure，
+  instrumentation 先证后信（`nm libfns_updater.a` 命中 1800 个 `asan` 符号）⇒ 更新模块 **24 例全 Passed**；
+  全量 112 例唯一红＝`cocoa_window_lifetime`（窗口域已知档，与本笔无关）。旧「ASan 22/22」口径随之作废。
+- **语义差如实记（勿读成「与 electron-updater 等价」）**：① `stagingPercentage` 被忽略＝渐进发布在 fns 侧不生效，
+  客户端一律按「有更新」处置；② `releaseNotes` 只吃单行标量，块标量直接拒；③ 预发布版本号（beta 频道常用）
+  不属于三段版本模型⇒该 yml 会被拒；④ blockmap／差量不读（与 §1 同一前提）；⑤ 平台/架构靠宿主盖章，
+  fns 不猜文件名——同目录下多平台产物必须像 electron 那样分文件下发（`latest.yml`／`latest-mac.yml`／`latest-linux.yml`）。
+- **仍开的面**：第二阶②「傻瓜发布工具」；`docs/updater-electron-comparison.md` 里「README 已宣称吃 electron 链」
+  的口径从本笔起才是字面真话（此前只是设计意图）；WP-8 下游迁移与 v2 的 CI 定账不变。

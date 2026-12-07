@@ -4,7 +4,9 @@
 
 ## 1. tests/ 分类地图（注册区 `CMakeLists.txt:960-1805`，受 `FENESTRA_BUILD_TESTS` 门控）
 
-> 本机（macOS／`CMAKE_BUILD_TYPE=Release`／全新 configure）`ctest -N` 实测条目数，按门分档：三门全关 **88**、仅 `FENESTRA_ENABLE_UPDATER=ON` **110**、v2+`FENESTRA_ENABLE_SIGN=ON` **112**、仅 `FENESTRA_ENABLE_UPDATER_BACK=ON` **99**、v2+归档+SIGN **123**（WP-9 三例 `security_level`／`pkg_sign`／`cancel_event` 令每个 v2 档 ＋3）。跨平台/跨档位数字不可横比。
+> 本机（macOS／`CMAKE_BUILD_TYPE=Release`／全新 configure）`ctest -N` 实测条目数，按门分档：三门全关 **88**、仅 `FENESTRA_ENABLE_UPDATER=ON` **112**、v2+`FENESTRA_ENABLE_SIGN=ON` **114**、仅 `FENESTRA_ENABLE_UPDATER_BACK=ON` **99**、v2+归档+SIGN **125**（WP-9 三例 `security_level`／`pkg_sign`／`cancel_event` 令每个 v2 档 ＋3；WP-10 两例 `electron_feed`／`electron_chain` 再 ＋2）。跨平台/跨档位数字不可横比。
+>
+> dated 锚点校正（2026-12-07，WP-10 轮）：上一行的档位数字＝WP-10 后在五棵全新树 `build-cnt10-*` 重测（旧档 88/110/112/99/123 是 WP-9 时代的账，保留在重建方案 §20）。本页其余**非更新器**的 `CMakeLists.txt:NNN` 行号是对更早的树量出来的，已随源列表与测试块插入而整体下移，引用前须按字面串重新定位——本轮只实测并改写了更新器相关格子（:378／:426-576／:599-618／:251-373）。
 
 ### 1.1 跨平台单测/契约测（`CMakeLists.txt:960-1540` 区段注册）
 
@@ -20,7 +22,7 @@
 | 系统域 | `system_test`、`system_ui_test`、`secret_store_test`、`log_file_test`、`observability_test`、`crash_test`、`single_instance_test`、`autostart_test`、`file_association_test`、`file_drop_test`、`dialog_test`、`about_test`、`accessibility_test`、`clipboard_rich_test`、`hotkey_test`、`hotkey_combo_test`、`menu`→`standard_edit_menu_test`、`window_frameless_test`、`pdf_export_test`、`webview_eval_test`、`webview_user_data_test`、`resource_leak_test` |
 | 工具链 | `cmdgen_test`、`cmdgen_phase2_test`、`icon_test`、`platform_stub_test` |
 | 插件 | `plugin_test`、`plugin_host_test`、`plugin_host_reload/restart_test`、`plugin_install/manifest/signature_test`（fixture：`plugin_sample/bad_capability/crash/crash_once/reload.cpp`）→ 见 [07 §5](07-plugin-host.md) |
-| 更新器（门控，默认不注册） | v2＝`updater/tests/` 22 项（`CMakeLists.txt:379-561`）＋契约 `release_chain_v2`（:565-578，另需 `fns-sign`＋python3，缺 python3 时 :560-564 只告警）；归档＝11 项 `*_back`（:251-373，`relaunch_win_back` 仅 Windows）＋`e2e_update_back` → 见 [08 §6/§7](08-updater.md) |
+| 更新器（门控，默认不注册） | v2＝`updater/tests/` 24 项（新增用例的 `add_test` 实测范围 `CMakeLists.txt:426-576`，块 :379-580）＋契约 `release_chain_v2`（:610，块 :599-618，另需 `fns-sign`＋python3，缺 python3 时 :600-604 只告警）；归档＝11 项 `*_back`（:251-372，`relaunch_win_back` 仅 Windows）＋`e2e_update_back` → 见 [08 §6/§7/§10](08-updater.md)（WP-10 实测行号） |
 
 ### 1.2 平台专属测试
 
@@ -69,7 +71,7 @@
 | `gen_sbom.py` | 确定性 SBOM（vendored 依赖+许可证） |
 | `bench_history.py` / `test_bench_history.py` | 基准历史判据 / 判据的合同测试 |
 | `gen_release_manifest.py` | 发布清单 payload + 可选 fns-sign 信封（v2 单份 `manifest-feed.json`，schema 2／format `fns-v2`） |
-| `test_release_chain_v2.cmake` | v2 发布链↔客户端契约脚本：真脚本产清单、真 `fns-sign` 签信封、真 v2 客户端读通＋四类必拒形态（由 `CMakeLists.txt:565-578` 注册为 `release_chain_v2`） |
+| `test_release_chain_v2.cmake` | v2 发布链↔客户端契约脚本：真脚本产清单、真 `fns-sign` 签信封、真 v2 客户端读通＋四类必拒形态（由 `CMakeLists.txt:599-618` 注册为 `release_chain_v2`） |
 | `sign_macos.sh` / `notarize_macos.sh` / `sign_windows.ps1` / `test_windows_signing.ps1` | 签名公证链 / 自签往返自测 |
 | `package_appimage.sh` | linuxdeploy 打 AppImage（`--stage-only` 供 CI 校验） |
 | `acceptance_windows.ps1` | Windows 真实桌面验收 |

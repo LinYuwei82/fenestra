@@ -88,7 +88,7 @@ $env:FENESTRA_ROOT = "$PWD"
 
 `fns init` 生成的应用自带一个开箱可调用的 C++ 命令（`src/commands.cpp` 的 `greet`，前端经 `window.__fns.invoke("greet", ...)` 调用，窗口里显示 C++ 返回的问候）。`fns dev` 对带前端工程的模板自动启动 Vite 热更新（127.0.0.1:5173）；`plain` 模板直接内嵌资源运行。命令的增改、绑定生成与打包的完整流程见 [上手教程](docs/getting-started.md)。
 
-自动更新是同一条路上的下一步：构建时加 `-DFENESTRA_ENABLE_UPDATER=ON`，配置里给 `feed_url` / `product` / `current_version` 三格就能检查与下载——**默认 Simple 档不配任何密钥**，清单就是发布产物旁边的一份裸 JSON（与 electron-updater 的 `latest` 同形，`files[]` 多产物），安全水位与 electron-updater 持平；需要清单本身也防篡改再登记 Ed25519 公钥并显式改 `SecurityLevel::High`。完整接法、三档安装策略与平台边界见下文[自动更新（可选模块）](#自动更新可选模块)。
+自动更新是同一条路上的下一步：构建时加 `-DFENESTRA_ENABLE_UPDATER=ON`，配置里给 `feed_url` / `product` / `current_version` 三格就能检查与下载——**默认 Simple 档不配任何密钥**，清单就是发布产物旁边的一份裸 JSON（与 electron-updater 的 `latest` 同形，`files[]` 多产物），也可以**直接指向 electron-builder 产出的 `latest.yml`**（`make_electron_feed_source`，见下文「直接吃 electron 的 latest.yml」），安全水位与 electron-updater 持平；需要清单本身也防篡改再登记 Ed25519 公钥并显式改 `SecurityLevel::High`。完整接法、三档安装策略与平台边界见下文[自动更新（可选模块）](#自动更新可选模块)。
 
 ### zstd（默认资源压缩）
 
@@ -608,6 +608,39 @@ service.start();  // poll_interval == 0 时返回 false（默认不自动轮询�
 清单 payload 字段：`schema`（必须为 `2`）、`format`（必须为 `"fns-v2"`）、`product`（可选）、`version`、`release_seq`、`channel`（可选）、`releaseNotes`（可空，落到 `UpdateInfo::notes`；**没有 `notes` 别名**）与 `files[]`（必填非空，每项 `url`、`sha512`、可选 `size` / `platform` / `arch`）。**v1 清单（`schema: 1`）在 v2 模块一律返回 `UnsupportedSchema`**，两条谱系互不认领。
 
 > **验证口径**：v2 为重建模块，本节目前的能力按「CI／本机已验证、真机未验证」起账；三平台真机全链（`check → download → apply → relaunch`）逐条补齐后才升档，未升档前不要在生产渠道依赖 `RelaunchNow`。
+
+### 直接吃 electron 的 `latest.yml`（不自建清单）
+
+已经用 electron-builder 发版的应用，不必再产一份 fns 清单：把 `latest.yml` 注成清单来源即可，之后的一切（身份判定、渠道、防重放游标、防降级、下载摘要与包体操作系统签名）与自建清单走同一条路。
+
+```cpp
+#include "fns/updater/electron_feed.h"
+
+fns::updater::UpdaterOptions opt;
+opt.feed_url = "https://dl.example.com/app/stable/latest.yml";
+opt.product = "my-app";               // 与下面的 yml.product 同值，否则按身份不认领
+opt.current_version = "1.4.1";        // 三段版本；预发布标记（1.4.2-beta.3）不属于本模型
+
+fns::updater::ElectronFeedOptions yml;
+yml.feed_url = opt.feed_url;          // 产物 url 是相对它的裸文件名，由适配器解成绝对地址
+yml.platform = "windows";             // electron 每平台一份 yml：平台/架构由宿主盖章，不猜文件名
+yml.arch = "x64";
+yml.product = "my-app";
+// 私有 CDN 才需要：yml.headers = {{"Authorization", "Bearer <token>"}}; 或 yml.auth 回调
+
+auto feed = fns::updater::make_electron_feed_source(client, std::move(yml));
+fns::updater::AutoUpdater updater(std::move(opt), client, nullptr, nullptr, std::move(feed));
+auto info = updater.check_for_updates();  // 之后与上面的接法完全一致
+```
+
+读取的是 `latest.yml` 的**轻量 YAML 子集**（与发布链 `scripts/gen_release_manifest.py` 同一口径）：顶层 `version`／`releaseNotes`＋`files[]` 的 `url`／`sha512`／`size`；未知标量跳过（electron-builder 会加字段），旧版 electron-builder 没有 `files[]` 时吃顶层 `path`＋`sha512`。结构不认的形态一律 `InvalidManifest`，不会尽力猜——`files[]` 之外的缩进块、条目内嵌套、`releaseNotes: |` 块标量、摘要长度不对、`size` 写成 `12KB` 都在这里挡住。
+
+四条边界要如实读：
+
+- **恒要求 HTTPS，不看档位**。electron 清单自己不带签名，明文通道上「改清单」与「改包」无法区分，传输层是这份清单唯一的作者性证据。
+- **只在 Simple 且未登记密钥时可用**。登记了 `Keyring` 公钥或切到 `High`，裸 `latest.yml` 一律 `InvalidEnvelope`——它是清单来源的适配器，不是绕过签名档的后门。
+- **序号由版本打包**（`(major<<32)|(minor<<16)|patch`）：electron 没有发布序号格，所以「同一版本号重发包体」在这条谱系上无法表达，会被当成已见过的版本；重发请换版本号。
+- **语义差**：`stagingPercentage` 忽略（渐进发布在 fns 侧不生效，客户端一律按有更新处置）；blockmap／字节差量不读；`.blockmap` 一类非安装器条目请照旧留在 electron 侧。
 
 ### 行为细则（两档共用）
 

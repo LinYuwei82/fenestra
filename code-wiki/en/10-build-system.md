@@ -16,7 +16,7 @@
 | `FENESTRA_BUILD_TESTS` | 132/134 | ON at top level / OFF as a subproject | master switch for tests and fuzz replay targets |
 | `FENESTRA_ENABLE_FUZZING` | 180 | OFF | libFuzzer targets; non-Clang is a direct `FATAL_ERROR` (:181-197) |
 | `FENESTRA_ENABLE_BENCH` | 200 | OFF | `fns_bench` (:201-208) |
-| `FENESTRA_ENABLE_UPDATER` | 378 | OFF | **v2 updater module** `fns_updater` plus its 23 ctest cases (22 unit cases :379-561; the `release_chain_v2` contract :565-578) |
+| `FENESTRA_ENABLE_UPDATER` | 378 | OFF | **v2 updater module** `fns_updater` plus its 25 ctest cases (24 unit cases :426-576; the `release_chain_v2` contract :610, block :599-618) (re-measured for WP-10 against this tree) |
 | `FENESTRA_ENABLE_UPDATER_BACK` | 250 | OFF | v1 archive `fns_updater_back` + its tests (:251-373); both gates **may be ON together** (distinct target names, namespaces and ctest names) |
 | `FENESTRA_ENABLE_SIGN` | 544 | OFF | `fns-sign` manifest signer (:551); **hard dependency on v2** — SIGN without UPDATER is a `FATAL_ERROR` (:546-550) |
 | `FENESTRA_ENABLE_ZSTD` | 711 | ON | probe zstd -> `fns_zstd` INTERFACE + `FENESTRA_HAS_ZSTD=1` (PUBLIC to `fns_kernel`, linked into `fns_cli`, :711-732) |

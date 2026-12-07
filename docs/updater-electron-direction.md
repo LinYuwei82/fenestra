@@ -100,6 +100,13 @@
 
 ### D3 · latest.yml 方言：YAML 只出现在发布链一侧（倾向，且这是本轮最关键的取舍）
 
+> **dated 覆写（2026-12-07 · WP-10）**：本节的两条主张——「YAML 只出现在发布链一侧」与「客户端零新
+> 解析器」——已被用户的「降维兼容」定调和 WP-10 落地**覆写**＝客户端现在可以直接读第三方 feed 上的裸
+> `latest.yml`（`make_electron_feed_source`，只在 Simple＋未登记公钥时有意义、清单地址无条件 HTTPS、
+> 裸清单没有作者性证据这条边界照旧如实记）。下面正文按当时取舍原文保留，不当现状读；现状真源＝
+> `docs/updater-v2-rebuild-plan.md` §21 ＋ `code-wiki/08-updater.md` §10 ＋ `docs/api.md` 的
+> `electron_feed.h` 段。同理，文首第 31 行「不接受裸 `latest.yml` 作为真源」自本轮起只适用于 **High 档**。
+
 先说清一个被「信任根不降级」直接决定的事实：**客户端永远不可能读到第三方 CDN 上的裸 `latest.yml`**——
 它不在我们的签名信封里，验签就过不去。所以「支持 electron feed」的真实收益不是「直连 electron 服务器」，
 而是这三条：① 现成的 `latest.yml` 可以成为 fenestra 清单的**输入**（迁移既有 electron 应用时不必手抄字段）；
