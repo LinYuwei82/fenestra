@@ -950,3 +950,22 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
 3. §25 ③ 的「待真人」格子一格未动，Windows 真机 GUI 端到端（D4）仍开。
 
 CI 面（per-job）本轮仍只在推后才可取；本笔追加不改变「未发版／未 tag／未 dispatch／未设仓库变量」的硬禁区实况。
+
+## 25.2 CI 面收账（dated 2026-12-07 · 把 §25.1 收窄出的三格逐一闭合）
+
+- **残项 1（修后 Windows 全新 binaryDir 无规避旗标复编＋v2 全量）＝已闭合**：`0934bcd` 的 CI windows
+  `Package build` 面实测 **`100% tests passed, 0 tests failed out of 131`**（run `47829379337` step9，
+  `release_chain_v2 #42 Passed 0.56s`／`cli_release_exec #85 Passed 35.39s` 日志锚），step6 Build 的
+  `C2220`／`C4127` grep＝**0 命中**——D1／D2／D5 的修法与 `0934bcd` 的 C4127 结构修一起，在 MSVC 上
+  **首次真编通过**（此前 v2 的 Windows 面从未进过任何 CI 的编译格子）。
+- **残项 2（修后 Windows keyless／tier 链复跑）＝CI 面闭合**：同 run 的 `release_chain_v2`＋`cli_release_exec`
+  两锚即 §25 ① 那条链在修后树上的 CI 等价格；**真机交互门前的那段仍以 §25 ① 的 Win200／H255 实测为准**，
+  CI 绿不代称真机。
+- **残项 3（待真人格子）＝不变**，一格未动。
+- **新判例（压警告旗标是负债）**：本取证轮早前在两台 Windows 上用 `/wd4127` 规避构建，恰把
+  `cancel_event_test.cpp:127` 的常量条件 `CHECK` 藏住；撤旗标后 CI 首次真编即 `C4127`→`C2220`（/WX）
+  红两格（run `47826472586`／`47826472565`，唯一违例点，红原行在证据目录）。修法取结构＝别名锚改
+  `static_assert`（笔 `0934bcd`），不加压警告旗标。
+- 帐面＝`docs/evidence/fns-updater-real-20261207/ci-perjob-{01bb273,0934bcd}.txt`：两轮 publish 均
+  `completed/skipped`、指向两 sha 的 tag 均 0，硬禁区（不发版／不 tag／不 dispatch／不设仓库变量）无违例；
+  `01bb273` 的 docs 红由本仓 `01bb273` 笔自身的 api 反引号修法闭合（deploy success），与更新器无涉。

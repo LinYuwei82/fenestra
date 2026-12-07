@@ -1,8 +1,10 @@
-# 线 D 真机取证件校验和（dated 2026-12-07）
+# 线 D 真机取证件校验和（dated 2026-12-07；追记 2 后重算＝46 件）
 # 用法：cd 本目录后 shasum -a 256 -c MANIFEST
 # 首列＝sha256，两空格＋相对路径；不含本文件自身
 # 源基线＝5f2a3e2（快照 tar sha256 e0ec3aba5a8a0db0e0b18c87d445438ac5bc1a3675d6e07fbc0c81c9e495b068）
-1188725e70cc26583e066dfa0051d0674d13ec5e98aad0a2247c10725f93aa80  README.md
+9f297e39e291ac09ba5da1a39bece9f4020e2fd7f23980baeac9be5c2db8224f  README.md
+2a8df7def9de8ae1cf74c46a629da2a19180f1ceece1655d99d627548d1e2560  ci-perjob-01bb273.txt
+ddea5b8ed948bfec3670dfbe86265b691982b82cfea2728d2de7043284e73969  ci-perjob-0934bcd.txt
 40ce219e2f74dac9cda7fdb146230012ea8dfb5248eda4ba1ea809eab59e6229  deb13-build-v2.log
 b14144b9f84fda56f0aaac6585915ed60df64b7fa248a542df71d805124b85bf  deb13-cfg-v2.log
 eb14ca447b4f47ccdd7b02f37bd4e32d2d442a74bcc52db9364e2a41ae8dc5fb  deb13-install-policies.log
@@ -14,10 +16,13 @@ eb14ca447b4f47ccdd7b02f37bd4e32d2d442a74bcc52db9364e2a41ae8dc5fb  deb13-install-
 e4aafdff2d7781d145c50659655a27424f8ef0fddf8dc4ec74f3928acafcf804  h255-chain-diag.log
 f4eeff12d57550ae35345f8043a4cb80bc23379d868aef9a66681a96b12bd4b7  h255-win-ctest-cli.log
 60ac5ddf0af3ed77b8a6f8f3a2060fcab599800eca993e2b3167936881c45e74  mac-build.log
+a0fd26ffba5606e72e30e50f457ca5936e9480334e678399c4f3bf745605b5d8  mac-c4127-fix-isolated-build.log
 1ac3c10f619fbf141cb1cf02be2da41a320309e47ee94dd5c5329bc7115d29f4  mac-cfg.log
 46ba974a7274009def33f9be4f0eda94121f87c38335ac5c2e97e74f5214edda  mac-policies.log
 286410dfb78b9fb7a549c785e3ad584bd2364c15a9d6d43301a04ebb37f213a8  mac-v2-units.log
 775b032d52e3a24fd3346d1e26fd8132c5774f9a31b9e30b2ba39b44a249c38a  sha-anchors.txt
+042a1ed8793348604723fe22ea5cb3e6836c2aaeca7fbbeb0451e5ce684acb17  win-ci-01bb273-windows-build-c4127.log
+833ab1823159d1b96f8a2fbb3222e6a899e9f7cf9aee827aeda1e37f5257daa6  win-ci-0934bcd-windows-green.log
 69462da65ce30adb781aed21b0104a2fc9dc1142131ca06690338f126ee596f1  win200-build-manifest.log
 cf5b212a80c42adfb90ed57a900141df35a628f3f1703250ab82fb3e366fdd58  win200-build-tier.log
 d2c3f6d4408de548163a4b67d211e0cb238f18e54597e9f601f97ae7385c8935  win200-build-upd-full.log

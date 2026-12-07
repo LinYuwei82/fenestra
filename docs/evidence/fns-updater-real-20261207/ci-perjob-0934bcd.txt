@@ -1,0 +1,29 @@
+# CI 面复核 @ 0934bcdc70c57dae5dc2f39399447ffd13d4272e（push 触发的三面 per-job 原件）
+# 采集方式：gh api repos/LinYuwei82/fenestra/actions/runs/<id>/jobs（现测，非缓存）；sha 由 git rev-parse 现算
+# 判据口径：publish 作业必须为 completed/skipped 才算门挡住；tag 零指向另由 git ls-remote 核
+
+===== run 47829379337  (CI)
+run: CI push completed/success attempt=1
+  unix (macos-latest)	completed/success	steps_red=
+  perf (windows-2022)	completed/success	steps_red=
+  unix (ubuntu-24.04)	completed/success	steps_red=
+  quality	completed/success	steps_red=
+  perf (ubuntu-24.04)	completed/success	steps_red=
+  windows	completed/success	steps_red=
+  bench-history	completed/success	steps_red=
+
+===== run 47829379215  (Release)
+run: Release push completed/success attempt=1
+  meta	completed/success	steps_red=
+  windows	completed/success	steps_red=
+  linux	completed/success	steps_red=
+  macos	completed/success	steps_red=
+  publish	completed/skipped	steps_red=
+
+===== docs 面：本笔 0934bcd 未触发（ci.yml/release.yml 的 paths 过滤＝本笔只动 updater/，属正例）
+  docs 最近一次绿账＝01bb273 的 run 47826472525 / deploy success（原件见 ci-perjob-01bb273.txt）
+
+===== 远端写入面复核
+指向该 sha 的 tag 条数: 0
+采集时刻 github/main: 0934bcdc70c57dae5dc2f39399447ffd13d4272e（非必等本 sha）
+采集时刻 gitee/main:  0934bcdc70c57dae5dc2f39399447ffd13d4272e（非必等本 sha）

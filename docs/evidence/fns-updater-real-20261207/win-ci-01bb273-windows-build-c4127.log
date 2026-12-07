@@ -1,0 +1,10 @@
+# run 47826472565 (Release) / job windows / step5 Build @ 01bb273be58d…（抽取行全为 ASCII）
+# 采集：gh api repos/LinYuwei82/fenestra/actions/runs/47826472565/logs → windows/5_Build.txt 抽命中行
+# 计数：全量日志 error C2220 命中 1 条、warning C4127 命中 1 条（同一处，唯一违例点）
+# 同笔 push 的 CI run 47826472586 / job windows 红步骤名现测＝「Package build (updater, signing tools)」；
+#   该步日志当时未落盘（run 在途，logs 端点 404）⇒「同因」当时属推断，实证转绿见 ci-perjob-0934bcd.txt。
+# 修后笔＝0934bcd（别名锚改 static_assert）；本文件记的是修前 01bb273 的原证。
+2026-12-07T13:07:21.6241414Z D:\a\fenestra\fenestra\updater\tests\cancel_event_test.cpp(127,5): error C2220: the following warning is treated as an error [D:\a\fenestra\fenestra\build-rel\cancel_event_test.vcxproj]
+2026-12-07T13:07:21.8270932Z D:\a\fenestra\fenestra\updater\tests\cancel_event_test.cpp(127,5): warning C4127: conditional expression is constant [D:\a\fenestra\fenestra\build-rel\cancel_event_test.vcxproj]
+2026-12-07T13:07:22.0463334Z       D:\a\fenestra\fenestra\updater\tests\cancel_event_test.cpp(127,5):
+2026-12-07T13:07:22.1717368Z       consider using 'if constexpr' statement instead
