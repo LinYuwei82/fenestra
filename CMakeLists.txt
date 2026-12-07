@@ -380,6 +380,7 @@ if(FENESTRA_ENABLE_UPDATER)
     add_library(fns_updater STATIC
         updater/src/version.cpp
         updater/src/channel.cpp
+        updater/src/http.cpp
         updater/src/http_system.cpp
         # WP-3 信任根：内部最小 JSON／base64 ＋ 信封／keyring／游标／编排。
         updater/src/json.cpp
@@ -396,6 +397,8 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/apply_verify.cpp
         updater/src/apply_win.cpp
         updater/src/pe_probe.cpp
+        # WP-9 降维兼容：包体的操作系统签名核验（Simple 档的作者性证据）。
+        updater/src/pkg_sign.cpp
         updater/src/events.cpp
         updater/src/install.cpp
         updater/src/service.cpp
@@ -405,7 +408,10 @@ if(FENESTRA_ENABLE_UPDATER)
     # 装后校验的默认版本回读用 GetFileVersionInfo*/VerQueryValue＝version.lib（与备用档同规格；
     # mac／Linux 不编译该分支，故本机绿不代表 Windows 能链上）。
     if(WIN32)
-        target_link_libraries(fns_updater PUBLIC version)
+        target_link_libraries(fns_updater PUBLIC version wintrust)
+    elseif(APPLE)
+        # Simple 档的包体签名核验走 Security.framework 的 SecStaticCode 面（CoreFoundation 提供 CF 类型）。
+        target_link_libraries(fns_updater PUBLIC "-framework Security" "-framework CoreFoundation")
     endif()
     fns_apply_warnings(fns_updater)
 
@@ -534,6 +540,25 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(service_policy_test PRIVATE fns_updater)
     fns_apply_warnings(service_policy_test)
     add_test(NAME service_policy COMMAND service_policy_test)
+
+    # WP-9 降维兼容轮：两档信任根的判定面／包体操作系统签名面／中止事件回执面。
+    add_executable(security_level_test updater/tests/security_level_test.cpp)
+    target_include_directories(security_level_test PRIVATE updater/src)
+    target_link_libraries(security_level_test PRIVATE fns_updater)
+    fns_apply_warnings(security_level_test)
+    add_test(NAME security_level COMMAND security_level_test)
+
+    add_executable(pkg_sign_test updater/tests/pkg_sign_test.cpp)
+    target_include_directories(pkg_sign_test PRIVATE updater/src)
+    target_link_libraries(pkg_sign_test PRIVATE fns_updater)
+    fns_apply_warnings(pkg_sign_test)
+    add_test(NAME pkg_sign COMMAND pkg_sign_test)
+
+    add_executable(cancel_event_test updater/tests/cancel_event_test.cpp)
+    target_include_directories(cancel_event_test PRIVATE updater/src)
+    target_link_libraries(cancel_event_test PRIVATE fns_updater)
+    fns_apply_warnings(cancel_event_test)
+    add_test(NAME cancel_event COMMAND cancel_event_test)
     endif()
 
 endif()

@@ -13,6 +13,7 @@
 #include "fns/crypto/sha512.h"
 #include "fns/kernel/http_range.h"
 #include "fns/updater/download.h"
+#include "fns/updater/pkg_sign.h"
 
 namespace fns::updater {
 namespace {
@@ -106,9 +107,10 @@ void remove_quietly(const std::filesystem::path& path) {
 }  // namespace
 
 UpdateDownloader::UpdateDownloader(std::shared_ptr<HttpClient> client,
-                                   std::filesystem::path download_dir)
+                                   std::filesystem::path download_dir, DownloadPolicy policy)
     : client_(client ? std::move(client) : make_system_http_client()),
-      download_dir_(std::move(download_dir)) {}
+      download_dir_(std::move(download_dir)),
+      policy_(std::move(policy)) {}
 
 std::filesystem::path UpdateDownloader::partial_path(const Artifact& artifact) const {
     const auto decoded = base64_decode(artifact.sha512_b64);
@@ -145,6 +147,21 @@ std::expected<DownloadResult, UpdateError> UpdateDownloader::download(
     const std::filesystem::path partial = partial_path(*artifact);
     const std::filesystem::path final_path = download_dir_ / artifact_filename(artifact->url);
 
+    // 成品已改名落盘后的唯一出口：先过包体证据，不过＝删掉成品且不报「已完成」。
+    // 进度终态也排在这里，保证「received==total 的上报」与「成品可安装」同真同假。
+    const auto finish = [&](std::uint64_t bytes,
+                            const Digest& digest) -> std::expected<DownloadResult, UpdateError> {
+        auto trusted = verify_package_trust(final_path, policy_.trust);
+        if (!trusted) {
+            remove_quietly(final_path);
+            return std::unexpected(trusted.error());
+        }
+        if (progress) {
+            progress(bytes, declared);
+        }
+        return DownloadResult{final_path, bytes, digest};
+    };
+
     // 盘上前缀已足量：不联网，先按成品校验（命中即完成，不命中即删掉重下）。
     std::uint64_t prefix = existing_size(partial);
     if (declared != 0 && prefix >= declared) {
@@ -157,10 +174,7 @@ std::expected<DownloadResult, UpdateError> UpdateDownloader::download(
                 if (ec) {
                     return std::unexpected(UpdateError::IoError);
                 }
-                if (progress) {
-                    progress(declared, declared);
-                }
-                return DownloadResult{final_path, declared, digest};
+                return finish(declared, digest);
             }
         }
         remove_quietly(partial);
@@ -196,7 +210,13 @@ std::expected<DownloadResult, UpdateError> UpdateDownloader::download(
         bool io_failure = false;
         bool truncated_to_full = false;
 
+        if (policy_.require_https && !url_is_https(artifact->url)) {
+            return std::unexpected(UpdateError::InsecureTransport);
+        }
         StreamRequest request{artifact->url};
+        if (!compose_request_headers(artifact->url, policy_.headers, policy_.auth, request.headers)) {
+            return std::unexpected(UpdateError::AuthFailed);
+        }
         if (use_range) {
             request.headers.push_back({"Range", "bytes=" + std::to_string(resume_from) + "-"});
         }
@@ -314,10 +334,7 @@ std::expected<DownloadResult, UpdateError> UpdateDownloader::download(
         if (ec) {
             return std::unexpected(UpdateError::IoError);
         }
-        if (progress) {
-            progress(written, declared);
-        }
-        return DownloadResult{final_path, written, digest};
+        return finish(written, digest);
     }
     return std::unexpected(UpdateError::Network);
 }

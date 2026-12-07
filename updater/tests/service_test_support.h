@@ -93,6 +93,15 @@ class Recorder {
         });
     }
     const std::vector<std::string>& kinds() const { return kinds_; }
+    // 「序列里没有 error 格子」是取消类用例的反向锚，比逐条比对字符串更难写错。
+    bool has_error() const {
+        for (const auto& name : kinds_) {
+            if (name.rfind("error", 0) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
     int checking() const { return checking_; }
     void clear() { kinds_.clear(); }
 

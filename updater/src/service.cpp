@@ -85,6 +85,15 @@ void UpdaterService::emit_error(UpdateError error) {
     events_.emit(event);
 }
 
+void UpdaterService::emit_cancelled(std::optional<UpdateInfo> info,
+                                    const std::filesystem::path& package) {
+    UpdateEvent event;
+    event.kind = UpdateEventKind::Cancelled;
+    event.info = std::move(info);
+    event.package = package;
+    events_.emit(event);
+}
+
 std::expected<std::optional<UpdateInfo>, UpdateError> UpdaterService::check_once() {
     UpdateEvent checking;
     checking.kind = UpdateEventKind::Checking;
@@ -155,7 +164,8 @@ std::expected<std::optional<UpdateInfo>, UpdateError> UpdaterService::tick() {
         std::unique_lock<std::mutex> lock(mu_);
         if (result) {
             failures_ = 0;
-        } else {
+        } else if (result.error() != UpdateError::Cancelled) {
+            // 取消不计入失败：退避是给网络抖动准备的，宿主主动中止不该把它推高。
             ++failures_;
         }
         last_ = FlightResult{generation_ + 1, result};
@@ -165,7 +175,11 @@ std::expected<std::optional<UpdateInfo>, UpdateError> UpdaterService::tick() {
     }
     // 事件也发在锁外：emit_error 自己要取 mu_，且处理函数可能反查服务状态。
     if (!result) {
-        emit_error(result.error());
+        if (result.error() == UpdateError::Cancelled) {
+            emit_cancelled();
+        } else {
+            emit_error(result.error());
+        }
     }
     return result;
 }
@@ -239,7 +253,10 @@ std::expected<std::filesystem::path, UpdateError> UpdaterService::quit_and_insta
 
     auto applied = apply_update(got.path, *strategy_);
     if (!applied) {
-        if (applied.error() != UpdateError::Cancelled) {
+        // 中止（pre_apply 否决／宿主 stop）走独立事件：过去这里静默吞掉，宿主收不到任何回执。
+        if (applied.error() == UpdateError::Cancelled) {
+            emit_cancelled(info, got.path);
+        } else {
             emit_error(applied.error());
         }
         return std::unexpected(applied.error());
@@ -271,7 +288,17 @@ std::expected<DeferredInstallOutcome, UpdateError> UpdaterService::install_pendi
         done.package = outcome->path;
         events_.emit(done);
     } else if (!outcome) {
-        emit_error(outcome.error());
+        if (outcome.error() == UpdateError::Cancelled) {
+            // 取消＝标记按设计留着，所以能把成品路径一并交出去：宿主据此提示「下次启动再装」。
+            std::filesystem::path package;
+            auto entry = read_pending_install(updater_.downloader().download_dir());
+            if (entry && entry->has_value()) {
+                package = (*entry)->package;
+            }
+            emit_cancelled({}, package);
+        } else {
+            emit_error(outcome.error());
+        }
     }
     return outcome;
 }

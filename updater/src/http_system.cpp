@@ -25,11 +25,14 @@ UpdateError map_error(fns::kernel::HttpError error) noexcept {
     return UpdateError::Network;
 }
 
-fns::kernel::HttpRequest make_request(std::string_view url) {
+fns::kernel::HttpRequest make_request(std::string_view url,
+                                      const std::vector<HttpHeaderEntry>& headers = {}) {
     fns::kernel::HttpRequest request;
     request.url = std::string(url);
     request.user_agent = std::string(kUserAgent);
     request.max_redirects = kMaxRedirects;
+    // 条件请求头与鉴权头都走这一格追加；UA 仍由 make_request 单列，不混入。
+    request.headers = headers;
     return request;
 }
 
@@ -37,6 +40,15 @@ class SystemHttpClient final : public HttpClient {
    public:
     std::expected<HttpResponse, UpdateError> get(std::string_view url) override {
         auto response = transport_->send(make_request(url));
+        if (!response) {
+            return std::unexpected(map_error(response.error()));
+        }
+        return std::move(*response);
+    }
+
+    std::expected<HttpResponse, UpdateError> get(std::string_view url,
+                                                 const std::vector<HttpHeaderEntry>& headers) override {
+        auto response = transport_->send(make_request(url, headers));
         if (!response) {
             return std::unexpected(map_error(response.error()));
         }

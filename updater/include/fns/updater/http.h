@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <expected>
+#include <functional>
 #include <memory>
 #include <span>
 #include <stop_token>
@@ -35,12 +36,34 @@ struct StreamRequest {
     StreamRequest(std::string target) : url(std::move(target)) {}
 };
 
+// 鉴权回调（配置里的 AuthChallenge 即本类型）：取数前逐次询问本请求应附带的请求头。
+// 返回 false＝否决本次请求（UpdateError::AuthFailed），请求根本不发起。
+using AuthChallenge =
+    std::function<bool(std::string_view url, std::vector<HttpHeaderEntry>& headers)>;
+
+// 地址是否走 TLS。只按前缀判定（大小写不敏感）：本模块的 Simple 档用它挡明文分发，
+// 不替代证书校验（那是平台传输层的事）。
+bool url_is_https(std::string_view url) noexcept;
+
+// 组装一次请求的头部：静态头在前，鉴权回调的动态头在后。回调否决＝false。
+// 出参在返回 false 时不可使用（调用方直接报 AuthFailed，不发起请求）。
+bool compose_request_headers(std::string_view url, const std::vector<HttpHeaderEntry>& static_headers,
+                             const AuthChallenge& auth, std::vector<HttpHeaderEntry>& out);
+
 // 更新模块用到的最小网络面：取清单＋流式下包。测试注入 Fake，生产走系统实现。
 class HttpClient {
    public:
     virtual ~HttpClient() = default;
 
     virtual std::expected<HttpResponse, UpdateError> get(std::string_view url) = 0;
+
+    // 带请求头的 GET（私有清单／鉴权头）。默认实现退回不带头的 get()，即头被丢弃——
+    // 生产实现已覆写，走到默认分支的只会是没覆写的 Fake；需要断言「头真带上了」的用例必须覆写。
+    virtual std::expected<HttpResponse, UpdateError> get(std::string_view url,
+                                                          const std::vector<HttpHeaderEntry>& headers) {
+        (void)headers;
+        return get(url);
+    }
 
     // 流式 GET，每读到一块调用一次 sink。契约（各平台实现与退回实现同一口径）：
     //   • 只在确认 2xx（含 206）后交付；非 2xx 不交付任何块，直接返回 HttpStatus；

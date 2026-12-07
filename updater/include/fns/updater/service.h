@@ -101,6 +101,9 @@ class UpdaterService {
 
     std::expected<std::optional<UpdateInfo>, UpdateError> check_once();
     void emit_error(UpdateError error);
+    // 中止事件：与 emit_error 分路，不进 last_error_／不参与重复抑制（取消是宿主意图，不是故障）。
+    void emit_cancelled(std::optional<UpdateInfo> info = {},
+                        const std::filesystem::path& package = {});
 
     AutoUpdater updater_;
     ServiceOptions options_;

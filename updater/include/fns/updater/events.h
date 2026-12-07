@@ -27,6 +27,7 @@ enum class UpdateEventKind : std::uint8_t {
     Downloaded,        // 成品已原子落盘且摘要核对通过
     Applying,          // 已进入 apply（pre_apply 放行之后）
     Applied,           // 安装完成
+    Cancelled,         // 本次更新被宿主／用户中止（stop_token 命中或 pre_apply 否决）
     Error,             // 任一阶段失败
 };
 
@@ -46,6 +47,8 @@ constexpr std::string_view to_string(UpdateEventKind kind) noexcept {
             return "applying";
         case UpdateEventKind::Applied:
             return "applied";
+        case UpdateEventKind::Cancelled:
+            return "update-cancelled";
         case UpdateEventKind::Error:
             return "error";
     }
@@ -54,7 +57,8 @@ constexpr std::string_view to_string(UpdateEventKind kind) noexcept {
 
 // 事件负载：按 kind 取用对应字段，其余字段留默认值。
 // 约定——Available／Downloaded 带 info；DownloadProgress 带 received／total；
-// Downloaded／Applying／Applied 带 package；Error 带 error。
+// Downloaded／Applying／Applied／Cancelled 带 package；Error 带 error。
+// Cancelled 与 Error 互斥：中止不是失败，游标与待装标记都不动，宿主不应据此退避。
 struct UpdateEvent {
     UpdateEventKind kind = UpdateEventKind::Checking;
     std::optional<UpdateInfo> info;

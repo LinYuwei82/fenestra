@@ -7,8 +7,9 @@
 
 namespace fns::updater {
 
-// v2 自动更新模块的错误码。信任根与 v1 一致（Ed25519 信封验签＋release_seq 防重放），
-// 但本枚举是重建后的独立集合：不含任何 v1 兼容面，也不预留未实现的行为。
+// v2 自动更新模块的错误码。两档信任根共用同一张表（High＝Ed25519 信封验签＋release_seq
+// 防重放；Simple＝HTTPS＋包体摘要＋操作系统签名），档位差异体现在「哪些码可能在该档出现」，
+// 不另立枚举。本枚举是重建后的独立集合：不含任何 v1 兼容面，也不预留未实现的行为。
 // 新增条目必须同时进 to_string 的 switch（-Wswitch＋-Werror 保证不遗漏）。
 enum class UpdateError : std::uint8_t {
     None = 0,
@@ -35,7 +36,10 @@ enum class UpdateError : std::uint8_t {
     ApplyUnsupported,     // 当前运行形态不支持安装更新
     NotExecutable,        // 包不是可执行安装器（非 .exe／PE 判定失败）
     ApplyVerifyFailed,    // 安装器退出 0 但装后校验不过
-    kLast = ApplyVerifyFailed,
+    InsecureTransport,    // Simple 档下的明文取数（非 HTTPS 的清单地址或产物地址）
+    AuthFailed,           // 鉴权回调否决本次请求（私有仓库／token 失效）
+    PackageUntrusted,     // Simple 档下安装包的操作系统签名核验不通过
+    kLast = PackageUntrusted,
 };
 
 // to_string 的 switch 不写 default：漏掉任何条目都在编译期失败。
@@ -89,6 +93,12 @@ constexpr std::string_view to_string(UpdateError code) noexcept {
             return "not executable";
         case UpdateError::ApplyVerifyFailed:
             return "apply verify failed";
+        case UpdateError::InsecureTransport:
+            return "insecure transport";
+        case UpdateError::AuthFailed:
+            return "auth failed";
+        case UpdateError::PackageUntrusted:
+            return "package untrusted";
     }
     return "unknown";
 }
@@ -107,6 +117,14 @@ constexpr std::string_view error_detail(UpdateError code) noexcept {
             return "更新包不是可执行安装器（PE 判定失败）：核对清单条目指向的包形态。";
         case UpdateError::ApplyVerifyFailed:
             return "安装器退出码 0 但装后校验未通过：核对落盘路径与期望版本是否对齐清单条目。";
+        case UpdateError::InsecureTransport:
+            return "Simple 档只在 HTTPS 上取清单与取包：明文地址可被任意改写，摘要不构成作者性证据。"
+                   "改用 https 地址，或切到 SecurityLevel::High 由清单签名承担完整性。";
+        case UpdateError::AuthFailed:
+            return "鉴权回调返回否决：本次请求未发起。检查 token 是否过期或该地址是否在白名单内。";
+        case UpdateError::PackageUntrusted:
+            return "Simple 档的包体操作系统签名核验不通过（Windows Authenticode／macOS codesign）："
+                   "该包不可信，未进入安装器。切到 High 档由清单签名授权时可放行未签名包。";
         default:
             return {};
     }
