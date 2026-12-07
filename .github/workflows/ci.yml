@@ -322,6 +322,10 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
+        # 文档锚点的钉树书写形（`path@rev:line`）要读历史 blob 的行长与 CMakeLists 条目线，
+        # 浅检出（默认 fetch-depth: 1）会让所有钉树锚解析不了＝假红。
+        with:
+          fetch-depth: 0
 
       - name: Install tools
         run: |
@@ -362,6 +366,16 @@ jobs:
         # soak 长跑归档契约（NA 不折算成 0／分桶不混／不可判定不拦截）的回归测试。
         # 只测纯解析与判档，不跑长跑本体（长跑需独占时段，见 soak-nightly.yml 与本仓 #12）。
         run: python3 scripts/test_soak_history.py
+
+      - name: Check doc path:line anchors
+        # 文档里的 `path:line` 锚点逐条现读（行号读 blob，不读工作区）。CI 用 --fen-only＝
+        # 无兄弟仓检出那面：仓名前缀锚跳过、不可判的裸他仓路径只报不拦；本仓越界与钉树不实照拦。
+        # 判例与四条消歧见 docs/updater-electron-comparison.md §12。
+        run: python3 scripts/fns_doc_anchor_sweep.py --strict --fen-only
+
+      - name: Run doc-anchor gate tests
+        # 钉树形不是逃逸口＋条目线/行长读被钉那棵树＝契约回归测试（临时 git 仓 fixture）。
+        run: python3 scripts/test_fns_doc_anchor_sweep.py
 
       - name: Generate SBOM
         run: python3 scripts/gen_sbom.py --output build-sbom.json
