@@ -144,3 +144,5 @@
    | 五态势 `ctest -N`（off／v2／v2＋SIGN／仅 BACK／全开） | 88／112／114／99／125 | **88／113／115／99／126** |
 
    用例名与旧树 `build-cnt10-*` 逐字比对＝差集只有 `async_download` 一条，故增量只落在含 `FENESTRA_ENABLE_UPDATER=ON` 的三档（off／仅 BACK 两档仍 88／99）。**反向锚**＝本项不覆写第 5 项那张 WP-11 表（它是那一轮的账），且今后任何 `add_test` 或源列表插入都会同时改掉上面两类数字，引用前重跑 `ctest -N` 与 `grep -n`。
+
+   **本表可一条命令现读重算**＝`python3 scripts/fns_cmake_anchor_cells.py`（`--ref <sha>` 读那棵树的 `CMakeLists.txt`，`--file` 读副本供变异自证；每格按字面定位串取行号，任一格 0 命中即 rc=1＝它同时是漂移门）。取串有两个已踩的坑，脚本里已带注释钉住：`target_link_libraries(fns_updater` 会撞归档目标 `fns_updater_back`（排除位）；`add_test(NAME channel` 会撞 `channel_back`（改用 ` NAME … COMMAND ` 精确形，而契约 `release_chain_v2` 是折行注册，只能退回前缀形）。
