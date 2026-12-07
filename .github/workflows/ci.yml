@@ -336,6 +336,14 @@ jobs:
       - name: Check 500-line limit
         run: python3 scripts/check_line_limit.py
 
+      - name: Check cmake harness capture channel
+        # 缺陷 D6：.cmake 里「OUTPUT_VARIABLE 捕获值 ＋ 非 ASCII 比较判据」在 GBK Windows
+        # 上永不成立（管道按系统码页转码）。门要求此类判据改走 OUTPUT_FILE＋file(READ)。
+        run: python3 scripts/check_cmake_capture_channel.py
+
+      - name: Run capture-channel gate tests
+        run: python3 scripts/test_check_cmake_capture_channel.py
+
       - name: Run bench gate script tests
         # perf 拦截判据（历史中值 + asset/ctrl 配对比值）的契约回归测试。
         run: python3 scripts/test_bench_history.py
