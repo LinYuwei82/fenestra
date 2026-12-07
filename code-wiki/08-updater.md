@@ -99,7 +99,7 @@
 3. **刻意不支持＝报错而不是猜**（fail-closed，共 19 例，`electron_feed_test.cpp:93-151`）：`files` 之外的缩进块（顶层键是块 :171／值不在 `files` 之下 :189）、块标量 `|` 与 `>`、非三段或带预发布后缀的版本（真源 `version.h`，与 `parse_version` 同源）、摘要解不出 64 字节（:276）、`size` 溢出（`parse_uint` :40）。与发布侧 `read_latest_yml()`（`gen_release_manifest.py:133-179`）有**两处有意分叉**：客户端额外接受 legacy 单产物形态；客户端对未知顶层键只在「它是块」时拒（标量键忽略），脚本则一律拒——前者面向任意第三方 feed，后者面向自家产物。
 4. **序号派生的代价要写明**：`release_seq = (major<<32)|(minor<<16)|patch`（:95-106，minor/patch >0xFFFF 或结果为 0 均拒）。这意味着**同一版本号重新发布无法表达**——electron 自己的 `latest.yml` 也没有序号概念，故这是通道固有边界而非实现缺陷；需要「同号重发」就走自家 v2 清单＋`--release-seq`。
 5. **安全水位不变**：`ElectronFeedSource` **无条件要求 HTTPS**（:320-321，不看 `SecurityLevel`，与 §9.2 里「清单 TLS 门只在 Simple 生效」是两条不同的门）；产物仍走 Simple 的三条证据；`platform` 由调用方参数盖章（:296-302）而非从 YAML 猜；`ElectronFeedOptions::product` 必须与 `UpdaterOptions::product` **同值**，不一致＝`UnsupportedSchema`（用例 `electron_chain_test.cpp` 的 product 格与 `electron_feed_test.cpp:175` 各证一半）。
-6. **构建与门禁面**：源在 `CMakeLists.txt:406`；v2 单测 **24 项**（`add_test` :426-576，本轮新增 `electron_feed` :570／`electron_chain` :576）＋契约 `release_chain_v2` :610（python3 缺失的显式警告在 :600-604，`fns-sign` 与 python3 同门才注册 :605）；发布链用例块与 §6 旧行号（:563/:565-578）已随本笔前移，以本节为准。五态势 `ctest -N` **88／112／114／99／125**（off／v2／v2＋SIGN／v2＋BACK／全开），ASan 子集 24/24，七把变异锚与四条如实语义差（stagingPercentage 忽略、单行 releaseNotes、预发布拒读、blockmap 不读）见 `docs/updater-v2-rebuild-plan.md` §21。
+6. **构建与门禁面**（dated 顶面复算 2026-12-07 · 主线，以下值现测于 `5de7b1b` 树）：源列表在 `CMakeLists.txt:382-411`（末条 `async.cpp` ＝ `:410`）；v2 单测 **25 项**（`add_test` :430-587，其中 `electron_feed` :574／`electron_chain` :580／WP-12 的 `async_download` :587）＋契约 `release_chain_v2` :621（python3 缺失的显式警告在 :611-615，`fns-sign` 与 python3 同门才注册 :616）；发布链用例块与 §6 旧行号（:563/:565-578）已随本笔前移，以本节为准。五态势 `ctest -N` **88／113／115／99／126**（off／v2／v2＋SIGN／仅 BACK／全开；旧档 88／112／114／99／125 属 `5f2a3e2` 基线，见 `code-wiki/11-testing-quality.md` 顶面轮 dated 校正），ASan 子集 24/24 ＝WP-10 时代的运行账（WP-12 后未重跑，勿当现值），七把变异锚与四条如实语义差（stagingPercentage 忽略、单行 releaseNotes、预发布拒读、blockmap 不读）见 `docs/updater-v2-rebuild-plan.md` §21。
    - dated 复核（2026-12-07 · WP-11 后）：本行的**数字与用例数仍成立，行号整体 +2**（WP-11 只往 `fns_cli` 源列表 `:100-101` 插一行 `tools/cli/src/release_trust.cpp`，`CMakeLists.txt` 里 v2 侧无新增/删除用例）。现测＝源 `electron_feed.cpp` :406→**:408**；`add_test` :426-576→**:428-578**（块内 `add_test(NAME` 计数仍 **24**）；`electron_feed` :570→**:572**／`electron_chain` :576→**:578**；契约 `release_chain_v2` :610→**:612**（块 :599-618→**:601-620**、缺 python3 警告 :600-604→**:602-606**、注册门 :605→**:607**）。逐条见 §11。
 
 ## 11. 第三阶预留位与锚点复核（2026-12-07 · WP-11 后）
@@ -130,3 +130,17 @@
    - 本页 §7 里「`e2e_update_back`（`CMakeLists.txt:1689-1691`）」指向的是 `fns_add_e2e_test` 宏体（现测 `add_test(NAME e2e_${name} …)` 在 **:1690**），真正的 BACK 门内注册在 **:1732**；两处不同物，引用时按需要写后者。
    - 本页 §7 的 `relaunch_win_back`（原记 `:314-318`）现测＝块 `:317-320`（`add_test` 在 :320）。
    - **判据沿用本仓纪律**：结论级行号必须按现测树 `grep -n` 字面串命中后才落笔，祖先树的数不覆写历史档，只加 dated 行。
+7. **顶面复算（dated 2026-12-07 · 主线，WP-12 之后；现测树＝`5de7b1b`，五棵全新 configure）**：本项覆写第 5 项里「**用例数与五态势不变**／块内 `add_test(NAME` 现测仍 24」＝那两句自此是 WP-11 存档值。WP-12 在 v2 源列表与测试块各插了行（换算真源＝`docs/updater-v2-rebuild-plan.md` §27 四张面），逐格现测如下。
+
+   | 锚 | WP-11 记录 | 顶面现测 |
+   | --- | --- | --- |
+   | `option(FENESTRA_ENABLE_UPDATER)` | :380 | **:380**（未位移） |
+   | v2 源列表尾 | :408（`electron_feed.cpp`） | **:410（`async.cpp`）**；`add_library(fns_updater STATIC` :382、列表闭 `)` :411、`target_include_directories(fns_updater …)` **:412**、`target_link_libraries(fns_updater …)` **:413** |
+   | 单测 `add_test` 区间 | :428-578（24 项） | **:430-587（25 项）**，首条 `error` :430、尾条 WP-12 的 `async_download` :587 |
+   | `electron_feed`／`electron_chain` 注册 | :572／:578 | **:574／:580** |
+   | `fns-sign` 独立门（option／if／add_executable／endif） | :586／:587／:593／:597 | **:595／:596／:602／:606** |
+   | 契约 `add_test(NAME release_chain_v2)` | :612 | **:621** |
+   | 契约块／缺 python3 警告／注册门 | :601-620／:602-606／:607 | **:608-629／:611-615／:616** |
+   | 五态势 `ctest -N`（off／v2／v2＋SIGN／仅 BACK／全开） | 88／112／114／99／125 | **88／113／115／99／126** |
+
+   用例名与旧树 `build-cnt10-*` 逐字比对＝差集只有 `async_download` 一条，故增量只落在含 `FENESTRA_ENABLE_UPDATER=ON` 的三档（off／仅 BACK 两档仍 88／99）。**反向锚**＝本项不覆写第 5 项那张 WP-11 表（它是那一轮的账），且今后任何 `add_test` 或源列表插入都会同时改掉上面两类数字，引用前重跑 `ctest -N` 与 `grep -n`。

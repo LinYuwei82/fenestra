@@ -599,7 +599,7 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
 
 - **交付两笔（本地未推）**：`14c9d8e`＝能力面（`SecurityLevel` 双档、`headers`/`AuthChallenge` 私有源缝、
   `update-cancelled`、`electron_compat.h` 别名、`pkg_sign` 三平台、HTTPS 门、错误码 +3）；
-  `982cc05`＝**只翻默认**一行（`config.h:62`，回退＝改回 `High`）。次序按裁决落成「能力先落、
+  `982cc05`＝**只翻默认**一行（`config.h:64`，回退＝改回 `High`）。次序按裁决落成「能力先落、
   默认后翻、各自可 revert」。**归账勘正**：本车道 WP-9 码笔就是这两笔——早前笔记里的 `e134ced`
   实＝cli WP-B（`fns release` 只读侧）、`7f0929b` 在本仓历史中不存在，引用作废。
 - **macOS `SecStaticCode` 探针实证（本机现场，判据来自探针而非文档）**：签名有效→`kSecCodeInfoFlags`
@@ -909,7 +909,7 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
     Win200 v2 单元只能 **23/24**（`#22 Not Run`）。
   - **D3** `release_chain_v2` 在 Windows 两机同点失败＝`release_chain_v2_probe.cpp:141 taken.has_value()`，
     **根因已实测非推断**：隔离副本插一行 DIAG 后回显 `err=package untrusted`＋
-    `asset=…windows-x64-unsigned.exe`＋`trust=0`。机制＝`config.h:62` 默认 Simple → `updater.cpp:22-24`
+    `asset=…windows-x64-unsigned.exe`＋`trust=0`。机制＝`config.h:64` 默认 Simple → `updater.cpp:22-24`
     置 `RequirePlatformSignature` → `download.cpp:154` 落地前核包体签名 → `pkg_sign.cpp:43-46` 对 `.exe`
     为真 → 桩包过不了 `pkg_sign.h:46-48`。Linux（`:150-153` 恒 false）／mac（`:85-87` 只认 `.app`）落
     `Unsupported` 放行故绿。⇒ **契约用例的夹具形态与档位不自洽**（该行为本身在 `pkg_sign_test.cpp:270`

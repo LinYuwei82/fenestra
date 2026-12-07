@@ -4,11 +4,13 @@
 
 ## 1. tests/ 分类地图（注册区 `CMakeLists.txt:960-1805`，受 `FENESTRA_BUILD_TESTS` 门控）
 
-> 本机（macOS／`CMAKE_BUILD_TYPE=Release`／全新 configure）`ctest -N` 实测条目数，按门分档：三门全关 **88**、仅 `FENESTRA_ENABLE_UPDATER=ON` **112**、v2+`FENESTRA_ENABLE_SIGN=ON` **114**、仅 `FENESTRA_ENABLE_UPDATER_BACK=ON` **99**、v2+归档+SIGN **125**（WP-9 三例 `security_level`／`pkg_sign`／`cancel_event` 令每个 v2 档 ＋3；WP-10 两例 `electron_feed`／`electron_chain` 再 ＋2）。跨平台/跨档位数字不可横比。
+> 本机（macOS／`CMAKE_BUILD_TYPE=Release`／全新 configure）`ctest -N` 实测条目数，按门分档：三门全关 **88**、仅 `FENESTRA_ENABLE_UPDATER=ON` **113**、v2+`FENESTRA_ENABLE_SIGN=ON` **115**、仅 `FENESTRA_ENABLE_UPDATER_BACK=ON` **99**、v2+归档+SIGN **126**（WP-9 三例 `security_level`／`pkg_sign`／`cancel_event` 令每个 v2 档 ＋3；WP-10 两例 `electron_feed`／`electron_chain` 再 ＋2；WP-12 一例 `async_download` 再 ＋1）。跨平台/跨档位数字不可横比。
 >
 > dated 锚点校正（2026-12-07，WP-10 轮）：上一行的档位数字＝WP-10 后在五棵全新树 `build-cnt10-*` 重测（旧档 88/110/112/99/123 是 WP-9 时代的账，保留在重建方案 §20）。本页其余**非更新器**的 `CMakeLists.txt:NNN` 行号是对更早的树量出来的，已随源列表与测试块插入而整体下移，引用前须按字面串重新定位——本轮只实测并改写了更新器相关格子（:378／:426-576／:599-618／:251-373）。
 >
 > dated 锚点校正（2026-12-07，WP-11 轮）：WP-11 只在 `CMakeLists.txt:100-101` 给 `fns_cli` 源列表插了一行 `release_trust.cpp`（含注释），**该点之后整体 +2**，故上条 WP-10 的账（:378／:426-576／:599-618／:251-373）自此是**存档而非现值**（现值＝:380／:428-578／:601-620／:253-374）。**用例数不变**：v2 单元仍 24、契约仍 1，五态计数 88/112/114/99/125 照旧（本轮在全新树 `build-wp11` 复算＝114）。本轮同时重测并改写了 CLI 注册区（:1245-1301，`fns-sign` 门 :1286-1294）与 §1.1 标题的区段说法——那两处不是 +2，而是更早提交的累计漂移；页内其它非更新器格子仍按上条纪律「引用前按字面串定位」。
+>
+> dated 计数校正（2026-12-07 顶面轮）：上两条的 88/112/114/99/125 是 **`5f2a3e2` 基线**的账（`build-cnt10-*` 于当日 18:24 configure，不含 WP-12 的用例注册）。本轮在五棵全新树 `build-cnt20-*` @ 顶 `5de7b1b` 重测＝**88／113／115／99／126**；与旧树用例名逐字比对，差集**只有 `async_download` 一条**（它随 `FENESTRA_ENABLE_UPDATER=ON` 注册，故 off／仅 BACK 两档保持 88／99）。旧值在本页保留为**存档**，引用顶面数字须用本条五值。**反向锚**＝任何 `add_test` 增减都会改这五个数，引用前重跑 `ctest -N`，别拿本页历史值当现值。
 
 ### 1.1 跨平台单测/契约测（`add_test` 在根 `CMakeLists.txt` 首现 :166、末现 :1933；区段号随源列表插入持续漂移，引用前按用例名 grep 定位）
 

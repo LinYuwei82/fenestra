@@ -126,7 +126,7 @@ $ git grep -l "download_async\|AsyncDownload" 5f2a3e2 -- updater-back
 | 锚 | 钉 `5f2a3e2` | 现测 `bcb3418` | 成因 |
 | --- | --- | --- | --- |
 | `CMakeLists.txt` 的 `target_include_directories(fns_updater PUBLIC updater/include)` | `:410` | **`:412`**（`:410` 现为 `updater/src/async.cpp`） | WP-12 把 async 源编进 target |
-| `config.h` `security_level = Simple` | `:62` | **`:64`** | 线 A 在 `:60-63` 插入 Windows Authenticode 注释 |
+| `config.h` `security_level = Simple` | `:62` | **`:64`** | `5165508`（12-07 20:55 线 D 可移植性清单笔）在**新 `:62-63`** 插入两行 Windows Authenticode 注释（hunk `@@ -59,6 +59,8 @@`）＝非线 A：线 A 在该头的笔 `982cc05` 改值不改行，不产生位移 |
 | `config.h` `AuthChallenge auth` | `:66` | **`:68`** | 同上（＋2） |
 | `config.h` 字段区末 | `:66` | `:68` ⇒ §1 的 `:47-66` 读作 `:47-68` | 同上 |
 | `option(FENESTRA_ENABLE_UPDATER`／`add_library(fns_updater STATIC` | `:380`／`:382` | **未位移**（仍 `:380`／`:382`） | — |
