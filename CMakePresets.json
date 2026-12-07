@@ -24,9 +24,10 @@
     },
     {
       "name": "ci-windows-pack",
-      "displayName": "Windows x64 packaging (updater-back + signing tool)",
+      "displayName": "Windows x64 packaging (updater + updater-back + signing tool)",
       "inherits": "ci-windows",
       "cacheVariables": {
+        "FENESTRA_ENABLE_UPDATER": "ON",
         "FENESTRA_ENABLE_UPDATER_BACK": "ON",
         "FENESTRA_ENABLE_SIGN": "ON"
       }
@@ -37,14 +38,20 @@
       "inherits": "base",
       "generator": "Unix Makefiles",
       "cacheVariables": {
-        "FENESTRA_ENABLE_SQLITE": "ON"
+        "FENESTRA_ENABLE_SQLITE": "ON",
+        "FENESTRA_ENABLE_UPDATER": "ON",
+        "FENESTRA_ENABLE_SIGN": "ON"
       }
     },
     {
       "name": "ci-macos",
       "displayName": "macOS (AppleClang + WKWebView)",
       "inherits": "base",
-      "generator": "Unix Makefiles"
+      "generator": "Unix Makefiles",
+      "cacheVariables": {
+        "FENESTRA_ENABLE_UPDATER": "ON",
+        "FENESTRA_ENABLE_SIGN": "ON"
+      }
     }
   ],
   "buildPresets": [

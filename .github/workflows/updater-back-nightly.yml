@@ -40,12 +40,14 @@ jobs:
       - name: Configure
         shell: bash
         run: |
+          # WP-6 起本档只开备用档门（不带 SIGN／v2）：回退姿势＝`-DFENESTRA_ENABLE_UPDATER_BACK=ON`
+          # 单开即可编译＋跑满，不隐含对 v2 模块或 fns-sign 的依赖。
           if [ "$RUNNER_OS" = "Windows" ]; then
             cmake -S . -B build -G "Visual Studio 17 2022" -A x64 \
-              -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON
+              -DFENESTRA_ENABLE_UPDATER_BACK=ON
           else
             cmake -S . -B build -DCMAKE_BUILD_TYPE='${{ github.event.inputs.build_config || 'Release' }}' \
-              -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON
+              -DFENESTRA_ENABLE_UPDATER_BACK=ON
           fi
 
       - name: Build

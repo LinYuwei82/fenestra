@@ -117,8 +117,8 @@ int release_dry_run(const fs::path& project) {
 }  // namespace
 
 // status：tag/Release/资产/清单信封实况复查＋Q2 版本一致性；Gitee 预留列（Q5）。
-// 资产配对＝CI 真实约定（gen_release_manifest 产物名）：信封 manifest-<p>.json ＋
-// payload manifest-<p>.payload.json，逐平台复查，任一红即残缺。
+// 资产配对＝CI 真实约定（gen_release_manifest 产物名）：信封 manifest-*.json ＋
+// payload manifest-*.payload.json（v2＝单份 manifest-feed 覆盖全平台），逐个复查，任一红即残缺。
 int release_status(const fs::path& project) {
     ReleaseConfig cfg;
     std::string error;

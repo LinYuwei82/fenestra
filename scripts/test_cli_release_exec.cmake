@@ -463,11 +463,9 @@ endif()
 if(NOT gate_out MATCHES "· publish v9\\.9\\.9")
     message(FATAL_ERROR "写入计划未列出 publish: ${gate_out}")
 endif()
-# 门前的真实尾段（sign/verify 在门之前执行）＝私钥物化＋双平台信封＋本地重验签全绿。
-foreach(marker "sign\\(manifest\\): manifest-macos\\.json 已生成"
-               "sign\\(manifest\\): manifest-linux\\.json 已生成"
-               "verify: manifest-macos\\.json 验签通过＋version 一致（seq=3）"
-               "verify: manifest-linux\\.json 验签通过＋version 一致（seq=3）")
+# 门前的真实尾段（sign/verify 在门之前执行）＝私钥物化＋v2 单份多产物信封＋本地重验签全绿。
+foreach(marker "sign\\(manifest\\): manifest-feed\\.json 已生成"
+               "verify: manifest-feed\\.json 验签通过＋version 一致（seq=3）")
     if(NOT gate_out MATCHES "${marker}")
         message(FATAL_ERROR "门前尾段缺少标记: ${marker}")
     endif()
@@ -489,13 +487,13 @@ endif()
 # 2) --yes 全链：真件签清单→本地验签→上传草稿资产→推 tag→发布→status 全列通过。
 chain_run(NAME chain GH gh-main TAGS tags-main EXPECT_ZERO ARGS --yes OUT full_out)
 foreach(marker "交互门: --yes 直通"
-               "upload-assets: 新上传 6 项（远端原有 0 项）"
+               "upload-assets: 新上传 4 项（远端原有 0 项）"
                "release 链完成（status 全列通过）")
     if(NOT full_out MATCHES "${marker}")
         message(FATAL_ERROR "全链缺少标记: ${marker}")
     endif()
 endforeach()
-if(NOT EXISTS "${OUT}/gh-main/assets/manifest-macos.json")
+if(NOT EXISTS "${OUT}/gh-main/assets/manifest-feed.json")
     message(FATAL_ERROR "信封未随资产上传（§4 清单必须发布）")
 endif()
 if(EXISTS "${OUT}/gh-main/draft")
@@ -510,8 +508,8 @@ if(NOT full_out MATCHES "\\[gitee\\] 预留")
     message(FATAL_ERROR "status 缺 Q5 预留列: ${full_out}")
 endif()
 journal_lines(gh-main j2)
-if(NOT j2 EQUAL 9)
-    message(FATAL_ERROR "远端写记录数＝${j2}，预期 6 upload＋1 create＋1 push tag＋1 publish: ${full_out}")
+if(NOT j2 EQUAL 7)
+    message(FATAL_ERROR "远端写记录数＝${j2}，预期 4 upload＋1 create＋1 push tag＋1 publish: ${full_out}")
 endif()
 # §5.2 生命周期：临时私钥文件与 public.hex 均不留残件（全链跑完后）。
 file(GLOB leftovers "${OUT}/tmp/T_fns_sign_*")
@@ -580,7 +578,7 @@ if(NOT j3 EQUAL j2)
     message(FATAL_ERROR "重跑产生了新的远端写（${j2} -> ${j3}）: ${rerun_out}")
 endif()
 
-# 4) digest 判等＋tag/发布幂等：状态表只到 verify，远端已有同内容 6 项＝全跳过、新上传 0。
+# 4) digest 判等＋tag/发布幂等：状态表只到 verify，远端已有同内容 4 项＝全跳过、新上传 0。
 make_project(chain_skip "${PUB64}")
 file(MAKE_DIRECTORY "${OUT}/chain_skip/.fns-release/9.9.9")
 file(COPY "${OUT}/chain/.fns-release/9.9.9/assets"
@@ -590,8 +588,7 @@ seed_state(chain_skip 3 "plan,build,package,sign(binary),manifest,sign(manifest)
 # 判等前置夹具完整性断言＝本地件与桩内已存件必须逐字节同（判据分诊：此断言绿而 CLI 报冲突＝红在
 # 判等/摘要侧；此断言红＝红在夹具复制侧）。
 foreach(pair "assets/stub-macos-9.9.9.zip" "assets/stub-linux-9.9.9.zip"
-               "manifests/manifest-macos.json" "manifests/manifest-linux.json"
-               "manifests/manifest-macos.payload.json" "manifests/manifest-linux.payload.json")
+               "manifests/manifest-feed.json" "manifests/manifest-feed.payload.json")
     string(REPLACE "/" ";" segs "${pair}")
     list(GET segs 0 sub)
     list(GET segs 1 leaf)
@@ -617,10 +614,10 @@ endforeach()
 chain_run(NAME chain_skip GH gh-main TAGS tags-main EXPECT_ZERO ARGS --yes OUT skip_out)
 string(REGEX MATCHALL "同内容跳过（digest 判等）" skips "${skip_out}")
 list(LENGTH skips skip_count)
-if(NOT skip_count EQUAL 6)
-    message(FATAL_ERROR "digest 判等跳过数＝${skip_count}，预期 6: ${skip_out}")
+if(NOT skip_count EQUAL 4)
+    message(FATAL_ERROR "digest 判等跳过数＝${skip_count}，预期 4: ${skip_out}")
 endif()
-foreach(marker "新上传 0 项（远端原有 6 项）" "tag: v9\\.9\\.9 已在远端，跳过（幂等）"
+foreach(marker "新上传 0 项（远端原有 4 项）" "tag: v9\\.9\\.9 已在远端，跳过（幂等）"
                "publish-release: 已是发布态，跳过（幂等）")
     if(NOT skip_out MATCHES "${marker}")
         message(FATAL_ERROR "全幂等重跑缺少标记: ${marker}")
@@ -688,8 +685,7 @@ file(MAKE_DIRECTORY "${OUT}/chain_zero/.fns-release/9.9.9")
 file(COPY "${OUT}/chain/.fns-release/9.9.9/assets"
           "${OUT}/chain/.fns-release/9.9.9/manifests"
      DESTINATION "${OUT}/chain_zero/.fns-release/9.9.9")
-file(REMOVE "${OUT}/chain_zero/.fns-release/9.9.9/manifests/manifest-macos.json"
-            "${OUT}/chain_zero/.fns-release/9.9.9/manifests/manifest-linux.json")
+file(REMOVE "${OUT}/chain_zero/.fns-release/9.9.9/manifests/manifest-feed.json")
 seed_state(chain_zero 3 "plan,build,package,sign(binary),manifest,sign(manifest)" 0)
 chain_run(NAME chain_zero GH gh-zero TAGS tags-zero EXPECT_CODE "零信封＝未签禁传（§4 硬断言），上传阶段不可达"
     ARGS --yes OUT zero_out)
@@ -724,8 +720,8 @@ if(NOT enc_out MATCHES "manifest\\] 完成")
     message(FATAL_ERROR "敌意码页下清单阶段未走通: ${enc_out}")
 endif()
 journal_lines(gh-enc j8)
-if(NOT j8 EQUAL 9)
-    message(FATAL_ERROR "敌意码页全链远端写数＝${j8}，预期 9: ${enc_out}")
+if(NOT j8 EQUAL 7)
+    message(FATAL_ERROR "敌意码页全链远端写数＝${j8}，预期 7: ${enc_out}")
 endif()
 
 # 9) #24 端到端黄列：pwsh 不在 PATH 时，签名凭据在位必须出声（旧形只认 PFX⇒只配 ATS 的静默漏签）。

@@ -535,19 +535,41 @@ endif()
 
 # ---------- 发布清单签名工具（独立门，默认关闭） ----------
 # 早于清单切 v2 就位：fns-sign 不能压在更新模块门里，否则会出现
-# 「新清单已发、签名工具还在旧门内」的窗口。当前仍复用 v1 的 base64/信封代码，
-# 故要求同批开 FENESTRA_ENABLE_UPDATER_BACK；WP-6 把语义切到 v2 后再解耦。
+# 「新清单已发、签名工具还在旧门内」的窗口。
 option(FENESTRA_ENABLE_SIGN "Build the fns-sign release manifest signer" OFF)
 if(FENESTRA_ENABLE_SIGN)
-    if(NOT TARGET fns_updater_back)
+    if(NOT TARGET fns_updater)
         message(FATAL_ERROR
-            "FENESTRA_ENABLE_SIGN 需要 fns_updater_back：请同时设 -DFENESTRA_ENABLE_UPDATER_BACK=ON"
-            "（v1 签名工具复用 v1 的 base64 与信封代码，解耦在 WP-6）")
+            "FENESTRA_ENABLE_SIGN 需要 v2 更新模块：请同时设 -DFENESTRA_ENABLE_UPDATER=ON"
+            "（fns-sign 复用 v2 的 base64／信封解码／清单身份判定，与客户端严格同源）")
     endif()
     add_executable(fns-sign tools/sign/src/main.cpp)
-    target_include_directories(fns-sign PRIVATE updater-back/src)
-    target_link_libraries(fns-sign PRIVATE fns_updater_back)
+    target_include_directories(fns-sign PRIVATE updater/src)
+    target_link_libraries(fns-sign PRIVATE fns_updater)
     fns_apply_warnings(fns-sign)
+endif()
+
+# WP-6 发布链↔客户端契约（仅在有 fns-sign ＋ python3 ＋ 开测试时注册）：真脚本产清单、
+# 真工具签信封、真 v2 客户端读通＋四类必拒形态。放这儿是因为要引用 $<TARGET_FILE:fns-sign>。
+find_program(FNS_PYTHON3 NAMES python3 python)
+if(FENESTRA_ENABLE_UPDATER AND FENESTRA_BUILD_TESTS AND NOT FNS_PYTHON3)
+    # 用例「没注册」和「跑了但通过」在 ctest 汇总里长得一样，故缺失必须显形，不能静默降级。
+    message(WARNING
+        "未找到 python3／python：发布链契约用例 release_chain_v2 不会注册（CI 面必须出现该用例）")
+endif()
+if(FENESTRA_ENABLE_UPDATER AND FENESTRA_BUILD_TESTS AND TARGET fns-sign AND FNS_PYTHON3)
+    add_executable(release_chain_v2_probe updater/tests/release_chain_v2_probe.cpp)
+    target_include_directories(release_chain_v2_probe PRIVATE updater/src)
+    target_link_libraries(release_chain_v2_probe PRIVATE fns_updater)
+    fns_apply_warnings(release_chain_v2_probe)
+    add_test(NAME release_chain_v2
+        COMMAND ${CMAKE_COMMAND}
+            -DPYTHON3=${FNS_PYTHON3}
+            -DSIGNER=$<TARGET_FILE:fns-sign>
+            -DPROBE=$<TARGET_FILE:release_chain_v2_probe>
+            -DROOT=${CMAKE_CURRENT_SOURCE_DIR}
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/release-chain-v2-work
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_release_chain_v2.cmake)
 endif()
 
 # ---------- 内核组合根（Runtime / App） ----------

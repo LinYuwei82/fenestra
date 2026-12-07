@@ -269,7 +269,7 @@ if(APPLE)
     endif()
 endif()
 
-# 12) #10 WP-F 弃用提示（脚本半边契约）：直接调用＝stderr 一条 [deprecated] 且含改法指向
+# 12) #10 WP-F 指引提示（脚本半边契约，WP-6 起措辞为 [notice]）：直接调用＝stderr 一条且含改法指向
 #     fns release，stdout 零污染、退出码语义不变；FNS_ORCHESTRATION=1（CLI 调用形态）＝静默。
 #     调用点半边（CLI 置标记）＝cli_release_exec 2a/2b 旁证。Windows ps1 面在 CI windows
 #     runner 实测；mac 本面跑不到＝如实待收，不放永绿断言。
@@ -280,9 +280,13 @@ if(DEFINED ROOT)
     file(WRITE "${dep_dir}/assets/Fenestra-9.9.9-macos-unsigned.zip" "dep-artifact\n")
     file(WRITE "${dep_dir}/plain.bin" "not-macho\n")
 
-    # dep_probe(NAME x MARKED? COMMAND ...)：直调判据（捕获口径同 release_run＝文件中转免码页）。
+    # dep_probe(NAME x TOKEN? MARKED? COMMAND ...)：直调判据（捕获口径同 release_run＝文件中转免码页）。
+    # TOKEN＝该入口的提示标记：旧发布入口 [deprecated]，v2 清单生成器 [notice]（WP-6 起它不是弃用件）。
     function(dep_probe)
-        cmake_parse_arguments(DP "MARKED" "NAME" "COMMAND" ${ARGN})
+        cmake_parse_arguments(DP "MARKED" "NAME;TOKEN" "COMMAND" ${ARGN})
+        if("${DP_TOKEN}" STREQUAL "")  # 不加引号时未定义名会被当字面串比较＝默认永不生效
+            set(DP_TOKEN "deprecated")
+        endif()
         if(DP_MARKED)
             set(ENV{FNS_ORCHESTRATION} "1")
         else()
@@ -298,16 +302,16 @@ if(DEFINED ROOT)
         if(NOT dep_result EQUAL 0)
             message(FATAL_ERROR "[dep:${DP_NAME}] exit ${dep_result} != 0: ${dep_err}")
         endif()
-        if(dep_out MATCHES "\\[deprecated\\]")
+        if(dep_out MATCHES "\\[(deprecated|notice)\\]")
             message(FATAL_ERROR "[dep:${DP_NAME}] 提示混进 stdout＝既有 stdout 判据被污染: ${dep_out}")
         endif()
         if(DP_MARKED)
-            if(dep_err MATCHES "\\[deprecated\\]")
+            if(dep_err MATCHES "\\[${DP_TOKEN}\\]")
                 message(FATAL_ERROR "[dep:${DP_NAME}] FNS_ORCHESTRATION=1 仍出提示＝抑制契约破裂")
             endif()
         else()
-            if(NOT dep_err MATCHES "\\[deprecated\\]")
-                message(FATAL_ERROR "[dep:${DP_NAME}] 直接调用缺弃用提示（stderr）: ${dep_err}")
+            if(NOT dep_err MATCHES "\\[${DP_TOKEN}\\]")
+                message(FATAL_ERROR "[dep:${DP_NAME}] 直接调用缺 [${DP_TOKEN}] 提示（stderr）: ${dep_err}")
             endif()
             if(NOT dep_err MATCHES "fns (release|package)")
                 message(FATAL_ERROR "[dep:${DP_NAME}] 提示缺改法指向: ${dep_err}")
@@ -329,19 +333,20 @@ if(DEFINED ROOT)
 
     find_program(DEP_PYTHON3 python3)
     if(DEP_PYTHON3)
-        dep_probe(NAME gen COMMAND "${DEP_PYTHON3}" "${dep_scripts}/gen_release_manifest.py"
+        dep_probe(NAME gen TOKEN notice
+            COMMAND "${DEP_PYTHON3}" "${dep_scripts}/gen_release_manifest.py"
             --assets "${dep_dir}/assets" --out-dir "${dep_dir}/manifests"
             --version 9.9.9 --release-seq 1 --channel stable
             --base-url "http://example.invalid/releases/download/v9.9.9" --notes "dep")
-        dep_probe(MARKED NAME gen-m COMMAND "${DEP_PYTHON3}"
+        dep_probe(MARKED NAME gen-m TOKEN notice COMMAND "${DEP_PYTHON3}"
             "${dep_scripts}/gen_release_manifest.py"
             --assets "${dep_dir}/assets" --out-dir "${dep_dir}/manifests"
             --version 9.9.9 --release-seq 1 --channel stable
             --base-url "http://example.invalid/releases/download/v9.9.9" --notes "dep")
         # 清单产出仍生成（提示不影响功能）＝stdout 判据通道非空的反向证明。
-        file(GLOB dep_manifests "${dep_dir}/manifests/manifest-macos.payload.json")
+        file(GLOB dep_manifests "${dep_dir}/manifests/manifest-feed.payload.json")
         if(NOT dep_manifests)
-            message(FATAL_ERROR "[dep:gen] payload 未产出＝弃用提示改动伤了功能")
+            message(FATAL_ERROR "[dep:gen] payload 未产出＝提示措辞改动伤了功能")
         endif()
     endif()
     if(APPLE)

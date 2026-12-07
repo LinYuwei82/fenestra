@@ -1,5 +1,6 @@
-// fns-sign：为自动更新清单生成/校验 Ed25519 签名信封。
-// 信封格式与 updater 模块一致：{"payload":"<base64>","signature":"<base64>"}。
+// fns-sign：为 v2 自动更新清单生成/校验 Ed25519 签名信封。
+// 信封格式与 updater 模块一致：{"payload":"<base64>","signature":"<base64>"[,"key_id":".."]}。
+// 信任根口径：签名对象是 payload 的**原始字节**，不是 base64 文本，也不是重新序列化后的 JSON。
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -13,11 +14,14 @@
 #include <vector>
 
 #include "base64.h"
-#include "fns/updater_back/error.h"
-#include "fns/updater_back/manifest.h"
+#include "fns/updater/error.h"
+#include "fns/updater/manifest.h"
 #include "fns/crypto/signature.h"
 
 namespace {
+
+using fns::updater::base64_decode;
+using fns::updater::base64_encode;
 
 std::optional<std::string> read_file(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
@@ -54,20 +58,62 @@ std::span<const std::byte> as_bytes(std::string_view text) {
     return {reinterpret_cast<const std::byte*>(text.data()), text.size()};
 }
 
-int fail(std::string_view message, fns::updater_back::UpdateError code) {
-    std::cerr << "fns-sign: " << message << " (" << fns::updater_back::to_string(code) << ")\n";
+int fail(std::string_view message, fns::updater::UpdateError code) {
+    std::cerr << "fns-sign: " << message << " (" << fns::updater::to_string(code) << ")\n";
     return 1;
 }
 
 int fail(std::string_view message, fns::crypto::CryptoError code) {
-    return fail(message, fns::updater_back::from_crypto_error(code));
+    return fail(message, fns::updater::from_crypto_error(code));
+}
+
+// JSON 字符串值转义：key_id 是发布方给的标签，允许空格与连字符，但引号／反斜杠必须转义，
+// 否则一个写错的标签会破掉整个信封行（工具输出直接进发布资产，没有二次校验）。
+std::string json_escape(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (const char ch : text) {
+        if (ch == '"' || ch == '\\') {
+            out.push_back('\\');
+        } else if (static_cast<unsigned char>(ch) < 0x20) {
+            char buffer[8];
+            std::snprintf(buffer, sizeof(buffer), "\\u%04x", static_cast<unsigned>(ch));
+            out.append(buffer);
+            continue;
+        }
+        out.push_back(ch);
+    }
+    return out;
+}
+
+// 清单身份闸门：本工具只签 v2 清单。签一份客户端不会认领的 payload＝产出一个必被拒绝的
+// 发布资产，错误要到客户端才暴露，故在此就地拒签（schema/format 由发布链与客户端同源）。
+std::optional<fns::updater::ManifestIdentity> check_identity(std::string_view payload) {
+    auto parsed = fns::updater::parse_manifest_identity(payload);
+    if (!parsed) {
+        fail("payload is not a readable manifest object", parsed.error());
+        return std::nullopt;
+    }
+    const fns::updater::ManifestIdentity identity = *parsed;
+    if (identity.schema != fns::updater::kManifestSchema ||
+        identity.format != fns::updater::kManifestFormat) {
+        std::cerr << "fns-sign: 清单身份不在认领范围：schema=" << identity.schema
+                  << " format=" << (identity.format.empty() ? "<none>" : identity.format)
+                  << "（本工具只签 schema " << fns::updater::kManifestSchema << " ＋ \""
+                  << fns::updater::kManifestFormat << "\"）\n";
+        return std::nullopt;
+    }
+    return identity;
 }
 
 int command_sign(const std::string& manifest_path, const std::string& key_path,
-                 const std::string& out_path) {
+                 const std::string& out_path, const std::string& key_id) {
     const auto payload = read_file(manifest_path);
     if (!payload) {
         std::cerr << "fns-sign: cannot read " << manifest_path << "\n";
+        return 1;
+    }
+    if (!check_identity(*payload)) {
         return 1;
     }
     const auto key_text = read_file(key_path);
@@ -80,27 +126,31 @@ int command_sign(const std::string& manifest_path, const std::string& key_path,
         std::cerr << "fns-sign: key is not valid hex\n";
         return 1;
     }
+    // 签名对象的字节必须与落盘的 payload 完全一致（含结尾换行）：客户端解出的 base64 再验签，
+    // 任何一处不一致都是「签了另一份清单」。
     const auto signature = fns::crypto::sign_ed25519(as_bytes(*payload), *key);
     if (!signature) {
         return fail("signing failed", signature.error());
     }
-
-    const auto payload_b64 =
-        fns::updater_back::base64_encode(std::span<const std::byte>(as_bytes(*payload)));
-    const auto signature_b64 =
-        fns::updater_back::base64_encode(std::span<const std::byte>(*signature));
-    const std::string envelope = "{\"payload\":\"" + payload_b64 + "\",\"signature\":\"" +
-                                 signature_b64 + "\"}\n";
+    const auto payload_b64 = base64_encode(as_bytes(*payload));
+    const auto signature_b64 = base64_encode(std::span<const std::byte>(*signature));
+    std::string envelope = "{\"payload\":\"" + payload_b64 + "\",\"signature\":\"" + signature_b64 +
+                           "\"";
+    if (!key_id.empty()) {
+        envelope += ",\"key_id\":\"" + json_escape(key_id) + "\"";
+    }
+    envelope += "}\n";
     if (!write_file(out_path, envelope)) {
         std::cerr << "fns-sign: cannot write " << out_path << "\n";
         return 1;
     }
-    std::cout << "fns-sign: signed " << manifest_path << " -> " << out_path << "\n";
+    std::cout << "fns-sign: signed " << manifest_path << " -> " << out_path
+              << (key_id.empty() ? "" : " key_id=" + key_id) << "\n";
     return 0;
 }
 
 int command_verify(const std::string& manifest_path, const std::string& envelope_path,
-                   const std::string& key_path) {
+                   const std::string& key_path, const std::string& want_key_id) {
     const auto payload = read_file(manifest_path);
     const auto envelope_text = read_file(envelope_path);
     const auto key_text = read_file(key_path);
@@ -113,16 +163,24 @@ int command_verify(const std::string& manifest_path, const std::string& envelope
         std::cerr << "fns-sign: key is not valid hex\n";
         return 1;
     }
-    const auto envelope = fns::updater_back::parse_envelope(*envelope_text);
-    if (!envelope) {
-        return fail("envelope is invalid", envelope.error());
+    // 走客户端同一条解码通道：外层结构＋严格 base64，两步任何一处不合法都在此报出。
+    const auto decoded = fns::updater::decode_envelope(*envelope_text);
+    if (!decoded) {
+        return fail("envelope is invalid", decoded.error());
     }
-    const auto signature = fns::updater_back::base64_decode(envelope->signature_b64);
-    if (!signature) {
-        return fail("signature is not base64", signature.error());
+    if (decoded->payload_text != *payload) {
+        std::cerr << "fns-sign: envelope payload does not match manifest file\n";
+        return 1;
     }
-    const auto ok = fns::crypto::verify_ed25519(as_bytes(*payload),
-                                                 std::span<const std::byte>(*signature), *key);
+    if (!want_key_id.empty() && decoded->key_id != want_key_id) {
+        std::cerr << "fns-sign: envelope key_id=" << (decoded->key_id.empty() ? "<none>"
+                                                                              : decoded->key_id)
+                  << " does not match --key-id=" << want_key_id << "\n";
+        return 1;
+    }
+    const auto ok = fns::crypto::verify_ed25519(as_bytes(decoded->payload_text),
+                                                std::span<const std::byte>(decoded->signature),
+                                                *key);
     if (!ok) {
         return fail("verification error", ok.error());
     }
@@ -130,16 +188,18 @@ int command_verify(const std::string& manifest_path, const std::string& envelope
         std::cerr << "fns-sign: signature does not match manifest\n";
         return 1;
     }
-    std::cout << "fns-sign: signature verified\n";
+    std::cout << "fns-sign: signature verified"
+              << (decoded->key_id.empty() ? "" : " key_id=" + decoded->key_id) << "\n";
     return 0;
 }
 
 void print_usage() {
     std::cout << "usage: fns-sign <command> [options]\n"
                  "  fns-sign sign --manifest <payload.json> --key <secret-key.hex>"
-                 " --out <envelope.json>\n"
+                 " --out <envelope.json> [--key-id <label>]\n"
                  "  fns-sign verify --manifest <payload.json> --envelope <envelope.json>"
-                 " --key <public-key.hex>\n";
+                 " --key <public-key.hex> [--key-id <label>]\n"
+                 "  sign 只接受 schema 2 ＋ format \"fns-v2\" 的 payload\n";
 }
 
 struct Options {
@@ -147,6 +207,7 @@ struct Options {
     std::string key;
     std::string out;
     std::string envelope;
+    std::string key_id;
 };
 
 bool parse_options(int argc, char** argv, Options& options) {
@@ -161,7 +222,10 @@ bool parse_options(int argc, char** argv, Options& options) {
             options.out = value;
         } else if (flag == "--envelope") {
             options.envelope = value;
+        } else if (flag == "--key-id") {
+            options.key_id = value;
         } else {
+            std::cerr << "fns-sign: unknown option " << flag << "\n";
             return false;
         }
     }
@@ -188,14 +252,14 @@ int main(int argc, char** argv) {
             print_usage();
             return 2;
         }
-        return command_sign(options.manifest, options.key, options.out);
+        return command_sign(options.manifest, options.key, options.out, options.key_id);
     }
     if (command == "verify") {
         if (options.envelope.empty()) {
             print_usage();
             return 2;
         }
-        return command_verify(options.manifest, options.envelope, options.key);
+        return command_verify(options.manifest, options.envelope, options.key, options.key_id);
     }
 
     print_usage();
