@@ -128,8 +128,15 @@ D1 能潜伏至今正是因为这条：本地 mac 绿＋CI 不编＝缺陷无人
   注入 `9.9.9`＝`Fenestra-9.9.9-Darwin.tar.gz`／顶目录 `Fenestra-9.9.9-Darwin/`；`cpack -G ZIP`
   同面（对应 windows 便携 zip 生成器）；变异锚＝在**修复前**的树上传 `-DFENESTRA_RELEASE_VERSION=9.9.9`，
   CPackConfig 仍写 `0.1.0`（证明旗标是真机制而非顺带绿）。
-- **未实测边界（如实记）**：DEB 面本机 CPack 无 DEB 生成器（mac 上 `cpack -G DEB` 报生成器不存在），
-  `Version` 控制字段留给 Linux 侧取样；该面与本类共用同一 `CPACK_PACKAGE_VERSION`，机制同一条。
+- **DEB 面（已于 Debian 13 真机补测，2026-12-07，树钉 `01bb273`、隔离目录 `~/fns33-deb-20261207`）**：
+  `-DFENESTRA_ENABLE_DEB=ON` 时 CPack 生成器列表＝
+  `TGZ;DEB`，缺省配置 `CPACK_PACKAGE_VERSION "0.1.0"` ⇒ 产物 `fenestra_0.1.0_amd64.deb`、
+  `dpkg-deb -f` 的 `Version: 0.1.0`（反向锚＝未注入时旧行为逐字不变）；同一 build 目录改注入
+  `-DFENESTRA_RELEASE_VERSION=9.9.9` 后 `cpack -G DEB` ⇒ `fenestra_9.9.9_amd64.deb`＋`Version: 9.9.9`，
+  包内 `./usr/bin/fns`／`./usr/bin/fns_plugin_host` 齐备（证 DEB 链本身可用，不是空壳产物）。
+  该面与 TGZ／ZIP 共用同一个 `CPACK_PACKAGE_VERSION`，机制同一条，故无需在发布链上另加旗标。
+  注：`CPACK_DEBIAN_PACKAGE_SHLIBDEPS=ON` 需要 `dpkg-dev`（`dpkg-shlibdeps`），缺失时 `cpack -G DEB` 会红——
+  这是打包机依赖，不是本缺陷的一部分。
 
 ## D8 Windows 作业的默认壳是 pwsh：行尾反斜杠不续行＝旗标静默丢失
 
