@@ -207,12 +207,13 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 > ① 本节上文（含 §3.7 原证据与下表行内的 `fns::updater` 引用）按 §末路径口径读作 **v1 归档**
 > `updater-back/`＋`fns::updater_back`＋测试名 `_back` 后缀。**v2 新模块真源**＝
 > `updater/include/fns/updater/*` + `updater/src/*.cpp` + `updater/tests/`，门
-> `FENESTRA_ENABLE_UPDATER`（`CMakeLists.txt:378`），ctest 名 20 项（`error` / `version` /
+> `FENESTRA_ENABLE_UPDATER`（`CMakeLists.txt:378`），ctest 名 23 项（`error` / `version` /
 > `channel` / `updater_options` / `http_iface` / `manifest` / `keyring` / `release_state` /
 > `trust` / `download` / `download_verify` / `feed` / `pe_probe` / `nsis_verify` / `apply` /
-> `events` / `install` / `service` / `service_policy`）＋发布链 `release_chain_v2`。
-> ② 本节已具备的账＝**本机面**：macOS 四态势（仅 v2 109 例／仅归档 99 例／双开 120 例／默认 OFF
-> 88 例）、ASan 19/19、四把变异锚闭环（逐档见 `docs/updater-v2-rebuild-plan.md` §16／§17）。
+> `events` / `install` / `service` / `service_policy` / `security_level` / `pkg_sign` /
+> `cancel_event`）＋发布链 `release_chain_v2`。
+> ② 本节已具备的账＝**本机面**：macOS 五态势（仅 v2 110 例／v2+SIGN 112 例／仅归档 99 例／三档全开
+> 123 例／默认 OFF 88 例，WP-9 后重算）、ASan 22/22、变异锚逐档闭环（WP-5 §16／WP-6 §17／WP-9 §20）。
 > ③ **真机面全未验**＝Windows（NSIS 静默装＋装后版本回读＋`RelaunchNow`）、macOS（`.app` 交换＋开机待装）、
 > Debian13（AppImage 原地替换）三平台的 v2 全链均无实拍；`apply`／`install`／`service` 三格在本表按
 > 「已自动验证，真机未验证」计，不得据本机绿升档。CI 定账同样未收。

@@ -531,3 +531,104 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   ② `code-wiki/{,en/}02-kernel.md` 其余 `runtime.h` 锚仍有约 +5 行漂移（本车道只按实测修了单实例三条，
   余下留内核档收口，避免跨车道重写）；③ 推送／dispatch／发布仍等明示词；
   ④ 本机 scratch configure 目录 `build-cnt-*`／`build-wp*` 待清理轮逐项裁（`build*/` 已在 ignore）。
+
+## 19. WP-8 下游盘点（dated 2026-12-07 · 只盘不动手，逐格现测）
+
+- **口径**：本节＝「调用点 → v2 API」映射表＋breaking 面清单。跨仓改动一律在**各自仓里另笔**，本仓只留指针；
+  跟踪 issue 的创建仍等明示词。下面每条 sha/行号均为 2026-12-07 对本机工作树与 `git grep HEAD` 的实读，
+  **覆写 §18 残项①里那句「mdpad `commands.cpp:225/:231`」＝该两处行号不实**（实测见下）。
+- **断点的真源形状**：v2 沿用 `fns/updater/*.h` 这条 include 路径，但类型与方法名换了半边——
+  v1 的 `Updater`／`UpdateConfig`／`check_now`／`download_now`／`download_async`／`AsyncDownload` 六件在 v2
+  **不存在**（v2＝`AutoUpdater`／`UpdaterOptions`／`check_for_updates`／`download_update`，
+  `updater/include/fns/updater/updater.h:22-54`，且 v2 无异步变体）；而安装层三件
+  `make_nsis_strategy`（`apply.h:64`）／`make_green_tree_strategy`（`apply.h:39`）／
+  `apply_update(package, strategy)`（`apply.h:74`）与 `Keyring`／`KeyPurpose`／`UpdateError`
+  **同名同形保留** ⇒ 下游动的是「取清单＋下载」半边，装链几乎不动。
+- **mdpad**（pin＝同树 `add_subdirectory`：`FENESTRA_ROOT` 取 CMake/环境变量，缺失即 `FATAL_ERROR`，
+  `CMakeLists.txt:11-21`；清单地址 `MDPAD_MANIFEST_URL` 默认
+  `https://dl.xiaotu.online/mdpad/updates/stable/manifest.sig`，`:63-70`）：v1 调用点＝
+  `src/commands.cpp:137`（`UpdateConfig`）／`:139`（`cfg.public_key_hex`）／`:195` 与 `:373`（`check_now`）／
+  `:381`（`download_now` → `pkg.exe`）／`:383`（`download_now` → `pkg.zip`），加上 `:304-:390` 的
+  `SaveFlushStrategy`（`pre_apply` 保存回执编排）与 `:349`（`relaunch_target`）。迁移三件＝
+  ① `check_now`→`check_for_updates`、`download_now`→`download_update`；② `public_key_hex` 单钥→`Keyring`
+  登记（v2 无空 keyring 回退）；③ 端点形态从 `.sig` 单产物换成单份 `manifest-feed.json`（`schema:2` ＋
+  `format:"fns-v2"` ＋ base64 `sha512`）＋ `release_seq` 必填。
+- **mote**（HEAD `a787bd3`；**勘正 §3.7 表内旧行**：`modules/update-fenestra/` 已**跟踪在 HEAD**，
+  「HEAD 未接线／工作树未跟踪」那条已被现测覆写）：**breaking 面最大的一家**——
+  `native/CMakeLists.txt:21` 明写更新链依赖 `fns_updater`，`:23-24` 在 `MOTE_FENESTRA_SHELL` 下
+  **`FORCE` 开 `FENESTRA_ENABLE_UPDATER=ON`** ⇒ 它取到 WP-1 之后的树就会直接编在 v2 头上。v1 符号落点＝
+  `shell/mac/updater_fenestra_install.inc:103`（`fns::updater::Updater&`）／`:129`（`download_async`）／
+  `:145`（`apply_update(package, *strategy)`）／`:188`（`UpdateConfig`）／`:190`（`make_unique<Updater>`）；
+  `shell/win/updater_win_fenestra_flow.inc:172`（`UpdateConfig`）／`:174`（`make_unique<Updater>`）／
+  `:176`（`AsyncDownload task = updater->download_async(...)`）；
+  `shell/win/updater_win_fenestra_install.inc:18/50`（两种策略）／`:19/52`（`apply_update`）＝**v2 同名可用**。
+  清单验签侧 `modules/update-fenestra/src/update_fenestra.cpp:52-80`（`Keyring`／`KeyPurpose::Manifest`／
+  `keyring.verify`／`UpdateError`）全部活在 v2 面＝**这一半无需改**。
+- **dev_card_cpp**（pin＝`cmake/FenestraVersion.cmake`：版本串 `0.2.1-beta.143+3458fef`、commit
+  `3458fef1e56d52f70c0d43211f8431985817d517`、归档 `SHA256=8896dce5e818bf6cbbf37dc86720f0465ce5558f1ac9774582c283aaa6f0115f`；
+  `shell/fenestra/CMakeLists.txt:5-16` 先 include 该件再走 `FetchContent` URL/URL_HASH，:6 **`FORCE` 开
+  `FENESTRA_ENABLE_UPDATER=ON`**）：v1 面＝`shell/fenestra/update_service.cpp:57`（`UpdateConfig`）／
+  `:64`（`make_shared<Updater>`）／`:79`（`updater_->check_now()`）／`:104`（`download_now`）＋
+  `update_service.h:28/36`＋`commands_update.cpp:20`。
+- **devcard2**（pin＝同结构 `cmake/FenestraVersion.cmake`：`0.3.0+4d82027`、commit
+  `4d82027ad9fbac191368680c0216772367600607`、`SHA256=841aeb72d764b676c44759a993136893801fcac09aa041fb80015f93b7d3bae1`；
+  `shell/fenestra/CMakeLists.txt:9-16`）：v1 面＝`shell/fenestra/update_service.cpp:41/59/118`
+  （`fns::updater::Updater` 含注入 `HttpClient` 的构造）／`:45`（`check_now`）／`:54`（`download_async`）／
+  `:110`（`UpdateConfig`）＋`update_helper.cpp:160`（`apply_update(package, *strategy)`＝v2 同名）＋
+  `commands_update.cpp:35`。**这两家今天仍绿＝因为 pin 在 WP-1 之前的归档上**；breaking 只在抬 pin 时兑现。
+- **xiaotu-inventory-2**：不链接本仓更新器，但自带一份 **v1 谱系**的清单生成件
+  `tools/release/fenestra_manifest.py`（字段集 `schema/version/release_seq/url/sha256/size/notes/channel`，
+  `:5` 与 `:45-49`；`:109-110` 硬断言 `schema == SCHEMA_V1`）⇒ 若要接 v2 谱系（base64 `sha512` ＋ `files[]`
+  ＋ `format`）属该仓另笔，本仓不代改，也**不得**为了让它省事而把 v2 谱系放宽回去。
+  `xiaotu-inventory`（一代）＝自研更新链，v2 破坏性变更对它无影响（§3.7 表已核）。
+- **缓冲窗内对下游的唯一承诺（回退姿势）**：`FENESTRA_ENABLE_UPDATER=OFF` ＋
+  `FENESTRA_ENABLE_UPDATER_BACK=ON` 即回到 v1 行为；但 include 路径要**同步**改回
+  `fns/updater_back/*`（WP-1 之后 `fns/updater/*` 只属于 v2）。两 target 可同编译，命名/目标/ctest 名互不撞。
+- **WP-8 动手时的验收判据（本轮不执行）**：每家一笔＝本节映射表逐格落地＋该仓自有门禁全绿＋真机端到端
+  一次（mdpad 有 0.1.0→0.2.0 先例可照抄，mote/devcard 无）＋**回退姿势在同仓实测一次**；跨仓影响立跟踪
+  issue 只放指针，正文不复制本表。
+
+## 20. 落地轮（dated 2026-12-07 · WP-9 降维兼容第一阶）
+
+- **交付两笔（本地未推）**：`14c9d8e`＝能力面（`SecurityLevel` 双档、`headers`/`AuthChallenge` 私有源缝、
+  `update-cancelled`、`electron_compat.h` 别名、`pkg_sign` 三平台、HTTPS 门、错误码 +3）；
+  `982cc05`＝**只翻默认**一行（`config.h:62`，回退＝改回 `High`）。次序按裁决落成「能力先落、
+  默认后翻、各自可 revert」。**归账勘正**：本车道 WP-9 码笔就是这两笔——早前笔记里的 `e134ced`
+  实＝cli WP-B（`fns release` 只读侧）、`7f0929b` 在本仓历史中不存在，引用作废。
+- **macOS `SecStaticCode` 探针实证（本机现场，判据来自探针而非文档）**：签名有效→`kSecCodeInfoFlags`
+  键存在；未签名→**字典里没有 `flags` 键**（`SecStaticCodeCheckValidity` 退 -67062）；ad-hoc→
+  `CS_ADHOC = 0x2`；「带签名但核不了」→flags 有值（0x0）且校验失败（-67056）＝落 **`Untrusted` 而非
+  `Unsigned`**；`/Applications/Calculator.app`→`Trusted`；**非代码文件与未签名在 API 上不可区分** ⇒
+  形态门必须按扩展名（`.app` only）。`pkg_sign.cpp:83-146` 的分支顺序即按这五条实况写。
+- **六把变异锚（逐把：刀落点 → 红的用例与行 → 还原后全量回绿）**：
+  | # | 刀 | 红在哪（实测行号） |
+  | --- | --- | --- |
+  | M1 | `UpdaterService::quit_and_install` 吞掉 `Cancelled` | `cancel_event_test.cpp:155/158/159/160`＋`:184/186`（kind 序列与载荷） |
+  | M2 | 绕过 `download.cpp` 成品前的 `verify_package_trust` | `pkg_sign_test.cpp:270`（期望 `PackageUntrusted` 实得值）＋`:271`（成品反向锚：不留可误装文件） |
+  | M3 | 反装 Simple 的 keyring 守卫（`!keyring.empty()`→`empty()`） | `security_level_test.cpp`「剥签名: 期望 invalid envelope」＋`:228`（`parse_calls == 0`＝profile 未见未验签字节） |
+  | M4 | `const bool simple = true`（High 也吃裸清单） | 单点红＝「high 吃裸清单: 期望 invalid envelope，实际 <value>」 |
+  | M5 | `url_is_https` 前缀改成 `http://` | `security_level_test.cpp:104/105/106`＋下游；`pkg_sign_test.cpp:294/295/296`（`InsecureTransport`／`calls == 0`／`last_url.empty()`） |
+  | M6 | 默认档改回 `High` | 只有 `#25 security_level` 红（`:309` 值锚、`:323/324/325`、默认档明文清单、`:333`），**其余 111 例仍绿**＝证明默认档判据只由此一处承载（`§11 test_default_tier_is_simple` 的非空设计） |
+  每把刀落点后先 `grep` 新串回读证刀在，还原后 `touch` 源文件再跑全量（防 stale `.o` 假绿）。
+- **五态势重算（每态势全新 binaryDir，macOS／Release／`ctest -N`）**：三门全关 **88**／仅 v2 **110**／
+  v2+SIGN **112**／仅 BACK **99**／三档全开 **123**；差额＝v2 单元 +3（`CMakeLists.txt:549/555/561`）。
+  **本行覆写 §18 那条「107／109／120」**——§18 是 WP-7 时代的现测，按 dated 留档不删。
+  判例复现＝zsh 不把 `$flags` 分词，一次 configure 传三个 `-D` 时只算了 110（正解＝逐条 `-D`）。
+- **ASan 面刷新（本笔实测）**：`build-asan-wp9` 以 `-fsanitize=address -fno-omit-frame-pointer -g` ＋
+  链接同旗标 configure；instrumentation 先证后信（`nm` 命中 670 个 `asan` 符号、`otool -L` 带
+  `@rpath/libclang_rt.asan_osx_dynamic.dylib`）⇒ v2 全部 **22 例 22/22 Passed**（含 `pkg_sign`／
+  `cancel_event`／`security_level`）。旧「ASan 19/19」口径随之作废＝用例数随本笔变 22。
+- **本轮文档勘正（写给自己也写给下游：先核再落）**：①「桥接件叫 `PendingTrust`／
+  `DownloadPolicyFromOptions`」**不实**＝全仓 0 命中，真源＝`make_download_policy`（`updater.cpp:17-26`）＋
+  `PackageTrust`／`PackageTrustPolicy`（`pkg_sign.h:18/52`）；②「`AdHoc` 放行」**不实**＝放行集只有
+  `Trusted ∪ Unsupported`（`pkg_sign.h:46-48`）；③「Windows 用 `szCatalog`＋`bVerifySigs=FALSE`」**不实**＝
+  实现是泛化动作＋`WTD_UI_NONE`／`WTD_REVOKE_NONE`／`WTD_SAFER_FLAG`（`pkg_sign.cpp:60-71`）；
+  ④`service.bus()`→`service.events()`；⑤`.part`→`.partial`；⑥「8 种事件」→9；⑦「同名头以回调写入者
+  为准」→无去重（`compose_request_headers`，`http.cpp:25-39`）；⑧`ImmediateOnQuit` 失败**不会**自动改记
+  待装标记。文档面落点＝`README{.zh-cn,}.md`、`docs/{,en/}api.md`、`code-wiki/{,en/}{08,10,11}.md`、
+  `docs/{,en/}capability-matrix.md` §3.7 的 ①②。
+- **仍开的面（勿读成已收）**：WP-8 下游迁移（§19）；v2 的 CI 定账与三平台真机装链；Simple 的 HTTPS 判定
+  按请求地址（无 effective URL 可复判降级跳转）；`ImmediateOnQuit`／`RelaunchNow` 不经下载层＝不吃包体签名；
+  Linux 恒 `Unsupported`。**架构位裁决**：本轮**不抽 `DownloadStrategy` 类**——`HttpClient::get_stream`
+  ＋`on_head`＋Range 头已经是可插拔的取回缝，另立抽象会重测已收口的 WP-4；bsdiff/bspatch 落地时再从这条缝
+  抽层。鉴权缝以 `AuthChallenge`（`http.h:41`）形式保留；`files[]` 数组保持不扁平。

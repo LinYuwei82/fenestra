@@ -4,7 +4,7 @@
 
 ## 1. tests/ category map (registration range `CMakeLists.txt:960-1805`, gated by `FENESTRA_BUILD_TESTS`)
 
-> `ctest -N` measured on this machine (macOS / `CMAKE_BUILD_TYPE=Release` / fresh configure), per gate tier: all three gates off **88**, `FENESTRA_ENABLE_UPDATER=ON` only **107**, v2+`FENESTRA_ENABLE_SIGN=ON` **109**, `FENESTRA_ENABLE_UPDATER_BACK=ON` only **99**, v2+archive+SIGN **120**. Numbers are not cross-comparable across platform or tier.
+> `ctest -N` measured on this machine (macOS / `CMAKE_BUILD_TYPE=Release` / fresh configure), per gate tier: all three gates off **88**, `FENESTRA_ENABLE_UPDATER=ON` only **110**, v2+`FENESTRA_ENABLE_SIGN=ON` **112**, `FENESTRA_ENABLE_UPDATER_BACK=ON` only **99**, v2+archive+SIGN **123** (the three WP-9 cases `security_level` / `pkg_sign` / `cancel_event` add 3 to every v2 tier). Numbers are not cross-comparable across platform or tier.
 
 ### 1.1 Cross-platform unit/contract tests (registered in the `CMakeLists.txt:960-1540` range)
 
@@ -20,7 +20,7 @@
 | system domains | `system_test`, `system_ui_test`, `secret_store_test`, `log_file_test`, `observability_test`, `crash_test`, `single_instance_test`, `autostart_test`, `file_association_test`, `file_drop_test`, `dialog_test`, `about_test`, `accessibility_test`, `clipboard_rich_test`, `hotkey_test`, `hotkey_combo_test`, `menu`→`standard_edit_menu_test`, `window_frameless_test`, `pdf_export_test`, `webview_eval_test`, `webview_user_data_test`, `resource_leak_test` |
 | toolchain | `cmdgen_test`, `cmdgen_phase2_test`, `icon_test`, `platform_stub_test` |
 | plugins | `plugin_test`, `plugin_host_test`, `plugin_host_reload/restart_test`, `plugin_install/manifest/signature_test` (fixtures: `plugin_sample/bad_capability/crash/crash_once/reload.cpp`) → see [07 §5](07-plugin-host.md) |
-| updater (gated, not registered by default) | v2 = 19 cases from `updater/tests/` (`CMakeLists.txt:379-539`) plus the `release_chain_v2` contract (:565-578, which additionally needs `fns-sign` and python3 — without python3, :560-564 only warns); archive = 11 `*_back` cases (:251-373, `relaunch_win_back` Windows-only) plus `e2e_update_back` → see [08 §6/§7](08-updater.md) |
+| updater (gated, not registered by default) | v2 = 22 cases from `updater/tests/` (`CMakeLists.txt:379-561`) plus the `release_chain_v2` contract (:565-578, which additionally needs `fns-sign` and python3 — without python3, :560-564 only warns); archive = 11 `*_back` cases (:251-373, `relaunch_win_back` Windows-only) plus `e2e_update_back` → see [08 §6/§7](08-updater.md) |
 
 ### 1.2 Platform-specific tests
 

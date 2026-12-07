@@ -1,6 +1,6 @@
 # Fenestra API 参考
 
-本文按头文件整理对外 API。所有内核类型位于 `fns::kernel`，帧协议位于 `fns::ipc`，命令运行时位于 `fns`，可选更新模块位于 `fns::updater_back`。默认构建只编译内核与平台层；更新模块需 `-DFENESTRA_ENABLE_UPDATER_BACK=ON`。
+本文按头文件整理对外 API。所有内核类型位于 `fns::kernel`，帧协议位于 `fns::ipc`，命令运行时位于 `fns`，可选更新模块 v2 位于 `fns::updater`（`-DFENESTRA_ENABLE_UPDATER=ON`），归档的 v1 位于 `fns::updater_back`（`-DFENESTRA_ENABLE_UPDATER_BACK=ON`，仅作回退位）。默认构建只编译内核与平台层。
 
 ## 1. 快速上手
 
@@ -555,47 +555,53 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 ## 11. 自动更新（可选，`fns/updater/*`）
 
-编译开关 `FENESTRA_ENABLE_UPDATER=ON`（`CMakeLists.txt:378`），依赖 `fns_crypto`（TweetNaCl 中立化到 `crypto/`）与 `fns_http`；Windows 另链 `version` lib（装后版本回读）。v2 参照 electron-updater 的**形态**重建，信任根与 v1 一致；重建方案与逐档验收见 `docs/updater-v2-rebuild-plan.md`。
+编译开关 `FENESTRA_ENABLE_UPDATER=ON`（`CMakeLists.txt:378`），依赖 `fns_crypto`（TweetNaCl 中立化到 `crypto/`）与 `fns_http`；Windows 另链 `version`（装后版本回读）与 `wintrust`（Authenticode 核验），macOS 另链 `Security`／`CoreFoundation`（`SecStaticCode` 核验）。v2 参照 electron-updater 的**形态**重建；重建方案与逐档验收见 `docs/updater-v2-rebuild-plan.md`。
+
+**两档信任根（`UpdaterOptions::security_level`，默认 `Simple`）**：Simple＝HTTPS＋产物 SHA-512＋安装包操作系统签名，清单为裸 JSON，零凭据；High＝在此之上再加 Ed25519 签名信封与 `release_seq` 防重放游标。两档共享同一条判定顺序，且**只要清单带签名就一律先验签**；Simple 只额外接受「连外层信封都没有」这一种形态。安全水位口径：Simple 与 electron-updater 持平，High 提供 electron-updater 没有的清单防篡改能力。
 
 > 2026-12-07：本节为 **v2 新模块**。v1 原件整体归档为 `updater-back/`（开关 `FENESTRA_ENABLE_UPDATER_BACK`、命名空间 `fns::updater_back`、测试名带 `_back` 后缀），仅作回退位；两者的清单谱系互不兼容（见下）。
 
 | 头文件 | 内容 |
 | ---- | ---- |
-| `error.h` | `UpdateError`（含 `None` 共 24 值）、`to_string`、`error_detail`（4 个需要行动提示的码） |
+| `error.h` | `UpdateError`（含 `None` 共 27 值）、`to_string`、`error_detail`（7 个需要行动提示的码，含 `InsecureTransport` / `AuthFailed` / `PackageUntrusted`） |
 | `version.h` | `Version{major, minor, patch}`、`parse_version`（恰好三段、不 trim、不接受 `v` 前缀）、`format_version` |
 | `channel.h` | `ReleaseChannel{Stable, Beta}`、`parse_channel`、`channel_name`、`channel_accepts`（stable 只收 stable；beta 收两者） |
-| `http.h` | `HttpClient` 抽象、`StreamRequest` + `on_head`、`make_system_http_client()`（WinHTTP / NSURLSession / libcurl，缺失降级 `UnsupportedPlatform`）、2xx 交付门 |
+| `http.h` | `HttpClient` 抽象（`get(url)` 与带请求头的 `get(url, headers)`，后者默认退回前者）、`StreamRequest` + `on_head`、`HttpHeaderEntry`、`AuthChallenge`、`make_system_http_client()`（WinHTTP / NSURLSession / libcurl，缺失降级 `UnsupportedPlatform`）、2xx 交付门、`url_is_https`、`compose_request_headers` |
 | `feed.h` | `FeedSource`（只取回清单文本）、`make_http_feed_source()`、`make_static_feed_source()` |
 | `manifest.h` | `SignedEnvelope` / `DecodedEnvelope`、`parse_envelope` / `decode_envelope`、`ManifestIdentity`、`kManifestSchema = 2` / `kManifestFormat = "fns-v2"`、`Artifact`、`UpdateInfo`、`ManifestProfile`、`make_v2_profile(product)`、`select_artifact` |
 | `keyring.h` | `KeyPurpose{Manifest, Appcast}`、`SigningKey{key_id, purpose, public_key_hex}`、`Keyring`（登记即校验，无空 keyring 回退）、`verify_envelope` |
 | `state.h` | `ReleaseCursor{seq, version}`、`CursorKey{product, format, channel}`、`ReplayVerdict{Accept, AlreadySeen, Rejected}`、`judge_release`、`ReleaseStateStore`、`make_in_memory_release_state_store()` / `make_file_release_state_store(path)`、`write_file_atomic` |
-| `download.h` | `UpdateDownloader`（按已验签清单取包＋流式 SHA-512＋断点续传）、`DownloadResult{path, bytes, digest}`、`partial_path`、`DownloadProgress` |
+| `download.h` | `UpdateDownloader`（按已判定清单取包＋流式 SHA-512＋断点续传）、`DownloadPolicy{headers, auth, require_https, trust}`、`DownloadResult{path, bytes, digest}`、`partial_path`、`DownloadProgress` |
 | `apply.h` | `ApplyStrategy`（`pre_apply` 否决 → `Cancelled`）、`make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`、`apply_update(package, strategy)`、`relaunch(exe, argv)` |
 | `install.h` | `PendingInstall{package, version, sha512_b64}`、`pending_install_path`、`write_pending_install / read_pending_install / clear_pending_install`、`verify_package_digest`、`DeferredInstallOutcome`、`install_pending_at_startup` |
-| `events.h` | `UpdateEventKind`（8 种）、`UpdateEvent`、`UpdateEventBus` 与 RAII `Subscription` |
-| `config.h` | `InstallPolicy` 三档、`UpdaterOptions` |
+| `events.h` | `UpdateEventKind`（9 种，含 `Cancelled`＝`update-cancelled`）、`UpdateEvent`、`UpdateEventBus` 与 RAII `Subscription` |
+| `config.h` | `SecurityLevel{Simple, High}`（默认 `Simple`）、`InstallPolicy` 三档、`UpdaterOptions`（含 `headers` / `auth`） |
 | `updater.h` | `AutoUpdater`：`check_for_updates()`、`download_update(info, platform, arch, progress, stop)`、`downloader()` |
+| `pkg_sign.h` | `PackageTrust{Trusted, AdHoc, Unsigned, Untrusted, Unsupported}`、`PackageTrustPolicy{DigestOnly, RequirePlatformSignature}`、`package_trust_allowed`、`verify_package_signature`、`verify_package_trust` |
+| `electron_compat.h` | `electron::kOnNextLaunch`（＝`DeferredAtStartup`）、`installPendingUpdateIfAvailable()`、`quitAndInstall()`——纯语义别名，不改行为、不另开实现路；文件头有 electron API ↔ fns API 对照表 |
 | `service.h` | `ServiceOptions`（退避与重启参数）、`UpdaterService`：`tick / check_in_flight / start / stop / next_delay / quit_and_install / install_pending_at_startup / consecutive_failures / reset_failures` |
 
-**信任根顺序（硬约束）**：取清单 → 解信封 → 对 payload **原始字节**验签 → 读身份 → profile 解析 → 渠道过滤 → 游标判定 → 仅在允许时推进游标。profile 在验签之后才被调用，签名信封不进入 profile；不要为省一次解码把解析提前到验签之前。摘要/尺寸校验是下载与安装编排的内部步骤，不作为可单独调用的公共 API。
+**信任根顺序（硬约束，两档同规）**：取清单 → 解信封（带签名就一律先验签）→ 读身份 → profile 解析 → 渠道过滤 → 游标判定 → 仅在允许时推进游标。Simple 只在「外层信封根本不存在」这一步多开一格，其余格子一格不动；登记了公钥却收到无签名清单仍返回 `InvalidEnvelope`，否则「把签名剥掉」就成了合法降级。profile 在验签之后才被调用，签名信封不进入 profile；不要为省一次解码把解析提前到验签之前。摘要/尺寸校验是下载与安装编排的内部步骤，不作为可单独调用的公共 API。
+
+**Simple 档的证据与已知边界**：作者性证据三条同时成立才放行——① 清单地址与产物地址一律 HTTPS（否则 `InsecureTransport`，且请求根本不发出去）；② 产物 SHA-512 摘要逐字节相符（两档同规）；③ 安装包在进入安装器之前通过操作系统签名核验（Windows `WinVerifyTrust`／macOS `SecStaticCode`）。判定表由 `verify_package_signature()` 给出：`Trusted` 与 `Unsupported` 放行，`AdHoc`／`Unsigned`／`Untrusted` 一律 `PackageUntrusted`；`.zip`／`.tar.gz`／`.AppImage`／`.dmg` 等「本身不是代码对象」的形态记 `Unsupported`（否则自家常见的归档包会被误拒），故 macOS 的 `.zip` 包与 Linux 的 AppImage 在 Simple 档实际等于「TLS＋摘要」，与 electron-updater 同水位而非更严。HTTPS 判定按**请求地址**：kernel 的 `HttpResponse` 不带最终生效 URL，`https → http` 的降级跳转不会复判。发布链侧的正式签名仍由 `fns-sign` 与 CI 负责，本模块不复算也不代签。
 
 **清单契约（v2 新谱系）**：一份 `manifest-feed.json` 承载全平台全部产物。身份判据＝`schema == 2` **且** `format == "fns-v2"`，任一不符返回 `UnsupportedSchema`——**v1 清单（`schema: 1`）被 v2 模块明确拒绝**，反之 v1 也不会认领 v2 清单。载荷字段：`version`（必填）、`release_seq`（必填，`0` 禁用＝本地未发版哨兵）、`channel?`（缺＝stable；显式给值只接受 `stable`／`beta` 两个字面串，其余＝`InvalidManifest`）、`releaseNotes?`（可空，落到 `UpdateInfo::notes`；**没有 `notes` 别名**）、`files[]`（必填非空）。每个产物条目必须有 `url` 与 base64 `sha512`（解码后恰 64 字节，非 hex）；`size?` 可缺；`platform?` 可缺＝通用兜底。`select_artifact` 在同平台多产物时**取第一个命中**，故 `files[]` 顺序是契约（安装器排在归档包之前）。
 
 **安装策略三档（`UpdaterOptions::install_policy`）**：
 
-| 策略 | 行为 | 平台可承诺范围 |
-| ---- | ---- | ---- |
-| `DeferredAtStartup`（**默认**） | 下载完成后只在退出时落待装标记，下次启动先装再拉起应用 | Windows / macOS / Linux 三平台一致可承诺 |
-| `ImmediateOnQuit` | 退出瞬间直接调用 `apply`，失败则回退为「下次启动再装」 | Windows / macOS；Linux AppImage 原地替换受 FUSE／自举限制不承诺 |
-| `RelaunchNow` | 下载完成立刻交换并重启 | 仅 Windows；非 Windows 返回 `ApplyUnsupported`（不是静默 no-op） |
+| 策略 | electron 侧对应 | 行为 | 平台可承诺范围 |
+| ---- | ---- | ---- | ---- |
+| `DeferredAtStartup`（**默认**） | `autoUpdater.nextInstall()`／`electron::kOnNextLaunch` | 下载完成后只在退出时落待装标记，下次启动先装再拉起应用 | Windows / macOS / Linux 三平台一致可承诺 |
+| `ImmediateOnQuit` | —（electron 无此档） | 退出瞬间直接调用 `apply`；失败只回错误码，**不自动改记待装标记** | Windows / macOS；Linux AppImage 原地替换受 FUSE／自举限制不承诺 |
+| `RelaunchNow` | `autoUpdater.quitAndInstall()`／`electron::quitAndInstall()` | 装完立刻重启；`ServiceOptions::relaunch_exe` 为空一律 `ApplyUnsupported`（不是静默 no-op） | 目前仅 Windows 有真机账；其余平台由宿主自行承诺策略＋relaunch |
 
-`UpdaterOptions` 其余默认值：`auto_download = false`、`poll_interval = 0`（＝`UpdaterService::start()` 直接返回 `false`）、`download_dir = "updates"`、`state_path = "updates/state.json"`。**自动轮询与自动下载首轮默认关闭**，翻默认必须另笔且晚于真机验收。
+`UpdaterOptions` 其余默认值：`security_level = Simple`、`auto_download = false`、`poll_interval = 0`（＝`UpdaterService::start()` 直接返回 `false`）、`download_dir = "updates"`、`state_path = "updates/state.json"`、`headers` 空、`auth` 未设。`SecurityLevel` 从 Simple 翻到 High 需同时登记 `Keyring` 公钥，缺一即 `KeyNotFound`。**自动轮询与自动下载首轮默认关闭**，翻默认必须另笔且晚于真机验收。
 
-**下载与断点续传**：`UpdateDownloader` 只接受已过信任根的 `UpdateInfo`；先写 `.part`，摘要核对通过后原子落到 `download_dir`。已知总大小时，终态进度只在摘要与落盘都成功之后发出。续传遇以下四种情形**一律回退全量重下**：服务端不支持 Range、本地 `.part` 与清单摘要不符、远端尺寸变化、已下字节数不合法。取消经 `std::stop_token` 返回 `Cancelled` 且不留成品；默认重试 `kMaxAttempts = 2`，仅针对 `Network / HttpStatus`。
+**下载与断点续传**：`UpdateDownloader` 只接受已过信任根的 `UpdateInfo`，并按 `DownloadPolicy` 附带请求头、执行 HTTPS 硬门与包体签名核验；先写 `<URL 名>.<摘要前 6 字节十六进制>.partial`，摘要核对通过后原子改名落到 `download_dir`。已知总大小时，终态进度只在摘要、落盘与包体信任核验都成功之后发出（Simple 档核验不过＝删掉成品并返回 `PackageUntrusted`，不会报「已下载完成」）。续传遇以下四种情形**一律回退全量重下**：服务端忽略 Range 直接回整包（200）、206 的 `Content-Range` 回显与盘上前缀或清单 `size` 对不上、416 越界、下满后尺寸或摘要不符。取消与网络失败则保留可用前缀，下次继续。默认尝试 `kMaxAttempts = 2`：首轮可按盘上前缀发 Range，回退档一律无 Range 全量。
 
 **待装标记的硬性顺序**：`install_pending_at_startup()` ＝读标记 → 复算摘要 → `pre_apply` / `apply` → **成功才清标记**。摘要不符或安装失败时标记保留，下次启动再试，绝不静默吞掉。
 
-**事件流**：`UpdateEventBus` 发射 8 种 kind（`checking` / `up-to-date` / `available` / `download-progress` / `downloaded` / `applying` / `applied` / `error`）。发射在锁外进行，`Subscription` 退订幂等，订阅者异常向上抛出（不由总线吞掉）。
+**事件流**：`UpdateEventBus` 发射 9 种 kind（`checking` / `up-to-date` / `available` / `download-progress` / `downloaded` / `applying` / `applied` / `update-cancelled` / `error`）。发射在锁外进行，`Subscription` 退订幂等，订阅者异常向上抛出（不由总线吞掉）。`update-cancelled` 与 `error` 互斥：宿主主动中止（`std::stop_token`）与 `ApplyStrategy::pre_apply` 否决都发前者，载荷带 `info` 与成品 `package`（启动补装被否决时 `info` 为空、`package` 取待装标记里的路径，标记本身保留）；取消**不计入连续失败数**，不推高退避。
 
 **游标语义**：防重放游标按 **`product + format + channel`** 三元组分键，v2 文件格式与 v1 单记录格式不同源。同序号只有在版本证据也一致时才幂等通过；store 只回 `seq` 不回 `version` 时 fail-closed 并返回 `CursorVersionMissing`；同序号版本不一致返回 `ReplayDetected`；清单版本低于当前返回 `DowngradeRejected`；渠道不符返回 `ChannelNotAllowed`。判重语义留在编排层，store 不判断是否应推进。
 

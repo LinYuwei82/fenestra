@@ -233,13 +233,14 @@ Chinese source.
 > **v1 archive** `updater-back/` / `fns::updater_back` / test names suffixed `_back`, per the path
 > calibration at the end of this file. The **v2 module** lives in `updater/include/fns/updater/*` +
 > `updater/src/*.cpp` + `updater/tests/` behind `FENESTRA_ENABLE_UPDATER` (`CMakeLists.txt:378`), with
-> 20 ctest names (`error` / `version` / `channel` / `updater_options` / `http_iface` / `manifest` /
+> 23 ctest names (`error` / `version` / `channel` / `updater_options` / `http_iface` / `manifest` /
 > `keyring` / `release_state` / `trust` / `download` / `download_verify` / `feed` / `pe_probe` /
-> `nsis_verify` / `apply` / `events` / `install` / `service` / `service_policy`) plus the
-> `release_chain_v2` release-chain case.
-> (2) The account held so far is the **local machine** one only: four macOS postures (v2-only 109 /
-> archive-only 99 / both 120 / default OFF 88), ASan 19/19, four mutation anchors closed (stage
-> accounts in `docs/updater-v2-rebuild-plan.md` sections 16 and 17).
+> `nsis_verify` / `apply` / `events` / `install` / `service` / `service_policy` / `security_level` /
+> `pkg_sign` / `cancel_event`) plus the `release_chain_v2` release-chain case.
+> (2) The account held so far is the **local machine** one only: five macOS postures (v2-only 110 /
+> v2+SIGN 112 / archive-only 99 / all three gates 123 / default OFF 88, recomputed after WP-9), ASan
+> 22/22, mutation anchors closed per stage (accounts in `docs/updater-v2-rebuild-plan.md` sections
+> 16, 17 and 20).
 > (3) **No real-machine evidence for v2**: Windows (silent NSIS plus post-install read-back plus
 > `RelaunchNow`), macOS (`.app` swap plus startup install) and Debian13 (in-place AppImage) all lack a
 > capture, so `apply` / `install` / `service` count as "automated verified, real machine unverified"

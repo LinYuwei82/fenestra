@@ -12,7 +12,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **内核与平台后端**：窗口、WebView、IPC、资源协议、CSP、单实例、崩溃恢复与系统集成，覆盖 Windows（WebView2）、macOS（WKWebView）与 Linux（WebKitGTK）。
 - **命令网关与绑定生成器**：解析带注解的 C++ 声明，生成后端命令注册表与前端 TypeScript 类型绑定；生成器自带词法 / AST 解析，不依赖 libclang。
 - **工程 CLI（`fns`）**：`init / embed / gen bindings / icon / build / dev`，生成物已入库，开箱即可构建应用。
-- **可选扩展**：独立进程插件宿主、自动更新模块，以及打包、签名与发布脚本。
+- **可选扩展**：独立进程插件宿主、自动更新模块，以及打包、签名与发布脚本。自动更新默认走 **Simple 档**（HTTPS＋SHA-512＋包体操作系统签名，零凭据，兼容 electron 发布链）；清单本身的 Ed25519 防篡改／防重放是选装的 **High 档**。
 
 > 默认构建编译内核与平台层，并产出独立的插件宿主可执行文件；更新模块等按 CMake 选项启用。
 
@@ -87,6 +87,8 @@ $env:FENESTRA_ROOT = "$PWD"
 ```
 
 `fns init` 生成的应用自带一个开箱可调用的 C++ 命令（`src/commands.cpp` 的 `greet`，前端经 `window.__fns.invoke("greet", ...)` 调用，窗口里显示 C++ 返回的问候）。`fns dev` 对带前端工程的模板自动启动 Vite 热更新（127.0.0.1:5173）；`plain` 模板直接内嵌资源运行。命令的增改、绑定生成与打包的完整流程见 [上手教程](docs/getting-started.md)。
+
+自动更新是同一条路上的下一步：构建时加 `-DFENESTRA_ENABLE_UPDATER=ON`，配置里给 `feed_url` / `product` / `current_version` 三格就能检查与下载——**默认 Simple 档不配任何密钥**，清单就是发布产物旁边的一份裸 JSON（与 electron-updater 的 `latest` 同形，`files[]` 多产物），安全水位与 electron-updater 持平；需要清单本身也防篡改再登记 Ed25519 公钥并显式改 `SecurityLevel::High`。完整接法、三档安装策略与平台边界见下文[自动更新（可选模块）](#自动更新可选模块)。
 
 ### zstd（默认资源压缩）
 
@@ -535,7 +537,22 @@ window.__fns.onEvent((topic, payload) => { /* 内核事件 */ });
 
 ## 自动更新（可选模块）
 
-自动更新默认**不编译**，仅在显式开启时作为独立静态库 `fns_updater` 构建，不影响框架默认产物的体积。v2（2026-12-07 重建）参照 electron-updater 的**形态**重写：单份多产物清单、事件流、断点续传、三档安装策略与开机待装；信任根（Ed25519 先验签、防降级、防重放）与 v1 一致。旧实现整体归档为 `fns_updater_back`（见本节末「备用档 v1」）。
+自动更新默认**不编译**，仅在显式开启时作为独立静态库 `fns_updater` 构建，不影响框架默认产物的体积。v2（2026-12-07 重建）参照 electron-updater 的**形态**重写：单份多产物清单、事件流、断点续传、三档安装策略与开机待装。旧实现整体归档为 `fns_updater_back`（见本节末「备用档 v1」）。
+
+**两档信任根，默认是简单的那一档**：
+
+| 档位 | 作者性证据 | 清单形态 | 需要配密钥 | 与安全 |
+| ---- | ---- | ---- | ---- | ---- |
+| `SecurityLevel::Simple`（**默认**） | HTTPS 传输 ＋ 产物 SHA-512 摘要 ＋ 安装包操作系统签名 | 裸 JSON（无任何信封字段） | 否 | 与 electron-updater 持平 |
+| `SecurityLevel::High`（选装） | 上述之外，清单本身再走 Ed25519 签名信封＋`release_seq` 防重放游标 | `{"payload","signature"}` 信封 | 是（`Keyring` 登记公钥） | 提供 electron-updater 没有的**清单防篡改／防重放** |
+
+两档共享同一条顺序（取清单 → 带签名就先验签 → 读身份 → 渠道与降级判定 → 允许后才推进游标），差别只在「作者性证据由谁提供」。**Simple 不是「关掉校验」**：清单一旦带签名就照旧验签，登记了公钥却收到无签名清单会被拒（`InvalidEnvelope`），否则「攻击者把签名剥掉」就成了合法降级。
+
+Simple 档的安全边界要如实读，三处已知收窄：
+
+- HTTPS 判定按**请求地址**：kernel 的 `HttpResponse` 不带最终生效 URL，故 `https → http` 的降级跳转不会复判。请把清单与产物放在不会重定向到明文的地址上。
+- macOS 的 `.zip`／Linux 的 `.AppImage` 本身不带可核验的操作系统签名 → 这两档形态下 Simple 实际等于「TLS ＋ 摘要」，与 electron-updater 同一水位（不是更严）。`.app` bundle 与 `.exe`/`.msi` 才走签名核验。
+- 签名核验的判定表由 `verify_package_signature()` 给出（`Trusted` / `AdHoc` / `Unsigned` / `Untrusted` / `Unsupported`）：`Unsigned` 拒绝、`AdHoc` 拒绝、系统包管理器等无签名形态记 `Unsupported` 放行。发布链侧的正式签名仍由 `fns-sign` 与 CI 负责，本模块不复算发布链。
 
 ```powershell
 cmake -S . -B build-updater -G "Visual Studio 17 2022" -A x64 `
@@ -544,34 +561,21 @@ cmake --build build-updater --config Release
 ctest --test-dir build-updater -C Release --output-on-failure
 ```
 
-依赖：Ed25519 验签使用仓库内置的公有领域 TweetNaCl 轻量实现，无外部密码学依赖；网络层按平台使用系统 API——Windows WinHTTP、macOS NSURLSession、Linux libcurl（构建期探测，缺失时降级为 `UnsupportedPlatform`），框架不携带 TLS 栈。三平台下载语义一致：默认跟随重定向（上限 20 跳由更新器设定，`updater/src/http_system.cpp:14`）；更新器不传 `timeout_ms`，超时取各平台系统层默认——连接 15s、接收／整体 30s（WinHTTP／libcurl／NSURLSession 同一口径，见 `src/platform/http/`）。
+### 5 分钟接入（Simple 档，默认）
 
-> **验证口径**：v2 为重建模块，本节目前的能力按「CI／本机已验证、真机未验证」起账；三平台真机全链（`check → download → apply → relaunch`）逐条补齐后才升档，未升档前不要在生产渠道依赖 `RelaunchNow`。
-
-### v2 行为
-
-- **单份多产物清单**：一份 `manifest-feed.json` 描述全平台全部产物（`.exe` / `.zip` / `.tar.gz` / `.AppImage` / `.dmg`），客户端按 `platform` + `arch` 选取条目；同平台多产物时**取第一个命中**，清单生成端保证安装器排在归档包之前。
-- **签名信封**：外层为 `{"payload":"<base64>","signature":"<base64>"}`（可选 `key_id`）；先对 payload 原始字节做 Ed25519 验签，再解析，避免篡改字段生效。
-- **摘要算法**：产物条目携带 base64 的 **SHA-512**（解码后恰 64 字节），下载边写边算、核对通过才原子落盘；`size` 可缺省（此时跳过体积判据，摘要仍必须匹配）。
-- **防降级**：清单版本低于当前版本 → `DowngradeRejected`。
-- **版本渠道**：清单可选 `channel` 字段（`stable` / `beta`，缺省 `stable`）。订阅 `stable` 拒绝 beta 发布（`ChannelNotAllowed`）；订阅 `beta` 同时接收两者。
-- **防重放**：游标按 **`product` + `format` + `channel`** 三元组分键；`release_seq` 回退 → `ReplayDetected`；同序号但版本不一致同样拒绝；同序号且版本证据一致幂等通过；`release_seq` 为 `0` 一律拒绝（本地未发版哨兵）。
-- **断点续传**：`.part` 前缀续传，四种触发（服务端不支持 Range／本地前缀摘要不符／远端尺寸变化／已下字节数不合法）**一律回退全量重下**。
-- **轮询与自动下载默认关闭**：`UpdaterOptions::poll_interval = 0` 时 `UpdaterService::start()` 直接返回 `false`；`auto_download = false` 时只报告不取包。
-
-### 使用
+不配密钥、不写信封，清单就是发布产物旁边的一份 JSON：
 
 ```cpp
 #include "fns/updater/updater.h"
+#include "fns/updater/service.h"
 
 fns::updater::UpdaterOptions opt;
 opt.feed_url = "https://github.com/your-org/your-app/releases/latest/download/manifest-feed.json";
-opt.product = "my-app";                       // 清单 product 缺省＝通用 feed，此处只做收窄
-opt.current_version = "1.4.1";
-opt.channel = fns::updater::ReleaseChannel::Stable;
-opt.state_path = "updates/state.json";
-opt.keyring.add({"manifest-2026", fns::updater::KeyPurpose::Manifest,
-                 "<64 位十六进制 Ed25519 公钥>"});
+opt.product = "my-app";
+opt.current_version = "1.4.1";            // 默认 Simple＋DeferredAtStartup＋不轮询＋不自动下载
+// 私有源（GitHub Release 草稿、带 token 的镜像）才需要这两格，公共源留空即可：
+// opt.headers = {{"Authorization", "Bearer <token>"}};
+// opt.auth = [](std::string_view url, std::vector<fns::updater::HttpHeaderEntry>& h) { ... };
 
 fns::updater::AutoUpdater updater(std::move(opt));
 if (auto info = updater.check_for_updates()) {
@@ -585,7 +589,43 @@ if (auto info = updater.check_for_updates()) {
 }
 ```
 
+要「下载—提示—装—重启」的完整姿势，交给 `UpdaterService`（事件流＋轮询＋待装标记），前端订阅即可：
+
+```cpp
+fns::updater::ServiceOptions sopt;
+sopt.platform = "windows";
+sopt.arch = "x64";
+sopt.relaunch_exe = R"(C:\Program Files\My App\My App.exe)";
+
+fns::updater::UpdaterService service(std::move(updater), std::move(sopt));
+auto sub = service.events().subscribe([](const fns::updater::UpdateEvent& ev) {
+    // checking / up-to-date / available / download-progress / downloaded /
+    // applying / applied / update-cancelled / error
+});
+service.start();  // poll_interval == 0 时返回 false（默认不自动轮询，宿主自己点也行）
+```
+
 清单 payload 字段：`schema`（必须为 `2`）、`format`（必须为 `"fns-v2"`）、`product`（可选）、`version`、`release_seq`、`channel`（可选）、`releaseNotes`（可空，落到 `UpdateInfo::notes`；**没有 `notes` 别名**）与 `files[]`（必填非空，每项 `url`、`sha512`、可选 `size` / `platform` / `arch`）。**v1 清单（`schema: 1`）在 v2 模块一律返回 `UnsupportedSchema`**，两条谱系互不认领。
+
+> **验证口径**：v2 为重建模块，本节目前的能力按「CI／本机已验证、真机未验证」起账；三平台真机全链（`check → download → apply → relaunch`）逐条补齐后才升档，未升档前不要在生产渠道依赖 `RelaunchNow`。
+
+### 行为细则（两档共用）
+
+- **单份多产物清单**：一份 `manifest-feed.json` 描述全平台全部产物（`.exe` / `.zip` / `.tar.gz` / `.AppImage` / `.dmg`），客户端按 `platform` + `arch` 选取条目；同平台多产物时**取第一个命中**，清单生成端保证安装器排在归档包之前。`files[]` 保持数组（不扁平成单产物），为归档内多件与未来增量分发留位。
+- **签名信封**（High 档形态）：外层为 `{"payload":"<base64>","signature":"<base64>"}`（可选 `key_id`）；先对 payload 原始字节做 Ed25519 验签，再解析，避免篡改字段生效。
+- **摘要算法**：产物条目携带 base64 的 **SHA-512**（解码后恰 64 字节），下载边写边算、核对通过才原子落盘；`size` 可缺省（此时跳过体积判据，摘要仍必须匹配）。
+- **包体签名核验**（Simple 档的作者性证据之一）：成品改名落盘后、进度终态发出之前过 `verify_package_trust()`；不通过则删掉成品并按 `PackageUntrusted` 返回，不会报「已下载完成」。
+- **防降级**：清单版本低于当前版本 → `DowngradeRejected`（两档同规）。
+- **版本渠道**：清单可选 `channel` 字段（`stable` / `beta`，缺省 `stable`）。订阅 `stable` 拒绝 beta 发布（`ChannelNotAllowed`）；订阅 `beta` 同时接收两者。
+- **防重放**：游标按 **`product` + `format` + `channel`** 三元组分键；`release_seq` 回退 → `ReplayDetected`；同序号但版本不一致同样拒绝；同序号且版本证据一致幂等通过；`release_seq` 为 `0` 一律拒绝（本地未发版哨兵）。游标判定与档位无关，Simple 也不跳过。
+- **断点续传**：`.partial` 前缀续传，四种触发（服务端忽略 Range 回整包／206 的 `Content-Range` 回显不符／416 越界／下满后尺寸或摘要对不上）**一律回退全量重下**；取消与网络失败则保留可用前缀，下次继续。
+- **轮询与自动下载默认关闭**：`UpdaterOptions::poll_interval = 0` 时 `UpdaterService::start()` 直接返回 `false`；`auto_download = false` 时只报告不取包。
+
+### 使用面
+
+`check_for_updates()` / `download_update()` 的签名在两档下一致，差异只在配置（是否登记公钥、是否显式改 `security_level`）。带公钥登记的 High 写法见下文「进阶：High 档」。
+
+依赖：Ed25519 验签使用仓库内置的公有领域 TweetNaCl 轻量实现，无外部密码学依赖；网络层按平台使用系统 API——Windows WinHTTP、macOS NSURLSession、Linux libcurl（构建期探测，缺失时降级为 `UnsupportedPlatform`），框架不携带 TLS 栈。三平台下载语义一致：默认跟随重定向（上限 20 跳由更新器设定，`updater/src/http_system.cpp:14`）；更新器不传 `timeout_ms`，超时取各平台系统层默认——连接 15s、接收／整体 30s（WinHTTP／libcurl／NSURLSession 同一口径，见 `src/platform/http/`）。
 
 #### 进度与取消
 
@@ -605,7 +645,7 @@ auto got = updater.download_update(
 
 #### 事件流
 
-`UpdaterService` 通过 `UpdateEventBus` 广播 8 种事件，前端或 UI 层订阅即可，不必自己轮询回调：
+`UpdaterService` 通过 `UpdateEventBus` 广播 9 种事件，前端或 UI 层订阅即可，不必自己轮询回调：
 
 ```cpp
 fns::updater::ServiceOptions sopt;
@@ -613,14 +653,74 @@ sopt.platform = "windows";
 sopt.arch = "x64";
 sopt.relaunch_exe = R"(C:\Program Files\My App\My App.exe)";
 
-fns::updater::UpdaterService service(std::move(opt), std::move(sopt));
-auto sub = service.bus().subscribe([](const fns::updater::UpdateEvent& ev) {
-    // checking / up-to-date / available / download-progress / downloaded / applying / applied / error
+fns::updater::UpdaterService service(std::move(updater), std::move(sopt));
+auto sub = service.events().subscribe([](const fns::updater::UpdateEvent& ev) {
+    // checking / up-to-date / available / download-progress / downloaded /
+    // applying / applied / update-cancelled / error
 });
 service.start();  // poll_interval == 0 时返回 false（默认不自动轮询）
 ```
 
 发射在总线锁外进行，`Subscription` 退订幂等，订阅者异常向上抛出而非被吞掉。连续失败按 `retry_backoff_base` → `max_backoff` 指数退避并带抖动；`suppress_repeat_errors` 打开时同一错误只报一次。
+
+`update-cancelled` 是**独立格子，不与 `error` 混发**：宿主主动中止（`std::stop_token` 命中）或 `ApplyStrategy::pre_apply` 否决都走它，载荷带上当前的 `info` 与成品 `package`（启动补装被否决时 `info` 为空、`package` 取待装标记里的路径，且**待装标记保留**）。取消**不计入连续失败数**，退避不会被一次「用户点了取消」推高。
+
+#### 私有源：请求头与鉴权回调
+
+Simple 档跑私有分发（GitHub Release 草稿、需要短期凭据的镜像）时不必自己包 `HttpClient`，配置里两格就够：
+
+```cpp
+opt.headers = {{"Authorization", "Bearer <long-lived token>"}};  // 清单与产物请求都附带
+opt.auth = [](std::string_view url, std::vector<fns::updater::HttpHeaderEntry>& headers) {
+    const auto signed_url = make_presigned_url(url);  // 逐次计算凭据的形态
+    if (!signed_url) {
+        return false;  // 否决＝AuthFailed，且这次连接根本不发出去
+    }
+    headers.push_back({"X-Signature", *signed_url});
+    return true;
+};
+```
+
+顺序＝静态头先入表、回调在同一张表上追加（也可以整表重写，例如按 host 收窄凭据）；组装处只钉一条＝**空名头一律丢掉**。回调返回 `false`＝`AuthFailed` 且连接不发出去。清单 GET 与产物下载／续传走同一套组装。另两条与档位绑定的硬门：Simple 档清单地址与产物地址一律要求 HTTPS（否则 `InsecureTransport`，且**不发出请求**），High 档因内容已被签名钉住，不强制 TLS。
+
+#### 三档安装策略
+
+`UpdaterOptions::install_policy` 决定"下载完之后什么时候装"。electron 的 `nextLaunchInstall` 语义就是默认档，`fns/updater/electron_compat.h` 给了同义别名（`electron::kOnNextLaunch` 与 `electron::installPendingUpdateIfAvailable()`，均为纯别名，不另开实现路）：
+
+| 策略 | electron 侧对应 | 行为 | 平台可承诺范围 |
+| ---- | ---- | ---- | ---- |
+| `DeferredAtStartup`（**默认**） | `autoUpdater.nextInstall()` / `onNextLaunch` | 退出时只写待装标记，下次启动先装再拉起 | Windows / macOS / Linux 三平台一致可承诺 |
+| `ImmediateOnQuit` | — （electron 无此档） | 退出瞬间直接 `apply`；失败只回错误码，**不自动改记待装标记**（要待装由宿主自己调 `write_pending_install`） | Windows / macOS；Linux AppImage 原地替换不承诺 |
+| `RelaunchNow` | `autoUpdater.quitAndInstall()` | 装完立刻重启；`relaunch_exe` 为空一律 `ApplyUnsupported` | 目前仅 Windows 有真机账（见上方验证口径）；非 Windows 由宿主自行承诺策略＋relaunch |
+
+启动早期补装的写法（与 electron 心智一致，进程一起来就调一次）：
+
+```cpp
+#include "fns/updater/electron_compat.h"
+
+auto strategy = fns::updater::make_nsis_strategy({.installed_path = R"(C:\Program Files\My App\My App.exe)"});
+auto pending = fns::updater::electron::installPendingUpdateIfAvailable("updates", *strategy);
+// 没有待装＝installed=false 且返回成功；被 pre_apply 否决＝Cancelled 且标记保留，下次再试
+```
+
+策略本体仍是可插拔 `ApplyStrategy`：内置 `make_nsis_strategy()`（静默执行 `<package> /S`）、`make_green_tree_strategy(install_root)`（便携目录整树替换）、`make_app_bundle_strategy()`（macOS `.app` 交换）、`make_appimage_strategy()`（Linux 原地替换），也可自行实现接入 Sparkle 等外部安装方式。v2 **不提供单参 `apply_update(package)` 自动派发**——调用即编译失败，必须显式选策略。
+
+### 进阶：High 档（清单防篡改）
+
+把 `opt.security_level` 显式设为 `SecurityLevel::High` 并在 `Keyring` 登记至少一把 `Manifest` 用途公钥，清单就进入「带签名才认、验签先于解析」的轨道：
+
+```cpp
+opt.security_level = fns::updater::SecurityLevel::High;
+opt.keyring.add({"manifest-2026", fns::updater::KeyPurpose::Manifest,
+                 "<64 位十六进制 Ed25519 公钥>"});   // add() 会即时校验密钥形态，返回 expected
+
+// 其余写法（feed_url／product／current_version／check_for_updates）与 Simple 档逐字相同。
+```
+
+带公钥登记却收到无签名清单＝`InvalidEnvelope`（不给「剥掉签名就当裸清单」的降级留口）；清单带签名但 base64 坏掉＝`InvalidBase64`，也不算「无签名」。
+轮换密钥建议新旧两钥并挂一个发布周期，v2 无单钥回退。
+
+发布链侧的清单签名由 `fns-sign` 生成（见「发布与签名」一节）；Simple 档不需要它。
 
 #### 多密钥 keyring
 
@@ -657,18 +757,6 @@ opt.profile = std::make_shared<MyProfile>();
 ```
 
 发布状态通过 `ReleaseStateStore::last_seen(const CursorKey&)` / `commit(const CursorKey&, const ReleaseCursor&)` 存取，判重留在编排层。默认实现 `make_file_release_state_store(state_path)` 使用 v2 的多游标文件格式（与 v1 单记录格式不同源）；需要隔离时注入自定义 store，或用 `make_in_memory_release_state_store()` 做离线演练。
-
-#### 三档安装策略
-
-`UpdaterOptions::install_policy` 决定"下载完之后什么时候装"：
-
-| 策略 | 行为 | 平台可承诺范围 |
-| ---- | ---- | ---- |
-| `DeferredAtStartup`（**默认**） | 退出时只写待装标记，下次启动先装再拉起 | Windows / macOS / Linux 三平台一致可承诺 |
-| `ImmediateOnQuit` | 退出瞬间直接 `apply`，失败回退为"下次启动再装" | Windows / macOS；Linux AppImage 原地替换不承诺 |
-| `RelaunchNow` | 下载完成立刻交换并重启 | 仅 Windows；非 Windows 返回 `ApplyUnsupported` |
-
-策略本体仍是可插拔 `ApplyStrategy`：内置 `make_nsis_strategy()`（静默执行 `<package> /S`）、`make_green_tree_strategy(install_root)`（便携目录整树替换）、`make_app_bundle_strategy()`（macOS `.app` 交换）、`make_appimage_strategy()`（Linux 原地替换），也可自行实现接入 Sparkle 等外部安装方式。v2 **不提供单参 `apply_update(package)` 自动派发**——调用即编译失败，必须显式选策略。
 
 ### 安装与平台边界（apply 层）
 

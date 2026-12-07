@@ -4,7 +4,7 @@
 
 ## 1. tests/ 分类地图（注册区 `CMakeLists.txt:960-1805`，受 `FENESTRA_BUILD_TESTS` 门控）
 
-> 本机（macOS／`CMAKE_BUILD_TYPE=Release`／全新 configure）`ctest -N` 实测条目数，按门分档：三门全关 **88**、仅 `FENESTRA_ENABLE_UPDATER=ON` **107**、v2+`FENESTRA_ENABLE_SIGN=ON` **109**、仅 `FENESTRA_ENABLE_UPDATER_BACK=ON` **99**、v2+归档+SIGN **120**。跨平台/跨档位数字不可横比。
+> 本机（macOS／`CMAKE_BUILD_TYPE=Release`／全新 configure）`ctest -N` 实测条目数，按门分档：三门全关 **88**、仅 `FENESTRA_ENABLE_UPDATER=ON` **110**、v2+`FENESTRA_ENABLE_SIGN=ON` **112**、仅 `FENESTRA_ENABLE_UPDATER_BACK=ON` **99**、v2+归档+SIGN **123**（WP-9 三例 `security_level`／`pkg_sign`／`cancel_event` 令每个 v2 档 ＋3）。跨平台/跨档位数字不可横比。
 
 ### 1.1 跨平台单测/契约测（`CMakeLists.txt:960-1540` 区段注册）
 
@@ -20,7 +20,7 @@
 | 系统域 | `system_test`、`system_ui_test`、`secret_store_test`、`log_file_test`、`observability_test`、`crash_test`、`single_instance_test`、`autostart_test`、`file_association_test`、`file_drop_test`、`dialog_test`、`about_test`、`accessibility_test`、`clipboard_rich_test`、`hotkey_test`、`hotkey_combo_test`、`menu`→`standard_edit_menu_test`、`window_frameless_test`、`pdf_export_test`、`webview_eval_test`、`webview_user_data_test`、`resource_leak_test` |
 | 工具链 | `cmdgen_test`、`cmdgen_phase2_test`、`icon_test`、`platform_stub_test` |
 | 插件 | `plugin_test`、`plugin_host_test`、`plugin_host_reload/restart_test`、`plugin_install/manifest/signature_test`（fixture：`plugin_sample/bad_capability/crash/crash_once/reload.cpp`）→ 见 [07 §5](07-plugin-host.md) |
-| 更新器（门控，默认不注册） | v2＝`updater/tests/` 19 项（`CMakeLists.txt:379-539`）＋契约 `release_chain_v2`（:565-578，另需 `fns-sign`＋python3，缺 python3 时 :560-564 只告警）；归档＝11 项 `*_back`（:251-373，`relaunch_win_back` 仅 Windows）＋`e2e_update_back` → 见 [08 §6/§7](08-updater.md) |
+| 更新器（门控，默认不注册） | v2＝`updater/tests/` 22 项（`CMakeLists.txt:379-561`）＋契约 `release_chain_v2`（:565-578，另需 `fns-sign`＋python3，缺 python3 时 :560-564 只告警）；归档＝11 项 `*_back`（:251-373，`relaunch_win_back` 仅 Windows）＋`e2e_update_back` → 见 [08 §6/§7](08-updater.md) |
 
 ### 1.2 平台专属测试
 

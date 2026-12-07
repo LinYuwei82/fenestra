@@ -16,7 +16,7 @@
 | `FENESTRA_BUILD_TESTS` | 132/134 | 顶层 ON / 作子项目 OFF | 测试与 fuzz replay 目标总开关 |
 | `FENESTRA_ENABLE_FUZZING` | 180 | OFF | libFuzzer 目标；非 Clang 直接 `FATAL_ERROR`（:181-197） |
 | `FENESTRA_ENABLE_BENCH` | 200 | OFF | `fns_bench`（:201-208） |
-| `FENESTRA_ENABLE_UPDATER` | 378 | OFF | **v2 更新模块** `fns_updater` + 其 20 项 ctest（:379-539） |
+| `FENESTRA_ENABLE_UPDATER` | 378 | OFF | **v2 更新模块** `fns_updater` + 其 23 项 ctest（单元 22：:379-561；契约 `release_chain_v2`：:565-578） |
 | `FENESTRA_ENABLE_UPDATER_BACK` | 250 | OFF | v1 归档 `fns_updater_back` + 其测试（:251-373）；两门**可同开**（目标名/命名空间/ctest 名互不重名） |
 | `FENESTRA_ENABLE_SIGN` | 544 | OFF | `fns-sign` 清单签名 CLI（:551）；**硬依赖 v2**：只开 SIGN 不开 UPDATER＝`FATAL_ERROR`（:546-550） |
 | `FENESTRA_ENABLE_ZSTD` | 711 | ON | 探测 zstd → `fns_zstd` INTERFACE + `FENESTRA_HAS_ZSTD=1`（PUBLIC 传 `fns_kernel`、链入 `fns_cli`，:711-732） |
