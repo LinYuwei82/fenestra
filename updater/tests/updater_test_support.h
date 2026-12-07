@@ -22,7 +22,7 @@
 #include "fns/updater/http.h"
 #include "fns/updater/keyring.h"
 #include "fns/updater/manifest.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 #include "fns/updater/state.h"
 #include "fns/updater/updater.h"
 #include "fns/updater/version.h"
@@ -32,6 +32,7 @@ namespace updater_test {
 
 namespace fs = std::filesystem;
 using namespace fns::updater;
+using namespace fns::crypto;
 
 extern int g_failures;
 extern fs::path g_temp;

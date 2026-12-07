@@ -76,7 +76,7 @@
 | 位置 | 内容 | 许可证 |
 | ---- | ---- | ---- |
 | `third_party/webview2/` | WebView2 SDK x64 最小集（头 + loader） | BSD-3-Clause |
-| `updater/third_party/tweetnacl/` | Ed25519 轻量实现 | 公有领域 |
+| `crypto/third_party/tweetnacl/` | Ed25519 轻量实现 | 公有领域 |
 | stb（`fns_icon`） | 图像解码 | MIT/public domain |
 
 SBOM 由 `scripts/gen_sbom.py` 确定性生成（含许可证文件），CI quality 任务产出。

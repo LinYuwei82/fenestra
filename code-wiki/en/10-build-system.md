@@ -76,7 +76,7 @@ Consumer helper functions: `fns_copy_webview2_loader` (:577-583, POST_BUILD `cop
 | Location | Contents | License |
 | ---- | ---- | ---- |
 | `third_party/webview2/` | minimal WebView2 SDK x64 set (headers + loader) | BSD-3-Clause |
-| `updater/third_party/tweetnacl/` | lightweight Ed25519 implementation | public domain |
+| `crypto/third_party/tweetnacl/` | lightweight Ed25519 implementation | public domain |
 | stb (`fns_icon`) | image decoding | MIT/public domain |
 
 The SBOM is generated deterministically by `scripts/gen_sbom.py` (including license files), produced by the CI quality job.

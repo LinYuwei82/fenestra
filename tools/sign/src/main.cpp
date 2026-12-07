@@ -15,7 +15,7 @@
 #include "base64.h"
 #include "fns/updater/error.h"
 #include "fns/updater/manifest.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 namespace {
 
@@ -59,6 +59,10 @@ int fail(std::string_view message, fns::updater::UpdateError code) {
     return 1;
 }
 
+int fail(std::string_view message, fns::crypto::CryptoError code) {
+    return fail(message, fns::updater::from_crypto_error(code));
+}
+
 int command_sign(const std::string& manifest_path, const std::string& key_path,
                  const std::string& out_path) {
     const auto payload = read_file(manifest_path);
@@ -71,12 +75,12 @@ int command_sign(const std::string& manifest_path, const std::string& key_path,
         std::cerr << "fns-sign: cannot read " << key_path << "\n";
         return 1;
     }
-    const auto key = fns::updater::decode_hex(trim(*key_text));
+    const auto key = fns::crypto::decode_hex(trim(*key_text));
     if (!key) {
         std::cerr << "fns-sign: key is not valid hex\n";
         return 1;
     }
-    const auto signature = fns::updater::sign_ed25519(as_bytes(*payload), *key);
+    const auto signature = fns::crypto::sign_ed25519(as_bytes(*payload), *key);
     if (!signature) {
         return fail("signing failed", signature.error());
     }
@@ -104,7 +108,7 @@ int command_verify(const std::string& manifest_path, const std::string& envelope
         std::cerr << "fns-sign: cannot read input files\n";
         return 1;
     }
-    const auto key = fns::updater::decode_hex(trim(*key_text));
+    const auto key = fns::crypto::decode_hex(trim(*key_text));
     if (!key) {
         std::cerr << "fns-sign: key is not valid hex\n";
         return 1;
@@ -117,7 +121,7 @@ int command_verify(const std::string& manifest_path, const std::string& envelope
     if (!signature) {
         return fail("signature is not base64", signature.error());
     }
-    const auto ok = fns::updater::verify_ed25519(as_bytes(*payload),
+    const auto ok = fns::crypto::verify_ed25519(as_bytes(*payload),
                                                  std::span<const std::byte>(*signature), *key);
     if (!ok) {
         return fail("verification error", ok.error());

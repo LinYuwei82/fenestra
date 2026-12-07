@@ -19,7 +19,7 @@ EXEMPT_FILES = {
 }
 EXEMPT_PREFIXES = (
     "third_party/",
-    "updater/third_party/",
+    "crypto/third_party/",
     "generated/",
 )
 

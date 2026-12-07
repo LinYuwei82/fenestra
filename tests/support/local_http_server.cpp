@@ -26,7 +26,7 @@
 #include <unistd.h>
 #endif
 
-namespace updater_test {
+namespace fns_test_support {
 namespace {
 
 void close_socket(socket_handle handle) {
@@ -243,4 +243,4 @@ void LocalHttpServer::handle_client(socket_handle client) {
     }
 }
 
-}  // namespace updater_test
+}  // namespace fns_test_support

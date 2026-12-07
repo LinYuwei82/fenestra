@@ -89,9 +89,9 @@ HttpClient* client_or_log() {
 }
 
 // T1：分块完整交付（≥512KB 高位字节 body，逐字节相等、各块非空）。
-void test_full_delivery(HttpClient& client, updater_test::LocalHttpServer& server) {
+void test_full_delivery(HttpClient& client, fns_test_support::LocalHttpServer& server) {
     const std::string body = make_body(512 * 1024);
-    server.add_route("/t1", updater_test::RouteSpec{.body = body});
+    server.add_route("/t1", fns_test_support::RouteSpec{.body = body});
     Collector sink;
     auto result = client.get_stream(server.url("/t1"), to_sink(sink));
     if (unsupported(result)) {
@@ -105,9 +105,9 @@ void test_full_delivery(HttpClient& client, updater_test::LocalHttpServer& serve
 }
 
 // T2：sink 中途返回 false → Cancelled，且 false 之后调用计数不再增长。
-void test_sink_abort(HttpClient& client, updater_test::LocalHttpServer& server) {
+void test_sink_abort(HttpClient& client, fns_test_support::LocalHttpServer& server) {
     const std::string body = make_body(512 * 1024);
-    server.add_route("/t2", updater_test::RouteSpec{.body = body});
+    server.add_route("/t2", fns_test_support::RouteSpec{.body = body});
     Collector sink;
     sink.abort_after = 2;
     auto result = client.get_stream(server.url("/t2"), to_sink(sink));
@@ -121,9 +121,9 @@ void test_sink_abort(HttpClient& client, updater_test::LocalHttpServer& server) 
 }
 
 // T3：预置 stop_token → Cancelled，sink 零调用。
-void test_pre_stopped(HttpClient& client, updater_test::LocalHttpServer& server) {
+void test_pre_stopped(HttpClient& client, fns_test_support::LocalHttpServer& server) {
     const std::string body = make_body(512 * 1024);
-    server.add_route("/t3", updater_test::RouteSpec{.body = body});
+    server.add_route("/t3", fns_test_support::RouteSpec{.body = body});
     std::stop_source source;
     source.request_stop();
     Collector sink;
@@ -139,9 +139,9 @@ void test_pre_stopped(HttpClient& client, updater_test::LocalHttpServer& server)
 
 // T4：并发取消压力——每轮两个线程（取流 + 第 2 块后 request_stop），
 // 结果 ∈ {Cancelled, ok}，拼接内容必须是原文前缀（无撕裂/悬垂字节），10s 看门狗防死锁。
-void test_cancel_race(HttpClient& client, updater_test::LocalHttpServer& server) {
+void test_cancel_race(HttpClient& client, fns_test_support::LocalHttpServer& server) {
     const std::string body = make_body(512 * 1024);
-    server.add_route("/t4", updater_test::RouteSpec{.body = body, .chunk_delay_ms = 2});
+    server.add_route("/t4", fns_test_support::RouteSpec{.body = body, .chunk_delay_ms = 2});
     constexpr int kRounds = 12;
     for (int round = 0; round < kRounds; ++round) {
         std::stop_source source;
@@ -189,8 +189,8 @@ void test_cancel_race(HttpClient& client, updater_test::LocalHttpServer& server)
 }
 
 // T5：非 200 → HttpStatus 且 sink 零交付（新契约钉死）。
-void test_non_200_zero_delivery(HttpClient& client, updater_test::LocalHttpServer& server) {
-    server.add_route("/t5", updater_test::RouteSpec{.status = 503,
+void test_non_200_zero_delivery(HttpClient& client, fns_test_support::LocalHttpServer& server) {
+    server.add_route("/t5", fns_test_support::RouteSpec{.status = 503,
                                                     .status_text = "Service Unavailable",
                                                     .body = make_body(64 * 1024)});
     Collector sink;
@@ -213,9 +213,9 @@ void test_non_200_zero_delivery(HttpClient& client, updater_test::LocalHttpServe
 }
 
 // T6：服务端截断（完整头 + 一半 body + RST）→ 必须报错。
-void test_truncated_stream(HttpClient& client, updater_test::LocalHttpServer& server) {
+void test_truncated_stream(HttpClient& client, fns_test_support::LocalHttpServer& server) {
     const std::string body = make_body(512 * 1024);
-    server.add_route("/t6", updater_test::RouteSpec{.body = body, .truncate_at = body.size() / 2});
+    server.add_route("/t6", fns_test_support::RouteSpec{.body = body, .truncate_at = body.size() / 2});
     Collector sink;
     auto result = client.get_stream(server.url("/t6"), to_sink(sink));
     CHECKF(!result.has_value(), "T6: 截断流被当成功（已交付 %zu 字节，禁止'块够即成功'假绿）",
@@ -228,8 +228,8 @@ void test_truncated_stream(HttpClient& client, updater_test::LocalHttpServer& se
 }
 
 // T7：空 body 200 → ok，sink 至多一次调用。
-void test_empty_body(HttpClient& client, updater_test::LocalHttpServer& server) {
-    server.add_route("/t7", updater_test::RouteSpec{.body = ""});
+void test_empty_body(HttpClient& client, fns_test_support::LocalHttpServer& server) {
+    server.add_route("/t7", fns_test_support::RouteSpec{.body = ""});
     Collector sink;
     auto result = client.get_stream(server.url("/t7"), to_sink(sink));
     CHECKF(result.has_value(), "T7: 期望成功，实际=%s", err_name(result).c_str());
@@ -241,7 +241,7 @@ void test_empty_body(HttpClient& client, updater_test::LocalHttpServer& server) 
 void test_unreachable(HttpClient& client) {
     std::uint16_t dead_port = 0;
     {
-        updater_test::LocalHttpServer probe;
+        fns_test_support::LocalHttpServer probe;
         if (!probe.ok()) {
             CHECKF(false, "T8: 无法取得回环端口");
             return;
@@ -262,9 +262,9 @@ void test_unreachable(HttpClient& client) {
 }
 
 // T9：chunked Transfer-Encoding（无 Content-Length）→ 同 T1 断言，防实现偷依赖长度头。
-void test_chunked(HttpClient& client, updater_test::LocalHttpServer& server) {
+void test_chunked(HttpClient& client, fns_test_support::LocalHttpServer& server) {
     const std::string body = make_body(512 * 1024);
-    server.add_route("/t9", updater_test::RouteSpec{.body = body, .chunked = true});
+    server.add_route("/t9", fns_test_support::RouteSpec{.body = body, .chunked = true});
     Collector sink;
     auto result = client.get_stream(server.url("/t9"), to_sink(sink));
     CHECKF(result.has_value(), "T9: chunked 期望成功，实际=%s", err_name(result).c_str());
@@ -277,7 +277,7 @@ void test_chunked(HttpClient& client, updater_test::LocalHttpServer& server) {
 }  // namespace
 
 int main() {
-    updater_test::LocalHttpServer server(std::string{});
+    fns_test_support::LocalHttpServer server(std::string{});
     if (!server.ok()) {
         std::fprintf(stderr, "FAIL T0: 本地 HTTP 服务启动失败\n");
         return 1;

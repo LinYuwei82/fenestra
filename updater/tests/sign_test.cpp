@@ -6,8 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "fns/updater/error.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 namespace {
 
@@ -28,10 +27,10 @@ std::span<const std::byte> as_bytes(std::string_view text) {
 }  // namespace
 
 int main() {
-    using fns::updater::decode_hex;
-    using fns::updater::encode_hex;
-    using fns::updater::sign_ed25519;
-    using fns::updater::verify_ed25519;
+    using fns::crypto::decode_hex;
+    using fns::crypto::encode_hex;
+    using fns::crypto::sign_ed25519;
+    using fns::crypto::verify_ed25519;
 
     // RFC 8032 §7.1 第 1 组：私钥 seed || public_key 与空消息签名。
     const auto secret = decode_hex(
@@ -49,7 +48,7 @@ int main() {
     CHECK(signature.has_value());
     if (!signature) {
         std::fprintf(stderr, "signing failed: %s\n",
-                     std::string(fns::updater::to_string(signature.error())).c_str());
+                     std::string(fns::crypto::to_string(signature.error())).c_str());
         return 1;
     }
     CHECK(encode_hex(*signature) ==
@@ -73,7 +72,7 @@ int main() {
     // 私钥长度非法时明确报 InvalidKey。
     const auto bad = sign_ed25519(message, as_bytes("short"));
     CHECK(!bad.has_value());
-    CHECK(!bad.has_value() && bad.error() == fns::updater::UpdateError::InvalidKey);
+    CHECK(!bad.has_value() && bad.error() == fns::crypto::CryptoError::InvalidKey);
 
     std::printf("sign_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;

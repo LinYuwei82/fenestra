@@ -11,7 +11,7 @@
 
 #include "base64.h"
 #include "fns/updater/manifest.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 #include "fns/updater/state.h"
 #include "sha256.h"
 
@@ -245,11 +245,15 @@ std::expected<UpdateInfo, UpdateError> Updater::check_now() {
         verified =
             config_.keyring.verify(KeyPurpose::Manifest, envelope->key_id, *payload, *signature);
     } else {
-        auto public_key = decode_hex(config_.public_key_hex);
+        auto public_key = crypto::decode_hex(config_.public_key_hex);
         if (!public_key) {
             return std::unexpected(UpdateError::InvalidBase64);
         }
-        verified = verify_ed25519(*payload, *signature, *public_key);
+        auto direct = crypto::verify_ed25519(*payload, *signature, *public_key);
+        if (!direct) {
+            return std::unexpected(from_crypto_error(direct.error()));
+        }
+        verified = *direct;
     }
     if (!verified) {
         return std::unexpected(verified.error());

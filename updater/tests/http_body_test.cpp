@@ -15,7 +15,7 @@
 
 namespace {
 
-using updater_test::LocalHttpServer;
+using fns_test_support::LocalHttpServer;
 
 }  // namespace
 

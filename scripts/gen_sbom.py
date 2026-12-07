@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEPENDENCY_ROOTS = ("third_party", "updater/third_party")
+DEPENDENCY_ROOTS = ("third_party", "crypto/third_party")
 LICENSE_PREFIXES = ("LICENSE", "COPYING", "NOTICE")
 
 

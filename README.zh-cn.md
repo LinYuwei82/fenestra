@@ -133,6 +133,7 @@ fenestra/
 ├─ tools/cmdgen/           # 生成器：词法、AST、解析、遍历、类型校验、发射、CLI
 ├─ tools/cli/              # fns CLI：init / embed / build / dev
 ├─ bench/                  # 性能基准（启动、分发、帧往返、常驻内存）与历史曲线
+├─ crypto/                 # 中立 Ed25519 验签层（含 vendored TweetNaCl，供内核与更新模块共用）
 ├─ updater/                # 可选自动更新模块（默认不编译）
 ├─ docs/                   # 技术方案文档及其资源（_shared / assets）
 ├─ scripts/                # 质量闸门、性能基准、签名公证、打包与验收脚本

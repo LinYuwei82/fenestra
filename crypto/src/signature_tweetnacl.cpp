@@ -1,4 +1,4 @@
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -20,7 +20,7 @@ extern "C" int crypto_sign_ed25519_tweet(unsigned char* sm, unsigned long long* 
                                          const unsigned char* m, unsigned long long n,
                                          const unsigned char* sk);
 
-namespace fns::updater {
+namespace fns::crypto {
 namespace {
 
 bool is_hex_digit(char c) noexcept {
@@ -68,7 +68,7 @@ std::optional<std::vector<std::byte>> decode_hex(std::string_view hex) {
     return out;
 }
 
-std::expected<bool, UpdateError> verify_ed25519(std::span<const std::byte> message,
+std::expected<bool, CryptoError> verify_ed25519(std::span<const std::byte> message,
                                                 std::span<const std::byte> signature,
                                                 std::span<const std::byte> public_key) {
     // Ed25519 公钥固定 32 字节、签名固定 64 字节，长度不符直接判为无效签名。
@@ -100,14 +100,14 @@ std::expected<bool, UpdateError> verify_ed25519(std::span<const std::byte> messa
     if (rc == -1) {
         return false;
     }
-    return std::unexpected(UpdateError::CryptoUnavailable);
+    return std::unexpected(CryptoError::CryptoUnavailable);
 }
 
-std::expected<std::vector<std::byte>, UpdateError> sign_ed25519(
+std::expected<std::vector<std::byte>, CryptoError> sign_ed25519(
     std::span<const std::byte> message, std::span<const std::byte> secret_key) {
     // TweetNaCl 约定私钥为 seed(32) || public_key(32)。
     if (secret_key.size() != 64) {
-        return std::unexpected(UpdateError::InvalidKey);
+        return std::unexpected(CryptoError::InvalidKey);
     }
 
     // crypto_sign 输出“签名 || 消息”，容量需为 64 + 消息长度。
@@ -118,7 +118,7 @@ std::expected<std::vector<std::byte>, UpdateError> sign_ed25519(
         static_cast<unsigned long long>(message.size()),
         reinterpret_cast<const unsigned char*>(secret_key.data()));
     if (rc != 0) {
-        return std::unexpected(UpdateError::CryptoUnavailable);
+        return std::unexpected(CryptoError::CryptoUnavailable);
     }
 
     // Ed25519 的分离签名即 sm 的前 64 字节。
@@ -127,4 +127,4 @@ std::expected<std::vector<std::byte>, UpdateError> sign_ed25519(
     return signature;
 }
 
-}  // namespace fns::updater
+}  // namespace fns::crypto

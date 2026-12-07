@@ -11,7 +11,7 @@
 
 #include "fns/kernel/command.h"
 #include "fns/kernel/plugin_host.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 namespace {
 
@@ -43,9 +43,9 @@ std::string sign_file_hex(const std::filesystem::path& path) {
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     const auto bytes = std::span<const std::byte>(
         reinterpret_cast<const std::byte*>(text.data()), text.size());
-    const auto key = fns::updater::decode_hex(kSecretHex);
-    const auto signature = fns::updater::sign_ed25519(bytes, *key);
-    return fns::updater::encode_hex(*signature);
+    const auto key = fns::crypto::decode_hex(kSecretHex);
+    const auto signature = fns::crypto::sign_ed25519(bytes, *key);
+    return fns::crypto::encode_hex(*signature);
 }
 
 PluginHostOptions make_options(const char* host, const char* plugin) {

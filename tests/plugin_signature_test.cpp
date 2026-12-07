@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "fns/kernel/plugin_signature.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 namespace {
 
@@ -47,9 +47,9 @@ void write_text(const std::filesystem::path& path, std::string_view text) {
 }
 
 std::string sign_hex(std::span<const std::byte> message) {
-    const auto key = fns::updater::decode_hex(kSecretHex);
-    const auto signature = fns::updater::sign_ed25519(message, *key);
-    return fns::updater::encode_hex(*signature);
+    const auto key = fns::crypto::decode_hex(kSecretHex);
+    const auto signature = fns::crypto::sign_ed25519(message, *key);
+    return fns::crypto::encode_hex(*signature);
 }
 
 fns::kernel::PluginSignatureResult check(const std::filesystem::path& plugin,

@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "fns/crypto/signature.h"
+
 namespace fns::updater {
 
 // 自动更新模块的错误码；所有对外接口统一用它表达失败原因。
@@ -103,6 +105,17 @@ constexpr std::string_view error_detail(UpdateError code) noexcept {
         default:
             return {};
     }
+}
+
+// 加密后端错误映射进本模块错误码。crypto 层不感知更新语义，方向固定为 crypto → updater。
+constexpr UpdateError from_crypto_error(fns::crypto::CryptoError error) noexcept {
+    switch (error) {
+        case fns::crypto::CryptoError::InvalidKey:
+            return UpdateError::InvalidKey;
+        case fns::crypto::CryptoError::CryptoUnavailable:
+            return UpdateError::CryptoUnavailable;
+    }
+    return UpdateError::CryptoUnavailable;
 }
 
 }  // namespace fns::updater

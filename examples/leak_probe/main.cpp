@@ -268,12 +268,12 @@ int mode_cmds(int iterations) {
         .name = "hold", .path = kCmd, .arg_template = {"/c", "ping", "-n", "6", "127.0.0.1"}});
     (void)fns::kernel::register_shell_commands(registry, shell_options);
 
-    updater_test::LocalHttpServer server;
+    fns_test_support::LocalHttpServer server;
     if (!server.ok()) {
         std::fprintf(stderr, "local http server failed to listen\n");
         return 1;
     }
-    updater_test::RouteSpec route;
+    fns_test_support::RouteSpec route;
     route.body = std::string(4096, 'p');
     server.add_route("/ping", route);
     fns::kernel::HttpCommandOptions http_options;

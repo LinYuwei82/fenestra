@@ -55,13 +55,14 @@ fns_apply_warnings(fns_ipc)
 # ---------- Ed25519 验签 ----------
 # 插件签名与可选更新模块共用仓库内置的公有领域 TweetNaCl，无外部密码学依赖。
 # randombytes 只需在链接阶段解析符号：验签路径不会生成随机数。
+# 本目标不依赖 updater/：中立化后更新模块只是消费者之一。
 enable_language(C)
 add_library(fns_crypto STATIC
-    updater/third_party/tweetnacl/tweetnacl.c
-    updater/src/tweetnacl_randombytes.cpp
-    updater/src/signature_tweetnacl.cpp
+    crypto/third_party/tweetnacl/tweetnacl.c
+    crypto/src/tweetnacl_randombytes.cpp
+    crypto/src/signature_tweetnacl.cpp
 )
-target_include_directories(fns_crypto PUBLIC updater/include)
+target_include_directories(fns_crypto PUBLIC crypto/include)
 
 # ---------- 命令生成器 ----------
 add_library(fns_cmdgen STATIC
@@ -310,8 +311,8 @@ if(FENESTRA_ENABLE_UPDATER)
     # 回归：完整响应体在 Worker 线程读取（本地回环服务，不依赖外网）。
     add_executable(http_body_test
         updater/tests/http_body_test.cpp
-        updater/tests/local_http_server.cpp)
-    target_include_directories(http_body_test PRIVATE updater/tests)
+        tests/support/local_http_server.cpp)
+    target_include_directories(http_body_test PRIVATE updater/tests tests/support)
     target_link_libraries(http_body_test PRIVATE fns_updater)
     if(WIN32)
         # 本地 HTTP 服务使用 Winsock。
@@ -324,8 +325,8 @@ if(FENESTRA_ENABLE_UPDATER)
     # get_stream 流式契约回归（issue #13）：非 200 零交付 / 块间取消 / 截断报错 / chunked。
     add_executable(http_stream_test
         updater/tests/http_stream_test.cpp
-        updater/tests/local_http_server.cpp)
-    target_include_directories(http_stream_test PRIVATE updater/tests)
+        tests/support/local_http_server.cpp)
+    target_include_directories(http_stream_test PRIVATE updater/tests tests/support)
     target_link_libraries(http_stream_test PRIVATE fns_updater)
     if(WIN32)
         target_link_libraries(http_stream_test PRIVATE ws2_32)
@@ -335,7 +336,7 @@ if(FENESTRA_ENABLE_UPDATER)
     set_tests_properties(http_stream PROPERTIES TIMEOUT 60)
 
     add_executable(sign_test updater/tests/sign_test.cpp)
-    target_link_libraries(sign_test PRIVATE fns_updater)
+    target_link_libraries(sign_test PRIVATE fns_crypto)
     add_test(NAME sign COMMAND sign_test)
 
     # 发布渠道：解析、清单 channel 字段与订阅过滤。
@@ -874,12 +875,12 @@ target_link_libraries(shell_exec_test PRIVATE fns_kernel)
 fns_apply_warnings(shell_exec_test)
 add_test(NAME shell_exec COMMAND shell_exec_test)
 
-# http 命令集（#9 WP2）：Fake 传输守卫＋环回真传输重定向环（复用 updater 测试
-# 的 LocalHttpServer，location 字段为本 issue 新增）。
+# http 命令集（#9 WP2）：Fake 传输守卫＋环回真传输重定向环（复用共用测试
+# 桩 LocalHttpServer，location 字段为本 issue 新增）。
 add_executable(http_commands_test
     tests/http_commands_test.cpp
-    updater/tests/local_http_server.cpp)
-target_include_directories(http_commands_test PRIVATE updater/tests)
+    tests/support/local_http_server.cpp)
+target_include_directories(http_commands_test PRIVATE tests/support)
 target_link_libraries(http_commands_test PRIVATE fns_kernel)
 if(WIN32)
     target_link_libraries(http_commands_test PRIVATE ws2_32)
@@ -1533,11 +1534,11 @@ if(WIN32)
     fns_copy_webview2_loader(system_smoke)
 
     # 资源泄漏探针：句柄/GDI/USER/内存曲线，供本地核对与回归排查。
-    # cmds 模式（#9 WP4）复用 updater 测试的环回 HTTP 服务（Winsock）。
+    # cmds 模式（#9 WP4）复用共用环回 HTTP 服务桩（Winsock）。
     add_executable(leak_probe
         examples/leak_probe/main.cpp
-        updater/tests/local_http_server.cpp)
-    target_include_directories(leak_probe PRIVATE updater/tests)
+        tests/support/local_http_server.cpp)
+    target_include_directories(leak_probe PRIVATE tests/support)
     target_link_libraries(leak_probe PRIVATE fns_kernel fns_platform psapi ws2_32)
     fns_apply_warnings(leak_probe)
     fns_copy_webview2_loader(leak_probe)

@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 namespace fns::kernel {
 namespace {
@@ -89,18 +89,18 @@ PluginSignatureResult verify_plugin_signature(const std::filesystem::path& plugi
         return fail(PluginSignatureStatus::IoError, "无法读取签名文件 " + signature_path.string());
     }
 
-    const auto signature = fns::updater::decode_hex(strip_ed25519_prefix(trim(*signature_text)));
+    const auto signature = fns::crypto::decode_hex(strip_ed25519_prefix(trim(*signature_text)));
     if (!signature || signature->size() != 64) {
         return fail(PluginSignatureStatus::Malformed, "签名文件需要 64 字节十六进制签名");
     }
 
     const auto public_key =
-        fns::updater::decode_hex(strip_ed25519_prefix(trim(options.public_key_hex)));
+        fns::crypto::decode_hex(strip_ed25519_prefix(trim(options.public_key_hex)));
     if (!public_key || public_key->size() != 32) {
         return fail(PluginSignatureStatus::Malformed, "公钥需要 32 字节十六进制");
     }
 
-    const auto verified = fns::updater::verify_ed25519(std::span<const std::byte>(*plugin_bytes),
+    const auto verified = fns::crypto::verify_ed25519(std::span<const std::byte>(*plugin_bytes),
                                                        std::span<const std::byte>(*signature),
                                                        std::span<const std::byte>(*public_key));
     if (!verified) {

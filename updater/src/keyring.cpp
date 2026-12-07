@@ -4,7 +4,7 @@
 
 #include "base64.h"
 #include "fns/updater/manifest.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 namespace fns::updater {
 
@@ -47,11 +47,15 @@ std::expected<bool, UpdateError> Keyring::verify(KeyPurpose purpose, std::string
     if (!key) {
         return std::unexpected(key.error());
     }
-    auto public_key = decode_hex(key->public_key_hex);
+    auto public_key = crypto::decode_hex(key->public_key_hex);
     if (!public_key) {
         return std::unexpected(UpdateError::InvalidKey);
     }
-    return verify_ed25519(message, signature, *public_key);
+    auto result = crypto::verify_ed25519(message, signature, *public_key);
+    if (!result) {
+        return std::unexpected(from_crypto_error(result.error()));
+    }
+    return *result;
 }
 
 std::expected<bool, UpdateError> verify_envelope(const Keyring& keyring, KeyPurpose purpose,

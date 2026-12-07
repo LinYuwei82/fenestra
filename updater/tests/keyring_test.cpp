@@ -11,11 +11,12 @@
 #include "fns/updater/error.h"
 #include "fns/updater/keyring.h"
 #include "fns/updater/manifest.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 namespace {
 
 using namespace fns::updater;
+using namespace fns::crypto;
 
 int g_failures = 0;
 

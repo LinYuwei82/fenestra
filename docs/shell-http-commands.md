@@ -133,7 +133,7 @@ api.md 新节（命令契约＋payload/返回形状）、capability-matrix 增 s
   sleep 二进制跨平台桩）、kill 注册表语义、孤儿断言（测试内枚举子进程计数）。
 - **WP2**＝http 传输层抽取搬家（updater 四实现→`src/platform/http/`，薄别名，updater 既有
   测试全绿为拆前基线）＋`http_commands.{h,cpp}`（`[http]` 节、逐跳重定向环、UTF-8/上限
-  边界）＋`tests/http_commands_test.cpp`（复用 `updater/tests/local_http_server.*` 环回
+  边界）＋`tests/http_commands_test.cpp`（复用 `tests/support/local_http_server.*` 环回（原 `updater/tests/`，中立化迁出）
   server 判例，重定向逐跳拦截用例）。
 - **WP3**＝tools/cli resources＋`$APPDIR` sidecar＋example 端到端（本地 mac 档先行，
   Win/Debian 真机档随 WP4）。

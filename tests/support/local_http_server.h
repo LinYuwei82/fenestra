@@ -1,4 +1,4 @@
-// 本地回环 HTTP/1.1 测试服务：http_body_test / http_stream_test 共用，防复制漂移。
+// 本地回环 HTTP/1.1 测试服务：tests/ 与 updater/tests/ 两侧共用，防复制漂移；不依赖更新模块。
 // 只做够用的 GET 子集：按 path 路由、Content-Length 或 chunked 交付、
 // 分块限速写出、SO_LINGER 零超时 RST 掐断。仅测试使用，不做并发服务。
 #pragma once
@@ -11,7 +11,7 @@
 #include <string_view>
 #include <thread>
 
-namespace updater_test {
+namespace fns_test_support {
 
 // 平台无关的 socket 句柄（Windows 下承载 SOCKET，POSIX 下为 int）。
 using socket_handle = std::intptr_t;
@@ -61,4 +61,4 @@ class LocalHttpServer {
     std::thread thread_;
 };
 
-}  // namespace updater_test
+}  // namespace fns_test_support

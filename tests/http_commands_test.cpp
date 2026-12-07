@@ -44,7 +44,7 @@ using fns::kernel::HttpCommandOptions;
 using fns::kernel::register_http_commands;
 using fns::kernel::resolve_redirect_location;
 using fns::kernel::url_origin;
-namespace server = updater_test;
+namespace server = fns_test_support;
 
 bool contains(const std::string& haystack, std::string_view needle) {
     return haystack.find(needle) != std::string::npos;

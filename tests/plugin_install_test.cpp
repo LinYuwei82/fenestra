@@ -9,7 +9,7 @@
 
 #include "fns/kernel/plugin_install.h"
 #include "fns/kernel/plugin_manifest.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 
 namespace {
 
@@ -50,9 +50,9 @@ void write_file(const std::filesystem::path& path, std::string_view text) {
 std::string sign_text(std::string_view text) {
     const auto bytes = std::span<const std::byte>(
         reinterpret_cast<const std::byte*>(text.data()), text.size());
-    const auto key = fns::updater::decode_hex(kSecretHex);
-    const auto signature = fns::updater::sign_ed25519(bytes, *key);
-    return fns::updater::encode_hex(*signature);
+    const auto key = fns::crypto::decode_hex(kSecretHex);
+    const auto signature = fns::crypto::sign_ed25519(bytes, *key);
+    return fns::crypto::encode_hex(*signature);
 }
 
 PluginInstallOptions make_options(const std::filesystem::path& source,

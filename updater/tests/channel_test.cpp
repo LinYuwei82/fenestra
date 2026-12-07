@@ -15,7 +15,7 @@
 #include "fns/updater/channel.h"
 #include "fns/updater/http.h"
 #include "fns/updater/manifest.h"
-#include "fns/updater/signature.h"
+#include "fns/crypto/signature.h"
 #include "fns/updater/state.h"
 #include "fns/updater/updater.h"
 #include "fns/updater/version.h"
@@ -23,6 +23,7 @@
 namespace {
 
 using namespace fns::updater;
+using namespace fns::crypto;
 
 int g_failures = 0;
 std::filesystem::path g_temp;

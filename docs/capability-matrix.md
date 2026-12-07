@@ -568,7 +568,7 @@ NSURLSession delegate 改判），重定向环由命令层驱动、逐跳 `Locat
 截断置 `truncated`、UA 默认 `fenestra-http/1.0`）；配置 `[http]` 节复用标量＋列表语法零
 新增解析面；与 `[security].allowed_connect_origins`（CSP 页内直连）两条独立闸。测试：
 `tests/http_commands_test.cpp`（Fake 传输守卫＋环回真传输重定向环，复用
-`updater/tests/local_http_server`）。
+`tests/support/local_http_server`）。
 
 **验证层级（如实，2026-12-05 收档）**：mac 本机 ctest 环回档绿；unix(curl)/windows(winhttp)
 传输选型首编与环回档＝CI 真 runner 实跑定账（@`80aedc1` 全绿，含 RouteSpec NSDMI gcc
