@@ -515,6 +515,8 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   `:11-16`、三平台矩阵 `:22-23`、**只开 BACK** `:43-50`、空跑守卫 `:74-82`）与另两件归属说明。
   另一处形态差异落档＝v1 有 `download_async`（`updater-back/include/fns/updater_back/updater.h:58`），
   **v2 只保留同步 `download_update`**（`updater/include/fns/updater/updater.h:42-44`，无异步/回调变体）。
+  ⇒ dated 复核（2026-12-07 · WP-12 落地轮，本笔）：**这一格已补上**＝v2 现有 `async.h` 的
+  `download_update_async`／`AsyncDownload` 薄封装异步面（见 §24）；上面那句只描述 WP-4 当时的形状，历史正文不改写。
 - **fuzz 面补账**：`tests/fuzz/seeds/` 实测 **32** 个（`frame_*` 11／`b64_*` 8／`cmdgen_*` 6／`range_*` 7，
   旧写「25 个、b64 7」）；夹具＝`tests/fuzz/fuzz_harness.cpp` 四检查函数 :24-106（含 #12 新增
   `check_content_range` :83-106）＋`run_once` :110-132，且夹具刻意不链 `fns_http`（`CMakeLists.txt:153-154`）。
@@ -544,6 +546,8 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   v1 的 `Updater`／`UpdateConfig`／`check_now`／`download_now`／`download_async`／`AsyncDownload` 六件在 v2
   **不存在**（v2＝`AutoUpdater`／`UpdaterOptions`／`check_for_updates`／`download_update`，
   `updater/include/fns/updater/updater.h:22-54`，且 v2 无异步变体）；而安装层三件
+  ⇒ dated 复核（2026-12-07 · WP-12 落地轮，本笔）：v2 现**有**异步面＝`async.h` 的 `download_update_async`／
+  `AsyncDownload`，但与 v1 **同名异形**（`AsyncDownload::task`＋`task.wait()` ↔ v2 句柄的 `get()`），上面那句只作历史账。
   `make_nsis_strategy`（`apply.h:64`）／`make_green_tree_strategy`（`apply.h:39`）／
   `apply_update(package, strategy)`（`apply.h:74`）与 `Keyring`／`KeyPurpose`／`UpdateError`
   **同名同形保留** ⇒ 下游动的是「取清单＋下载」半边，装链几乎不动。
@@ -769,3 +773,81 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   且本地另有 `dev_card_cpp`（pin `3458fef`，2 源件）与 `devcard2`（pin `4d82027`，10 源件）两家 v1 消费方——
   pin 均早于改名笔 `4809c8e`⇒breaking 只在抬 pin 时兑现。**本笔不执行 §5 配方，等迁移词。**
 
+
+## 24. 落地轮（dated 2026-12-07 · WP-12 v2 异步取包面＝mote 迁移硬门）
+
+- **裁定＝路线①（薄封装落地），不取路线②（把线程逻辑交给宿主）**。理由三条，都可回源：
+  ①v2 同步面已把异步所需的两条缝都留好了（`download.h:26` 的 `DownloadProgress`＋`std::stop_token`
+  形参，`download.h:57-61`），封装只需一个线程＋一个停止令牌，代价远小于把同一件事写进每个宿主；
+  ②mote 的更新链整条建在 v1 `download_async`／`AsyncDownload`（`updater-back/include/fns/updater_back/updater.h:61/97`）
+  上，缺格＝迁移硬门（线 C 的 `docs/updater-v2-downstream-migration.md` 把那些格全标成③＝等本笔）；
+  ③若走②，「取消不发 error」「进度终态次序」这类语义会在每个宿主各抄一遍，本仓用例再也钉不住。
+- **落地面（三新件＋两处登记，零改既有函数）**：`updater/include/fns/updater/async.h`（91 行，声明面）、
+  `updater/src/async.cpp`（156 行，实现）、`updater/tests/async_download_test.cpp`（464 行，用例）。
+  CMake＝源列表 `:408` 之后插 2 行（`updater/src/async.cpp` 含注释），测试登记块 `:580` 之后插 7 行
+  （`add_test(NAME async_download …)` ＝ `:587`）。`git diff --stat` 里 `updater/` 既有文件 0 处修改＝
+  **真源仍是 `AutoUpdater::download_update` → `UpdateDownloader::download`**：信任顺序（`updater.h:19-21`）、
+  游标推进点、默认档分叉（`updater.cpp:22-23`）一律未动，也没有第二套下载实现（异步面唯一的取包调用＝
+  `async.cpp` 里那一次 `downloader.download(...)`）。
+- **公开面形状**：`download_update_async(const AutoUpdater&, const UpdateInfo&, AsyncDownloadOptions)`
+  → move-only 句柄 `AsyncDownload`，`valid()`／`done()`／`cancel()`／`get()`；
+  `AsyncDownloadOptions{platform, arch, on_progress, on_done, bus}`。与 v1 的同名类型**异形**（线 C 已把这条
+  记成风险）：v1 是 `struct`＋`task.wait()` 一次性取 `DownloadResult`，v2 是句柄＋`get()` 可重复取
+  `std::expected<DownloadResult, UpdateError>`⇒**mote 迁移要改调用形，不是改命名空间就行**（改法归线 C 覆写）。
+- **四条语义硬门（逐条有用例，非文档主张）**：
+  1. 取消只发 `update-cancelled`，不发 `error`：分路与 `UpdaterService` 已有的三处同规则
+  （`service.cpp:176-181`／`:257-260`／`:291-300`＝`Cancelled`→`emit_cancelled`，其余→`emit_error`）；用例＝②块，反向锚＝事件序列里 `error` 格子 0 命中。
+  2. 异步结果与同参同步结果逐格同值：用例＝①块，同脚本两次运行比 `bytes`／`digest`／`path.filename()`／
+     落盘字节／**整条进度序列**；失败面（503）另比「错误码＋`delivered`＋请求数＋`.partial` 残留数」四格同值。
+  3. 析构不悬挂：线程只持 `UpdateDownloader` **副本**（其成员＝`shared_ptr<HttpClient>`＋目录＋策略，
+     `download.h:66-69`）与清单副本，故 `AutoUpdater` 先析构仍能出成品（用例④）；句柄析构＝
+     `request_stop()`＋`join()`，且门从未放行时终态回调只能在这次 join 里走完（用例⑤＝排空的正证据）。
+  4. 进度终态次序不回退：封装层不判断末次，`received>=total` 仍只在摘要校验通过后由下载层发
+     （`download.h:24-25`），用例钉「末次进度恰一次且排在 `downloaded` 格子之前」。
+- **锚点换算表（本笔对 `CMakeLists.txt` 的唯一影响面＝插了 9 行）**：
+
+  | 旧锚（钉 `cad7af4` 的树） | 新锚（本笔之后） | 说明 |
+  | --- | --- | --- |
+  | `CMakeLists.txt:1-408` | 同值 | 含 v2 源列表开头 `:381` 与 `updater/src/electron_feed.cpp:408`，未动 |
+  | `CMakeLists.txt:409`（源列表收尾 `)`） | `:411` | ＋2（`async.cpp` 与其注释行插在 `:409-410`） |
+  | `CMakeLists.txt:420`（`fns_apply_warnings(fns_updater)`） | `:422` | ＋2 |
+  | `CMakeLists.txt:428-578`（updater 测试块，含 `add_test(NAME error …)`＝`:428`、`electron_chain`＝`:578`） | `:430-580` | ＋2 |
+  | `CMakeLists.txt:579`（`if(FENESTRA_BUILD_TESTS)` 的 `endif()`） | `:588` | ＋9（新用例登记 7 行插在 `:581-587`） |
+  | `CMakeLists.txt:581`（updater 模块 `endif()`）／其后全文件 | `:590`／＋9 | 文件总行数 2020 → 2029 |
+
+  **线 A／C／D 文中凡引用 `CMakeLists.txt:409` 及其后的行号，按上表重算**（换算只有一条规则：≤408 不动，
+  409-578 加 2，≥579 加 9）；用例数与五态势的账不受本笔影响（除下面那条 +1）。
+- **实账（本机 macOS／arm64，全新 binaryDir `build-wp12`，未复用 `build-wp11`）**：
+  `cmake configure` RC=0；`ctest -N` ＝ **115**（同一棵树去掉本笔＝114，差值恰为本笔的 `async_download` 一例，
+  集合差已逐名核对：新增＝`async_download`，无删除）；全量 `ctest` ＝ **100% tests passed out of 115**，
+  其中 `Test #30: async_download … Passed 0.32 sec`。ASan 面＝另一全新目录 `build-wp12-asan`
+  （Debug＋`-fsanitize=address -fno-omit-frame-pointer`），`nm` 命中 709 个 asan 符号且 `___asan_init`
+  为未定义引用＝插桩真生效；`ctest -R "async_download|download|cancel_event|service|events|security_level|electron"`
+  ＝ **11/11 Passed**，`async_download` 本身在 ASan 下 0 报错。
+- **变异锚三把（都落刀、都回绿；红因均命中点名断言）**：M1 删 `async.cpp` 的 `Cancelled` 分路 → 用例
+  `:272/:273/:286`（`update-cancelled` 计数与「无 error 格」）红；M2 删 `download.cpp:261` 的
+  `stop.stop_requested()`（取消后 sink 仍收货）→ `:269/:272/:276/:426/:429` 红，含析构排空块；
+  M3 削 `async.cpp` 的 `on_progress` 转发 → `:231/:232/:233`（异步／同步进度序列同值＋终态恰一次）红。
+  每把都先证 `.o` 重编（构建日志 `Building CXX object …/{async,download}.cpp.o` 行＋产物 mtime），
+  还原后 `md5` 复算与变异前逐字同，再跑全量回绿＝115/115。
+- **文档面（同笔落地，中英各一份对齐）**：`docs/api.md` §11 与 `docs/en/api.md` §11 各加一行头文件表
+  （`async.h`＝`download_update_async`／`AsyncDownload`／`AsyncDownloadOptions`／`DownloadDone`）＋一段
+  「**异步取包面（WP-12）**」／“**The async download surface (WP-12)**”，写在下载与断点续传段之后、待装标记段之前；
+  `docs/updater-electron-comparison.md` §9 条 1「**无异步下载面**」下加 `dated 处置（2026-12-07 · WP-12）` 覆写行（历史正文保留），
+  本文件 §19 两处「v2 无异步变体」也各加一条 dated 复核。**段内每条断言只写用例真钉得住的格子**：请求数那格
+  实测口径＝异步与同参同步的 `requests`／`delivered` 逐格相同（用例⑤），**不是**「失败自动重取 N 次」——
+  `download.cpp:24` 的 `kMaxAttempts = 2`，且非 416 的 HTTP 状态在 `download.cpp:296-307` 直接终态返回＝**503 不重试**，
+  故文档不写重试次数。
+- **门面对账（本仓**没有** `scripts/quality.sh`，别照其它仓的口径引它）**：`python3 scripts/check_docs_i18n_parity.py`
+  ＝`OK: 3 篇中英文档对共享同一份代码片段真源`；`python3 scripts/check_line_limit.py` ＝`OK: all first-party sources <= 500 lines`
+  （新件实测 91／156／464 行，都在闸内，无需拆 TU）。格式面＝`scripts/format.sh` 的受检范围只有
+  `include/fns/kernel/`、`include/fns/command_runtime.h`、`src/kernel/`、`src/platform/`（脚本 `:25-26`），**`updater/` 不在其内**；
+  同族既有件同样未按 clang-format 归一（现测 `updater/src/download.cpp`／`updater/tests/download_test.cpp`／
+  `updater/tests/cancel_event_test.cpp`／`updater/src/electron_feed.cpp` 皆 `--dry-run --Werror` 报格式差，
+  `updater.cpp`／`download.h` 干净）⇒ 本笔**不重排格式**，以免动摇上面已实测的变异锚行号；入库轮若要归一，
+  §24 与本节行号引用须一并重算。
+- **边界与未测（不得据本笔推断）**：账只在本机 macOS／单进程内，**Windows 与 Debian13 真机面未跑**，
+  `AsyncDownload` 在 MSVC 下的 `<thread>` 行为只有编译面证据（CI 未推，本笔不 push）；`UpdaterService::tick()`
+  仍是同步入口（`:69`），本笔没把服务层搬到异步；一次调用一条线程，没有池化与并发上限（宿主自己控）；
+  `bus` 非空时宿主须保证 bus 比句柄活得久（与 `UpdateEventBus::Subscription` 同规）；
+  真机端到端（mote 侧接线）＝线 C 的③档，本笔只交付可抄的形状与语义，不改任何下游工作树。

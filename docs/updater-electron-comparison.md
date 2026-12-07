@@ -178,6 +178,17 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
 
 1. **无异步下载面**：v1 的 `AsyncDownload`／`download_async`（`updater-back/include/fns/updater_back/updater.h:61/97`）
    在 v2 **不存在**；`download()` 与 `tick()` 都是同步。mote 迁移会直接撞这一格（下游映射表进 WP-8）。
+   - dated 处置（2026-12-07 · WP-12 异步取包面落地轮，本笔）：**上面这格已补上**＝`async.h`／`async.cpp` 提供
+     `download_update_async(updater, info, options)` ＋ move-only 句柄 `AsyncDownload`（`valid` / `done` / `cancel` / 可重复 `get`）。
+     形态＝**薄封装**：线程＋`std::stop_source` 转发＋终态交付，取包走的仍是 `AutoUpdater::downloader()` 上那同一个
+     `UpdateDownloader::download`——`download.cpp`／`updater.cpp` 现测 **0 行改动**（只有既有声明头补了不动语义的跨引用注释），
+     信任顺序／游标推进点／默认档一格未动。**四条语义硬闸各有用例钉住**：取消只出 `update-cancelled` 且不发 `error`、
+     异步与同参同步逐格同值、句柄与 `AutoUpdater` 析构不悬挂（句柄析构＝`request_stop`＋`join`）、接 bus 时终态事件先于
+     结果置位再于完成回调；跨平台取证脚本＝`updater/tests/async_download_test.cpp`（ctest 用例 `async_download`）。
+     **名字与形状仍与 v1 不同**（`AsyncDownload::task`＋`task.wait()`＋`DownloadOptions` ↔ v2 `AsyncDownloadOptions`），迁移改的是
+     调用点不是语义＝WP-8 的 mote 下游映射表里"缺异步"那一行（③ 类断链）不再需要先补缝，按名映射即可。
+     台账（含计数、ASan、三把变异锚与边界）在 `docs/updater-v2-rebuild-plan.md` §24；证据为 macOS 本机面，Windows／Debian
+     真机与 CI 面本轮**未跑**（本笔禁区＝不推送／不 dispatch／不发版）＝交入库轮。
 2. **清单侧有请求头，但只覆盖内置取数路径**：`UpdaterOptions::headers`／`auth`（`config.h:64`／`:66`）经
    `compose_request_headers`（`http.h:50-51`）同时作用于清单 GET（`updater.cpp:64-67`）、electron 源
    （`electron_feed.cpp:324`）与产物下载／续传（`download.cpp:217`）⇒ 原「私有仓库走不通」这条已不成立（§12.9）。

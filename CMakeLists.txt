@@ -406,6 +406,8 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/service.cpp
         # WP-10 降维兼容第二阶：吃 electron 的 latest.yml（轻量 YAML 读取进清单来源层）。
         updater/src/electron_feed.cpp
+        # WP-12 异步取包面：线程＋停止令牌封装既有同步下载器，取包真源不变。
+        updater/src/async.cpp
     )
     target_include_directories(fns_updater PUBLIC updater/include)
     target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
@@ -576,6 +578,13 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(electron_chain_test PRIVATE fns_updater)
     fns_apply_warnings(electron_chain_test)
     add_test(NAME electron_chain COMMAND electron_chain_test)
+
+    # WP-12：异步取包面——取消只出 update-cancelled、异步结果与同参同步逐格同值、生命周期不悬挂。
+    add_executable(async_download_test updater/tests/async_download_test.cpp)
+    target_include_directories(async_download_test PRIVATE updater/src)
+    target_link_libraries(async_download_test PRIVATE fns_updater)
+    fns_apply_warnings(async_download_test)
+    add_test(NAME async_download COMMAND async_download_test)
     endif()
 
 endif()
