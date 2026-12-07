@@ -1,22 +1,41 @@
 #pragma once
 
+#include <expected>
+#include <memory>
+#include <optional>
 #include <utility>
 
 #include "fns/updater/config.h"
+#include "fns/updater/http.h"
+#include "fns/updater/manifest.h"
+#include "fns/updater/state.h"
 
 namespace fns::updater {
 
-// v2 更新器。动作入口随工包落地：check_for_updates（WP-3，同时接管 HttpClient 注入面）、
-// download_update（WP-4，多产物＋断点续传）、quit_and_install（WP-5，事件流与安装策略）。
-// 本骨架只固定配置真源：所有行为默认值都在这一个构造点生效。
+// v2 编排入口。首轮只做「检查」：下载与退出安装在 WP-4／WP-5 随各自逻辑一起进。
+//
+// 信任根顺序（本类的硬约束，WP-3 用例逐条钉住）：
+//   取清单 → 解信封 → 对 payload 原始字节验签 → 读身份 → profile 解析 → 渠道 → 游标判定 → 推进游标
+// 任何把「解析提前到验签之前」的写法都会让被篡改字段先进入解析器，即使最终不采用也算越界。
 class AutoUpdater {
    public:
-    explicit AutoUpdater(UpdaterOptions options) : options_(std::move(options)) {}
+    // client／store／profile 留空即取默认实现（系统网络、state_path 文件游标、内置 v2 profile）。
+    // 注入面同时是给单测挂 Fake 与计数探针的口子。
+    explicit AutoUpdater(UpdaterOptions options, std::shared_ptr<HttpClient> client = nullptr,
+                         std::shared_ptr<ReleaseStateStore> store = nullptr,
+                         std::shared_ptr<const ManifestProfile> profile = nullptr);
 
     const UpdaterOptions& options() const noexcept { return options_; }
 
+    // 返回 nullopt＝服务端没有比当前更新的版本（同版本幂等重取仍返回该条，见 state.h）。
+    // error＝网络／信封／验签／身份／渠道／重放／游标写入失败，一律不返回部分结果。
+    std::expected<std::optional<UpdateInfo>, UpdateError> check_for_updates();
+
    private:
     UpdaterOptions options_;
+    std::shared_ptr<HttpClient> client_;
+    std::shared_ptr<ReleaseStateStore> store_;
+    std::shared_ptr<const ManifestProfile> profile_;
 };
 
 }  // namespace fns::updater

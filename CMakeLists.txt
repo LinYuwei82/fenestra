@@ -367,6 +367,13 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/version.cpp
         updater/src/channel.cpp
         updater/src/http_system.cpp
+        # WP-3 信任根：内部最小 JSON／base64 ＋ 信封／keyring／游标／编排。
+        updater/src/json.cpp
+        updater/src/base64.cpp
+        updater/src/manifest.cpp
+        updater/src/keyring.cpp
+        updater/src/state.cpp
+        updater/src/updater.cpp
     )
     target_include_directories(fns_updater PUBLIC updater/include)
     target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
@@ -406,6 +413,33 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(http_iface_test PRIVATE fns_updater)
     fns_apply_warnings(http_iface_test)
     add_test(NAME http_iface COMMAND http_iface_test)
+
+    # WP-3 信任根：解析严格性（JSON／base64／清单形态）＋选钥矩阵＋游标谱系隔离。
+    add_executable(manifest_test updater/tests/manifest_test.cpp)
+    target_include_directories(manifest_test PRIVATE updater/src)
+    target_link_libraries(manifest_test PRIVATE fns_updater)
+    fns_apply_warnings(manifest_test)
+    add_test(NAME manifest COMMAND manifest_test)
+
+    add_executable(keyring_test updater/tests/keyring_test.cpp)
+    target_include_directories(keyring_test PRIVATE updater/src)
+    target_link_libraries(keyring_test PRIVATE fns_updater)
+    fns_apply_warnings(keyring_test)
+    add_test(NAME keyring COMMAND keyring_test)
+
+    # kernel 侧已占用 state／state_test，本项按「发布游标存储」命名。
+    add_executable(release_state_test updater/tests/release_state_test.cpp)
+    target_include_directories(release_state_test PRIVATE updater/src)
+    target_link_libraries(release_state_test PRIVATE fns_updater)
+    fns_apply_warnings(release_state_test)
+    add_test(NAME release_state COMMAND release_state_test)
+
+    # 信任根验收（裁决 C）：验签先于解析——profile 调用计数为 0 作反向锚。
+    add_executable(trust_test updater/tests/trust_test.cpp)
+    target_include_directories(trust_test PRIVATE updater/src)
+    target_link_libraries(trust_test PRIVATE fns_updater)
+    fns_apply_warnings(trust_test)
+    add_test(NAME trust COMMAND trust_test)
     endif()
 
 endif()

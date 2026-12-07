@@ -5,6 +5,7 @@
 #include <string>
 
 #include "fns/updater/channel.h"
+#include "fns/updater/keyring.h"
 #include "fns/updater/version.h"
 
 namespace fns::updater {
@@ -21,10 +22,12 @@ enum class InstallPolicy {
 // 更新模块的配置。首轮把高副作用行为一律关闭（Q2 裁决）：不轮询、不自动下载。
 struct UpdaterOptions {
     std::string feed_url;  // 签名信封地址
+    std::string product;   // 清单 product 字段比对值；空＝不按产品名收窄
     ReleaseChannel channel = ReleaseChannel::Stable;
     std::optional<Version> current_version;
     std::string download_dir = "updates";  // 下载与续传中间件所在目录
     std::string state_path = "updates/state.json";  // 防重放游标落盘位置
+    Keyring keyring;  // 至少登记一把 Manifest 用途公钥，否则一律 KeyNotFound
     InstallPolicy install_policy = InstallPolicy::DeferredAtStartup;
     bool auto_download = false;
     std::chrono::seconds poll_interval{0};  // 0＝不轮询
