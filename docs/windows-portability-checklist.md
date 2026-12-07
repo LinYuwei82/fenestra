@@ -1,7 +1,7 @@
 # Windows 可移植性清单（v2 更新器与发布链）
 
 dated 2026-12-07。真源＝本轮在中文 Windows 真机（GBK 码页）与 Debian13／macOS 上实测落地的
-六类缺陷（编号沿用线 D 的 D1–D6，另加 CPack 版本一类）。本清单只收**已被证伪过的写法**：
+六类缺陷（编号沿用线 D 的 D1–D6），另加两类主线本轮钉出的打包／工作流面缺陷（D7 CPack 版本、D8 workflow 默认壳）。本清单只收**已被证伪过的写法**：
 每条都给出「症状 → 根因 → 结构性修法 → 落点 → 怎么验」，不复述通用交叉编译常识。
 
 平台口径：macOS／Linux／Windows 三侧同为 CI 一等公民；Windows 面区分
@@ -131,6 +131,29 @@ D1 能潜伏至今正是因为这条：本地 mac 绿＋CI 不编＝缺陷无人
 - **未实测边界（如实记）**：DEB 面本机 CPack 无 DEB 生成器（mac 上 `cpack -G DEB` 报生成器不存在），
   `Version` 控制字段留给 Linux 侧取样；该面与本类共用同一 `CPACK_PACKAGE_VERSION`，机制同一条。
 
+## D8 Windows 作业的默认壳是 pwsh：行尾反斜杠不续行＝旗标静默丢失
+
+- **症状**：Release run `47824342939` 的 windows／step 4「Configure」红，报
+  `The term '-DFENESTRA_ENABLE_UPDATER=ON' is not recognized as a name of a cmdlet…`；
+  而同一段日志里 cmake 已经 `Configuring done`＋`Build files have been written`——
+  **配置成功的那次没吃到 updater 三旗标**。
+- **根因**：GitHub 的 windows runner 在步骤未写 `shell:` 时默认用 **pwsh**，而 pwsh 的续行符是
+  反引号，不是反斜杠。于是 `cmake … \` 与下一行 `-DFENESTRA_…=ON` 被当成两条语句：
+  第一条多收一个字面 `\`，第二条被当命令名。Linux/macOS 作业默认 bash，同写法合法。
+- **影响面（现测归属）**：两行式写法由 `07c07cf`（WP-6）引入，且 `07c07cf` **不是**
+  上一个 CI 绿顶 `f683412` 的祖先（`f683412` 处仍是单行写法）⇒ 历史绿账不被本条覆写；
+  但自此之后 windows 的 `build-rel`／`build-pack` 会把 `FENESTRA_ENABLE_UPDATER`／
+  `_BACK`／`_SIGN` 全丢掉——**红只是表象，真正的危害是「配置面被悄悄换掉却仍可能绿」**。
+- **修法**：这类步骤显式写 `shell: bash`（或把命令收成单行）。落点＝
+  `ci.yml` windows 作业「Package build (updater, signing tools)」与
+  `release.yml` windows 作业「Configure」；两处注释都写明为什么不能省 `shell:`。
+- **怎么验**：本地同形对照（pwsh 7.7 vs bash 跑同一段两行块）＝bash 一次调用收到全部旗标、
+  pwsh 打印 `A \` 后把旗标行当命令名报错；再配结构门
+  `scripts/check_workflow_shell_channel.py`（六例自测：坏形态点名到 job／step／行号，
+  显式 bash、单行写法、Linux 作业均不误伤，显式 pwsh 仍拦）＋全仓 7 个 workflow 扫描 0 命中。
+- **判据**：报「windows 面已验」除了文件名／测试号锚（§0），还要证**旗标真进了 cmake**——
+  看该步日志里 configure 前的命令行或该档注册的测试总数，别只看 job success。
+
 ---
 
 ## 复用清单（下次在中文 Windows 上跑 v2 之前）
@@ -142,3 +165,5 @@ D1 能潜伏至今正是因为这条：本地 mac 绿＋CI 不编＝缺陷无人
 3. 取证落盘按仓内 cmd/pwsh 批处理纪律：批必须自落盘、CRLF、纯 ASCII 优先；判绿以产物为准，
    不以 ssh 返回码为准（详见 `docs/catchup-release-chain.md` 与真机取证档）。
 4. 报「Windows 面绿」必须带日志名与测试号（如 `#57 Passed 32.72s`），并说明码页环境。
+5. 改 workflow 的 windows 步骤时先跑 `python3 scripts/check_workflow_shell_channel.py`：
+   未写 `shell:` 的 windows 步骤默认 pwsh，反斜杠续行会让构建旗标静默丢失（D8）。
