@@ -20,7 +20,12 @@
 > 总行 2020→2029），线 A（`aaa1f12`）给 `feed.h` 加 `#include <vector>` 后**同文件内位移不统一**
 > （`class FeedSource` 15→16、`make_http_feed_source` 23-24→28-31、`make_static_feed_source` 27→34）。
 > 凡本稿引用的 `CMakeLists.txt:409` 及其后行号、以及上述 `feed.h` 三格，按这两条换算；
-> 权威逐格表＝`docs/updater-v2-rebuild-plan.md` §24／§24.1 与 `/tmp/fns-cmake-shift-20261207.md`。
+> 权威逐格表＝`docs/updater-v2-rebuild-plan.md` §24／§24.1，并已收进同文件 **§27**＝四张面＋逐格真值（原
+> `/tmp/fns-cmake-shift-20261207.md` 随授权清扫轮消失，不再作为引用目标）。
+> **dated 2026-12-07 晚（主线）· 面三**：上句「总行 2020→2029」之后，`CMakeLists.txt` 又被 #33 的 `795d0c5` 净 +3
+> （原 `:2001` 的 `set(CPACK_PACKAGE_VERSION "0.1.0")` 改成 4 行）⇒ 规则＝≤2000 不变／≥2002 各 +3，**现测总行 2032**
+> （`b1f25a7`／`384479e`／`ad94641` 对该文件 0 变化）。线 B 报的 2029＝WP-12 后、#33 前的正确现值；早前出现的
+> 2031 系量法误差＝`C=$(git show rev:path)` 会吞掉末尾空行，树行数须 `git show rev:path | wc -l`。
 > **五态势计数已随之改**：24 项 v2 单测 → **25 项**；`ctest -N` 五档实测 **88／113／115／99／126**（§24.1）。
 
 
@@ -28,6 +33,11 @@
 > `docs/updater-v2-rebuild-plan.md` §17 为准，本稿只回答「与 electron-updater 差在哪儿、差得有道理吗」。
 > 对比对象＝**重建中的 v2**（`updater/`，门 `FENESTRA_ENABLE_UPDATER` 默认 OFF，WP-0～WP-7 已落但
 > **未推／未 tag／远端 CI 账未收**），与旧档 `updater-back/`（v1）无关。
+> **dated 2026-12-07 晚（主线）· 上句状态部分作废**：WP-0～WP-12 及同期 docs 已随链双侧上主干（现测 HEAD `ad94641`，
+> github／origin 同值），且 `bcb3418` 三面账已 per-job 收口＝CI 7/7＋Release 四腿 success 且步级 `publish=completed/skipped`
+> ＋docs success，两侧指向该 sha 的 tag＝0/0（`scripts/check_release_meta.py` 本地同判）。**「未 tag」仍成立**＝发布/tagging
+> 全程等明示词；0.3.1-beta 演练 run `47847706868` 停在 publish step5 的 **Gate 0**（`vars.FNS_PUBLISH_APPROVE` 未设＝拦），
+> step6–17 全 skipped＝远端零写，五处判据已回读。原句保留以存当时口径。
 > electron 侧证据＝electron-builder `master@86ffee83e270`（2026-12-06）内
 > `packages/electron-updater`，包版本 **7.0.0-alpha.16**；凡未回源码逐字核的条目一律进 §11「未核项」，
 > 不在正文当结论。
@@ -388,7 +398,10 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
 
    **dated 处置（2026-12-07 · 线 A 落地轮，本笔）**：上面「待裁选项」裁定＝**取第一项**（构造期接凭据），但按
    「只带凭据、不搬档位语义」落地。判据不是省事：`make_http_feed_source` 是 `feed.h` 里的**公开工厂**，而全仓命中只有
-   `feed.h:28` 声明＋`feed.cpp:66` 定义＋`feed_test.cpp` 的 11 处构造＝**生产侧 0 调用点**（本笔现测，含并行会话新写的
+   `feed.h:28` 声明＋`feed.cpp:66` 定义＋`feed_test.cpp` 的 11 处构造（**dated 勘正 2026-12-07 晚（主线）＝现测 10 处**：
+   `grep -c 'make_http_feed_source(' updater/tests/feed_test.cpp` → 10；**线 A 自身提交 `aaa1f12` 的树同为 10**，
+   且 `aaa1f12..HEAD` 对该文件 0 变更 ⇒ 「11」是当时的计数失实，非后续改码所致。
+   「生产侧 0 调用点」的结论不受影响＝排除 `updater/tests/` 与 `feed.{h,cpp}` 自身后全仓 `make_http_feed_source` 命中 0）＝**生产侧 0 调用点**（本笔现测，含并行会话新写的
    `async.*` 三件 0 命中）；把它降为「仅供用例」的内部件要动公开面，且逼每个私有分发宿主自写一份源。加**默认空**的
    两个参数则旧行为可逐字保留并由反向锚钉住。落地＝`feed.h:28-31`（静态头＋`AuthChallenge`）→ 给了凭据即在源内走同一次
    `compose_request_headers`（`feed.cpp:41`）并命中带头重载（`feed.cpp:44`／`http.h:62`），回调否决＝`AuthFailed` 且

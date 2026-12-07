@@ -981,3 +981,39 @@ CI 面（per-job）本轮仍只在推后才可取；本笔追加不改变「未�
   `/tmp` 改到 `/Users/lin/fns-wp8-drafts/`＝原 `/tmp` 七件连同审计脚本被清扫，归属未明，已重建）、
   §8（三面 run 本笔自算＝CI／Release／docs 三本对 `bcb3418` 均 `completed/success`＋两侧 0 tag 指向该 sha；步级 publish 明细归线 D 台账）。
 - 本笔同样**未执行**迁移映射 §5 的任何断链配方，未改他仓工作树，未 push／tag／dispatch。
+
+## 27. `CMakeLists.txt` 行号换算＝四张面（dated 2026-12-07 · 主线收口，真源入仓）
+
+> 立此件的原因：此前的逐格换算表只存活在 `/tmp/fns-cmake-shift-20261207.md` 里，已随授权清扫轮消失（同类断链还有
+> `/tmp/fns-wp8-async-downstream-draft.md` 与 `/tmp/wp8-audit/`）。凡文档里的「真源／权威表／交接件」一律落仓内路径。
+
+下面每一格都是在 `ad94641`（现测 HEAD）上对多棵树直接 `grep -n`／`git show --numstat` 量出来的，不是换算推算：
+
+| 面 | 触发笔 | hunk 头（`git show <笔> -- CMakeLists.txt`） | 规则 | 净增删 | 该面后总行 |
+|---|---|---|---|---|---|
+| 0 | 文档基线 `01e8245` | — | — | — | 1978 |
+| 1 | WP-9 `14c9d8e`／WP-10 `84ff572`／WP-11 `3fd4b73` | 多段 | `01e8245` 时代的引用**先过此面** | +26−1／+15／+2 | 2020（＝`ce63e02^`） |
+| 2 | WP-12 `ce63e02` | `@@ -406,6 +406,8 @@`、`@@ -576,6 +578,13 @@` | ≤408 不变／409–578 +2／≥579 +9 | +9 | 2029 |
+| 3 | #33 `795d0c5` | `@@ -1998,7 +1998,10 @@` | ≤2000 不变／原 `:2001`（`set(CPACK_PACKAGE_VERSION "0.1.0")`）被 4 行替换＝现 `:2001-2004`／**≥2002 各 +3** | +4−1 | 2032 |
+| 4 | `b1f25a7`／`384479e`／`ad94641` | 无 | 对 `CMakeLists.txt` **0 变化** | 0 | **2032（＝HEAD）** |
+
+### 27.1 逐格真值（三棵树各自 `grep -n`，非由上表外推）
+
+| 字面串（整行首匹配） | `01e8245` | `ce63e02` | HEAD `ad94641` |
+|---|---|---|---|
+| `option(FENESTRA_ENABLE_UPDATER "` | 378 | 380 | 380 |
+| `option(FENESTRA_ENABLE_UPDATER_BACK` | 250 | 252 | 252 |
+| `updater/src/feed.cpp` | 392 | 395 | 395 |
+| `updater/src/async.cpp` | 无 | 410 | 410 |
+| `add_test(NAME async_download` | 无 | 587 | 587 |
+| `add_test(NAME release_chain_v2` | 570 | 621 | 621 |
+| `set(FENESTRA_RELEASE_VERSION` | 无 | 无 | 2003 |
+
+### 27.2 本件自带的三条坑（都有实测判例）
+
+- **树文件行数只能用 `git show rev:path | wc -l`**。先 `C=$(git show …)` 再 `printf '%s\n' "$C" | wc -l` 会吞掉末尾连续
+  空行，对 `CMakeLists.txt` 恒少报 1。本档曾据此把 2032 记成 2031，并误判线 B 报的 2029「偏 2」——线 B 那个数是对的。
+- **`grep -F 'option(FENESTRA_ENABLE_UPDATER'` 会同时命中 `_BACK` 那行**（前缀匹配），曾把 `:250/:252` 的 `_BACK` 行错标成
+  v2 门本身。真值见 §27.1：v2 门在 `:378→:380`。引用门号前须排除 `_BACK`。
+- **面 2 的规则相对 WP-12 父提交**，不是相对 `01e8245`：源自 `01e8245` 的格子要叠面 1（例：`:378` 的 v2 门→`:380` 属面 1，
+  `:570` 的 `release_chain_v2`→`:621` 是面 1＋面 2 之和）。只拿一条「+9」外推会错。
