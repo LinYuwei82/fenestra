@@ -252,6 +252,12 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 > （**取消只出 `update-cancelled`，不出 `error`**；句柄析构＝`request_stop`＋`join`）。mote 迁移的「缺异步」硬门
 > 由此解除，调用点映射与两处真语义差（`dest` 参数消失／`max_attempts` 无对应格）见
 > `code-wiki/08-updater.md` §3 与 `docs/updater-electron-comparison.md` §9 条 1 的 dated 处置。
+> **dated 指针补正（2026-12-08 · 主线）**：上面这条指针半悬空＝`max_attempts` 的归属**不在** comparison §9 条 1
+> （那条的 dated 处置只覆写「无异步下载面」这一格）。现读真源＝`docs/updater-v2-downstream-migration.md` §4 末段
+> 「主线补裁（dated 2026-12-07 23:40）」＝**归下游映射格子，v2 不加可配旋钮**；对照载体格＝
+> `docs/updater-electron-comparison.md` §6「重试上界」行。v2 并非「不管重试」＝`updater/src/download.cpp:24` 的
+> `kMaxAttempts = 2` ＋首轮 `.partial` 续传（`:184`／`:188-189`／`:220-221`）：被去掉的是**可配性**，不是能力。
+> 本条只补正指针，上文一字未改。
 > ④″ **真机判定仍不变**：WP-12 的证据全在 macOS 本机面，Windows／Debian13 与 CI 面**未跑**（本笔禁区＝
 > 不推送／不 dispatch／不发版）；`UpdaterService::tick()` 仍是同步入口，本笔没把服务层搬到异步。
 

@@ -315,6 +315,14 @@ Chinese source.
 > the two genuine semantic differences (the `dest` parameter is gone, and there is no `max_attempts` counterpart) are in
 > `code-wiki/en/08-updater.md` section 3 and the dated note under item 1 of section 9 in
 > `docs/updater-electron-comparison.md`.
+> **dated pointer correction (2026-12-08, main line)**: that pointer is half-dangling - the `max_attempts` ruling is
+> **not** in comparison section 9 item 1 (whose dated note only overwrites the "no async download surface" row). The
+> readable source of truth is the "main-line supplemental ruling (dated 2026-12-07 23:40)" block at the end of section 4
+> of `docs/updater-v2-downstream-migration.md` = **owned by the downstream mapping table; v2 adds no configurable
+> knob**. The comparison carrier cell is the "retry ceiling" row of `docs/updater-electron-comparison.md` section 6.
+> v2 does not ignore retries: `updater/src/download.cpp:24` fixes `kMaxAttempts = 2`, and the first attempt resumes
+> from `.partial` (`:184`, `:188-189`, `:220-221`) - what was removed is configurability, not the capability.
+> This entry only repairs the pointer; nothing above it was changed.
 > (4'') **The real-machine verdict is unchanged**: every WP-12 datum is macOS-local; Windows, Debian13 and CI were not
 > run (this pen is fenced off from pushing, dispatching and releasing), and `UpdaterService::tick()` remains a
 > synchronous entry - the service layer was not moved to async here.
