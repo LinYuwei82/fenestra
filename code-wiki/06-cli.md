@@ -1,6 +1,6 @@
 # 06 fns 工程 CLI（tools/cli）
 
-> 目标 `fns_cli`，输出名 `fns`（`CMakeLists.txt:84-110`）：17 个源文件，链接 `fns_cmdgen` + `fns_icon`，Windows 加 `ws2_32`。入口 `src/main.cpp` 路由；通用件 `cli_common.{h,cpp}`（fail/env/极简 JSON/`git_no_prompt_prefix`/`.gitignore` 覆盖检测等，`cli_common.h:10-48`）与进程封装 `proc.{h,cpp}`。
+> 目标 `fns_cli`，输出名 `fns`（`CMakeLists.txt:86-112`）：17 个源文件，链接 `fns_cmdgen` + `fns_icon`，Windows 加 `ws2_32`。入口 `src/main.cpp` 路由；通用件 `cli_common.{h,cpp}`（fail/env/极简 JSON/`git_no_prompt_prefix`/`.gitignore` 覆盖检测等，`cli_common.h:10-48`）与进程封装 `proc.{h,cpp}`。
 
 ## 1. 子命令总表
 

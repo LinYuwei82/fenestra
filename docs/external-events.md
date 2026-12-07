@@ -130,6 +130,8 @@ classify_instance_forward(args) -> std::vector<ExternalEvent>
 
 **7.3 DOGFOODING 残差点名**：mdpad `commands.cpp:225` 仍在调 deprecated 单参 `apply_update`（`:231` 为单参 `relaunch` 站点）——Phase B 交付时连带迁移，并让 `check_deprecated_apply.py` 收紧到该站点。
 
+（2026-12-07 追记，更新器 v2 重建 WP-5）上句那半条修法作废：`scripts/check_deprecated_apply.py` 已按「不兼容＝删代码，不是留后门」整体删除——v2 模块里连单参重载都不存在，门已无对象可扫。mdpad 的两处站点仍是残项，归 `docs/updater-v2-rebuild-plan.md` 的 WP-8 下游清单；在此之前回退姿势＝开 `FENESTRA_ENABLE_UPDATER_BACK`（归档档保留 `[[deprecated]]` 标记与单参重载，`updater-back/include/fns/updater_back/apply.h:77-78`）。
+
 ## 8. 阶段拆解
 
 | 阶段 | 内容 | 交付判据锚点 |

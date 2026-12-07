@@ -126,7 +126,7 @@
 
 ## 6. HTTP 传输层（`src/platform/http/`）
 
-统一实现 `include/fns/kernel/http_transport.h` 的 `HttpTransport`（send/stream 两路；`make_system_http_transport()` 声明于 :76-91），供内核 `http_commands` 与 `updater` 共用。编译期由 CMake 选择单文件（`CMakeLists.txt:199-223`，产出静态库 `fns_http` :225-230）：
+统一实现 `include/fns/kernel/http_transport.h` 的 `HttpTransport`（`class HttpTransport` :84-96，send/stream 两路；`make_system_http_transport()` 声明于 :100），供内核 `http_commands` 与 `updater` 共用（v2 的 `updater/src/http_system.cpp` 只是把模块自己的 `HttpClient` 适配到本接口，UA＝`fenestra-updater/2.0`（`updater/src/http_system.cpp:13`）、重定向上限 20 跳（:14，逐请求设在 :32），不传 `timeout_ms`＝取平台层默认）。编译期由 CMake 选择单文件（`CMakeLists.txt:210-237`，产出静态库 `fns_http` :239-245）：
 
 | 文件 | 守卫 | 后端 | 要点 |
 | ---- | ---- | ---- | ---- |

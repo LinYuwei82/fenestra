@@ -41,9 +41,9 @@ Dependencies are strictly one-way:
 | ---- | ---- | ---- |
 | `src/kernel` | `include/fns/**` (incl. the `platform.h` abstraction) | directly including any win32/cocoa/x11 header |
 | `src/platform/*` | kernel public headers + its own OS SDK | reverse dependency on kernel implementation |
-| `tools/*`, `updater-back/`, `src/host` | `include/fns/ipc` (reuses the frame protocol), system APIs | not linked into the framework runtime (updater-back/host are optional standalone targets) |
+| `tools/*`, `updater/`, `updater-back/`, `src/host` | `include/fns/ipc` (reuses the frame protocol), system APIs | not linked into the framework runtime (updater/updater-back/host are optional standalone targets) |
 
-Platform backends have **no runtime probing**: application code selects `make_win32_platform()` / `make_cocoa_platform()` / `make_x11_platform()` at compile time via `_WIN32/__APPLE__/else` (`tools/cli/src/templates_project.cpp:55-59`); on the CMake side only the matching `fns_platform_*` target is built per platform and aliased to `fns_platform` (`CMakeLists.txt:543-738`, see [10 Build system](10-build-system.md)).
+Platform backends have **no runtime probing**: application code selects `make_win32_platform()` / `make_cocoa_platform()` / `make_x11_platform()` at compile time via `_WIN32/__APPLE__/else` (`tools/cli/src/templates_project.cpp:55-59`); on the CMake side only the matching `fns_platform_*` target is built per platform and aliased to `fns_platform` (`CMakeLists.txt:758-957`, see [10 Build system](10-build-system.md)).
 
 ## 3. End-to-end data flow (the journey of one invoke)
 
@@ -98,7 +98,7 @@ run():    show() per window → Platform::run() (enter the platform main loop)
 | Engineering CLI | `tools/cli/` (`fns`) | init/embed/gen bindings/icon/build/dev/package/release | [06](06-cli.md) |
 | Dynamic-library plugins | `include/fns/kernel/plugin*.h` | in-process plugins behind a stable C ABI | [07](07-plugin-host.md) |
 | Plugin host | `src/host/` (`fns_plugin_host`) | separate-process isolation, proxy commands, crash rebuild/degrade | [07](07-plugin-host.md) |
-| Updater | `updater-back/` | signed manifest + downgrade/replay guards + download verification + apply strategy + relaunch | [08](08-updater.md) |
+| Updater | `updater/` (v2) + `updater-back/` (v1 archive, default OFF) | single signed feed + downgrade/replay guards + multi-artifact download verification + three install policies + event stream + relaunch | [08](08-updater.md) |
 | Frontend package | `packages/fenestra-client/` | npm `@fenestra-js/client` (pure JS+types, no native bindings) | [09](09-frontend-client.md) |
 | Generated artifacts | `generated/` | `command_registry.gen.cpp` etc., committed + `--check` anti-drift | [05](05-cmdgen.md) |
 | Quality gates | `scripts/`, `.github/` | formatting/static checks/line limit/supply chain/bench regression/signing releases | [11](11-testing-quality.md), [12](12-ci-release.md) |

@@ -13,45 +13,48 @@
 | Option | Line | Default | Notes |
 | ---- | ---- | ---- | ---- |
 | `FENESTRA_REPRODUCIBLE` | 25 | ON | see above |
-| `FENESTRA_BUILD_TESTS` | 130/132 | ON at top level / OFF as a subproject | master switch for tests and fuzz replay targets |
-| `FENESTRA_ENABLE_FUZZING` | 168 | OFF | libFuzzer targets; non-Clang is a direct `FATAL_ERROR` (:168-182) |
-| `FENESTRA_ENABLE_BENCH` | 186 | OFF | `fns_bench` |
-| `FENESTRA_ENABLE_UPDATER_BACK` | 233 | OFF | `fns_updater_back` + its tests |
-| `FENESTRA_ENABLE_ZSTD` | 493 | ON | probe zstd → `fns_zstd` INTERFACE + `FENESTRA_HAS_ZSTD=1` (PUBLIC to `fns_kernel`, linked into `fns_cli`, :493-514) |
-| `FENESTRA_ENABLE_SQLITE` | 517 | OFF | `find_package(SQLite3 QUIET)` → `FNS_HAS_SQLITE=1` (`Database` interface, graceful degradation when missing) |
-| `FENESTRA_ENABLE_ACCEPTANCE_TESTS` | 1494 | ON (effective only on Windows) | `acceptance_windows` CTest |
-| `FENESTRA_ENABLE_INSTALL` | 1525 | ON | install rules |
-| `FENESTRA_ENABLE_MSI` | 1526 | OFF | CPack WIX (fixed `CPACK_WIX_UPGRADE_GUID`) |
-| `FENESTRA_ENABLE_DEB` | 1527 | OFF | CPack DEB (`DEB-DEFAULT` + `SHLIBDEPS`) |
-| `FENESTRA_ENABLE_APPIMAGE` | 1528 | OFF | `find_program(FNS_LINUXDEPLOY)` + custom target `appimage` (without FUSE use `APPIMAGE_EXTRACT_AND_RUN=1`, :1531-1551) |
+| `FENESTRA_BUILD_TESTS` | 132/134 | ON at top level / OFF as a subproject | master switch for tests and fuzz replay targets |
+| `FENESTRA_ENABLE_FUZZING` | 180 | OFF | libFuzzer targets; non-Clang is a direct `FATAL_ERROR` (:181-197) |
+| `FENESTRA_ENABLE_BENCH` | 200 | OFF | `fns_bench` (:201-208) |
+| `FENESTRA_ENABLE_UPDATER` | 378 | OFF | **v2 updater module** `fns_updater` plus its 20 ctest cases (:379-539) |
+| `FENESTRA_ENABLE_UPDATER_BACK` | 250 | OFF | v1 archive `fns_updater_back` + its tests (:251-373); both gates **may be ON together** (distinct target names, namespaces and ctest names) |
+| `FENESTRA_ENABLE_SIGN` | 544 | OFF | `fns-sign` manifest signer (:551); **hard dependency on v2** — SIGN without UPDATER is a `FATAL_ERROR` (:546-550) |
+| `FENESTRA_ENABLE_ZSTD` | 711 | ON | probe zstd -> `fns_zstd` INTERFACE + `FENESTRA_HAS_ZSTD=1` (PUBLIC to `fns_kernel`, linked into `fns_cli`, :711-732) |
+| `FENESTRA_ENABLE_SQLITE` | 735 | OFF | `find_package(SQLite3 QUIET)` -> `FNS_HAS_SQLITE=1` (`Database` interface, graceful degradation when missing) |
+| `FENESTRA_ENABLE_ACCEPTANCE_TESTS` | 1779 | ON (effective only on Windows) | `acceptance_windows` CTest |
+| `FENESTRA_ENABLE_INSTALL` | 1903 | ON | install rules |
+| `FENESTRA_ENABLE_MSI` | 1904 | OFF | CPack WIX (fixed `CPACK_WIX_UPGRADE_GUID`) |
+| `FENESTRA_ENABLE_DEB` | 1905 | OFF | CPack DEB (`DEB-DEFAULT` + `SHLIBDEPS`) |
+| `FENESTRA_ENABLE_APPIMAGE` | 1906 | OFF | `find_program(FNS_LINUXDEPLOY)` + custom target `appimage` (without FUSE use `APPIMAGE_EXTRACT_AND_RUN=1`, :1909-1929) |
 
 ## 3. Target master table
 
 | Target | Line | Contents |
 | ---- | ---- | ---- |
 | `fns_ipc` | 48 | library: `frame_codec.cpp` + `base64.cpp` |
-| `fns_crypto` | 59-64 | TweetNaCl + `signature_tweetnacl.cpp` + randombytes |
-| `fns_cmdgen` / `fns-gen` | 67-77 / 79 | generator library / standalone CLI executable |
-| `fns_cli` (output name **`fns`**) | 84-110 | 17 source files; links `fns_cmdgen`+`fns_icon`; Win `ws2_32` |
-| `fns_icon` | 113-122 | vendored stb imaging (warnings suppressed) |
-| `fns_http` | 225-230 | compiles a single platform-specific backend (see [04 §6](04-platform-layer.md)) |
-| `fns_updater_back` | 235-258 | links `fns_crypto`+`fns_http` |
-| `fns-sign` | 356-359 | Ed25519 manifest signing CLI |
-| `fns_kernel` | 378-528 | core library; PUBLIC links `fns_ipc`+`fns_http`, PRIVATE `fns_crypto`/`dl`; Win `advapi32 dbghelp`; Apple CoreGraphics; XRandR pkg-config (missing → `FNS_NO_X11=1`) |
-| `fns_plugin_host` | 481-489 | host-process executable (+`shell32`) |
-| `fns_zstd` | 501 | INTERFACE |
-| `fns_generated_demo` | 532-538 | generated-artifact demo library |
-| `fns_platform_null` | 543 | always built |
-| `fns_platform_win32` | 554-574 | `if(WIN32)`; links `WebView2Loader.dll.lib/ole32/oleaut32`; alias `fns_platform` (:593) |
-| `fns_platform_cocoa` | 602-631 | `elseif(APPLE)`; most `.mm` force `-fobjc-arc`; links Cocoa/WebKit/Security/CoreServices/ApplicationServices/UTType/ServiceManagement; alias :634 |
-| `fns_platform_x11` | 703-735 | Linux real backend (`FNS_X11_REAL=1`) or the stub `x11_platform.cpp` (:732-734); alias :738 |
-| `fns_frame_fuzz_replay` | 151-155 | `tests/fuzz/fuzz_harness.cpp` + `fuzz_replay_main.cpp` (links `fns_ipc fns_cmdgen`) |
-| `fns_frame_fuzz` | 176-182 | `-fsanitize=fuzzer,address` |
-| `fns_bench` | 186+ | benchmark executable |
-| e2e_guard | 1392-1395 | Windows desktop guard (links `wtsapi32`) |
-| example smoke targets | 1319-1369 | `examples/*` |
+| `fns_crypto` | 60-66 | TweetNaCl + `sha512.cpp` + `signature_tweetnacl.cpp` + randombytes |
+| `fns_cmdgen` / `fns-gen` | 69-79 / 81-83 | generator library / standalone CLI executable |
+| `fns_cli` (output name **`fns`**) | 86-112 | 17 source files; links `fns_cmdgen`+`fns_icon`; Win `ws2_32` |
+| `fns_icon` | 115-124 | vendored stb imaging (warnings suppressed) |
+| `fns_http` | 239-245 | compiles a single platform-specific backend (backend selection :210-237, see [04 §6](04-platform-layer.md)) |
+| `fns_updater_back` | 252-274 | links `fns_crypto`+`fns_http`; Win also links `version` (:274) |
+| `fns_updater` (**v2**) | 380-410 | links `fns_crypto`+`fns_http` (:404); Win also links `version` (:405-409, post-install version read-back) |
+| `fns-sign` | 551-554 | Ed25519 manifest signing CLI (reuses the v2 base64/envelope decoding; the dependency gate is :546-550) |
+| `fns_kernel` | 596-676 | core library; PUBLIC links `fns_ipc`+`fns_http`, PRIVATE `fns_crypto`/`dl` (:676); Win `advapi32 dbghelp`; Apple CoreGraphics; XRandR pkg-config (missing -> `FNS_NO_X11=1`) |
+| `fns_plugin_host` | 699-707 | host-process executable (+`shell32`) |
+| `fns_zstd` | 719 | INTERFACE |
+| `fns_generated_demo` | 750-756 | generated-artifact demo library |
+| `fns_platform_null` | 761 | always built |
+| `fns_platform_win32` | 772-792 | `if(WIN32)`; links `WebView2Loader.dll.lib/ole32/oleaut32` (:791); alias `fns_platform` (:811) |
+| `fns_platform_cocoa` | 820-852 | `elseif(APPLE)`; most `.mm` force `-fobjc-arc`; links Cocoa/WebKit/Security/CoreServices/ApplicationServices/UTType/ServiceManagement; alias :852 |
+| `fns_platform_x11` | 921-956 | Linux real backend (`FNS_X11_REAL=1`) or the stub `x11_platform.cpp` (:950); alias :956 |
+| `fns_frame_fuzz_replay` | 155-161 | `tests/fuzz/fuzz_harness.cpp` + `fuzz_replay_main.cpp` (links `fns_ipc fns_cmdgen`) |
+| `fns_frame_fuzz` | 188-196 | `-fsanitize=fuzzer,address` |
+| `fns_bench` | 202-208 | benchmark executable |
+| e2e_guard | 1623-1626 | Windows desktop guard (links `wtsapi32`) |
+| example smoke targets | 1545-1603 | `examples/*` |
 
-Consumer helper functions: `fns_copy_webview2_loader` (:577-583, POST_BUILD `copy_if_different` of `WebView2Loader.dll`; `FNS_WEBVIEW2_DIR` set as `CACHE INTERNAL` to be visible in consumer scopes :552) and `fns_make_gui_app` (:588-591, `WIN32_EXECUTABLE ON` + `/ENTRY:mainCRTStartup`) — both repo examples and `fns init` templates call them; external projects hooked in via manual `add_subdirectory` must call them themselves.
+Consumer helper functions: `fns_copy_webview2_loader` (:795-801, POST_BUILD `copy_if_different` of `WebView2Loader.dll`; `FNS_WEBVIEW2_DIR` set as `CACHE INTERNAL` to be visible in consumer scopes :770) and `fns_make_gui_app` (:806-809, `WIN32_EXECUTABLE ON` + `/ENTRY:mainCRTStartup`) — both repo examples and `fns init` templates call them; external projects hooked in via manual `add_subdirectory` must call them themselves.
 
 ## 4. Dependency probes
 
@@ -69,7 +72,7 @@ Consumer helper functions: `fns_copy_webview2_loader` (:577-583, POST_BUILD `cop
 
 - `install(TARGETS fns_cli fns_plugin_host fns-sign)` + `include/` + LICENSE + `WebView2Loader.dll` (:1553-1568).
 - `CPACK_PACKAGE_NAME "Fenestra"` / VERSION 0.1.0 / vendor/description/license (:1570-1575); generators: ZIP (+optional WIX), TGZ, DMG (DragNDrop + `CPACK_DMG_VOLUME_NAME`), DEB (:1577-1598).
-- Standalone NSIS script `packaging/fenestra.nsi`: `makensis -DVERSION -DSTAGE_DIR -DOUT_FILE`; `Unicode true` and requires ASCII-only; `InstallDir "$LOCALAPPDATA\Programs\Fenestra"` + `InstallDirRegKey`; `SilentInstall silent` / `RequestExecutionLevel user`; writes HKCU `DisplayVersion/InstallLocation/UninstallString` — **these registry keys are the read contract of the updater's NSIS strategy** (:23-49).
+- Standalone NSIS script `packaging/fenestra.nsi`: `makensis -DVERSION -DSTAGE_DIR -DOUT_FILE`; `Unicode true` (:8) and requires ASCII-only; `InstallDir "$LOCALAPPDATA\Programs\Fenestra"` (:23) + `InstallDirRegKey` (:24, the **installer** recovering its own previous install folder); `SilentInstall silent` (:25) / `RequestExecutionLevel user` (:26); :39-43 write HKCU uninstall metadata. **The updater never reads those registry keys**: everything the NSIS strategy needs is supplied explicitly by the caller (`NsisOptions{silent_args, installed_path, installed_exe, expected_version, wait_timeout, runner, version_probe}`, `updater/include/fns/updater/apply.h:41-59`), and post-install verification defaults to the installed executable's `VS_VERSION_INFO` FileVersion.
 
 ## 6. Vendored third-party
 
@@ -89,7 +92,8 @@ cmake --build --preset ci-linux
 
 # common combinations
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release                        # default: kernel+platform+CLI+host
-cmake -S . -B build-up -DFENESTRA_ENABLE_UPDATER_BACK=ON                   # + updater
+cmake -S . -B build-up -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_SIGN=ON              # + v2 updater (with fns-sign)
+cmake -S . -B build-up-back -DFENESTRA_ENABLE_UPDATER_BACK=ON                              # + v1 archive (rollback posture, no v2/SIGN)
 cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON                   # + benchmarks
 cmake -S . -B build-fuzz -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_FUZZING=ON  # + fuzz (needs Clang)
 ```

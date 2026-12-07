@@ -14,6 +14,7 @@
 **非目标**
 - 不重造传输/验签零件：`fns-sign`（Ed25519 清单签名/校验，tools/sign）、updater（keyring/public_key_hex 验签）、CI `release.yml` 均为既有真源，本设计只做编排。
 - 不改清单格式：沿用 CI 既有信封产物约定——信封 `manifest-<platform>.json`（`payload`/`signature` base64）＋ payload `manifest-<platform>.payload.json`（lin-notes 签名信封条目在 CI 侧的落地形态），不另造 `.sig` 文件，也不做 payload 内嵌签名。
+  - **2026-12-07 勘正（本条已被更新器 v2 重建覆写，原文保留为历史）**：清单形态随 `docs/updater-v2-rebuild-plan.md` WP-6 改为**单份多产物** `manifest-feed.json` ＋ `manifest-feed.payload.json`，payload 身份＝`schema: 2` + `format: "fns-v2"`、`files[]` 每项 `url` + base64 `sha512`（＋可选 `size`/`platform`/`arch`）。本节其余编排结论（三列状态表、未签不可上传、断点幂等、镜像二次 dispatch）不变；读本节任何「每平台两份」处按本条更正。
 - v1 不实现 Windows 双链（GitHub + Gitee 镜像）自动化——镜像发布判例（下载即定死清单、每轮二次 dispatch）另案，状态表预留列即可。
 
 ## 2. 零件现状（实物依据，引用前先核）

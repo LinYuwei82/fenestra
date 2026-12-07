@@ -134,7 +134,8 @@ fenestra/
 ├─ tools/cli/              # fns CLI：init / embed / build / dev
 ├─ bench/                  # 性能基准（启动、分发、帧往返、常驻内存）与历史曲线
 ├─ crypto/                 # 中立 Ed25519 验签层（含 vendored TweetNaCl，供内核与更新模块共用）
-├─ updater-back/           # 备用档：v1 自动更新模块（默认不编译；fns_updater 重建中，见 docs/updater-v2-rebuild-plan.md）
+├─ updater/                # v2 自动更新模块（默认不编译，见 docs/updater-v2-rebuild-plan.md）
+├─ updater-back/           # 备用档：v1 自动更新模块（默认不编译，仅作回退位）
 ├─ docs/                   # 技术方案文档及其资源（_shared / assets）
 ├─ scripts/                # 质量闸门、性能基准、签名公证、打包与验收脚本
 ├─ tests/                  # 帧编解码、生成器、内核头文件、平台与生命周期测试
@@ -149,7 +150,7 @@ fenestra/
 ├─ examples/not_found_smoke/      # 资源未命中回退站点 404.html 验收样例
 ├─ examples/async_ipc_smoke/      # Worker 异步命令 + AbortSignal 取消 + 超时验收样例
 ├─ packages/fenestra-client/      # npm 前端 API 包（纯类型 + window.__fns 薄封装）
-├─ examples/update_smoke/         # 页面触发更新检查→下载校验的端到端样例
+├─ examples/update_smoke/         # 页面触发更新检查→下载校验的端到端样例（当前仍接 v1 归档档）
 ├─ examples/session_end_smoke/    # 会话结束（关机/注销/SIGTERM）事件与同步落盘验收样例
 ├─ generated/              # 已入库的生成物（*.gen.*）
 ├─ .clang-format / .clang-tidy
@@ -381,19 +382,19 @@ bash scripts/notarize_macos.sh --artifact build/Fenestra-macos.zip
 | 推送 `v*` tag | `stable` | 原 tag（如 `v0.1.0`） | 正式版并标记 latest |
 | 推送 `main` | `beta` | `vX.Y.<patch+1>-beta.<run_number>` | 预发布（prerelease） |
 
-三平台产物统一命名为 `Fenestra-<version>-<platform>`（`windows-x64.zip`、`macos.zip`、`linux-x64.tar.gz`），签名凭据缺失时追加 `-unsigned`。每个平台生成两份清单：
+三平台产物统一命名为 `Fenestra-<version>-<platform>`（`windows-x64.zip`、`macos.zip`、`linux-x64.tar.gz`），签名凭据缺失时追加 `-unsigned`。自 v2 起**每个 Release 只出一份清单**（旧形态是每平台两份，已随重建作废）：
 
-Windows NSIS 安装包（`windows-x64.exe`，脚本 `packaging/fenestra.nsi`）由开关控制，**默认关闭＝发布行为与旧版一致（仅 zip）**：仓库变量 `FNS_WINDOWS_NSIS=true` 常规开启，或手动 dispatch 运行时的 `windows_nsis` 输入单次试产。开启后 windows 清单 `url` 指向 NSIS `.exe`（zip 仍作为手动下载产物共存），翻默认须晚于真机 `update_check → download → apply → relaunch` 全链验收（fenestra#20）。
+Windows NSIS 安装包（`windows-x64.exe`，脚本 `packaging/fenestra.nsi`）由开关控制，**默认关闭＝发布行为与旧版一致（仅 zip）**：仓库变量 `FNS_WINDOWS_NSIS=true` 常规开启，或手动 dispatch 运行时的 `windows_nsis` 输入单次试产。开启后清单里 Windows 的安装器条目指向 NSIS `.exe` 并排在归档 zip 之前（zip 仍作为手动下载产物共存），翻默认须晚于真机 `update_check → download → apply → relaunch` 全链验收（fenestra#20）。
 
 GitHub 发布链的执行体有第二条通道（**默认关闭＝仍走旧散装脚本步骤**）：仓库变量 `FNS_RELEASE_SINGLE_SOURCE=true` 常规开启，或手动 dispatch 的 `release_single_source` 输入单次试产，且仅对推送 `v*` tag 的 stable 触发生效（beta 的 tag 序列暂不由该通道表达）。开启后 publish job 用 `fns release` 单一真源跑「清单→验签→上传→打 tag→发布」（state.json 续传：上传前先在交互门停手产出清单，再过 `--yes` 续跑）；Gitee/npm 渠道仍由脚本编排。翻默认独立成笔且晚于 CI 实账（fenestra#10 WP-F）。
 
-- `manifest-<platform>.json`：Ed25519 签名信封，可直接作为 `manifest_url`；
-- `manifest-<platform>.payload.json`：签名前的原始 payload，便于审计。
+- `manifest-feed.json`：Ed25519 签名信封，`files[]` 覆盖全平台全部产物，可直接作为 v2 客户端的 `feed_url`；
+- `manifest-feed.payload.json`：签名前的原始 payload，便于审计。
 
 `release_seq` 取工作流运行号（单调递增），`channel` 为 `stable` 或 `beta`。stable 清单只随正式 tag 发布，`main` 的 beta 发布不会覆盖它。stable 客户端使用固定地址（`releases/latest` 只指向正式版）：
 
 ```text
-https://github.com/LinYuwei82/fenestra/releases/latest/download/manifest-windows.json
+https://github.com/LinYuwei82/fenestra/releases/latest/download/manifest-feed.json
 ```
 
 beta 客户端使用对应 beta tag 下的资产地址。
@@ -410,7 +411,7 @@ beta 客户端使用对应 beta tag 下的资产地址。
 f091ff95fb2f4467ed84446884ee1e1cfdfa7025a7361a593cd9d9a37b8eeaba
 ```
 
-缺失该 Secret 时仍生成 payload，但跳过签名并输出 warning（客户端无法验签）；轮换密钥需同步更新应用内的 `public_key_hex`。
+缺失该 Secret 时仍生成 payload，但跳过签名并输出 warning（客户端无法验签）；轮换密钥需同步更新应用内 `Keyring` 中 `KeyPurpose::Manifest` 用途的公钥（v2 无单钥回退，建议新旧两钥并挂一个发布周期）。
 
 Gitee 镜像：
 
@@ -534,154 +535,168 @@ window.__fns.onEvent((topic, payload) => { /* 内核事件 */ });
 
 ## 自动更新（可选模块）
 
-自动更新默认**不编译**，仅在显式开启时作为独立静态库 `fns_updater_back` 构建，不影响框架默认产物的体积。
+自动更新默认**不编译**，仅在显式开启时作为独立静态库 `fns_updater` 构建，不影响框架默认产物的体积。v2（2026-12-07 重建）参照 electron-updater 的**形态**重写：单份多产物清单、事件流、断点续传、三档安装策略与开机待装；信任根（Ed25519 先验签、防降级、防重放）与 v1 一致。旧实现整体归档为 `fns_updater_back`（见本节末「备用档 v1」）。
 
 ```powershell
 cmake -S . -B build-updater -G "Visual Studio 17 2022" -A x64 `
-  -DFENESTRA_ENABLE_UPDATER_BACK=ON
+  -DFENESTRA_ENABLE_UPDATER=ON
 cmake --build build-updater --config Release
 ctest --test-dir build-updater -C Release --output-on-failure
 ```
 
-依赖：Ed25519 验签使用仓库内置的公有领域 TweetNaCl 轻量实现，无外部密码学依赖；网络层按平台使用系统 API——Windows WinHTTP、macOS NSURLSession、Linux libcurl（构建期探测，缺失时降级为 `UnsupportedPlatform`），框架不携带 TLS 栈。三平台下载语义一致：默认跟随重定向（上限 20 跳）、连接超时 15s、整体超时 30s。
+依赖：Ed25519 验签使用仓库内置的公有领域 TweetNaCl 轻量实现，无外部密码学依赖；网络层按平台使用系统 API——Windows WinHTTP、macOS NSURLSession、Linux libcurl（构建期探测，缺失时降级为 `UnsupportedPlatform`），框架不携带 TLS 栈。三平台下载语义一致：默认跟随重定向（上限 20 跳由更新器设定，`updater/src/http_system.cpp:14`）；更新器不传 `timeout_ms`，超时取各平台系统层默认——连接 15s、接收／整体 30s（WinHTTP／libcurl／NSURLSession 同一口径，见 `src/platform/http/`）。
 
-### v1 行为
+> **验证口径**：v2 为重建模块，本节目前的能力按「CI／本机已验证、真机未验证」起账；三平台真机全链（`check → download → apply → relaunch`）逐条补齐后才升档，未升档前不要在生产渠道依赖 `RelaunchNow`。
 
-- **全量安装包**：清单指向完整安装包，下载后校验大小与 SHA-256；`download_now()` 不执行安装，安装由 `apply_update()` 显式完成（见下）。
-- **签名清单**：外层为 `{"payload":"<base64>","signature":"<base64>"}`；先对 payload 原始字节做 Ed25519 验签，再解析清单，避免篡改字段生效。
+### v2 行为
+
+- **单份多产物清单**：一份 `manifest-feed.json` 描述全平台全部产物（`.exe` / `.zip` / `.tar.gz` / `.AppImage` / `.dmg`），客户端按 `platform` + `arch` 选取条目；同平台多产物时**取第一个命中**，清单生成端保证安装器排在归档包之前。
+- **签名信封**：外层为 `{"payload":"<base64>","signature":"<base64>"}`（可选 `key_id`）；先对 payload 原始字节做 Ed25519 验签，再解析，避免篡改字段生效。
+- **摘要算法**：产物条目携带 base64 的 **SHA-512**（解码后恰 64 字节），下载边写边算、核对通过才原子落盘；`size` 可缺省（此时跳过体积判据，摘要仍必须匹配）。
 - **防降级**：清单版本低于当前版本 → `DowngradeRejected`。
-- **版本渠道**：清单可选 `channel` 字段（`stable` / `beta`，缺省 `stable`）。配置订阅 `stable` 时拒绝 beta 发布（`ChannelNotAllowed`）；订阅 `beta` 时同时接收 beta 与 stable 发布，便于灰度与回退。
-- **防重放**：`release_seq` 小于已记录序号 → `ReplayDetected`；同序号但版本不一致同样拒绝；等值重复检查幂等通过。
-- **手动触发**：仅由调用方显式调用 `check_now()`，无后台轮询。
+- **版本渠道**：清单可选 `channel` 字段（`stable` / `beta`，缺省 `stable`）。订阅 `stable` 拒绝 beta 发布（`ChannelNotAllowed`）；订阅 `beta` 同时接收两者。
+- **防重放**：游标按 **`product` + `format` + `channel`** 三元组分键；`release_seq` 回退 → `ReplayDetected`；同序号但版本不一致同样拒绝；同序号且版本证据一致幂等通过；`release_seq` 为 `0` 一律拒绝（本地未发版哨兵）。
+- **断点续传**：`.part` 前缀续传，四种触发（服务端不支持 Range／本地前缀摘要不符／远端尺寸变化／已下字节数不合法）**一律回退全量重下**。
+- **轮询与自动下载默认关闭**：`UpdaterOptions::poll_interval = 0` 时 `UpdaterService::start()` 直接返回 `false`；`auto_download = false` 时只报告不取包。
 
 ### 使用
 
 ```cpp
-#include "fns/updater_back/updater.h"
+#include "fns/updater/updater.h"
 
-fns::updater_back::UpdateConfig cfg;
-cfg.manifest_url = "https://example.com/fenestra/latest.json";
-cfg.public_key_hex = "<64 位十六进制 Ed25519 公钥>";
-cfg.current_version = *fns::updater_back::parse_version("1.4.1");
-cfg.state_file = "state/update_state.txt";
-// 订阅渠道：stable（默认）或 beta；beta 同时接收正式版发布。
-cfg.channel = fns::updater_back::ReleaseChannel::Stable;
+fns::updater::UpdaterOptions opt;
+opt.feed_url = "https://github.com/your-org/your-app/releases/latest/download/manifest-feed.json";
+opt.product = "my-app";                       // 清单 product 缺省＝通用 feed，此处只做收窄
+opt.current_version = "1.4.1";
+opt.channel = fns::updater::ReleaseChannel::Stable;
+opt.state_path = "updates/state.json";
+opt.keyring.add({"manifest-2026", fns::updater::KeyPurpose::Manifest,
+                 "<64 位十六进制 Ed25519 公钥>"});
 
-fns::updater_back::Updater updater(cfg);
-if (auto info = updater.check_now()) {
-    // 手动确认后下载并校验
-    auto path = updater.download_now(*info, "downloads/fenestra-setup.exe");
+fns::updater::AutoUpdater updater(std::move(opt));
+if (auto info = updater.check_for_updates()) {
+    if (info->has_value()) {
+        // 已通过信任根的候选版本；platform／arch 由宿主探测后显式传入。
+        auto got = updater.download_update(**info, "windows", "x64");
+    }
+    // nullopt＝没有更新的版本（同版本幂等重取仍返回该条）
 } else {
-    // info.error() 为 fns::updater_back::UpdateError
+    // info.error() 为 fns::updater::UpdateError
 }
 ```
 
-清单 payload 字段：`schema`（当前为 1）、`version`、`release_seq`、`url`、`sha256`、`size`（可缺省，视为 0）、`notes`、`channel`（可选，`stable` / `beta`，缺省 `stable`）。
+清单 payload 字段：`schema`（必须为 `2`）、`format`（必须为 `"fns-v2"`）、`product`（可选）、`version`、`release_seq`、`channel`（可选）、`releaseNotes`（可空，落到 `UpdateInfo::notes`；**没有 `notes` 别名**）与 `files[]`（必填非空，每项 `url`、`sha512`、可选 `size` / `platform` / `arch`）。**v1 清单（`schema: 1`）在 v2 模块一律返回 `UnsupportedSchema`**，两条谱系互不认领。
 
-#### 异步下载
+#### 进度与取消
 
-`download_async()` 立即返回句柄，网络与校验在后台线程执行；流式读写、进度回调、取消与重试均为通用能力：
+`download_update()` 同步执行，可选注入进度回调与 `std::stop_token`；需要并发时把调用放进宿主自己的线程：
 
 ```cpp
-fns::updater_back::DownloadOptions options;
-options.max_attempts = 3;  // >1 时仅对 Network / HttpStatus 重试
-options.on_progress = [](std::uint64_t downloaded, std::uint64_t total) {
-    // 后台线程按块回调（沿用网络库 8–64 KB 缓冲区）；
-    // total 为 0 表示清单未提供 size。需要限制 UI 更新频率请自行节流。
-};
-options.on_complete = [](const fns::updater_back::DownloadResult& result) {
-    // 整个任务结束时触发一次：成功 / 失败 / 取消，且在最后一次进度之后。
-};
-
-auto task = updater.download_async(*info, "downloads/setup.exe", std::move(options));
-// ... 需要时 task.cancel()；取消后不再触发进度回调
-auto result = task.wait();  // std::expected<std::filesystem::path, UpdateError>
+auto got = updater.download_update(
+    **info, "macos", "arm64",
+    [](std::uint64_t received, std::uint64_t total) {
+        // total 为 0 表示清单未提供 size；框架不节流，需要限频请自行节流。
+    },
+    stop_source.get_token());
+// DownloadResult{path, bytes, digest}；取消返回 Cancelled 且不留成品
 ```
 
-清单 `size` 为 0（缺省）时跳过大小校验，SHA-256 仍必须匹配；已知总大小时最后一次进度只会出现在哈希校验与落盘成功之后，不会出现「100% 但失败」；取消返回 `Cancelled`，不留下半成品文件。
+已知总大小时，终态进度只在**摘要校验与落盘都成功之后**发出，不会出现「100% 但失败」。摘要与尺寸校验是下载编排的内部步骤，不作为可单独调用的公共 API（否则无法保证「先验签、后解析、再校验、原子落盘」的顺序）。默认重试 2 次，仅针对 `Network` / `HttpStatus`。
 
-哈希与大小校验是 `download_now / download_async / apply_update` 编排的内部步骤，不作为可单独调用的公共 API；校验不能脱离编排单独使用（否则无法保证「先验签、后解析、再校验、原子落盘」的顺序）。
+#### 事件流
+
+`UpdaterService` 通过 `UpdateEventBus` 广播 8 种事件，前端或 UI 层订阅即可，不必自己轮询回调：
+
+```cpp
+fns::updater::ServiceOptions sopt;
+sopt.platform = "windows";
+sopt.arch = "x64";
+sopt.relaunch_exe = R"(C:\Program Files\My App\My App.exe)";
+
+fns::updater::UpdaterService service(std::move(opt), std::move(sopt));
+auto sub = service.bus().subscribe([](const fns::updater::UpdateEvent& ev) {
+    // checking / up-to-date / available / download-progress / downloaded / applying / applied / error
+});
+service.start();  // poll_interval == 0 时返回 false（默认不自动轮询）
+```
+
+发射在总线锁外进行，`Subscription` 退订幂等，订阅者异常向上抛出而非被吞掉。连续失败按 `retry_backoff_base` → `max_backoff` 指数退避并带抖动；`suppress_repeat_errors` 打开时同一错误只报一次。
 
 #### 多密钥 keyring
 
 清单签名密钥与应用内 appcast 密钥按「用途 + key_id」隔离，各自独立验签：
 
 ```cpp
-fns::updater_back::Keyring ring;
-ring.add({"manifest-2026", fns::updater_back::KeyPurpose::Manifest, "<64 位十六进制公钥>"});
-ring.add({"appcast-2026", fns::updater_back::KeyPurpose::Appcast, "<64 位十六进制公钥>"});
-cfg.keyring = ring;  // 非空时优先于 cfg.public_key_hex
+fns::updater::Keyring ring;
+ring.add({"manifest-2026", fns::updater::KeyPurpose::Manifest, "<64 位十六进制公钥>"});
+ring.add({"appcast-2026", fns::updater::KeyPurpose::Appcast, "<64 位十六进制公钥>"});
 
 // 清单信封可带 "key_id"；appcast 签名独立校验：
-auto ok = fns::updater_back::verify_envelope(ring, fns::updater_back::KeyPurpose::Appcast, envelope);
+auto ok = fns::updater::verify_envelope(ring, fns::updater::KeyPurpose::Appcast, envelope);
 ```
 
-`keyring` 为空时完全沿用原有单一 `public_key_hex` 行为。
+v2 **没有「空 keyring 回退单一 `public_key_hex`」** 这条隐式路径：`Keyring` 在登记时就校验密钥合法性，取清单必须至少有一把 `Manifest` 用途的密钥；多命中 → `KeyAmbiguous`，未命中 → `KeyNotFound`。
 
 #### 清单 profile 与状态存储
 
-`ManifestProfile` 只负责认领与解析：`supports(schema, product)` 决定是否处理该清单，`parse()` 产出统一的 `UpdateInfo`（版本、build/`release_seq`、产物、可选字段）。profile 不验签、不比较版本、不做渠道/灰度/强制判定；这些语义始终留在编排层，因此注入 v2 profile 仍复用同一套 `Keyring` 验签与多密钥隔离。
+`ManifestProfile` 只负责认领与解析，不验签、不比较版本、不做渠道/灰度/强制判定——这些语义始终留在编排层，因此自定义 profile 仍复用同一套 `Keyring` 与多密钥隔离。未注入时使用内置 `make_v2_profile(product)`（`schema == 2` + `format == "fns-v2"`）：
 
 ```cpp
-class V2Profile final : public fns::updater_back::ManifestProfile {
+class MyProfile final : public fns::updater::ManifestProfile {
    public:
-    bool supports(int schema, std::string_view product) const override {
-        return schema == 2 && product == "my-app";
+    bool supports(const fns::updater::ManifestIdentity& id) const override {
+        return id.schema == 2 && id.format == "fns-v2";
     }
-    std::expected<fns::updater_back::UpdateInfo, fns::updater_back::UpdateError> parse(
+    std::expected<fns::updater::UpdateInfo, fns::updater::UpdateError> parse(
         std::string_view payload_json) const override {
-        // 只解析 v2 字段并填充统一的 UpdateInfo。
+        // 只解析自家字段并填充统一的 UpdateInfo。
     }
 };
 
-cfg.profile = std::make_shared<V2Profile>();
+opt.profile = std::make_shared<MyProfile>();
 ```
 
-未注入时使用内置 `SchemaV1Profile`（行为与既有 `schema == 1` 一致）；注入 profile 不认领时回退到内置 v1，内置也不认领则返回 `UnsupportedSchema`。
+发布状态通过 `ReleaseStateStore::last_seen(const CursorKey&)` / `commit(const CursorKey&, const ReleaseCursor&)` 存取，判重留在编排层。默认实现 `make_file_release_state_store(state_path)` 使用 v2 的多游标文件格式（与 v1 单记录格式不同源）；需要隔离时注入自定义 store，或用 `make_in_memory_release_state_store()` 做离线演练。
 
-发布状态通过 `ReleaseStateStore::last_seen_seq(product, channel)` / `commit_seq(product, channel, cursor)` 存取，判重（序号回退、同序号换版本）留在 `Updater`。默认实现 `make_file_release_state_store(state_file)` 保持既有单记录文件格式；需要多产品/多渠道隔离时注入自定义 store：
+#### 三档安装策略
 
-```cpp
-cfg.state_store = make_my_state_store();
-```
+`UpdaterOptions::install_policy` 决定"下载完之后什么时候装"：
 
-#### 可插拔应用策略
+| 策略 | 行为 | 平台可承诺范围 |
+| ---- | ---- | ---- |
+| `DeferredAtStartup`（**默认**） | 退出时只写待装标记，下次启动先装再拉起 | Windows / macOS / Linux 三平台一致可承诺 |
+| `ImmediateOnQuit` | 退出瞬间直接 `apply`，失败回退为"下次启动再装" | Windows / macOS；Linux AppImage 原地替换不承诺 |
+| `RelaunchNow` | 下载完成立刻交换并重启 | 仅 Windows；非 Windows 返回 `ApplyUnsupported` |
 
-`apply_update(package, strategy)` 由调用方决定更新包如何落地；内置策略包括 Windows NSIS 静默安装、绿色包整树替换、Linux AppImage 与 macOS .app 交换，也可自行实现 `ApplyStrategy` 接入 Sparkle 等外部安装方式：
-
-```cpp
-auto strategy = fns::updater_back::make_nsis_strategy();  // 执行 `<package> /S`
-// auto strategy = fns::updater_back::make_green_tree_strategy(install_root);
-if (auto installed = fns::updater_back::apply_update(*path, *strategy)) {
-    // ...
-}
-```
-
-单参 `apply_update(package)` 已标记 `[[deprecated("use ApplyStrategy")]]`：默认分发仅为兼容旧调用方，新代码必须显式传策略；CI 会静态检查生产代码不再调用该重载。
+策略本体仍是可插拔 `ApplyStrategy`：内置 `make_nsis_strategy()`（静默执行 `<package> /S`）、`make_green_tree_strategy(install_root)`（便携目录整树替换）、`make_app_bundle_strategy()`（macOS `.app` 交换）、`make_appimage_strategy()`（Linux 原地替换），也可自行实现接入 Sparkle 等外部安装方式。v2 **不提供单参 `apply_update(package)` 自动派发**——调用即编译失败，必须显式选策略。
 
 ### 安装与平台边界（apply 层）
 
-`apply_update(package_path, strategy)` 安装 `download_now()` 下载并验签后的包。内置策略覆盖：
-
 - **Linux AppImage**：原地替换——经 `APPIMAGE` 环境变量定位自身，包复制为同目录 `<name>.new` 后 rename 交换，旧文件保留为 `<name>.old`，可执行位继承。
-- **macOS .app**：包为含 `.app` bundle 的 zip（ditto 解包，保留元数据与代码签名资源），按当前可执行文件向上定位 bundle 后目录交换，旧目录保留为 `<name>.old`。
-- **Windows**：无统一安装布局，由调用方指定策略——`make_nsis_strategy()` 静默执行安装器，`make_green_tree_strategy(root)` 整树替换便携目录。
+- **macOS .app**：包为含 `.app` bundle 的 zip（`ditto` 解包，保留元数据与代码签名资源），按当前可执行文件向上定位 bundle 后目录交换，旧目录保留为 `<name>.old`。
+- **Windows**：无统一安装布局，由调用方指定策略——`make_nsis_strategy()` 静默执行安装器并以 `VS_VERSION_INFO` 的 FileVersion 做装后回读，`make_green_tree_strategy(root)` 整树替换便携目录。
 - **DEB / RPM**：明确走系统包管理器，框架不负责。
 
-`relaunch(exe, argv)` 以新可执行文件 + 完整命令行重启应用（§13.1）：POSIX `execv` 替换当前进程；Windows `CreateProcessW` 拉起新进程后 `ExitProcess(0)` 终止当前进程——成功一律不返回，返回即失败。macOS 传 bundle 内 `Contents/MacOS` 下的可执行文件。relaunch 前必须先 `Runtime::release_single_instance()` 让位（Windows 新进程会撞存活互斥体被误判为 Secondary；POSIX 有 `FD_CLOEXEC` 天然释放，统一口径仍先放）。单参 `relaunch(executable)` 已标记 `[[deprecated]]`（丢失重启后 argv）。
+待装标记（`DeferredAtStartup` 路径）的硬性顺序＝**读标记 → 复算摘要 → `pre_apply` / `apply` → 成功才清标记**：摘要不符或安装失败时标记保留、下次启动再试，绝不静默吞掉。
+
+`relaunch(exe, argv)` 以新可执行文件 + 完整命令行重启应用（§13.1）：POSIX `execv` 替换当前进程；Windows `CreateProcessW` 拉起新进程后 `ExitProcess(0)` 终止当前进程——成功一律不返回，返回即失败。macOS 传 bundle 内 `Contents/MacOS` 下的可执行文件。relaunch 前必须先 `Runtime::release_single_instance()` 让位（Windows 新进程会撞存活互斥体被误判为 Secondary；POSIX 有 `FD_CLOEXEC` 天然释放，统一口径仍先放）。
 
 ```cpp
-#include "fns/updater_back/apply.h"
+#include "fns/updater/apply.h"
 
-if (auto path = updater.download_now(*info, "downloads/update.zip")) {
-    auto strategy = fns::updater_back::make_app_bundle_strategy();  // 或 NSIS / 绿色包 / 自定义策略
+if (auto got = updater.download_update(**info, "linux", "x86_64")) {
+    auto strategy = fns::updater::make_appimage_strategy();
     // ApplyStrategy::pre_apply 在交换前执行可取消的确认/保存，返回 false → Cancelled（§13.2）。
-    if (auto installed = fns::updater_back::apply_update(*path, *strategy)) {
+    if (auto installed = fns::updater::apply_update(got->path, *strategy)) {
         runtime.release_single_instance();  // §13.1：先让位，再拉起
-        fns::updater_back::relaunch(*installed, {document_path});  // 成功不返回
+        fns::updater::relaunch(*installed, {document_path});  // 成功不返回
     }
 }
 ```
+
+### 备用档 v1（`fns_updater_back`）
+
+v1 原件（单产物清单、`schema: 1`、SHA-256、`check_now / download_now / download_async`、`UpdateConfig::public_key_hex` 单钥回退、手动触发无轮询）整体重命名归档在 `updater-back/`，默认 **OFF**，仅作回退位：构建时改开 `-DFENESTRA_ENABLE_UPDATER_BACK=ON` 即可，两 target 在缓冲期可同时编译。归档代码的行为文档见 `code-wiki/08-updater.md` §7。端到端样例 `examples/update_smoke/` 目前仍接归档档（`CMakeLists.txt:1598`），迁移到新模块随下游改造一并走（重建方案 WP-8）。
 
 ## 许可证
 

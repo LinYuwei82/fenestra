@@ -553,36 +553,55 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 - 上下文与交互式命令：把 `fns::kernel::CommandContext` 声明为**首位参数**时，cmdgen 不把它编入 payload、也不出现在 TS 绑定里，适配器注入 `fns::kernel::current_command_context()`（按值或 `const&` 声明皆可）；出现在非首位或声明多次都会生成期失败。`FNS_COMMAND_ARGS(interactive = true)` 生成 `CommandEntry::interactive`，注册时写入描述符，IPC 桥与插件宿主据此豁免该命令的超时截止；TS 函数照常接受末位 `signal?: AbortSignal`，用户取消经 Cancel 帧送达处理器的 `ctx.cancel`。
 - `CommandEntry` 字段顺序与生成物初始化列表一致；`one_way` 当前由生成器固定写为 `false`，帧标志中的单向/分片/压缩/二进制位也尚未形成完整传输实现。
 
-## 11. 自动更新（可选，`fns/updater_back/*`）
+## 11. 自动更新（可选，`fns/updater/*`）
 
-编译开关 `FENESTRA_ENABLE_UPDATER_BACK=ON`，依赖 `fns_crypto`（TweetNaCl 已于 WP-0 中立化到 `crypto/`）。
+编译开关 `FENESTRA_ENABLE_UPDATER=ON`（`CMakeLists.txt:378`），依赖 `fns_crypto`（TweetNaCl 中立化到 `crypto/`）与 `fns_http`；Windows 另链 `version` lib（装后版本回读）。v2 参照 electron-updater 的**形态**重建，信任根与 v1 一致；重建方案与逐档验收见 `docs/updater-v2-rebuild-plan.md`。
 
-> 2026-12-07 起本节为 **v1 备用档**（命名空间 `fns::updater_back`）；`fns::updater` 与 `FENESTRA_ENABLE_UPDATER` 归重建中的新模块，见 `docs/updater-v2-rebuild-plan.md`。
+> 2026-12-07：本节为 **v2 新模块**。v1 原件整体归档为 `updater-back/`（开关 `FENESTRA_ENABLE_UPDATER_BACK`、命名空间 `fns::updater_back`、测试名带 `_back` 后缀），仅作回退位；两者的清单谱系互不兼容（见下）。
 
 | 头文件 | 内容 |
 | ---- | ---- |
-| `version.h` | `Version{major, minor, patch}`、`parse_version`、`format` |
+| `error.h` | `UpdateError`（含 `None` 共 24 值）、`to_string`、`error_detail`（4 个需要行动提示的码） |
+| `version.h` | `Version{major, minor, patch}`、`parse_version`（恰好三段、不 trim、不接受 `v` 前缀）、`format_version` |
 | `channel.h` | `ReleaseChannel{Stable, Beta}`、`parse_channel`、`channel_name`、`channel_accepts`（stable 只收 stable；beta 收两者） |
-| `error.h` | `UpdateError` 与 `to_string`（含 `ChannelNotAllowed`、`ApplyUnsupported`） |
-| `manifest.h` | `SignedEnvelope`（含可选 `key_id`）、`UpdateInfo`（统一版本/build/产物/可选字段）、`ManifestIdentity`、`ManifestProfile`（`supports` / `parse`）、`make_schema_v1_profile()`、`Manifest`（v1 兼容视图）、`parse_envelope`、`parse_manifest_identity`、`parse_manifest` |
-| `signature.h` | `encode_hex`、`decode_hex`、`verify_ed25519`、`sign_ed25519` |
-| `keyring.h` | `KeyPurpose{Manifest, Appcast}`、`SigningKey{key_id, purpose, public_key_hex}`、`Keyring`（按用途/key_id 选钥与验签）、`verify_envelope` |
-| `state.h` | `UpdateState{last_seq, last_version}`、`ReleaseCursor{seq, version}`、`ReleaseStateStore`（`last_seen_seq` / `commit_seq`）、`make_file_release_state_store()`、`load_state`、`save_state` |
-| `http.h` | `HttpClient` 抽象与 `make_system_http_client()`（Windows WinHTTP、macOS NSURLSession、Linux libcurl，构建期探测，缺失时降级为 `UnsupportedPlatform`） |
-| `updater.h` | `UpdateConfig`（含 `channel`、可选 `keyring`、可选 `profile`、可选 `state_store`）、`UpdateInfo`、`Updater::check_now / download_now / download_async` |
-| `apply.h` | `ApplyStrategy` 接口（`pre_apply` 否决 → `Cancelled`，§13.2）与 `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`；`apply_update(package, strategy)`；已弃用的平台自动选择 `apply_update(package)` 与单参 `relaunch(exe)`（仅兼容旧调用方，调用即被 `-Wdeprecated-declarations`＋`-Werror` 挡在编译期）；`relaunch(exe, argv)`：POSIX `execv`、Windows `CreateProcessW` + `ExitProcess`，成功不返回（§13.1），调用前须先 `release_single_instance()` |
+| `http.h` | `HttpClient` 抽象、`StreamRequest` + `on_head`、`make_system_http_client()`（WinHTTP / NSURLSession / libcurl，缺失降级 `UnsupportedPlatform`）、2xx 交付门 |
+| `feed.h` | `FeedSource`（只取回清单文本）、`make_http_feed_source()`、`make_static_feed_source()` |
+| `manifest.h` | `SignedEnvelope` / `DecodedEnvelope`、`parse_envelope` / `decode_envelope`、`ManifestIdentity`、`kManifestSchema = 2` / `kManifestFormat = "fns-v2"`、`Artifact`、`UpdateInfo`、`ManifestProfile`、`make_v2_profile(product)`、`select_artifact` |
+| `keyring.h` | `KeyPurpose{Manifest, Appcast}`、`SigningKey{key_id, purpose, public_key_hex}`、`Keyring`（登记即校验，无空 keyring 回退）、`verify_envelope` |
+| `state.h` | `ReleaseCursor{seq, version}`、`CursorKey{product, format, channel}`、`ReplayVerdict{Accept, AlreadySeen, Rejected}`、`judge_release`、`ReleaseStateStore`、`make_in_memory_release_state_store()` / `make_file_release_state_store(path)`、`write_file_atomic` |
+| `download.h` | `UpdateDownloader`（按已验签清单取包＋流式 SHA-512＋断点续传）、`DownloadResult{path, bytes, digest}`、`partial_path`、`DownloadProgress` |
+| `apply.h` | `ApplyStrategy`（`pre_apply` 否决 → `Cancelled`）、`make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`、`apply_update(package, strategy)`、`relaunch(exe, argv)` |
+| `install.h` | `PendingInstall{package, version, sha512_b64}`、`pending_install_path`、`write_pending_install / read_pending_install / clear_pending_install`、`verify_package_digest`、`DeferredInstallOutcome`、`install_pending_at_startup` |
+| `events.h` | `UpdateEventKind`（8 种）、`UpdateEvent`、`UpdateEventBus` 与 RAII `Subscription` |
+| `config.h` | `InstallPolicy` 三档、`UpdaterOptions` |
+| `updater.h` | `AutoUpdater`：`check_for_updates()`、`download_update(info, platform, arch, progress, stop)`、`downloader()` |
+| `service.h` | `ServiceOptions`（退避与重启参数）、`UpdaterService`：`tick / check_in_flight / start / stop / next_delay / quit_and_install / install_pending_at_startup / consecutive_failures / reset_failures` |
 
-`check_now()` 顺序：拉取 → 验签 → 读取 `schema`/`product` 身份并认领 profile → profile 解析为 `UpdateInfo` → 渠道过滤（`ChannelNotAllowed`）→ 防重放与游标完整性检查（`ReplayDetected` / `CursorVersionMissing`）→ 防降级（`DowngradeRejected`）→ 提交 `release_seq`。验签在 `keyring` 非空时按信封 `key_id` 选择 `KeyPurpose::Manifest` 密钥，否则沿用单一 `public_key_hex`；appcast 签名用 `verify_envelope(keyring, KeyPurpose::Appcast, ...)` 独立校验。
+**信任根顺序（硬约束）**：取清单 → 解信封 → 对 payload **原始字节**验签 → 读身份 → profile 解析 → 渠道过滤 → 游标判定 → 仅在允许时推进游标。profile 在验签之后才被调用，签名信封不进入 profile；不要为省一次解码把解析提前到验签之前。摘要/尺寸校验是下载与安装编排的内部步骤，不作为可单独调用的公共 API。
 
-清单 profile 只负责认领与解析：`ManifestProfile::supports(schema, product)` 决定是否认领，`parse()` 产出统一的 `UpdateInfo`。profile 不验签、不比较版本、不做渠道/灰度/强制判定；这些语义始终留在编排层，因此注入 v2 profile 仍复用同一套 `Keyring` 与多密钥隔离。`UpdateConfig::profile` 为空时使用内置 `SchemaV1Profile`；注入 profile 不认领时回退到内置 v1，内置也不认领则返回 `UnsupportedSchema`。
+**清单契约（v2 新谱系）**：一份 `manifest-feed.json` 承载全平台全部产物。身份判据＝`schema == 2` **且** `format == "fns-v2"`，任一不符返回 `UnsupportedSchema`——**v1 清单（`schema: 1`）被 v2 模块明确拒绝**，反之 v1 也不会认领 v2 清单。载荷字段：`version`（必填）、`release_seq`（必填，`0` 禁用＝本地未发版哨兵）、`channel?`（缺＝stable；显式给值只接受 `stable`／`beta` 两个字面串，其余＝`InvalidManifest`）、`releaseNotes?`（可空，落到 `UpdateInfo::notes`；**没有 `notes` 别名**）、`files[]`（必填非空）。每个产物条目必须有 `url` 与 base64 `sha512`（解码后恰 64 字节，非 hex）；`size?` 可缺；`platform?` 可缺＝通用兜底。`select_artifact` 在同平台多产物时**取第一个命中**，故 `files[]` 顺序是契约（安装器排在归档包之前）。
 
-**调用顺序约束（有意为之，不是实现细节）**：profile 在验签之后被调用，签名信封不进入 profile；签名被篡改时 profile 不会被调用。不要为了省一次解码把解析提前到验签之前——这会让被篡改字段先进入解析器。
+**安装策略三档（`UpdaterOptions::install_policy`）**：
 
-发布状态由 `ReleaseStateStore::last_seen_seq(product, channel)` / `commit_seq(product, channel, cursor)` 存取；store 不判断是否应推进，判重（序号回退、同序号换版本）留在 `Updater`。同序号只有「版本证据也一致」才允许幂等通过；store 若只返回 `seq`、不返回 `version`，检查仍 fail-closed，但返回独立的 `CursorVersionMissing`，其 `error_detail()` 明确提示需在 `commit_seq` 时持久化 `cursor.version`。只有同序号且 `version` 与清单不一致才返回 `ReplayDetected`。`UpdateConfig::state_store` 为空时使用 `make_file_release_state_store(state_file)`，保持既有单记录文件格式；需要多产品/多渠道隔离时注入自定义 store。
+| 策略 | 行为 | 平台可承诺范围 |
+| ---- | ---- | ---- |
+| `DeferredAtStartup`（**默认**） | 下载完成后只在退出时落待装标记，下次启动先装再拉起应用 | Windows / macOS / Linux 三平台一致可承诺 |
+| `ImmediateOnQuit` | 退出瞬间直接调用 `apply`，失败则回退为「下次启动再装」 | Windows / macOS；Linux AppImage 原地替换受 FUSE／自举限制不承诺 |
+| `RelaunchNow` | 下载完成立刻交换并重启 | 仅 Windows；非 Windows 返回 `ApplyUnsupported`（不是静默 no-op） |
 
-`download_now()` 校验大小与 SHA-256 后原子写入，不执行安装；清单 `size` 为 0（缺省）时跳过大小校验，哈希仍必须匹配。哈希与大小校验是 download/apply 编排的内部步骤，不作为可单独调用的公共 API；校验不能脱离编排单独使用（无法保证「先验签、后解析、再校验、原子落盘」的顺序）。`download_async()` 立即返回 `AsyncDownload{stop_source, future}`：后台线程流式读写并增量计算 SHA-256，`on_progress(downloaded, total)` 按块回调（8–64 KB，框架不节流；`total` 在 `size` 缺省时为 0），`on_complete(result)` 在整个任务结束时触发一次且位于最后一次进度之后；`cancel()` 通过停止令牌返回 `Cancelled` 且不再触发后续进度，`max_attempts > 1` 时仅对 `Network / HttpStatus` 重试。已知总大小时最后一次进度在哈希与落盘成功后才出现。
+`UpdaterOptions` 其余默认值：`auto_download = false`、`poll_interval = 0`（＝`UpdaterService::start()` 直接返回 `false`）、`download_dir = "updates"`、`state_path = "updates/state.json"`。**自动轮询与自动下载首轮默认关闭**，翻默认必须另笔且晚于真机验收。
 
-安装由 `apply_update(package, strategy)` 显式完成：由调用方决定落地方式（Windows NSIS 静默安装 / 绿色包整树替换 / AppImage / .app 交换，或应用自实现的 Sparkle 等策略）。单参 `apply_update(package)` 已标记 `[[deprecated("use ApplyStrategy")]]`，默认分发仅为兼容旧调用方；新代码必须显式传策略，CI 会静态检查生产代码不再调用该重载。
+**下载与断点续传**：`UpdateDownloader` 只接受已过信任根的 `UpdateInfo`；先写 `.part`，摘要核对通过后原子落到 `download_dir`。已知总大小时，终态进度只在摘要与落盘都成功之后发出。续传遇以下四种情形**一律回退全量重下**：服务端不支持 Range、本地 `.part` 与清单摘要不符、远端尺寸变化、已下字节数不合法。取消经 `std::stop_token` 返回 `Cancelled` 且不留成品；默认重试 `kMaxAttempts = 2`，仅针对 `Network / HttpStatus`。
+
+**待装标记的硬性顺序**：`install_pending_at_startup()` ＝读标记 → 复算摘要 → `pre_apply` / `apply` → **成功才清标记**。摘要不符或安装失败时标记保留，下次启动再试，绝不静默吞掉。
+
+**事件流**：`UpdateEventBus` 发射 8 种 kind（`checking` / `up-to-date` / `available` / `download-progress` / `downloaded` / `applying` / `applied` / `error`）。发射在锁外进行，`Subscription` 退订幂等，订阅者异常向上抛出（不由总线吞掉）。
+
+**游标语义**：防重放游标按 **`product + format + channel`** 三元组分键，v2 文件格式与 v1 单记录格式不同源。同序号只有在版本证据也一致时才幂等通过；store 只回 `seq` 不回 `version` 时 fail-closed 并返回 `CursorVersionMissing`；同序号版本不一致返回 `ReplayDetected`；清单版本低于当前返回 `DowngradeRejected`；渠道不符返回 `ChannelNotAllowed`。判重语义留在编排层，store 不判断是否应推进。
+
+**应用与重启**：安装必须由调用方显式选择策略（无默认派发重载）：Windows NSIS 静默安装＋装后版本回读、绿色便携树整树替换、macOS `.app` 目录交换（`ditto` 保留签名资源）、Linux AppImage 原地替换。`relaunch(exe, argv)` 在 POSIX 走 `execv` 替换进程、Windows 走 `CreateProcessW` + `ExitProcess`，**成功一律不返回，返回即失败**；调用前须先 `Runtime::release_single_instance()`。DEB/RPM 明确走系统包管理器，框架不负责。
+
+> **状态口径**：v2 能力按「未验证」起账，逐条补真机（Windows／macOS／Debian13）后才升档；发布链侧的清单生成与签名改造见 [12 CI 与发布链](../code-wiki/12-ci-release.md) 与 `docs/updater-v2-rebuild-plan.md` 各 WP 台账。
 
 ## 12. 版本
 

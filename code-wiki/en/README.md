@@ -15,11 +15,11 @@ This Wiki is written for **people who read and change the code** (Code Wiki), or
 | [05 Command binding generator](05-cmdgen.md) | `tools/cmdgen`: lexer → AST → validation → emitter pipeline |
 | [06 fns engineering CLI](06-cli.md) | `tools/cli`: init/embed/build/dev/gen/icon/package/release |
 | [07 Plugins and plugin host](07-plugin-host.md) | C ABI dynamic-library plugins, separate-process host, crash isolation |
-| [08 Updater](08-updater.md) | `updater-back/`: signed manifests, download verification, apply strategies, relaunch |
+| [08 Updater](08-updater.md) | `updater/` (v2): single signed feed, replay guards, download verification, three install policies, event stream, relaunch; `updater-back/` keeps v1 |
 | [09 Frontend client](09-frontend-client.md) | `window.__fns` injection script, `@fenestra-js/client` npm package |
 | [10 Build system and dependencies](10-build-system.md) | Root CMakeLists options/targets/dependency probes, CMakePresets, reproducible builds |
 | [11 Testing and quality gates](11-testing-quality.md) | tests/, examples/ smoke, bench/, scripts/ quality tooling |
-| [12 CI and release chain](12-ci-release.md) | Four workflows, signing/notarization, publishing and manifest system |
+| [12 CI and release chain](12-ci-release.md) | Seven workflow files (including the updater-archive, soak, and notes-mirror nightly/ops files), signing/notarization, publishing and manifest system |
 
 ## Repository top-level layout
 
@@ -34,7 +34,8 @@ fenestra/
 ├─ tools/cli/              # fns engineering CLI (init/embed/build/dev/gen/icon/package/release)
 ├─ tools/sign/             # fns-sign (Ed25519 manifest signing/verification)
 ├─ tools/e2e_guard/        # End-to-end guard tool
-├─ updater/                # Optional updater module (not built by default)
+├─ updater/                # v2 updater module (optional, off by default)
+├─ updater-back/           # v1 archive (FENESTRA_ENABLE_UPDATER_BACK, off by default)
 ├─ packages/fenestra-client/  # npm package @fenestra-js/client
 ├─ generated/              # Committed generated artifacts (command_registry.gen.cpp etc.)
 ├─ tests/                  # Unit tests + platform tests + fuzz
@@ -70,7 +71,7 @@ fenestra/
 Toolchain (offline, not part of the runtime):
   tools/cmdgen ──generates──▶ generated/*.gen.* + frontend TS bindings
   tools/cli (fns) ──drives──▶ init / embed / build / dev / package / release
-  updater/ (optional static lib fns_updater_back)  src/host (separate host process)
+  updater/ (optional static lib fns_updater)  updater-back/ (v1 archive fns_updater_back, off by default)  src/host (separate host process)
 ```
 
 ## Quick start

@@ -228,6 +228,30 @@ Chinese source.
   Windows via the framework; macOS signature verify via `fns::updater::Keyring`, download/apply
   still Sparkle). No commit, no real-machine record.
 
+> **Appended 2026-12-07, v2 rebuild (WP-0..WP-6 landed locally; CI and real machines not closed)**:
+> (1) Everything above, including the `fns::updater` references inside the rows below, reads as the
+> **v1 archive** `updater-back/` / `fns::updater_back` / test names suffixed `_back`, per the path
+> calibration at the end of this file. The **v2 module** lives in `updater/include/fns/updater/*` +
+> `updater/src/*.cpp` + `updater/tests/` behind `FENESTRA_ENABLE_UPDATER` (`CMakeLists.txt:378`), with
+> 20 ctest names (`error` / `version` / `channel` / `updater_options` / `http_iface` / `manifest` /
+> `keyring` / `release_state` / `trust` / `download` / `download_verify` / `feed` / `pe_probe` /
+> `nsis_verify` / `apply` / `events` / `install` / `service` / `service_policy`) plus the
+> `release_chain_v2` release-chain case.
+> (2) The account held so far is the **local machine** one only: four macOS postures (v2-only 109 /
+> archive-only 99 / both 120 / default OFF 88), ASan 19/19, four mutation anchors closed (stage
+> accounts in `docs/updater-v2-rebuild-plan.md` sections 16 and 17).
+> (3) **No real-machine evidence for v2**: Windows (silent NSIS plus post-install read-back plus
+> `RelaunchNow`), macOS (`.app` swap plus startup install) and Debian13 (in-place AppImage) all lack a
+> capture, so `apply` / `install` / `service` count as "automated verified, real machine unverified"
+> and must not be upgraded from a local green. CI is likewise not booked.
+> (4) e2e correction: `examples/update_smoke` is now registered at `CMakeLists.txt:1597-1598` and still
+> links `fns_updater_back`; v2 has no page-level e2e sample yet (it moves with WP-8).
+> (5) Downstream: the rows above call v1 APIs (`check_now` / `download_now` /
+> `apply_update(package, strategy)`); migrating them, and switching the asset name from
+> `manifest-<platform>.json` to a single `manifest-feed.json`, is WP-8 scope. **`xiaotu-inventory` does
+> not link this repository's updater** (its self-built chain is cited per file in the row above), so the
+> breaking v2 changes do not reach it — that point moves from inference to a checked fact.
+
 Chinese source: §3.7.
 
 ### 3.8 About page
@@ -669,3 +693,12 @@ neutralised into `crypto/` and `tests/support/`. Every `updater/…`, `fns::upda
 that change must be read against the `updater-back/` side (historical prose and the downstream
 `mdpad`/`mote` snapshots keep their original names because they describe the tree as observed).
 Rebuild scope: `docs/updater-v2-rebuild-plan.md`.
+
+(Appended 2026-12-07, second entry, the boundary of that same calibration) **`updater/`,
+`fns::updater`, `fns_updater` and `FENESTRA_ENABLE_UPDATER` have been reclaimed by the v2 module**
+(`CMakeLists.txt:378`, manifest lineage `schema: 2` + `format: "fns-v2"`). The rule above therefore
+applies only to prose that predates the WP-1 rename commit; those names appearing **after** 2026-12-07
+read as v2. The discriminator is the shape being described: `check_now`, `public_key_hex`, a single
+`url` with a hex `sha256`, or the one-argument `apply_update` overload means the v1 archive;
+`manifest-feed.json`, `files[]`, a base64 `sha512`, `AutoUpdater` / `UpdaterService` / the event stream
+means v2. The v2 addendum in section 3.7 follows that convention.

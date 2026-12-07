@@ -126,7 +126,7 @@ Process-level crash reporting (`src/kernel/crash.cpp`) is covered in [02 Kernel 
 
 ## 6. HTTP transport layer (`src/platform/http/`)
 
-Uniform implementation of the `HttpTransport` interface in `include/fns/kernel/http_transport.h` (send/stream paths; `make_system_http_transport()` declared at :76-91), shared by the kernel's `http_commands` and the `updater`. CMake selects a single file at compile time (`CMakeLists.txt:199-223`, producing the static library `fns_http` :225-230):
+Uniform implementation of the `HttpTransport` interface in `include/fns/kernel/http_transport.h` (`class HttpTransport` at :84-96 with send/stream paths; `make_system_http_transport()` declared at :100), shared by the kernel's `http_commands` and the updater (the v2 adapter `updater/src/http_system.cpp` only maps the module's own `HttpClient` onto this interface; UA = `fenestra-updater/2.0` at :13, redirect cap of 20 at :14 applied per request at :32, and no `timeout_ms` is passed so the platform-layer defaults apply). CMake selects a single file at compile time (`CMakeLists.txt:210-237`, producing the static library `fns_http` :239-245):
 
 | File | Guard | Backend | Key points |
 | ---- | ---- | ---- | ---- |

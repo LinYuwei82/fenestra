@@ -470,3 +470,64 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   `manifest-feed.json`＝下游若按旧名取资产需同步（进 WP-8 调用点表）；④ `README.zh-cn.md:390`、
   `docs/catchup-release-chain.md:16`、`code-wiki/{,en/}12-ci-release.md` 仍写旧形态（WP-7 中英对偶一并改）。
   已随手勘正＝`fns release status` 的资产配对注释按「v2 单份 `manifest-feed`」重写（原写「逐平台」）。
+
+## 18. 落地轮（dated 2026-12-07 · WP-7 文档面收口）
+
+- **文档集（中英对偶同改，一笔 docs）**：`README.zh-cn.md`、`docs/api.md`＋`docs/en/api.md`、
+  `docs/capability-matrix.md`＋`docs/en/capability-matrix.md`、`docs/migration.md`、
+  `docs/updater-win-apply.md`、`docs/catchup-release-chain.md`（§1 那条「不改清单格式」按 dated 追加覆写）、
+  `docs/external-events.md`（§7.3 静态门那条按 dated 追记裁决 A 后的作废修法）、
+  `code-wiki/{README,01,02,04,05,06,07,08,10,11,12}.md` 与 `code-wiki/en/` 同名件（`03`/`09` 无更新器面，未动）。
+- **本笔勘正的失实／归属错（逐条回源核过，非措辞调整）**：
+  1. **NSIS 注册表契约不存在**：旧文档把 HKCU 卸载键与 `InstallDirRegKey` 写成更新器取安装位置的真源。
+     实况＝v2 NSIS 策略的一切入参由调用方显式给出（`NsisOptions`，`updater/include/fns/updater/apply.h:41-59`），
+     装后校验默认读安装 exe 的 `VS_VERSION_INFO` FileVersion；那些键只是**安装器自己**找回上次目录用
+     （`packaging/fenestra.nsi:23-26/39-43`）。
+  2. **`ReleaseStateStore::commit_seq` 是 v1 归档方法名**：v2 为 `commit(key, cursor)`（`state.h:49-61`，
+     键＝`CursorKey{product, format, channel}` :29-30），`commit_seq` 只在
+     `updater-back/include/fns/updater_back/state.h:53`。此串同时活在**产品诊断文案**里＝码笔单列
+     `70f506a`（`error.h` 的 `CursorVersionMissing` 文案），文档面随之同步；`error_test.cpp:59` 只断言非空，
+     故无需改用例＝该文案没有字面判据（属已知测设缺口，不在本笔补）。
+  3. **`notes` 别名不存在**：解析只读 `releaseNotes`（`updater/src/manifest.cpp:76`）落 `UpdateInfo::notes`，
+     生成端也只写 `releaseNotes`（`scripts/gen_release_manifest.py:308`）——旧写法「兼容 `notes`、`notes` 优先」为臆造。
+  4. **超时归属分层**：重定向 20 跳上限属更新器（`updater/src/http_system.cpp:14`，:32 处生效）；
+     连接／接收超时属底层 `fns_http` 未显式 `timeout_ms` 时的默认（`src/platform/http/http_winhttp.cpp:264-266`、
+     `http_curl.cpp:195`、`http_apple.mm:225-230`）——更新器自身**从不设超时**。
+  5. **AppImage 取件名**：策略靠 `APPIMAGE` 环境变量定位（`updater/src/apply.cpp:327-359`），未设置＝`ApplyUnsupported`；
+     「按清单 version 派生 `Fenestra-<版本>-x86_64.AppImage`」＝臆写（该串全仓 0 命中）。
+  6. **归档 ctest 数**：带 `_back` 的名＝**11 项（macOS／Linux）**＝10 单测 + `e2e_update_back`，Windows 另加
+     `relaunch_win_back`＝12（锚 `CMakeLists.txt:251-373` 的 11 个 `add_test` ＋ :1689-1691）。
+  7. **CI 覆盖面两处臆造**：`ci.yml` 触发面只有 push main + pull_request（`:6-9`，**无 dispatch**）⇒ 归档的
+     「全跑入口」只可能是 `updater-back-nightly.yml`；且**不存在任何在 Windows 上生成 v2 清单的 CI 步骤**
+     （清单生成只在 publish 任务：`release.yml:363/374/495`）。
+- **锚表重算（v2 块 :374-539 插入令根 CMakeLists 整体后移，逐行回源而非局部补）**：
+  `code-wiki/{,en/}10` 的 option 全表与 target 全表；`11` 的注册区 960-1805／跨平台单测 960-1540／
+  CLI `1203-1259`（`cli_release_exec` 另需 `fns-sign`：:1244-1252）／Linux 1409-1437／Cocoa 1439-1470／
+  Win32 1472-1508／`fns_add_e2e_test` 1647-1663／三平台注册区 1665-1745／仅 Windows 区 1748-1804／
+  验收 1779-1790／泄漏 1793-1796 与 1800-1803；`01` 平台层 758-957；`05` cmdgen 69-83；`06` fns_cli 86-112；
+  `07` plugin host 697-707；`02` 单实例三条 130/133/139（契约注释 135-138）。
+- **工作流清单勘正**：`.github/workflows` 实有 **7** 个文件（`ci.yml` 365／`release.yml` 759／`docs.yml` 19／
+  `fuzz-nightly.yml` 101／`updater-back-nightly.yml` 82／`soak-nightly.yml` 171／`gitee-notes-sync.yml` 118 行），
+  旧写「四个 workflow」随之改；页 12 §5 补齐归档夜间件（cron `23 4 * * *` `:9-10`、dispatch `build_config`
+  `:11-16`、三平台矩阵 `:22-23`、**只开 BACK** `:43-50`、空跑守卫 `:74-82`）与另两件归属说明。
+  另一处形态差异落档＝v1 有 `download_async`（`updater-back/include/fns/updater_back/updater.h:58`），
+  **v2 只保留同步 `download_update`**（`updater/include/fns/updater/updater.h:42-44`，无异步/回调变体）。
+- **fuzz 面补账**：`tests/fuzz/seeds/` 实测 **32** 个（`frame_*` 11／`b64_*` 8／`cmdgen_*` 6／`range_*` 7，
+  旧写「25 个、b64 7」）；夹具＝`tests/fuzz/fuzz_harness.cpp` 四检查函数 :24-106（含 #12 新增
+  `check_content_range` :83-106）＋`run_once` :110-132，且夹具刻意不链 `fns_http`（`CMakeLists.txt:153-154`）。
+- **门账（本机，逐条实测）**：`check_line_limit.py` rc=0（`OK: all first-party sources <= 500 lines`）；
+  `check_docs_i18n_parity.py` rc=0（`OK: 3 篇…`）；`format.sh --check` rc=0（`format: clang-format version 21.1.8`）；
+  码笔后全量 `ctest --test-dir build-wp6`＝`100% tests passed out of 109`（本轮 `cocoa_window_lifetime` 亦绿，
+  该用例历来间歇＝不作「门已收」依据）。
+- **五态势条目数（全新 configure，macOS／`CMAKE_BUILD_TYPE=Release`，`ctest -N`）**：三门全关 **88**／
+  仅 v2 **107**／v2+SIGN **109**／仅 BACK **99**／v2+BACK+SIGN **120**。差额可解释＝v2 单元 19（:379-539）
+  ＋ `release_chain_v2` 1（:565-578，另需 `fns-sign`＋python3）＋ SIGN 顺带解锁 `cli_release_exec` 1
+  （:1244-1252）；BACK 档 11 项（含 Windows-only `relaunch_win_back` 与 `e2e_update_back`）。
+- **未验证面（新能力一律按「未验证」起账，本笔只动文档，不得读成任何一格转绿）**：v2 的 CI 账（未推＝远端未跑）、
+  Windows 真机装链（NSIS 静默／绿色整树替换／relaunch）、macOS `.app` 交换与公证后签名保全、Linux AppImage
+  原地替换、轮询与自动下载默认关的实际行为、`fns-sign` 新身份闸门的远端样本、五态势的远端等价。
+- **残项**：① WP-8 调用点表（mdpad `commands.cpp:225/:231`、`manifest-<platform>.json`→`manifest-feed.json`
+  资产名、跨仓跟踪 issue 只做指针、回退姿势＝开 `FENESTRA_ENABLE_UPDATER_BACK`）；
+  ② `code-wiki/{,en/}02-kernel.md` 其余 `runtime.h` 锚仍有约 +5 行漂移（本车道只按实测修了单实例三条，
+  余下留内核档收口，避免跨车道重写）；③ 推送／dispatch／发布仍等明示词；
+  ④ 本机 scratch configure 目录 `build-cnt-*`／`build-wp*` 待清理轮逐项裁（`build*/` 已在 ignore）。

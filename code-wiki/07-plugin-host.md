@@ -21,7 +21,7 @@
 
 超时/线程模型三层同名：cmdgen 注解默认 30000ms → 表行 `ExecOn` → 宿主 `command_timeout_ms=30000` → 父侧额外 1s 缓冲（`plugin_host_internal.h:242-255`）。
 
-## 3. 宿主进程侧（`src/host/`，目标 `fns_plugin_host`：`CMakeLists.txt:481-489`）
+## 3. 宿主进程侧（`src/host/`，目标 `fns_plugin_host`：`CMakeLists.txt:697-707`）
 
 ### 3.1 入口与自我约束（`plugin_host_main.cpp:45-186`）
 

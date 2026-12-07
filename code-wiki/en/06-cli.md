@@ -1,6 +1,6 @@
 # 06 fns Engineering CLI (tools/cli)
 
-> Target `fns_cli`, output name `fns` (`CMakeLists.txt:84-110`): 17 source files, links `fns_cmdgen` + `fns_icon`, plus `ws2_32` on Windows. Entry `src/main.cpp` routes; shared pieces in `cli_common.{h,cpp}` (fail/env/minimal JSON/`git_no_prompt_prefix`/`.gitignore` coverage detection etc., `cli_common.h:10-48`) and the process wrapper `proc.{h,cpp}`.
+> Target `fns_cli`, output name `fns` (`CMakeLists.txt:86-112`): 17 source files, links `fns_cmdgen` + `fns_icon`, plus `ws2_32` on Windows. Entry `src/main.cpp` routes; shared pieces in `cli_common.{h,cpp}` (fail/env/minimal JSON/`git_no_prompt_prefix`/`.gitignore` coverage detection etc., `cli_common.h:10-48`) and the process wrapper `proc.{h,cpp}`.
 
 ## 1. Subcommand master table
 

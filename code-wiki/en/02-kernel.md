@@ -11,7 +11,7 @@ Positioning comment (runtime.h:43-44): "Composition root: owns the platform, win
 - Accessors: `commands()/events()/security()/assets()/platform()/about()/fs_temporary_scope()` (:65-78).
 - Window management: `window()/webview()/ipc()/window_count()/window_at()/webview_at()` (:89-96), `focus_window/set_window_parent/set_window_modal/close_window` (:103-109), `set_window_dirty` (:114).
 - Event delivery `deliver_topic_to_window(index, topic, payload)` (:119-120, **must run on the platform UI thread**; Worker commands hop via `platform().post`).
-- Single instance: `claim_instance()/instance_state()/release_single_instance()` (:125-134; release yields the way for updater relaunch — the Windows CreateProcessW race requires releasing first).
+- Single instance: `claim_instance()/instance_state()/release_single_instance()` (:130/:133/:139; release yields the way for updater relaunch — the Windows CreateProcessW race requires releasing first).
 - External events: `enable_deep_link_events()/enable_file_open_events()/take_pending_documents()/take_pending_external_events()` (:138-154).
 - OS integration: `tray()/notify()/six clipboard ops/eval_script/export_pdf/set_file_drop_handler/perform_standard_edit` (:157-182), `show_file_dialog` (:189, **must be on the UI thread**, misuse returns `WrongThread`), `set_secret/secret/delete_secret` (:221-223), `set_menu_bar` (:227), five accessibility methods (:232-241), hotkeys (:245-256), autostart (:260-270, **always re-reads real state, never caches in memory**).
 - Resilience: `last_crash()` (:211), `restart_webview(index)/webview_restart_count` (:215-218).

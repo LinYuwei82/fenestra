@@ -15,11 +15,11 @@
 | [05 命令绑定生成器](05-cmdgen.md) | `tools/cmdgen`：词法→AST→校验→发射流水线 |
 | [06 fns 工程 CLI](06-cli.md) | `tools/cli`：init/embed/build/dev/gen/icon/package/release |
 | [07 插件与插件宿主](07-plugin-host.md) | C ABI 动态库插件、独立进程宿主与崩溃隔离 |
-| [08 自动更新器](08-updater.md) | `updater-back/`：签名清单、下载校验、应用策略、重启 |
+| [08 自动更新器](08-updater.md) | `updater/`（v2）：签名清单 feed、事件流、下载校验、三档安装策略、重启；v1 归档 `updater-back/` |
 | [09 前端客户端](09-frontend-client.md) | `window.__fns` 注入脚本、`@fenestra-js/client` npm 包 |
 | [10 构建系统与依赖](10-build-system.md) | 根 CMakeLists 选项/目标/依赖探测、CMakePresets、可复现构建 |
 | [11 测试与质量闸门](11-testing-quality.md) | tests/、examples/ smoke、bench/、scripts/ 质量脚本 |
-| [12 CI 与发布链](12-ci-release.md) | 四个 workflow、签名/公证、发布与清单体系 |
+| [12 CI 与发布链](12-ci-release.md) | 七个 workflow 文件（含更新器归档/长跑/正文镜像三个夜间或运维件）、签名/公证、发布与清单体系 |
 
 ## 仓库顶层布局
 
@@ -34,7 +34,8 @@ fenestra/
 ├─ tools/cli/              # fns 工程 CLI（init/embed/build/dev/gen/icon/package/release）
 ├─ tools/sign/             # fns-sign（Ed25519 清单签名/校验）
 ├─ tools/e2e_guard/        # 端到端守卫工具
-├─ updater/                # 可选自动更新模块（默认不编译）
+├─ updater/                # 可选 v2 自动更新模块（默认不编译）
+├─ updater-back/           # v1 归档（默认不编译，回退位）
 ├─ packages/fenestra-client/  # npm 前端包 @fenestra-js/client
 ├─ generated/              # 已入库生成物（command_registry.gen.cpp 等）
 ├─ tests/                  # 单测 + 平台测试 + fuzz
@@ -70,7 +71,7 @@ fenestra/
 工具链（离线，不参与运行期）：
   tools/cmdgen ──生成──▶ generated/*.gen.* + 前端 TS 绑定
   tools/cli (fns) ──驱动──▶ init / embed / build / dev / package / release
-  updater/（可选静态库 fns_updater_back）  src/host（独立宿主进程）
+  updater/（v2 可选静态库 fns_updater）  updater-back/（v1 归档 fns_updater_back，默认 OFF）  src/host（独立宿主进程）
 ```
 
 ## 快速运行方式

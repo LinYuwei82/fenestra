@@ -1,6 +1,6 @@
 # 迁移与升级指南
 
-本文说明如何把已有 Fenestra 应用升级到当前版本，以及从旧版 CLI、旧模板和旧更新配置迁移。当前代码没有移除公开 API，多数升级只需要重新生成绑定并重编译；下面列出需要人工确认的点。
+本文说明如何把已有 Fenestra 应用升级到当前版本，以及从旧版 CLI、旧模板和旧更新配置迁移。当前代码没有移除公开 API，多数升级只需要重新生成绑定并重编译；下面列出需要人工确认的点。**2026-12-07 有一条例外**：更新器 v2 重建对 `fns::updater` 是破坏性改语义（清单谱系、配置类型、下载与安装入口全换），见 §5；v1 的公开面整体保留在归档档 `fns::updater_back` 中，可随时切门回到旧行为。
 
 ## 1. 升级框架与 CLI
 
@@ -86,20 +86,17 @@ config.allowed_connect_origins = {"https://api.example.com"};
 
 ## 5. 自动更新渠道
 
-更新清单新增 `channel` 字段（`stable` / `beta`），`UpdateConfig` 新增 `channel`，默认 `ReleaseChannel::Stable`：
+**2026-12-07 更新器 v2 重建**（`docs/updater-v2-rebuild-plan.md`）：本节原先描述的是 v1 行为，该实现已整体归档为 `updater-back/`（门 `FENESTRA_ENABLE_UPDATER_BACK`，仍编译、行为不变）。v2 模块（`updater/`，门 `FENESTRA_ENABLE_UPDATER`）**不向后兼容**，从 v1 迁过来的要点：
 
-- stable 订阅只接收 `channel=stable` 的清单；
-- beta 订阅同时接收 beta 与 stable；
-- stable 收到 beta 清单会返回 `ChannelNotAllowed`。
+1. 命名空间与头目录同名（`fns/updater/*.h`、`fns::updater`），但类型换血：`UpdateConfig` → `UpdaterOptions`（这里的 `UpdateConfig` 指 v1 的 `fns::updater::UpdateConfig`，归档后叫 `fns::updater_back::UpdateConfig`；内核另有一个同名声明 `fns::UpdateConfig`（`include/fns/kernel/config.h:56`，`AppConfig::update`），与更新器模块无关、本轮未动）；`Updater::check_now()` → `AutoUpdater::check_for_updates()`（返回 `std::optional<UpdateInfo>`，`nullopt`＝没有更新的版本）；`download_now(info, path)` → `download_update(info, platform, arch, progress, stop)`（返回 `DownloadResult`，落盘路径由 `UpdaterOptions::download_dir` 与清单条目决定，不再由调用方给文件名）。
+2. 清单谱系换新：单份 `manifest-feed.json`，payload 必须 `schema: 2` **且** `format: "fns-v2"`；旧的「`url` + hex `sha256` 单产物」改为 `files[]` 多产物（每项 `url` + base64 `sha512`，解码后恰 64 字节，`size` / `platform` / `arch` 可选）。**v1 清单在 v2 一律 `UnsupportedSchema`**，反之亦然。
+3. 公钥配置改法：单钥字段 `public_key_hex` 已删除，改用 `UpdaterOptions::keyring`（`Keyring::add({key_id, KeyPurpose::Manifest, "<hex>"})`，登记即校验，**无空 keyring 回退**）。轮换密钥＝新旧两把并挂一个发布周期后摘旧钥。
+4. 游标文件格式换谱系：按 `product` + `format` + `channel` 三元组分键，旧 `state_file` 的内容不可复用——升级时删掉旧 state，或注入自定义 `ReleaseStateStore`。`release_seq` 仍必须单调递增，且 `0` 保留为「本地未发版」哨兵值。
+5. 安装仍要显式选策略：`apply_update(package, strategy)` 签名保持，但**单参自动派发重载与 `[[deprecated]]` 标记已删除**（连带 `check_deprecated_apply.py` 静态门一起删，误用从结构上不可能），四个内置策略名不变。
+6. 新增能力：`InstallPolicy` 三档（`DeferredAtStartup` 默认／`ImmediateOnQuit`／`RelaunchNow`，平台可承诺范围见 `README.zh-cn.md`「自动更新」章）、`PendingInstall` 待装标记与 `install_pending_at_startup()`、`UpdaterService`＋`UpdateEventBus` 事件流、`.part` 断点续传（四种触发回退全量重下）。**自动轮询与自动下载默认关闭**（`poll_interval = 0`、`auto_download = false`）。
+7. 渠道语义未变：订阅 `stable` 拒 beta 清单（`ChannelNotAllowed`），订阅 `beta` 同时接收两者；清单缺省 `channel` 仍按 `stable` 读；`version` 仍是 `major.minor.patch` 三元组（v2 校验更严：不 trim、不接受 `v` 前缀），预发布标识放 tag 不放 `version`。
 
-从旧版本升级时：
-
-1. 如果此前发布过没有 `channel` 字段的清单，解析时按 `stable` 处理，无需改历史清单；
-2. 自建 beta 渠道请显式设置 `UpdateConfig::channel = ReleaseChannel::Beta`；
-3. `release_seq` 必须单调递增，升级后不要回退该值，否则会触发 `ReplayDetected`；
-4. 清单 `version` 仍是 `major.minor.patch` 数字三元组，预发布标识放在发布 tag 上（如 `v0.2.1-beta.12`），不要写进 `version`。
-
-发布清单现已使用 Ed25519 签名；若你使用官方发布流程，请确认应用内 `public_key_hex` 与 `README.zh-cn.md`「发布与代码签名」中记录的当前公钥一致。
+若暂时不迁移，把编译开关从 `FENESTRA_ENABLE_UPDATER` 切到 `FENESTRA_ENABLE_UPDATER_BACK` 并改回 `fns::updater_back` 头路径即可回到 v1 行为（缓冲期两 target 可同时构建）；`examples/update_smoke` 目前仍是 v1 归档档的端到端样例。
 
 ## 6. 本轮新增能力与行为变化
 
@@ -157,7 +154,7 @@ config.activate_on_forward = true;          // 默认值
 ### 6.5 发布链入口（新增，旧入口未删）
 
 - 新增 `fns package` 与 `fns release`（`--dry-run` / `--yes` / `status`）：产物打包与「构建→签名→清单→验签→上传→打 tag→发布」整条链可在本地一条命令跑完，进度落项目内 `.fns-release/<version>/state.json`，重跑同一条命令＝从停住的阶段续跑。
-- **不迁移也有兼容**：`scripts/gen_release_manifest.py`、`sign_macos.sh`、`notarize_macos.sh`、`sign_windows.ps1`、`package_appimage.sh` 仍是 `fns release` 的编排壳，本轮未加弃用提示、未删除；既有 CI 步骤与手工脚本流程照常可用。
+- **不迁移也有兼容**：`scripts/gen_release_manifest.py`、`sign_macos.sh`、`notarize_macos.sh`、`sign_windows.ps1`、`package_appimage.sh` 仍是 `fns release` 的编排壳，本轮未加弃用提示、未删除；既有 CI 步骤与手工脚本流程照常可用。**2026-12-07 追加**：脚本本身仍在原位、仍无弃用提示，但 `gen_release_manifest.py` 的输出已随更新器 v2 换成单份 `manifest-feed.json`（`schema: 2` + `format: "fns-v2"`、`files[]` 多产物、base64 `sha512`），且 v2 模块**不认领** v1 清单；用旧两份形态（`manifest-<platform>.json`）自造渠道者需切新形态或改开归档门 `FENESTRA_ENABLE_UPDATER_BACK`。
 - （2026-12-06 追记，fenestra#10 WP-F）上一条「本轮未加弃用提示」是写作时点快照：现旧入口单独调用时会在 stderr 打 `[deprecated]` 提示（指向 `fns release --dir <项目根>`，`package_appimage.sh` 另指 `fns package`）；`fns release` 的编排调用自动置 `FNS_ORCHESTRATION=1` 抑制提示，stdout 判据不受新行影响。脚本删除仍未执行（清理逐项确认制）。CI `release.yml` 同步新增单一真源通道：仓库变量 `FNS_RELEASE_SINGLE_SOURCE=true` 或 dispatch `release_single_source` 勾选、且仅 `v*` tag 触发时生效，**默认关闭＝发布行为与旧版逐字一致**；beta/main 触发与 Gitee/npm 渠道不受影响。
 - （2026-12-06 追记，publish Gate 0＝**新的默认安全拦截**）上一条那句「默认关闭＝发布行为与旧版逐字一致」只约束**链模式选择**（legacy 逐步脚本 vs `fns release` 单一真源），不覆盖**发布时机**。发布时机自本笔起多一道人工门：CI `release.yml` 的 publish job 在链模式解析、清单生成与任何远端写之前检查仓库变量 `FNS_PUBLISH_APPROVE`——**未设或不为 `true` ⇒ publish job 红在门，GitHub Release／Gitee／npm 零写**。即：推 `v*` tag 不再等于立刻真发＝四平台构建照常跑 → publish 停在人工门（step summary 里列出全部产物 sha256）→ 人工核对后 `gh variable set FNS_PUBLISH_APPROVE --body true` ＋ 只重跑 publish job → 才真发；发完 `gh variable delete FNS_PUBLISH_APPROVE` 收门。beta（dispatch）与 stable（tag）两支同受此门约束；推 main 仍因 job 级 `if` 直接跳过 publish。沿用本 workflow 的第三方项目请注意：**这道门默认是拦，不是放**。
 - 私钥引用口径：`[release].secret_key_ref` 只接受 `env:VAR`（值＝私钥文件路径）与 `file:PATH`，不再接受直接把十六进制私钥写进配置；`.fns-release/` 与私钥文件应留在 `.gitignore` 覆盖范围内。
@@ -181,4 +178,5 @@ config.activate_on_forward = true;          // 默认值
 - [ ] 无障碍能力按 `accessibility_support()` 降级；
 - [ ] 前端入口与构建产物目录（`frontend/dist`）匹配；
 - [ ] 更新配置的渠道与 `release_seq` 正确；
+- [ ] （更新器 v2）清单地址改单份 `manifest-feed.json`、payload 带 `format: "fns-v2"`、公钥由 `public_key_hex` 改 `Keyring` 登记、旧 v1 游标文件已删、`apply_update` 显式传策略；
 - [ ] 全量单元测试与 `e2e_*` 端到端测试通过。

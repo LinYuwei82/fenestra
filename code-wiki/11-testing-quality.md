@@ -2,9 +2,11 @@
 
 > 测试统一在根 `CMakeLists.txt` 注册（tests/ 无独立 CMakeLists），`ctest --test-dir build` 执行；质量闸门在 CI `quality` 任务与 `CONTRIBUTING.md` 自查清单。用例数按平台不同不可横比（`platform_stub_test` 等按 `FNS_X11_REAL` 分档）。
 
-## 1. tests/ 分类地图（约 85 个条目）
+## 1. tests/ 分类地图（注册区 `CMakeLists.txt:960-1805`，受 `FENESTRA_BUILD_TESTS` 门控）
 
-### 1.1 跨平台单测/契约测（`CMakeLists.txt:747-1314` 区段注册）
+> 本机（macOS／`CMAKE_BUILD_TYPE=Release`／全新 configure）`ctest -N` 实测条目数，按门分档：三门全关 **88**、仅 `FENESTRA_ENABLE_UPDATER=ON` **107**、v2+`FENESTRA_ENABLE_SIGN=ON` **109**、仅 `FENESTRA_ENABLE_UPDATER_BACK=ON` **99**、v2+归档+SIGN **120**。跨平台/跨档位数字不可横比。
+
+### 1.1 跨平台单测/契约测（`CMakeLists.txt:960-1540` 区段注册）
 
 | 域 | 用例 |
 | ---- | ---- |
@@ -18,35 +20,36 @@
 | 系统域 | `system_test`、`system_ui_test`、`secret_store_test`、`log_file_test`、`observability_test`、`crash_test`、`single_instance_test`、`autostart_test`、`file_association_test`、`file_drop_test`、`dialog_test`、`about_test`、`accessibility_test`、`clipboard_rich_test`、`hotkey_test`、`hotkey_combo_test`、`menu`→`standard_edit_menu_test`、`window_frameless_test`、`pdf_export_test`、`webview_eval_test`、`webview_user_data_test`、`resource_leak_test` |
 | 工具链 | `cmdgen_test`、`cmdgen_phase2_test`、`icon_test`、`platform_stub_test` |
 | 插件 | `plugin_test`、`plugin_host_test`、`plugin_host_reload/restart_test`、`plugin_install/manifest/signature_test`（fixture：`plugin_sample/bad_capability/crash/crash_once/reload.cpp`）→ 见 [07 §5](07-plugin-host.md) |
+| 更新器（门控，默认不注册） | v2＝`updater/tests/` 19 项（`CMakeLists.txt:379-539`）＋契约 `release_chain_v2`（:565-578，另需 `fns-sign`＋python3，缺 python3 时 :560-564 只告警）；归档＝11 项 `*_back`（:251-373，`relaunch_win_back` 仅 Windows）＋`e2e_update_back` → 见 [08 §6/§7](08-updater.md) |
 
 ### 1.2 平台专属测试
 
-- **Cocoa `.mm`**（`CMakeLists.txt:1215-1243`）：`cocoa_quit_guard_test`、`cocoa_quit_threading_test`、`cocoa_window_lifetime_test`、`hotkey_cocoa_tap_test`。
-- **Linux/GTK/Xvfb**（:1188-1210）：`gtk_window_lifetime_test`、`gtk_platform_lifetime_test`、`linux_session_removed_test`（`SKIP_RETURN_CODE 77` + `TIMEOUT 60`）。
-- **Win32**（:1248-1276）：`win32_close_guard_test`、`win32_quit_threading_test`、`win32_window_lifetime_test`、`win32_file_drop_test`、`win32_file_drop_integration_test`。
+- **Cocoa `.mm`**（`CMakeLists.txt:1439-1470`）：`cocoa_quit_guard_test`、`cocoa_quit_threading_test`、`cocoa_window_lifetime_test`、`hotkey_cocoa_tap_test`。
+- **Linux/GTK/Xvfb**（:1409-1437）：`gtk_window_lifetime_test`、`gtk_platform_lifetime_test`、`linux_session_removed_test`（`SKIP_RETURN_CODE 77` + `TIMEOUT 60`）。
+- **Win32**（:1472-1508）：`win32_close_guard_test`、`win32_quit_threading_test`、`win32_window_lifetime_test`、`win32_file_drop_test`、`win32_file_drop_integration_test`。
 
 判例提醒：`#if _WIN32` 隔离的文件在 mac 本机**不编译**——本地绿≠平台编译通过，推前需包含顺序/语法自检（见 CONTRIBUTING 与 CI 矩阵兜底）。
 
 ### 1.3 CLI 脚本驱动测试（`cmake -P`）
 
-`scripts/test_cli_{templates,gen,build_errors,package_resources,release,release_exec,package}.cmake`，由 `CMakeLists.txt:979-1033` 注册（形如 `cmake -DCLI=… -DOUT=… -P scripts/test_cli_*.cmake`）。`cli_release_exec` 用 `.cmd`/PowerShell 桩模拟发布链（Windows 移植判例见记忆档，桩必须与产品同工具口径）。
+`scripts/test_cli_{templates,gen,build_errors,package_resources,release,release_exec,package}.cmake`，由 `CMakeLists.txt:1203-1259` 注册（形如 `cmake -DCLI=… -DOUT=… -P scripts/test_cli_*.cmake`；`cli_release_exec` 还额外要 `fns-sign` 目标在位，:1244-1252）。`cli_release_exec` 用 `.cmd`/PowerShell 桩模拟发布链（Windows 移植判例见记忆档，桩必须与产品同工具口径）。
 
 ### 1.4 e2e smoke（examples/ 双职：最小可运行 + 验收）
 
-`fns_add_e2e_test()`（`CMakeLists.txt:1416-1432`）：env `FNS_STRICT_CSP=1`；Linux 追加 `WEBKIT_DISABLE_COMPOSITING_MODE=1`、`WEBKIT_DISABLE_DMABUF_RENDERER=1`；`LABELS "e2e;gui"`、`TIMEOUT 120`；**Windows 包 `e2e_guard` 启动器 + `SKIP_RETURN_CODE 77`**（无交互桌面变灰不变红，见 [06 §8](06-cli.md)）。注册区 :1319-1369, 1434-1460：
+`fns_add_e2e_test()`（`CMakeLists.txt:1647-1663`）：env `FNS_STRICT_CSP=1`；Linux 追加 `WEBKIT_DISABLE_COMPOSITING_MODE=1`、`WEBKIT_DISABLE_DMABUF_RENDERER=1`；`LABELS "e2e;gui"`、`TIMEOUT 120`；**Windows 包 `e2e_guard` 启动器 + `SKIP_RETURN_CODE 77`**（无交互桌面变灰不变红，见 [06 §8](06-cli.md)）。三平台注册区 :1665-1745；仅 Windows 的样例/验收区 :1748-1804（`hello_window`、`system_smoke`、`leak_probe`、`fenestra_acceptance`）：
 
-`webview_smoke`（WebView2 加载）、`ipc_smoke`（JS invoke→C++ 往返）、`generated_smoke`（生成命令→注册表→IPC）、`asset_smoke`（app:// 目录资源+子脚本）、`directory_smoke`（目录 URL 回退 index.html，另有 `concurrent_main.cpp`）、`not_found_smoke`（404.html 回退）、`multi_window_smoke`（双窗独立 IPC 桥）、`async_ipc_smoke`（Worker+AbortSignal+超时）、`session_end_smoke`、`update_smoke`、`system_smoke`、`hello_window`、`leak_probe`（句柄泄漏诊断 payload）、`system_showcase`（综合演示，含 frameless 可见面板供截图取证）。
+`webview_smoke`（WebView2 加载）、`ipc_smoke`（JS invoke→C++ 往返）、`generated_smoke`（生成命令→注册表→IPC）、`asset_smoke`（app:// 目录资源+子脚本）、`directory_smoke`（目录 URL 回退 index.html，另有 `concurrent_main.cpp`）、`not_found_smoke`（404.html 回退）、`multi_window_smoke`（双窗独立 IPC 桥）、`async_ipc_smoke`（Worker+AbortSignal+超时）、`session_end_smoke`、`update_smoke`（**v1 归档样例**：链 `fns_updater_back`，:1597-1599，只在 `FENESTRA_ENABLE_UPDATER_BACK=ON` 时编译，并以 `e2e_update_back` 注册，:1689-1691；v2 无 smoke 样例，只有 `updater/tests/` 单测＋`release_chain_v2` 契约，见 [08 §6/§7](08-updater.md)）、`system_smoke`、`hello_window`、`leak_probe`（句柄泄漏诊断 payload）、`system_showcase`（综合演示，含 frameless 可见面板供截图取证）。
 
 ### 1.5 泄漏与验收
 
-- `e2e_webview_leak`（:1508-1511）、`e2e_cmd_plane_leak`（:1515-1518）——后者即 winhttp 句柄泄漏根修的回归判据（修复见 [04 §6](04-platform-layer.md) SharedSession）。
-- Windows 真实桌面验收 harness：`scripts/acceptance_windows.ps1`（单例/deeplink、崩溃恢复、UIA、异步 IPC；`TIMEOUT 240`，:1497-1505；探针 `examples/acceptance/uia_probe_win32.cpp`；报告 `docs/acceptance-windows-report.md`）。
+- `e2e_webview_leak`（:1793-1796）、`e2e_cmd_plane_leak`（:1800-1803）——均在 `if(WIN32)` 区（:1748-1804）内；后者即 winhttp 句柄泄漏根修的回归判据（修复见 [04 §6](04-platform-layer.md) SharedSession）。
+- Windows 真实桌面验收 harness：`scripts/acceptance_windows.ps1`（单例/deeplink、崩溃恢复、UIA、异步 IPC；`e2e_acceptance_windows` 由 `FENESTRA_ENABLE_ACCEPTANCE_TESTS`（默认 ON）门控，:1779-1790，`TIMEOUT 240`＋`SKIP_RETURN_CODE 77`；探针 `examples/acceptance/uia_probe_win32.cpp`；报告 `docs/acceptance-windows-report.md`）。
 
 ### 1.6 fuzz（`tests/fuzz/`）
 
-- 共享夹具 `fuzz_harness.{h,cpp}`（:40-98）：帧解码 + Base64 规范化重编码回环 + `check_cmdgen_parse`；判据"**任意输入不得崩溃/UB**"。
-- 两入口：`fuzz_libfuzzer_main.cpp`（`fns_frame_fuzz`，`-fsanitize=fuzzer,address`）与 `fuzz_replay_main.cpp`（`fns_frame_fuzz_replay`，种子回归面，随常规测试跑）。
-- `tests/fuzz/seeds/` 25 个种子：`frame_*` 11（坏长度/坏 magic/截断/尾字节）、`b64_*` 7（pad/字符集/非规范化）、`cmdgen_*` 6（NUL/未闭合字符串/嵌套模板/属性未闭合/行拼接）。
+- 共享夹具 `tests/fuzz/fuzz_harness.{h,cpp}`（`fuzz_harness.cpp` 共 134 行，四个检查函数 :24-106、`run_once` :110-132）：帧解码 `check_frame_decode`、Base64 规范化重编码回环 `check_text_channel`、`check_cmdgen_parse`、以及 #12 WP-A 新增的 `check_content_range`（:83-106，续传判定面）；判据"**任意输入不得崩溃/UB**"。夹具不链 `fns_http`：Content-Range 解析直接编入，避免把平台传输实现牵进 fuzz 目标（`CMakeLists.txt:153-154`）。
+- 两入口：`fuzz_libfuzzer_main.cpp`（`fns_frame_fuzz`，`-fsanitize=fuzzer,address`，:188-196）与 `fuzz_replay_main.cpp`（`fns_frame_fuzz_replay`，种子回归面，:155-161，随常规测试三平台跑）。
+- `tests/fuzz/seeds/` 实测 **32** 个种子：`frame_*` 11（坏长度/坏 magic/截断/尾字节/超大长度声明）、`b64_*` 8（pad/字符集/非规范化/空）、`cmdgen_*` 6（NUL/未闭合字符串/嵌套模板/属性未闭合/行拼接）、`range_*` 7（合法/全星号/反序/前导零/溢出/垃圾）。
 - nightly 长跑见 [12](12-ci-release.md) `fuzz-nightly.yml`。
 
 ## 2. bench/（性能基准与历史回归判据）
@@ -65,7 +68,8 @@
 | `check_docs_i18n_parity.py` | zh/en 文档对：include 序列逐条相等、双侧禁内联代码块（代码单源 `docs/_shared/snippets/`）、include 目标必须存在、H2 数/锚点集合相等、英文篇无 CJK 字符 |
 | `gen_sbom.py` | 确定性 SBOM（vendored 依赖+许可证） |
 | `bench_history.py` / `test_bench_history.py` | 基准历史判据 / 判据的合同测试 |
-| `gen_release_manifest.py` | 发布清单 payload + 可选 fns-sign 信封 |
+| `gen_release_manifest.py` | 发布清单 payload + 可选 fns-sign 信封（v2 单份 `manifest-feed.json`，schema 2／format `fns-v2`） |
+| `test_release_chain_v2.cmake` | v2 发布链↔客户端契约脚本：真脚本产清单、真 `fns-sign` 签信封、真 v2 客户端读通＋四类必拒形态（由 `CMakeLists.txt:565-578` 注册为 `release_chain_v2`） |
 | `sign_macos.sh` / `notarize_macos.sh` / `sign_windows.ps1` / `test_windows_signing.ps1` | 签名公证链 / 自签往返自测 |
 | `package_appimage.sh` | linuxdeploy 打 AppImage（`--stage-only` 供 CI 校验） |
 | `acceptance_windows.ps1` | Windows 真实桌面验收 |

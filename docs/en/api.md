@@ -1356,71 +1356,55 @@ Used by `fns gen bindings` output:
   `false` by the generator, and the one-way/chunked/compressed/binary bits of the frame flags do not yet
   have a complete transport implementation.
 
-## 11. Auto update (optional, `fns/updater_back/*`)
+## 11. Auto update (optional, `fns/updater/*`)
 
-Build switch `FENESTRA_ENABLE_UPDATER_BACK=ON`, relying on `fns_crypto` (TweetNaCl was neutralised into `crypto/` at WP-0).
+Build switch `FENESTRA_ENABLE_UPDATER=ON` (`CMakeLists.txt:378`), depending on `fns_crypto` (TweetNaCl was neutralised into `crypto/`) and `fns_http`; on Windows the `version` import library is linked as well (post-install version read-back). v2 follows the *shape* of electron-updater while the trust root stays identical to v1; the plan and per-stage acceptance live in `docs/updater-v2-rebuild-plan.md`.
 
-> As of 2026-12-07 this section describes the **archived v1** module (namespace `fns::updater_back`); `fns::updater` and `FENESTRA_ENABLE_UPDATER` now belong to the module being rebuilt — see `docs/updater-v2-rebuild-plan.md`.
+> As of 2026-12-07 this section describes the **v2 module**. The original module is archived wholesale as `updater-back/` (gate `FENESTRA_ENABLE_UPDATER_BACK`, namespace `fns::updater_back`, every test name carrying a `_back` suffix) and serves only as a rollback position; the two manifest lineages are mutually incompatible (see below).
 
 | Header | Contents |
 | ---- | ---- |
-| `version.h` | `Version{major, minor, patch}`, `parse_version`, `format` |
+| `error.h` | `UpdateError` (24 values incl. `None`), `to_string`, `error_detail` (the 4 codes that need an action hint) |
+| `version.h` | `Version{major, minor, patch}`, `parse_version` (exactly three segments, no trimming, no `v` prefix), `format_version` |
 | `channel.h` | `ReleaseChannel{Stable, Beta}`, `parse_channel`, `channel_name`, `channel_accepts` (stable accepts stable only; beta accepts both) |
-| `error.h` | `UpdateError` and `to_string` (including `ChannelNotAllowed`, `ApplyUnsupported`) |
-| `manifest.h` | `SignedEnvelope` (with optional `key_id`), `UpdateInfo` (unified version/build/artifacts/optional fields), `ManifestIdentity`, `ManifestProfile` (`supports` / `parse`), `make_schema_v1_profile()`, `Manifest` (v1 compatibility view), `parse_envelope`, `parse_manifest_identity`, `parse_manifest` |
-| `signature.h` | `encode_hex`, `decode_hex`, `verify_ed25519`, `sign_ed25519` |
-| `keyring.h` | `KeyPurpose{Manifest, Appcast}`, `SigningKey{key_id, purpose, public_key_hex}`, `Keyring` (key selection and verification by purpose/key_id), `verify_envelope` |
-| `state.h` | `UpdateState{last_seq, last_version}`, `ReleaseCursor{seq, version}`, `ReleaseStateStore` (`last_seen_seq` / `commit_seq`), `make_file_release_state_store()`, `load_state`, `save_state` |
-| `http.h` | The `HttpClient` abstraction and `make_system_http_client()` (Windows WinHTTP, macOS NSURLSession, Linux libcurl, probed at build time, degrading to `UnsupportedPlatform` when missing) |
-| `updater.h` | `UpdateConfig` (with `channel`, optional `keyring`, optional `profile`, optional `state_store`), `UpdateInfo`, `Updater::check_now / download_now / download_async` |
-| `apply.h` | The `ApplyStrategy` interface (`pre_apply` veto → `Cancelled`, §13.2) and `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`; `apply_update(package, strategy)`; the deprecated automatic platform dispatch `apply_update(package)` and the single-argument `relaunch(exe)` (compatibility only for old callers; any call is blocked at compile time by `-Wdeprecated-declarations` + `-Werror`); `relaunch(exe, argv)`: POSIX `execv`, Windows `CreateProcessW` + `ExitProcess`, never returns on success (§13.1), and `release_single_instance()` must be called first |
+| `http.h` | The `HttpClient` abstraction, `StreamRequest` + `on_head`, `make_system_http_client()` (WinHTTP / NSURLSession / libcurl, degrading to `UnsupportedPlatform` when missing), the 2xx delivery gate |
+| `feed.h` | `FeedSource` (returns manifest text only), `make_http_feed_source()`, `make_static_feed_source()` |
+| `manifest.h` | `SignedEnvelope` / `DecodedEnvelope`, `parse_envelope` / `decode_envelope`, `ManifestIdentity`, `kManifestSchema = 2` / `kManifestFormat = "fns-v2"`, `Artifact`, `UpdateInfo`, `ManifestProfile`, `make_v2_profile(product)`, `select_artifact` |
+| `keyring.h` | `KeyPurpose{Manifest, Appcast}`, `SigningKey{key_id, purpose, public_key_hex}`, `Keyring` (validated at registration, no empty-keyring fallback), `verify_envelope` |
+| `state.h` | `ReleaseCursor{seq, version}`, `CursorKey{product, format, channel}`, `ReplayVerdict{Accept, AlreadySeen, Rejected}`, `judge_release`, `ReleaseStateStore`, `make_in_memory_release_state_store()` / `make_file_release_state_store(path)`, `write_file_atomic` |
+| `download.h` | `UpdateDownloader` (fetches by an already-verified manifest + streaming SHA-512 + resume), `DownloadResult{path, bytes, digest}`, `partial_path`, `DownloadProgress` |
+| `apply.h` | `ApplyStrategy` (`pre_apply` veto -> `Cancelled`), `make_green_tree_strategy / make_nsis_strategy / make_app_bundle_strategy / make_appimage_strategy`, `apply_update(package, strategy)`, `relaunch(exe, argv)` |
+| `install.h` | `PendingInstall{package, version, sha512_b64}`, `pending_install_path`, `write_pending_install / read_pending_install / clear_pending_install`, `verify_package_digest`, `DeferredInstallOutcome`, `install_pending_at_startup` |
+| `events.h` | `UpdateEventKind` (8 kinds), `UpdateEvent`, `UpdateEventBus` with RAII `Subscription` |
+| `config.h` | The three `InstallPolicy` tiers, `UpdaterOptions` |
+| `updater.h` | `AutoUpdater`: `check_for_updates()`, `download_update(info, platform, arch, progress, stop)`, `downloader()` |
+| `service.h` | `ServiceOptions` (backoff and relaunch parameters), `UpdaterService`: `tick / check_in_flight / start / stop / next_delay / quit_and_install / install_pending_at_startup / consecutive_failures / reset_failures` |
 
-`check_now()` order: fetch → verify signature → read `schema`/`product` identity and claim a profile →
-profile parses into `UpdateInfo` → channel filter (`ChannelNotAllowed`) → replay and cursor-integrity
-checks (`ReplayDetected` / `CursorVersionMissing`) → downgrade guard (`DowngradeRejected`) → commit
-`release_seq`. When `keyring` is non-empty, verification selects the `KeyPurpose::Manifest` key by the
-envelope's `key_id`, otherwise the single `public_key_hex` is used; appcast signatures are verified
-separately through `verify_envelope(keyring, KeyPurpose::Appcast, ...)`.
+**The trust-root order is a hard constraint**: fetch the feed -> decode the envelope -> verify the **raw payload bytes** -> read identity -> profile parse -> channel filter -> cursor verdict -> advance the cursor only when allowed. The profile runs after verification and the signature envelope never enters it; do not move parsing ahead of verification to save one decode. Digest and size validation are internal steps of the download/install orchestration, not separately callable public API.
 
-A manifest profile only claims and parses: `ManifestProfile::supports(schema, product)` decides whether to
-claim, `parse()` produces the unified `UpdateInfo`. A profile never verifies signatures, compares versions,
-or makes channel / staged-rollout / forced decisions — those semantics stay in orchestration, so injecting
-a v2 profile still reuses the same `Keyring` and multi-key isolation. When `UpdateConfig::profile` is
-empty the built-in `SchemaV1Profile` is used; when an injected profile does not claim, the built-in v1 is
-tried, and if it does not claim either, `UnsupportedSchema` is returned.
+**Manifest contract (the new v2 lineage)**: a single `manifest-feed.json` carries every platform and every artifact. The identity test is `schema == 2` **and** `format == "fns-v2"`; any mismatch returns `UnsupportedSchema` — **a v1 manifest (`schema: 1`) is explicitly rejected by the v2 module**, and v1 never claims a v2 manifest either. Payload fields: `version` (required), `release_seq` (required, `0` forbidden = local unreleased sentinel), `channel?` (absent = stable; when present only the literals `stable` / `beta` are accepted, anything else = `InvalidManifest`), `releaseNotes?` (optional, stored in `UpdateInfo::notes`; **there is no `notes` alias**), `files[]` (required, non-empty). Every artifact entry needs `url` plus a base64 `sha512` that decodes to exactly 64 bytes (not hex); `size?` is optional; an absent `platform?` = generic fallback. `select_artifact` takes the **first match** when a platform has several artifacts, so the order of `files[]` is a contract (installer before archive).
 
-**Call-order constraint (intentional, not an implementation detail)**: the profile runs after signature
-verification, and the signature envelope never enters the profile; a tampered signature means the profile
-is never called. Do not move parsing ahead of verification to save one decode — that would let tampered
-fields into the parser first.
+**The three install policies (`UpdaterOptions::install_policy`)**:
 
-Release state is stored via `ReleaseStateStore::last_seen_seq(product, channel)` /
-`commit_seq(product, channel, cursor)`; the store never decides whether to advance — duplicate detection
-(sequence regressions, a version change under the same sequence) stays in `Updater`. The same sequence
-passes idempotently only when the version evidence matches as well; if a store returns only `seq` and not
-`version`, the check still fails closed but reports the distinct `CursorVersionMissing`, whose
-`error_detail()` explicitly says `cursor.version` must be persisted in `commit_seq`. Only the same sequence
-with a mismatching `version` returns `ReplayDetected`. When `UpdateConfig::state_store` is empty,
-`make_file_release_state_store(state_file)` is used, keeping the existing single-record file format; inject
-a custom store for multi-product / multi-channel isolation.
+| Policy | Behaviour | Platforms that can be promised |
+| ---- | ---- | ---- |
+| `DeferredAtStartup` (**default**) | After the download, quitting only writes a pending marker; the next startup installs first and then relaunches | Consistently promiseable on Windows / macOS / Linux |
+| `ImmediateOnQuit` | Applies immediately at quit time, falling back to "install on next startup" when it fails | Windows / macOS; the Linux AppImage in-place swap is not promised because of FUSE / bootstrap constraints |
+| `RelaunchNow` | Swaps and restarts right after the download | Windows only; non-Windows returns `ApplyUnsupported` (never a silent no-op) |
 
-`download_now()` validates size and SHA-256 then writes atomically, and does not install; when the
-manifest `size` is 0 (absent) the size check is skipped, but the hash must still match. Hash and size
-validation are internal steps of download/apply orchestration, not separately callable public API;
-validation cannot be used apart from orchestration (the "verify signature, then parse, then validate, then
-write atomically" order cannot be guaranteed otherwise). `download_async()` returns an
-`AsyncDownload{stop_source, future}` immediately: a background thread streams read/write while computing
-SHA-256 incrementally, `on_progress(downloaded, total)` fires per chunk (8–64 KB, no framework throttling;
-`total` is 0 when `size` is absent), `on_complete(result)` fires once at the end of the whole task and
-after the final progress callback; `cancel()` returns `Cancelled` through the stop source and no further
-progress fires, and `max_attempts > 1` retries only `Network / HttpStatus`. When the total size is known,
-the last progress callback appears only after hashing and the write succeed.
+Other `UpdaterOptions` defaults: `auto_download = false`, `poll_interval = 0` (= `UpdaterService::start()` returns `false` directly), `download_dir = "updates"`, `state_path = "updates/state.json"`. **Background polling and auto-download are off by default in the first round**; flipping a default requires its own later commit, after real-machine acceptance.
 
-Installation is explicit through `apply_update(package, strategy)`: the caller decides the landing shape
-(silent Windows NSIS install / green-tree whole-directory replacement / AppImage / .app swap, or an
-application-implemented strategy such as Sparkle). The single-argument `apply_update(package)` is marked
-`[[deprecated("use ApplyStrategy")]]`, with the automatic dispatch kept only for old callers; new code must
-pass a strategy explicitly and CI statically checks that production code no longer calls that overload.
+**Download and resume**: `UpdateDownloader` accepts only an `UpdateInfo` that passed the trust root; it writes `.part` first and renames atomically into `download_dir` once the digest matches. When the total size is known, the terminal progress event fires only after both the digest check and the write succeed. On any of these four triggers, resume **falls back to a full re-download**: the server does not support Range, the local `.part` digest does not match the manifest, the remote size changed, or the already-downloaded byte count is invalid. Cancellation through `std::stop_token` returns `Cancelled` and leaves no artifact; retries default to `kMaxAttempts = 2` and target only `Network / HttpStatus`.
+
+**The pending-marker order is hard**: `install_pending_at_startup()` = read marker -> recompute digest -> `pre_apply` / `apply` -> **clear the marker only on success**. When the digest mismatches or the install fails, the marker stays and the next startup retries; it is never silently swallowed.
+
+**Event stream**: `UpdateEventBus` emits 8 kinds (`checking` / `up-to-date` / `available` / `download-progress` / `downloaded` / `applying` / `applied` / `error`). Emission happens outside the lock, `Subscription` unsubscribe is idempotent, and subscriber exceptions propagate instead of being swallowed by the bus.
+
+**Cursor semantics**: the replay guard is keyed by the **`product + format + channel`** triple, and the v2 file format is not the v1 single-record format. The same sequence passes idempotently only when the version evidence matches as well; a store returning only `seq` and not `version` fails closed with the distinct `CursorVersionMissing`; the same sequence with a mismatching `version` returns `ReplayDetected`; a manifest below the running version returns `DowngradeRejected`; a channel mismatch returns `ChannelNotAllowed`. Duplicate detection stays in the orchestration layer — the store never decides whether to advance.
+
+**Apply and relaunch**: installation requires the caller to select a strategy explicitly (there is no default-dispatch overload): silent Windows NSIS install with post-install version read-back, whole-directory replacement for portable trees, the macOS `.app` directory swap (`ditto` preserves signed resources), and Linux in-place AppImage replacement. `relaunch(exe, argv)` uses POSIX `execv` to replace the process, or Windows `CreateProcessW` + `ExitProcess`; **success never returns, returning means failure**, and `Runtime::release_single_instance()` must be called first. DEB/RPM explicitly go through system package managers; the framework does not own them.
+
+> **Evidence status**: every v2 capability starts its account as "unverified" and is only upgraded after real-machine runs (Windows / macOS / Debian13); the release-chain side of manifest generation and signing is described in [12 CI and the release chain](../code-wiki/en/12-ci-release.md) and the per-WP accounts in `docs/updater-v2-rebuild-plan.md`.
 
 ## 12. Version
 

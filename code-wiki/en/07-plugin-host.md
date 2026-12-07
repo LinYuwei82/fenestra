@@ -21,7 +21,7 @@
 
 Timeout/threading models share the same name across three layers: cmdgen annotation default 30000ms → table row `ExecOn` → host `command_timeout_ms=30000` → parent side adds a 1s buffer (`plugin_host_internal.h:242-255`).
 
-## 3. Host-process side (`src/host/`, target `fns_plugin_host`: `CMakeLists.txt:481-489`)
+## 3. Host-process side (`src/host/`, target `fns_plugin_host`: `CMakeLists.txt:697-707`)
 
 ### 3.1 Entry and self-constraints (`plugin_host_main.cpp:45-186`)
 

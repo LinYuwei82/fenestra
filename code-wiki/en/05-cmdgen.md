@@ -1,6 +1,6 @@
 # 05 Command Binding Generator (tools/cmdgen)
 
-> Targets: static library `fns_cmdgen` + executable `fns-gen` (`CMakeLists.txt:67-79`); `fns gen bindings` reuses the same library inline. Library layout: `tools/cmdgen/include/cmdgen/{lexer,ast,parser,validator,type_map,visitor,emitter,generator}.h` + same-named implementations under `src/` + `main.cpp`.
+> Targets: static library `fns_cmdgen` + executable `fns-gen` (`CMakeLists.txt:69-83`); `fns gen bindings` reuses the same library inline. Library layout: `tools/cmdgen/include/cmdgen/{lexer,ast,parser,validator,type_map,visitor,emitter,generator}.h` + same-named implementations under `src/` + `main.cpp`.
 
 The generator **ships its own lexer/AST parsing and does not depend on libclang** (guaranteeing reproducibility across the three CI platforms), compiling annotated C++ declaration headers into two deterministic texts:
 

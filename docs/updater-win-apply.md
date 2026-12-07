@@ -3,6 +3,7 @@
 > 状态：**设计稿，待批准**（先设计后实现；本文件批准前不动代码）。
 > 来源：[fenestra#17](https://github.com/LinYuwei82/fenestra/issues/17)，行号锚点已对 fenestra main `a2aec74` 与 mdpad main `185b3e3` 复核。
 > 行文与阶段拆解体例对齐 `docs/external-events.md`。
+> **2026-12-07 读法勘正（不改写正文）**：本文件的 `updater/…` 路径、`check_now` 编排、`NsisOptions` 三字段形态与全部行号锚点属 **v1 原件**，该原件已整体归档为 `updater-back/`（门 `FENESTRA_ENABLE_UPDATER_BACK`，源码与用例原样保留⇒本文行号请按 `updater-back/` 一侧同构文件读）。清单侧「`manifest-windows` 平台包」已随 v2 重建改为**单份多产物** `manifest-feed.json`（`files[]` 里 Windows 安装器条目，见 `docs/updater-v2-rebuild-plan.md`）。本文件的设计结论本身不变：v2 的 NSIS 策略仍走「静默执行＋装后 `version_probe` 回读＋失败保留待装标记」，且 v2 **没有**单参 `apply_update()` 自动派发可弃（裁决 A：删代码而非留后门）。
 
 ## 1. 目标与边界
 

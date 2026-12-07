@@ -1,6 +1,6 @@
 # 05 命令绑定生成器（tools/cmdgen）
 
-> 目标：静态库 `fns_cmdgen` + 可执行 `fns-gen`（`CMakeLists.txt:67-79`）；`fns gen bindings` 内联复用同一库。库布局：`tools/cmdgen/include/cmdgen/{lexer,ast,parser,validator,type_map,visitor,emitter,generator}.h` + `src/` 同名实现 + `main.cpp`。
+> 目标：静态库 `fns_cmdgen` + 可执行 `fns-gen`（`CMakeLists.txt:69-83`）；`fns gen bindings` 内联复用同一库。库布局：`tools/cmdgen/include/cmdgen/{lexer,ast,parser,validator,type_map,visitor,emitter,generator}.h` + `src/` 同名实现 + `main.cpp`。
 
 生成器**自带词法/AST 解析，不依赖 libclang**（保证三平台 CI 可复现），把带注解的 C++ 声明头文件编译成两份确定性文本：
 

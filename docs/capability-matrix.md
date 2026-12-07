@@ -203,6 +203,26 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 > 旧 deprecated 站点摘除（`check_deprecated_apply.py` 双仓 0 站点）。真机端到端补记指针：mdpad
 > macOS 应用级更新全链路仍待验证。
 
+> **2026-12-07 v2 重建补记（WP-0～WP-6 已落本地，CI／真机未收）**：
+> ① 本节上文（含 §3.7 原证据与下表行内的 `fns::updater` 引用）按 §末路径口径读作 **v1 归档**
+> `updater-back/`＋`fns::updater_back`＋测试名 `_back` 后缀。**v2 新模块真源**＝
+> `updater/include/fns/updater/*` + `updater/src/*.cpp` + `updater/tests/`，门
+> `FENESTRA_ENABLE_UPDATER`（`CMakeLists.txt:378`），ctest 名 20 项（`error` / `version` /
+> `channel` / `updater_options` / `http_iface` / `manifest` / `keyring` / `release_state` /
+> `trust` / `download` / `download_verify` / `feed` / `pe_probe` / `nsis_verify` / `apply` /
+> `events` / `install` / `service` / `service_policy`）＋发布链 `release_chain_v2`。
+> ② 本节已具备的账＝**本机面**：macOS 四态势（仅 v2 109 例／仅归档 99 例／双开 120 例／默认 OFF
+> 88 例）、ASan 19/19、四把变异锚闭环（逐档见 `docs/updater-v2-rebuild-plan.md` §16／§17）。
+> ③ **真机面全未验**＝Windows（NSIS 静默装＋装后版本回读＋`RelaunchNow`）、macOS（`.app` 交换＋开机待装）、
+> Debian13（AppImage 原地替换）三平台的 v2 全链均无实拍；`apply`／`install`／`service` 三格在本表按
+> 「已自动验证，真机未验证」计，不得据本机绿升档。CI 定账同样未收。
+> ④ e2e 面更正：`examples/update_smoke` 现注册于 `CMakeLists.txt:1597-1598` 且**仍链 `fns_updater_back`**，
+> v2 尚无页面级 e2e 样例（迁移随 WP-8）。
+> ⑤ 下游账：`mdpad`（上表）与 `mote` 工作树桥接调用的都是 v1 API（`check_now` / `download_now` /
+> `apply_update(package, strategy)`），v2 迁移与清单资产名从 `manifest-<platform>.json` 改为单份
+> `manifest-feed.json` 一并属 WP-8 范围；**`xiaotu-inventory` 不链接本仓更新器**（上表行内已列文件级
+> 自研链证据），故 v2 的破坏性变更对它无影响——此条从推断改为已核对。
+
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
 | `xiaotu-inventory` | 未用 | 非 Fenestra 应用；自研更新链：`core/{include,src}/*update*`（`update.h` / `update_engine.*` / `update_signature.*`）、`shell/win/updater_win.cpp`、`shell/win/shell_relayup.cpp`、`shell/mac/updater.mm`（Sparkle），见 `README.md` 与 `shell/win/README.md`「自动更新桥」 |
@@ -859,3 +879,11 @@ request URI），与 Windows `NewWindowRequested`／mac `decidePolicyForNavigati
 `FENESTRA_ENABLE_UPDATER` 字样，一律按现 `updater-back/` 一侧读**（历史正文与下游快照
 `mdpad`／`mote` 的 `fns::updater` 引用属当时实况，不改写）。重建口径见
 `docs/updater-v2-rebuild-plan.md`。
+
+（2026-12-07 二追，同一条口径的边界）**`updater/`、`fns::updater`、`fns_updater`、
+`FENESTRA_ENABLE_UPDATER` 这组名字已被 v2 新模块重新启用**（`CMakeLists.txt:378`，
+清单谱系 `schema: 2` + `format: "fns-v2"`）。因此上一条"一律按 `updater-back/` 读"只适用于
+**早于 WP-1 改名笔**的历史正文与下游快照；**2026-12-07 之后新增的**上述字样按 v2 读。判据＝看该句
+所指的清单形态／API：出现 `check_now`、`public_key_hex`、单产物 `url` + hex `sha256`、
+`apply_update` 单参重载＝v1 归档；出现 `manifest-feed.json`、`files[]`、base64 `sha512`、
+`AutoUpdater` / `UpdaterService` / 事件流＝v2。本文件 §3.7 的 v2 补记即按此口径书写。

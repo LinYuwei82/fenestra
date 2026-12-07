@@ -13,45 +13,48 @@
 | Option | 行 | 默认 | 说明 |
 | ---- | ---- | ---- | ---- |
 | `FENESTRA_REPRODUCIBLE` | 25 | ON | 见上 |
-| `FENESTRA_BUILD_TESTS` | 130/132 | 顶层 ON / 作子项目 OFF | 测试与 fuzz replay 目标总开关 |
-| `FENESTRA_ENABLE_FUZZING` | 168 | OFF | libFuzzer 目标；非 Clang 直接 `FATAL_ERROR`（:168-182） |
-| `FENESTRA_ENABLE_BENCH` | 186 | OFF | `fns_bench` |
-| `FENESTRA_ENABLE_UPDATER_BACK` | 233 | OFF | `fns_updater_back` + 其测试 |
-| `FENESTRA_ENABLE_ZSTD` | 493 | ON | 探测 zstd → `fns_zstd` INTERFACE + `FENESTRA_HAS_ZSTD=1`（PUBLIC 传 `fns_kernel`、链入 `fns_cli`，:493-514） |
-| `FENESTRA_ENABLE_SQLITE` | 517 | OFF | `find_package(SQLite3 QUIET)` → `FNS_HAS_SQLITE=1`（`Database` 接口，缺失优雅降级） |
-| `FENESTRA_ENABLE_ACCEPTANCE_TESTS` | 1494 | ON（仅 Windows 生效） | `acceptance_windows` CTest |
-| `FENESTRA_ENABLE_INSTALL` | 1525 | ON | install 规则 |
-| `FENESTRA_ENABLE_MSI` | 1526 | OFF | CPack WIX（固定 `CPACK_WIX_UPGRADE_GUID`） |
-| `FENESTRA_ENABLE_DEB` | 1527 | OFF | CPack DEB（`DEB-DEFAULT` + `SHLIBDEPS`） |
-| `FENESTRA_ENABLE_APPIMAGE` | 1528 | OFF | `find_program(FNS_LINUXDEPLOY)` + custom target `appimage`（无 FUSE 可 `APPIMAGE_EXTRACT_AND_RUN=1`，:1531-1551） |
+| `FENESTRA_BUILD_TESTS` | 132/134 | 顶层 ON / 作子项目 OFF | 测试与 fuzz replay 目标总开关 |
+| `FENESTRA_ENABLE_FUZZING` | 180 | OFF | libFuzzer 目标；非 Clang 直接 `FATAL_ERROR`（:181-197） |
+| `FENESTRA_ENABLE_BENCH` | 200 | OFF | `fns_bench`（:201-208） |
+| `FENESTRA_ENABLE_UPDATER` | 378 | OFF | **v2 更新模块** `fns_updater` + 其 20 项 ctest（:379-539） |
+| `FENESTRA_ENABLE_UPDATER_BACK` | 250 | OFF | v1 归档 `fns_updater_back` + 其测试（:251-373）；两门**可同开**（目标名/命名空间/ctest 名互不重名） |
+| `FENESTRA_ENABLE_SIGN` | 544 | OFF | `fns-sign` 清单签名 CLI（:551）；**硬依赖 v2**：只开 SIGN 不开 UPDATER＝`FATAL_ERROR`（:546-550） |
+| `FENESTRA_ENABLE_ZSTD` | 711 | ON | 探测 zstd → `fns_zstd` INTERFACE + `FENESTRA_HAS_ZSTD=1`（PUBLIC 传 `fns_kernel`、链入 `fns_cli`，:711-732） |
+| `FENESTRA_ENABLE_SQLITE` | 735 | OFF | `find_package(SQLite3 QUIET)` → `FNS_HAS_SQLITE=1`（`Database` 接口，缺失优雅降级） |
+| `FENESTRA_ENABLE_ACCEPTANCE_TESTS` | 1779 | ON（仅 Windows 生效） | `acceptance_windows` CTest |
+| `FENESTRA_ENABLE_INSTALL` | 1903 | ON | install 规则 |
+| `FENESTRA_ENABLE_MSI` | 1904 | OFF | CPack WIX（固定 `CPACK_WIX_UPGRADE_GUID`） |
+| `FENESTRA_ENABLE_DEB` | 1905 | OFF | CPack DEB（`DEB-DEFAULT` + `SHLIBDEPS`） |
+| `FENESTRA_ENABLE_APPIMAGE` | 1906 | OFF | `find_program(FNS_LINUXDEPLOY)` + custom target `appimage`（无 FUSE 可 `APPIMAGE_EXTRACT_AND_RUN=1`，:1909-1929） |
 
 ## 3. 目标全表
 
 | 目标 | 行 | 内容 |
 | ---- | ---- | ---- |
 | `fns_ipc` | 48 | 库：`frame_codec.cpp` + `base64.cpp` |
-| `fns_crypto` | 59-64 | TweetNaCl + `signature_tweetnacl.cpp` + randombytes |
-| `fns_cmdgen` / `fns-gen` | 67-77 / 79 | 生成器库 / 独立 CLI 可执行 |
-| `fns_cli`（输出名 **`fns`**） | 84-110 | 17 源文件；链 `fns_cmdgen`+`fns_icon`；Win `ws2_32` |
-| `fns_icon` | 113-122 | vendored stb 图像（告警抑制） |
-| `fns_http` | 225-230 | 按平台编译单文件后端（见 [04 §6](04-platform-layer.md)） |
-| `fns_updater_back` | 235-258 | 链 `fns_crypto`+`fns_http` |
-| `fns-sign` | 356-359 | Ed25519 清单签名 CLI |
-| `fns_kernel` | 378-528 | 核心库；PUBLIC 链 `fns_ipc`+`fns_http`，PRIVATE `fns_crypto`/`dl`；Win `advapi32 dbghelp`；Apple CoreGraphics；XRandR pkg-config（缺失 `FNS_NO_X11=1`） |
-| `fns_plugin_host` | 481-489 | 宿主进程可执行（+`shell32`） |
-| `fns_zstd` | 501 | INTERFACE |
-| `fns_generated_demo` | 532-538 | 生成物演示库 |
-| `fns_platform_null` | 543 | 恒构建 |
-| `fns_platform_win32` | 554-574 | `if(WIN32)`；链 `WebView2Loader.dll.lib/ole32/oleaut32`；alias `fns_platform`（:593） |
-| `fns_platform_cocoa` | 602-631 | `elseif(APPLE)`；多数 `.mm` 强制 `-fobjc-arc`；链 Cocoa/WebKit/Security/CoreServices/ApplicationServices/UTType/ServiceManagement；alias :634 |
-| `fns_platform_x11` | 703-735 | Linux 真后端（`FNS_X11_REAL=1`）或 stub `x11_platform.cpp`（:732-734）；alias :738 |
-| `fns_frame_fuzz_replay` | 151-155 | `tests/fuzz/fuzz_harness.cpp` + `fuzz_replay_main.cpp`（链 `fns_ipc fns_cmdgen`） |
-| `fns_frame_fuzz` | 176-182 | `-fsanitize=fuzzer,address` |
-| `fns_bench` | 186+ | 基准可执行 |
-| e2e_guard | 1392-1395 | Windows 桌面守卫（链 `wtsapi32`） |
-| 示例 smoke 目标 | 1319-1369 | `examples/*` |
+| `fns_crypto` | 60-66 | TweetNaCl + `sha512.cpp` + `signature_tweetnacl.cpp` + randombytes |
+| `fns_cmdgen` / `fns-gen` | 69-79 / 81-83 | 生成器库 / 独立 CLI 可执行 |
+| `fns_cli`（输出名 **`fns`**） | 86-112 | 17 源文件；链 `fns_cmdgen`+`fns_icon`；Win `ws2_32` |
+| `fns_icon` | 115-124 | vendored stb 图像（告警抑制） |
+| `fns_http` | 239-245 | 按平台编译单文件后端（后端选择 :210-237，见 [04 §6](04-platform-layer.md)） |
+| `fns_updater_back` | 252-274 | 链 `fns_crypto`+`fns_http`；Win 另链 `version`（:274） |
+| `fns_updater`（**v2**） | 380-410 | 链 `fns_crypto`+`fns_http`（:404）；Win 另链 `version`（:405-409，装后版本回读） |
+| `fns-sign` | 551-554 | Ed25519 清单签名 CLI（复用 v2 的 base64／信封解码，:546-550 是硬依赖门） |
+| `fns_kernel` | 596-676 | 核心库；PUBLIC 链 `fns_ipc`+`fns_http`，PRIVATE `fns_crypto`/`dl`（:676）；Win `advapi32 dbghelp`；Apple CoreGraphics；XRandR pkg-config（缺失 `FNS_NO_X11=1`） |
+| `fns_plugin_host` | 699-707 | 宿主进程可执行（+`shell32`） |
+| `fns_zstd` | 719 | INTERFACE |
+| `fns_generated_demo` | 750-756 | 生成物演示库 |
+| `fns_platform_null` | 761 | 恒构建 |
+| `fns_platform_win32` | 772-792 | `if(WIN32)`；链 `WebView2Loader.dll.lib/ole32/oleaut32`（:791）；alias `fns_platform`（:811） |
+| `fns_platform_cocoa` | 820-852 | `elseif(APPLE)`；多数 `.mm` 强制 `-fobjc-arc`；链 Cocoa/WebKit/Security/CoreServices/ApplicationServices/UTType/ServiceManagement；alias :852 |
+| `fns_platform_x11` | 921-956 | Linux 真后端（`FNS_X11_REAL=1`）或 stub `x11_platform.cpp`（:950）；alias :956 |
+| `fns_frame_fuzz_replay` | 155-161 | `tests/fuzz/fuzz_harness.cpp` + `fuzz_replay_main.cpp`（链 `fns_ipc fns_cmdgen`） |
+| `fns_frame_fuzz` | 188-196 | `-fsanitize=fuzzer,address` |
+| `fns_bench` | 202-208 | 基准可执行 |
+| e2e_guard | 1623-1626 | Windows 桌面守卫（链 `wtsapi32`） |
+| 示例 smoke 目标 | 1545-1603 | `examples/*` |
 
-消费方辅助函数：`fns_copy_webview2_loader`（:577-583，POST_BUILD `copy_if_different` 拷 `WebView2Loader.dll`；`FNS_WEBVIEW2_DIR` 设 `CACHE INTERNAL` 让消费方作用域可见 :552）与 `fns_make_gui_app`（:588-591，`WIN32_EXECUTABLE ON` + `/ENTRY:mainCRTStartup`）——仓库示例与 `fns init` 模板都会调用；手动 `add_subdirectory` 接入的外部工程需自行调用。
+消费方辅助函数：`fns_copy_webview2_loader`（:795-801，POST_BUILD `copy_if_different` 拷 `WebView2Loader.dll`；`FNS_WEBVIEW2_DIR` 设 `CACHE INTERNAL` 让消费方作用域可见 :770）与 `fns_make_gui_app`（:806-809，`WIN32_EXECUTABLE ON` + `/ENTRY:mainCRTStartup`）——仓库示例与 `fns init` 模板都会调用；手动 `add_subdirectory` 接入的外部工程需自行调用。
 
 ## 4. 依赖探测
 
@@ -69,7 +72,7 @@
 
 - `install(TARGETS fns_cli fns_plugin_host fns-sign)` + `include/` + LICENSE + `WebView2Loader.dll`（:1553-1568）。
 - `CPACK_PACKAGE_NAME "Fenestra"` / VERSION 0.1.0 / vendor/description/license（:1570-1575）；生成器：ZIP（+可选 WIX）、TGZ、DMG（DragNDrop + `CPACK_DMG_VOLUME_NAME`）、DEB（:1577-1598）。
-- NSIS 独立脚本 `packaging/fenestra.nsi`：`makensis -DVERSION -DSTAGE_DIR -DOUT_FILE`；`Unicode true` 且要求 ASCII-only；`InstallDir "$LOCALAPPDATA\Programs\Fenestra"` + `InstallDirRegKey`；`SilentInstall silent` / `RequestExecutionLevel user`；写 HKCU `DisplayVersion/InstallLocation/UninstallString`——**该注册表键即 updater NSIS 策略的读取契约**（:23-49）。
+- NSIS 独立脚本 `packaging/fenestra.nsi`：`makensis -DVERSION -DSTAGE_DIR -DOUT_FILE`；`Unicode true`（:8）且要求 ASCII-only；`InstallDir "$LOCALAPPDATA\Programs\Fenestra"`（:23）+ `InstallDirRegKey`（:24，**安装器自己**用来找回上次安装目录）；`SilentInstall silent`（:25） / `RequestExecutionLevel user`（:26）；:39-43 写 HKCU 卸载元数据。**更新器不读这些注册表键**：NSIS 策略的一切都由调用方显式给出（`NsisOptions{silent_args, installed_path, installed_exe, expected_version, wait_timeout, runner, version_probe}`，`updater/include/fns/updater/apply.h:41-59`），装后校验默认读安装后 exe 的 `VS_VERSION_INFO` FileVersion。
 
 ## 6. Vendored 第三方
 
@@ -89,7 +92,8 @@ cmake --build --preset ci-linux
 
 # 常用组合
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release                        # 默认：内核+平台+CLI+宿主
-cmake -S . -B build-up -DFENESTRA_ENABLE_UPDATER_BACK=ON                   # +更新器
+cmake -S . -B build-up -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_SIGN=ON              # +v2 更新器（含 fns-sign）
+cmake -S . -B build-up-back -DFENESTRA_ENABLE_UPDATER_BACK=ON                              # +v1 归档（回退姿势，不带 v2/SIGN）
 cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON                  # +基准
 cmake -S . -B build-fuzz -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_FUZZING=ON  # +fuzz（需 Clang）
 ```

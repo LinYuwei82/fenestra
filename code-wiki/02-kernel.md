@@ -11,7 +11,7 @@
 - 访问器：`commands()/events()/security()/assets()/platform()/about()/fs_temporary_scope()`（:65-78）。
 - 窗口管理：`window()/webview()/ipc()/window_count()/window_at()/webview_at()`（:89-96）、`focus_window/set_window_parent/set_window_modal/close_window`（:103-109）、`set_window_dirty`（:114）。
 - 事件投递 `deliver_topic_to_window(index, topic, payload)`（:119-120，**须平台 UI 线程**，Worker 命令经 `platform().post` 转投）。
-- 单实例：`claim_instance()/instance_state()/release_single_instance()`（:125-134，release 为 updater relaunch 让位，Windows CreateProcessW 竞态必须先放）。
+- 单实例：`claim_instance()/instance_state()/release_single_instance()`（:130/:133/:139，release 为 updater relaunch 让位，Windows CreateProcessW 竞态必须先放；契约注释原文 :135-138）。
 - 外部事件：`enable_deep_link_events()/enable_file_open_events()/take_pending_documents()/take_pending_external_events()`（:138-154）。
 - 系统集成：`tray()/notify()/剪贴板六种/eval_script/export_pdf/set_file_drop_handler/perform_standard_edit`（:157-182）、`show_file_dialog`（:189，**必须 UI 线程**，误用回 `WrongThread`）、`set_secret/secret/delete_secret`（:221-223）、`set_menu_bar`（:227）、无障碍五方法（:232-241）、热键（:245-256）、自启（:260-270，**一律回读真状态、绝不内存缓存**）。
 - 韧性：`last_crash()`（:211）、`restart_webview(index)/webview_restart_count`（:215-218）。
