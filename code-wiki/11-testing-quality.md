@@ -62,7 +62,6 @@
 | `format.sh --check|--fix` | clang-format（`.venv-fmt` 固定 21.1.8，与 CI 同版本） |
 | `check_line_limit.py` | 一方源码 500 行上限；vendored 与 `docs/evidence/` 豁免（违例修复走拆文件，不加 NOLINT） |
 | `check_binary_size.py` | 产物体积预算门（默认 3 MiB；CI perf 传 3145728） |
-| `check_deprecated_apply.py` | 禁止 `apply_test.cpp` 之外调用废弃单参 `apply_update/relaunch` |
 | `check_docs_i18n_parity.py` | zh/en 文档对：include 序列逐条相等、双侧禁内联代码块（代码单源 `docs/_shared/snippets/`）、include 目标必须存在、H2 数/锚点集合相等、英文篇无 CJK 字符 |
 | `gen_sbom.py` | 确定性 SBOM（vendored 依赖+许可证） |
 | `bench_history.py` / `test_bench_history.py` | 基准历史判据 / 判据的合同测试 |

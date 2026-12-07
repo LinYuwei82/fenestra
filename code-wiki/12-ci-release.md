@@ -10,7 +10,7 @@
 | `unix` | 矩阵 [ubuntu-24.04, macos-latest]（:94-97） | apt 依赖（gtk-3/webkit2gtk-4.1/libsecret/curl/sqlite/zstd/x11/xrandr/xvfb）→ `-DFENESTRA_ENABLE_UPDATER_BACK=ON`（Linux 另加 SQLITE）→ ctest → macOS codesign+notarize（`ditto` zip）→ `cpack -G TGZ`（unsigned 回退）→ tar 必含 `/bin/fns_plugin_host` |
 | `perf` | 矩阵 [ubuntu-24.04, windows-2022] | `FENESTRA_ENABLE_BENCH=ON` + `FNS_BENCH_BUDGET=off` → 3 轮 `fns_bench` → `check_binary_size.py 3145728` → `bench_history.py --tolerance 0.30 --baseline-window 10 --block-regression`（判据见 [11 §2](11-testing-quality.md)）→ 上传 history |
 | `bench-history` | needs: perf，仅 push/dispatch（`permissions: contents: write`） | 合并/去重/排序 jsonl → 推专用分支 `bench-history` |
-| `quality` | **ubuntu-26.04** | clang-tidy + pip `clang-format==21.1.8` → `format.sh --check`、`check_line_limit.py`、`test_bench_history.py`、`check_deprecated_apply.py`、`gen_sbom.py`、`bash -n` + AppImage `--stage-only`、clang-tidy 覆盖 `src/kernel/` 与 `src/platform/(null|linux)/`（排除 `_win32.cpp`）。选 26.04 根因：Ubuntu 24.04 的 clang-tidy 18 受 `__cpp_concepts` 门遮蔽 C++23 `<expected>`（改 ubuntu-26.04 + 动态 `libclang-rt-${major}-dev`，判例留档） |
+| `quality` | **ubuntu-26.04** | clang-tidy + pip `clang-format==21.1.8` → `format.sh --check`、`check_line_limit.py`、`test_bench_history.py`、`gen_sbom.py`、`bash -n` + AppImage `--stage-only`、clang-tidy 覆盖 `src/kernel/` 与 `src/platform/(null|linux)/`（排除 `_win32.cpp`）。选 26.04 根因：Ubuntu 24.04 的 clang-tidy 18 受 `__cpp_concepts` 门遮蔽 C++23 `<expected>`（改 ubuntu-26.04 + 动态 `libclang-rt-${major}-dev`，判例留档） |
 
 ## 2. release.yml（手动门后的发布链）
 

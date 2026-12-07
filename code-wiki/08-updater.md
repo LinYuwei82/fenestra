@@ -49,7 +49,8 @@
   - `make_app_bundle_strategy()`（macOS .app zip，ditto 解包保留签名资源，目录交换 :178/:306）。
   - `make_appimage_strategy()`（Linux 原地替换：`APPIMAGE` 环境变量定位自身，复制为 `<name>.new` 后 rename 交换，旧文件留 `<name>.old` :85/:327；PE/AppImage 探测 `src/pe_detect.cpp`）。
   - DEB/RPM 明确走系统包管理器，框架不负责。
-- `apply_update(path, strategy)`（:361）；**单参重载 `[[deprecated]]`**（:374）——CI 用 `scripts/check_deprecated_apply.py` 静态禁止生产代码再调。
+- `apply_update(path, strategy)`（:361）；**单参重载 `[[deprecated]]`**（:374）——生产代码一旦调用即被
+  `-Wdeprecated-declarations`＋`-Werror` 挡在编译期（原 `check_deprecated_apply.py` 静态门已随 v2 重建删除，见重建方案 §11.2 A）。
 - `relaunch(executable, argv)`（:406）：POSIX `execv` 替换进程 / Windows `CreateProcessW` + `ExitProcess(0)`；**成功一律不返回，返回即失败**；前置要求先 `Runtime::release_single_instance()`（:13.1 节口径，POSIX 有 FD_CLOEXEC 天然释放但统一先放）；单参重载同已废弃（:450）。
 
 ## 6. 测试

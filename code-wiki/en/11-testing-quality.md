@@ -62,7 +62,6 @@ Precedent reminder: files isolated by `#if _WIN32` **do not compile** on a mac l
 | `format.sh --check|--fix` | clang-format (`.venv-fmt` pinned to 21.1.8, same version as CI) |
 | `check_line_limit.py` | 500-line cap for first-party sources; vendored code and `docs/evidence/` exempt (violations are fixed by splitting files, never by adding NOLINT) |
 | `check_binary_size.py` | artifact size budget gate (default 3 MiB; CI perf passes 3145728) |
-| `check_deprecated_apply.py` | forbids calling the deprecated single-argument `apply_update/relaunch` outside `apply_test.cpp` |
 | `check_docs_i18n_parity.py` | zh/en doc pairs: include sequences equal entry by entry, both sides ban inline code blocks (code single-sourced in `docs/_shared/snippets/`), include targets must exist, H2 counts/anchor sets equal, no CJK characters in the English page |
 | `gen_sbom.py` | deterministic SBOM (vendored dependencies + licenses) |
 | `bench_history.py` / `test_bench_history.py` | benchmark history criterion / contract test of the criterion itself |

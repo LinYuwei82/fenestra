@@ -66,7 +66,9 @@
 
 `UpdaterService` 的全部网络与落盘动作都经由既有 `check_now` → `download_now`/`download_async` → `apply_update` → `relaunch`。
 判据形态＝**静态检查**：`updater/` 内除 `updater.cpp` 既有编排外，任何新 TU 不得直接调用 `sha256`/`base64`/`verify` 层
-（沿用 `scripts/check_deprecated_apply.py` 的闸门先例，而不是靠评审记忆）。
+（沿用 `scripts/check_deprecated_apply.py` 的闸门先例，而不是靠评审记忆。dated 2026-12-07：该脚本已随
+重建方案的裁决 A 删除——新模块根本没有 v1 单参重载，静态门成了空断言；本段的「判据形态＝静态检查」思路仍成立，
+落地时按新模块的门重设作用域。）
 
 理由：本模块的安全价值不在某个步骤，而在**步骤拆不开**（`updater.h:77-78` 是明文契约）。自动化最容易犯的错，
 就是把「先查后装」重写成一条新的快捷路径。

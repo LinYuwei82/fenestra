@@ -49,7 +49,9 @@ Synchronous `download_and_write` (:47-85: size criterion + sha256 comparison + a
   - `make_app_bundle_strategy()` (macOS .app zip, ditto unpacking preserves signed resources, directory swap :178/:306).
   - `make_appimage_strategy()` (Linux in-place replacement: the `APPIMAGE` environment variable locates itself, copies to `<name>.new` then renames to swap, the old file stays as `<name>.old` :85/:327; PE/AppImage detection in `src/pe_detect.cpp`).
   - DEB/RPM explicitly go through system package managers; the framework does not own them.
-- `apply_update(path, strategy)` (:361); the **single-argument overload is `[[deprecated]]`** (:374) — CI statically forbids production code from calling it via `scripts/check_deprecated_apply.py`.
+- `apply_update(path, strategy)` (:361); the **single-argument overload is `[[deprecated]]`** (:374) — any production call is
+  blocked at compile time by `-Wdeprecated-declarations` + `-Werror` (the former `check_deprecated_apply.py` static gate
+  was removed with the v2 rebuild, see rebuild plan §11.2 A).
 - `relaunch(executable, argv)` (:406): POSIX `execv` replaces the process / Windows `CreateProcessW` + `ExitProcess(0)`; **success never returns, returning means failure**; requires calling `Runtime::release_single_instance()` beforehand (§13.1 wording; POSIX releases naturally via FD_CLOEXEC but the unified rule is to release first); the single-argument overload is likewise deprecated (:450).
 
 ## 6. Tests

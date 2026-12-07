@@ -341,10 +341,6 @@ jobs:
         # 只测纯解析与判档，不跑长跑本体（长跑需独占时段，见 soak-nightly.yml 与本仓 #12）。
         run: python3 scripts/test_soak_history.py
 
-      - name: Check deprecated updater apply usage
-        # 旧重载只允许在 apply_test.cpp 中做兼容性验证。
-        run: python3 scripts/check_deprecated_apply.py
-
       - name: Generate SBOM
         run: python3 scripts/gen_sbom.py --output build-sbom.json
 

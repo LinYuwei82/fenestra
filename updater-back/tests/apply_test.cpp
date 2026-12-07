@@ -19,7 +19,7 @@
 #include "fns/updater_back/error.h"
 
 // 本文件专门覆盖已弃用的平台自动分发重载；生产代码不得调用，
-// 由 scripts/check_deprecated_apply.py 在 CI 中做静态闸门。
+// 防线＝重载上的 [[deprecated]] 配合 -Werror（v2 重建已删除原静态闸门脚本，方案 §11.2 A）。
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 #elif defined(_MSC_VER)
