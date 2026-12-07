@@ -555,7 +555,7 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 ## 11. 自动更新（可选，`fns/updater/*`）
 
-编译开关 `FENESTRA_ENABLE_UPDATER=ON`（`CMakeLists.txt:378`），依赖 `fns_crypto`（TweetNaCl 中立化到 `crypto/`）与 `fns_http`；Windows 另链 `version`（装后版本回读）与 `wintrust`（Authenticode 核验），macOS 另链 `Security`／`CoreFoundation`（`SecStaticCode` 核验）。v2 参照 electron-updater 的**形态**重建；重建方案与逐档验收见 `docs/updater-v2-rebuild-plan.md`。
+编译开关 `FENESTRA_ENABLE_UPDATER=ON`（`CMakeLists.txt:380`），依赖 `fns_crypto`（TweetNaCl 中立化到 `crypto/`）与 `fns_http`；Windows 另链 `version`（装后版本回读）与 `wintrust`（Authenticode 核验），macOS 另链 `Security`／`CoreFoundation`（`SecStaticCode` 核验）。v2 参照 electron-updater 的**形态**重建；重建方案与逐档验收见 `docs/updater-v2-rebuild-plan.md`。
 
 **两档信任根（`UpdaterOptions::security_level`，默认 `Simple`）**：Simple＝HTTPS＋产物 SHA-512＋安装包操作系统签名，清单为裸 JSON，零凭据；High＝在此之上再加 Ed25519 签名信封与 `release_seq` 防重放游标。两档共享同一条判定顺序，且**只要清单带签名就一律先验签**；Simple 只额外接受「连外层信封都没有」这一种形态。安全水位口径：Simple 与 electron-updater 持平，High 提供 electron-updater 没有的清单防篡改能力。
 
@@ -592,6 +592,13 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 
 四条边界如实记：① **恒要求 HTTPS，不看 `SecurityLevel`**（`latest.yml` 自己不带签名，明文通道上「改清单」与「改包」无法区分，传输层是这份清单唯一的作者性证据）；② 只在 **Simple 且未登记密钥**时成立，登记了公钥或切到 High 则裸 yml＝`InvalidEnvelope`，适配器不是绕过签名档的降级后门；③ electron 没有 `release_seq` 格⇒按版本打包（`(major<<32)|(minor<<16)|patch`），因此该谱系**无法表达**「同一版本号重发包体」（会被判 `AlreadySeen`），且 `minor`／`patch` > 65535 直接拒；④ `platform`／`arch` 由宿主盖章（electron 每平台一份 yml，不靠猜文件名），`stagingPercentage` 被忽略＝渐进发布在 fns 侧不生效，blockmap／字节差量不读。`ElectronFeedOptions::product` 与 `UpdaterOptions::product` 必须同值（或都不给），否则按身份不认领＝`UnsupportedSchema`。
 
+**第三阶预留位（只有口径，没有实现）**：
+
+- **`files[]` 保留数组形态，不扁平**。单个产物格＝`Artifact{url, sha512_b64, size, platform, arch}`（`manifest.h:58-66`，摘要 base64 解码后恰 64 字节、`size` 为 0＝清单未给）。字节差量（bsdiff／bspatch）与 blockmap 未来的挂载点**就是这一格的 per-entry 字段**，数组本身不动。现状如实记：blockmap 与差量**一律不读**——electron 侧的同形字段（`blockMapSize` 一类）在 fns 属**忽略项**而非拒绝项（`electron_feed.cpp:225`：条目内未知标量跳过），故接 electron feed 时它既不生效也不报错。
+- **下载策略槽＝文档级预留位**，口径名 `DownloadStrategy`：**代码里没有这个符号**（`updater/` 全树 0 命中），不得据本段声称差量、分源或多策略下载已实装。当下承载取包策略的是 `DownloadPolicy{headers, auth, require_https, trust}`（`download.h:32-37`），四项都是"取哪一个包、怎么取"，没有"包怎么拼"这一格。
+- **私有分发缝＝`AuthChallenge`**：类型 `http.h:41`，组装入口 `compose_request_headers`（`http.h:50-51`）——静态头 `UpdaterOptions::headers`（`config.h:64`）先写、回调（`config.h:66`）追加或改写同名，回调返回 `false`＝`AuthFailed` 且请求根本不发起；**清单的 GET 与产物的下载／续传走同一套组装**，所以一次接入同时覆盖两个面。README 侧的接入写法以 README 为真源，本节只钉代码锚。
+- **水位口径不升级措辞**：Simple＝与 electron-updater **持平**，High＝多给 electron 没有的**清单防篡改／防重放**（这两行原文就是 `electron_compat.h:20-21` 的对照表）；默认档 `security_level = Simple`（`config.h:62`）、默认安装策略 `DeferredAtStartup`（`config.h:57`）。Simple 的三处已知收窄**照上文「Simple 档的证据与已知边界」与 README 双档表原文读**，本节不复述也不放大；`InsecureTransport` 的行动提示即"改用 HTTPS 或切 High"（`error.h:120-122`）。
+
 **安装策略三档（`UpdaterOptions::install_policy`）**：
 
 | 策略 | electron 侧对应 | 行为 | 平台可承诺范围 |
@@ -613,6 +620,19 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 **应用与重启**：安装必须由调用方显式选择策略（无默认派发重载）：Windows NSIS 静默安装＋装后版本回读、绿色便携树整树替换、macOS `.app` 目录交换（`ditto` 保留签名资源）、Linux AppImage 原地替换。`relaunch(exe, argv)` 在 POSIX 走 `execv` 替换进程、Windows 走 `CreateProcessW` + `ExitProcess`，**成功一律不返回，返回即失败**；调用前须先 `Runtime::release_single_instance()`。DEB/RPM 明确走系统包管理器，框架不负责。
 
 > **状态口径**：v2 能力按「未验证」起账，逐条补真机（Windows／macOS／Debian13）后才升档；发布链侧的清单生成与签名改造见 [12 CI 与发布链](../code-wiki/12-ci-release.md) 与 `docs/updater-v2-rebuild-plan.md` 各 WP 台账。
+
+> dated 复核（2026-12-07 · WP-11 后）：本节 `CMakeLists.txt` 锚整体 **+2**——WP-11 只在 `:100-101` 给
+> `fns_cli` 源列表插了一行 `tools/cli/src/release_trust.cpp`（含注释），其后的行号全部后移，**用例数不变**。
+> 现测＝模块门 `option(FENESTRA_ENABLE_UPDATER)` :378→**:380**、v2 块 :379-580→**:381-581**、
+> 24 项单测 `add_test` 区间 :426-576→**:428-578**（`electron_feed` :570→**:572**、`electron_chain`
+> :576→**:578**）、契约 `add_test(NAME release_chain_v2)` :610→**:612**（块 :599-618→**:601-620**，
+> 缺 python3 的显式警告 :600-604→**:602-606**，`if(TARGET fns-sign AND FNS_PYTHON3)` 注册门
+> :605→**:607**）、更新器源列表尾 `electron_feed.cpp` :406→**:408**、
+> `target_link_libraries(fns_updater …)` :404→**:411**（Windows `version wintrust` :410-414→**:415**、
+> macOS `Security`／`CoreFoundation`→**:418**）、`fns-sign` 独立门 **:586-597**（option :586／
+> `if` :587／`add_executable` :593／`endif` :597）、归档 `*_back` 块 **:253-374**（option :252／
+> `if` :253／`endif` :374）。块内 `add_test(NAME` 计数现测仍 **24**，故 §11 上文与其它档的"24 项"照旧成立。
+> 逐条复核手法与第三阶预留位的完整版见 `code-wiki/08-updater.md` §11。
 
 ## 12. 版本
 

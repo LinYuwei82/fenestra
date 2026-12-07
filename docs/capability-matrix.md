@@ -207,7 +207,7 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 > ① 本节上文（含 §3.7 原证据与下表行内的 `fns::updater` 引用）按 §末路径口径读作 **v1 归档**
 > `updater-back/`＋`fns::updater_back`＋测试名 `_back` 后缀。**v2 新模块真源**＝
 > `updater/include/fns/updater/*` + `updater/src/*.cpp` + `updater/tests/`，门
-> `FENESTRA_ENABLE_UPDATER`（`CMakeLists.txt:378`），ctest 名 23 项（`error` / `version` /
+> `FENESTRA_ENABLE_UPDATER`（`CMakeLists.txt:380`），ctest 名 23 项（`error` / `version` /
 > `channel` / `updater_options` / `http_iface` / `manifest` / `keyring` / `release_state` /
 > `trust` / `download` / `download_verify` / `feed` / `pe_probe` / `nsis_verify` / `apply` /
 > `events` / `install` / `service` / `service_policy` / `security_level` / `pkg_sign` /
@@ -237,6 +237,24 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 > `code-wiki/08-updater.md` §10。
 > ④′ 上文 ③「真机面全未验」的判定**不变**：本轮全部证据仍是本机面（macOS ctest／ASan／变异），
 > Windows 与 Debian13 的 v2 全链无实拍，CI 定账未收，不得据此升档。
+
+> **dated 复核（2026-12-07 · WP-11 后；只覆写 ①′ 的行号，用例数与五态势不变）**：WP-11 往 `fns_cli`
+> 源列表插了一行 `tools/cli/src/release_trust.cpp`（含注释＝`:100-101`），**其后所有 `CMakeLists.txt`
+> 锚整体 +2**：模块门 :378→**:380**、v2 块 :379-580→**:381-581**、`add_test` 区间 :426-576→
+> **:428-578**（`electron_feed` :570→**:572**／`electron_chain` :576→**:578**）、契约
+> `release_chain_v2` :610→**:612**（块 :599-618→**:601-620**、缺 python3 的显式警告
+> :600-604→**:602-606**、`if(TARGET fns-sign AND FNS_PYTHON3)` 注册门 :605→**:607**）、
+> `target_link_libraries(fns_updater …)` :404→**:411**（Windows `version wintrust` **:415**、macOS
+> `Security`／`CoreFoundation` **:418**）、`fns-sign` 独立门 **:586-597**、归档 `*_back` 块
+> **:253-374**。块内 `add_test(NAME` 计数现测仍 **24**，故 ①′ 的「24 项」与 ②′ 的五态势
+> **88／112／114／99／125** 照旧成立。另补一处**早于 WP-11 的既有漂移**：上文 ④ 的
+> `examples/update_smoke` 三格锚现测＝门 `if(FENESTRA_ENABLE_UPDATER_BACK)` `:1638`／注册
+> `:1639-1640`／e2e `fns_add_e2e_test(update_back …)` `:1732`（④ 原文 `:1597-1598` 是更旧树的数）。
+> 逐条复核手法见 `code-wiki/08-updater.md` §11。另两处**下游/首页侧的旧数**同日重测：上文「自动更新」小节
+> 引用的首页章节区间 `README.zh-cn.md:534-684` 现测＝**`:539-822`**（`## 自动更新（可选模块）` 起、
+> `## 许可证` 前）；下方 `mdpad`／`mote` 两行的调用点锚属更旧树，本轮只读盘点重测后的现测值与
+> v1→v2 迁移动词表见 `docs/evidence/updater-downstream-20261207/inventory.md`（含 mote 的 pin
+> `a2aec74`＝早于 WP-0，仍在编 v1 树）。真机面与 CI 定账的判定**不变**。
 
 | 应用 | 使用情况 | 证据 |
 | --- | --- | --- |
@@ -896,7 +914,7 @@ request URI），与 Windows `NewWindowRequested`／mac `decidePolicyForNavigati
 `docs/updater-v2-rebuild-plan.md`。
 
 （2026-12-07 二追，同一条口径的边界）**`updater/`、`fns::updater`、`fns_updater`、
-`FENESTRA_ENABLE_UPDATER` 这组名字已被 v2 新模块重新启用**（`CMakeLists.txt:378`，
+`FENESTRA_ENABLE_UPDATER` 这组名字已被 v2 新模块重新启用**（`CMakeLists.txt:380`，
 清单谱系 `schema: 2` + `format: "fns-v2"`）。因此上一条"一律按 `updater-back/` 读"只适用于
 **早于 WP-1 改名笔**的历史正文与下游快照；**2026-12-07 之后新增的**上述字样按 v2 读。判据＝看该句
 所指的清单形态／API：出现 `check_now`、`public_key_hex`、单产物 `url` + hex `sha256`、

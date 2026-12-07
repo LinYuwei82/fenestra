@@ -232,7 +232,7 @@ Chinese source.
 > (1) Everything above, including the `fns::updater` references inside the rows below, reads as the
 > **v1 archive** `updater-back/` / `fns::updater_back` / test names suffixed `_back`, per the path
 > calibration at the end of this file. The **v2 module** lives in `updater/include/fns/updater/*` +
-> `updater/src/*.cpp` + `updater/tests/` behind `FENESTRA_ENABLE_UPDATER` (`CMakeLists.txt:378`), with
+> `updater/src/*.cpp` + `updater/tests/` behind `FENESTRA_ENABLE_UPDATER` (`CMakeLists.txt:380`), with
 > 23 ctest names (`error` / `version` / `channel` / `updater_options` / `http_iface` / `manifest` /
 > `keyring` / `release_state` / `trust` / `download` / `download_verify` / `feed` / `pe_probe` /
 > `nsis_verify` / `apply` / `events` / `install` / `service` / `service_policy` / `security_level` /
@@ -272,6 +272,28 @@ Chinese source.
 > (4') Item (3) above is **unchanged**: all evidence in this round is still local-machine (macOS ctest,
 > ASan, mutations). Windows and Debian13 have no v2 end-to-end capture and CI is not booked, so no row
 > may be upgraded from a local green.
+
+> **Dated re-check (2026-12-07, after WP-11; overwrites only the line numbers in item (1'), not the case
+> counts or postures)**: WP-11 inserted one source line, `tools/cli/src/release_trust.cpp` (with its
+> comment, at `:100-101`), into the `fns_cli` source list, so **every `CMakeLists.txt` anchor after it
+> shifted +2**: module gate :378 -> **:380**, v2 block :379-580 -> **:381-581**, `add_test` span
+> :426-576 -> **:428-578** (`electron_feed` :570 -> **:572**, `electron_chain` :576 -> **:578**), the
+> contract case `release_chain_v2` :610 -> **:612** (block :599-618 -> **:601-620**, the explicit
+> "python3 missing" warning :600-604 -> **:602-606**, and the `if(TARGET fns-sign AND FNS_PYTHON3)`
+> registration gate :605 -> **:607**), `target_link_libraries(fns_updater ...)` :404 -> **:411** (Windows
+> `version wintrust` **:415**, macOS `Security` / `CoreFoundation` **:418**), the independent `fns-sign`
+> gate at **:586-597** and the archived `*_back` block at **:253-374**. Counting `add_test(NAME` inside
+> the v2 block still yields **24**, so the "24 cases" in (1') and the five postures **88 / 112 / 114 / 99 /
+> 125** in (2') both stand. One extra drift that **predates** WP-11 is also recorded: the three
+> `examples/update_smoke` anchors in item (4) measure, on the current tree, `if(FENESTRA_ENABLE_UPDATER_BACK)`
+> at `:1638`, registration at `:1639-1640` and `fns_add_e2e_test(update_back ...)` at `:1732` (the
+> `:1597-1598` in that item belongs to an older tree). Re-measurement method: `code-wiki/en/08-updater.md`
+> section 11. Two further stale numbers were re-measured the same day: the home-page range cited by the
+> auto-update item above, `README.zh-cn.md:534-684`, measures **`:539-822`** now (from the auto-update
+> section heading up to the licence heading), and the `mdpad` / `mote` rows below belong to an older tree -
+> today's read-only re-measurement and the v1 -> v2 verb-migration table are in
+> `docs/evidence/updater-downstream-20261207/inventory.md` (which also records that mote's pin `a2aec74`
+> predates WP-0, so mote is still compiling the v1 tree). The real-machine and CI verdicts are **unchanged**.
 
 Chinese source: §3.7.
 
@@ -717,7 +739,7 @@ Rebuild scope: `docs/updater-v2-rebuild-plan.md`.
 
 (Appended 2026-12-07, second entry, the boundary of that same calibration) **`updater/`,
 `fns::updater`, `fns_updater` and `FENESTRA_ENABLE_UPDATER` have been reclaimed by the v2 module**
-(`CMakeLists.txt:378`, manifest lineage `schema: 2` + `format: "fns-v2"`). The rule above therefore
+(`CMakeLists.txt:380`, manifest lineage `schema: 2` + `format: "fns-v2"`). The rule above therefore
 applies only to prose that predates the WP-1 rename commit; those names appearing **after** 2026-12-07
 read as v2. The discriminator is the shape being described: `check_now`, `public_key_hex`, a single
 `url` with a hex `sha256`, or the one-argument `apply_update` overload means the v1 archive;

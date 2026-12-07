@@ -2,7 +2,7 @@
 
 > **v2 重建（2026-12-07 · WP-7 重写本页，WP-9 加两档信任根）**：`fns_updater` 参照 electron-updater 的**形态**从零重建，第一版范围＝清单 feed＋事件流＋自动下载/待装＋多产物；不做块级增量、不做 provider 生态。**信任根两档**（`SecurityLevel`，默认 `Simple`＝HTTPS＋摘要＋包体操作系统签名，零凭据；`High`＝再加 Ed25519 信封与防重放游标），两档共享同一条判定顺序、带签名的清单一律先验签（§9）。方案与逐档验收：`docs/updater-v2-rebuild-plan.md`。v1 原件整体归档为 `updater-back/`（开关 `FENESTRA_ENABLE_UPDATER_BACK`，默认 OFF，见 §7）。
 
-> 可选模块：默认**不编译**，`-DFENESTRA_ENABLE_UPDATER=ON`（`CMakeLists.txt:378`）产出静态库 `fns_updater`（源 :381-401，包含目录 :403，链 `fns_crypto` + `fns_http` :404，Windows 另链 `version` + `wintrust`、macOS 另链 `Security` + `CoreFoundation` :410-414）。布局：`updater/include/fns/updater/*.h` + `updater/src/*.cpp` + `updater/tests/`；`fns-sign` 独立门 :544（**硬依赖** `fns_updater`）。Ed25519 仍走 vendored TweetNaCl（`crypto/third_party/tweetnacl/`，`fns_crypto` 目标）。
+> 可选模块：默认**不编译**，`-DFENESTRA_ENABLE_UPDATER=ON`（`CMakeLists.txt:380`）产出静态库 `fns_updater`（块 :381-581，`add_library` 源列表 :382-409，包含目录 :410，链 `fns_crypto` + `fns_http` :411，Windows 另链 `version` + `wintrust` :415、macOS 另链 `Security` + `CoreFoundation` :418）。布局：`updater/include/fns/updater/*.h` + `updater/src/*.cpp` + `updater/tests/`；`fns-sign` 独立门 :586-597（option :586／`if` :587／`add_executable` :593／`endif` :597，**硬依赖** `fns_updater`）。Ed25519 仍走 vendored TweetNaCl（`crypto/third_party/tweetnacl/`，`fns_crypto` 目标）。行号为 2026-12-07 · WP-11 后现测，复核手法见 §11。
 
 ## 1. 设计不变式
 
@@ -96,3 +96,33 @@
 4. **序号派生的代价要写明**：`release_seq = (major<<32)|(minor<<16)|patch`（:95-106，minor/patch >0xFFFF 或结果为 0 均拒）。这意味着**同一版本号重新发布无法表达**——electron 自己的 `latest.yml` 也没有序号概念，故这是通道固有边界而非实现缺陷；需要「同号重发」就走自家 v2 清单＋`--release-seq`。
 5. **安全水位不变**：`ElectronFeedSource` **无条件要求 HTTPS**（:320-321，不看 `SecurityLevel`，与 §9.2 里「清单 TLS 门只在 Simple 生效」是两条不同的门）；产物仍走 Simple 的三条证据；`platform` 由调用方参数盖章（:296-302）而非从 YAML 猜；`ElectronFeedOptions::product` 必须与 `UpdaterOptions::product` **同值**，不一致＝`UnsupportedSchema`（用例 `electron_chain_test.cpp` 的 product 格与 `electron_feed_test.cpp:175` 各证一半）。
 6. **构建与门禁面**：源在 `CMakeLists.txt:406`；v2 单测 **24 项**（`add_test` :426-576，本轮新增 `electron_feed` :570／`electron_chain` :576）＋契约 `release_chain_v2` :610（python3 缺失的显式警告在 :600-604，`fns-sign` 与 python3 同门才注册 :605）；发布链用例块与 §6 旧行号（:563/:565-578）已随本笔前移，以本节为准。五态势 `ctest -N` **88／112／114／99／125**（off／v2／v2＋SIGN／v2＋BACK／全开），ASan 子集 24/24，七把变异锚与四条如实语义差（stagingPercentage 忽略、单行 releaseNotes、预发布拒读、blockmap 不读）见 `docs/updater-v2-rebuild-plan.md` §21。
+   - dated 复核（2026-12-07 · WP-11 后）：本行的**数字与用例数仍成立，行号整体 +2**（WP-11 只往 `fns_cli` 源列表 `:100-101` 插一行 `tools/cli/src/release_trust.cpp`，`CMakeLists.txt` 里 v2 侧无新增/删除用例）。现测＝源 `electron_feed.cpp` :406→**:408**；`add_test` :426-576→**:428-578**（块内 `add_test(NAME` 计数仍 **24**）；`electron_feed` :570→**:572**／`electron_chain` :576→**:578**；契约 `release_chain_v2` :610→**:612**（块 :599-618→**:601-620**、缺 python3 警告 :600-604→**:602-606**、注册门 :605→**:607**）。逐条见 §11。
+
+## 11. 第三阶预留位与锚点复核（2026-12-07 · WP-11 后）
+
+> 本节＝§20 裁决的落文半边：**只写口径，不落抽象**。第三阶（字节差量／blockmap／多源下载策略）本轮**没有任何代码落地**，下列每一条都区分「已实装的锚」与「仅文档预留的位」。下游盘点为只读，见 `docs/evidence/updater-downstream-20261207/inventory.md`。
+
+1. **`files[]` 保留数组，不扁平**：产物格＝`Artifact{url, sha512_b64, size, platform, arch}`（`updater/include/fns/updater/manifest.h:58-66`，摘要字段 :62、体积 :63）。字节差量（bsdiff／bspatch）与 blockmap 将来**就挂在这一格的 per-entry 字段上**，数组形态与 `select_artifact` 的「取第一个命中」顺序契约（`manifest.cpp:213-232`）都不动——动数组＝动契约，动一格字段＝加可选项。同一口径在 `README.zh-cn.md:648` 早有表述（「`files[]` 保持数组（不扁平成单产物），为归档内多件与未来增量分发留位」），本节把它钉到代码锚上。现状如实记：二者一律不读；electron 侧同形字段在 fns 是**忽略项**而非拒绝项（`updater/src/electron_feed.cpp:225` 把条目内未知标量直接跳过），故 `blockMapSize` 既不生效也不报错。
+2. **下载策略槽＝文档级预留位，口径名 `DownloadStrategy`**：现测 `updater/`（含 `include/`、`src/`、`tests/`）**0 命中**该符号，`tools/` 与 `include/` 亦 0 命中，故**不得**在任何文档里把它写成已实装。今天承载取包语义的是 `DownloadPolicy{headers, auth, require_https, trust}`（`download.h:32-37`）——四项都回答「取哪一格、怎么取」，没有「包怎么拼」这一格；预留位的含义是把将来那一格放进**同一个策略对象**而不是新开编排分支（§10.1 同一条取舍）。
+3. **私有分发缝＝`AuthChallenge`（已实装半边）**：类型 `updater/include/fns/updater/http.h:41`（回调否决＝`AuthFailed` 且请求不发），组装入口 `compose_request_headers`（`http.h:50-51`，实现 `updater/src/http.cpp:25`）。**清单 GET 与产物下载／续传走同一套组装**，三个调用点为证＝`updater/src/updater.cpp:64`（自建清单）、`updater/src/electron_feed.cpp:324`（electron feed）、`updater/src/download.cpp:217`（下载与 Range 续传，Range 一类条件头同样经 `StreamRequest.headers`，`http.h:26-30`）。静态头入口 `config.h:64`／回调入口 `config.h:66`。**接入写法（README 侧）归线 A**，本页只钉锚。
+4. **水位口径照抄真源，不升级措辞**：`Simple`＝与 electron-updater **持平**、`High`＝多给 electron 没有的**清单防篡改／防重放**——这两行的原文就是别名表 `electron_compat.h:20-21`，引用时按该表字面写，不得改写成「更严／领先」。默认值：`config.h:41` 定义 `SecurityLevel`、`config.h:62` 默认 `Simple`、`config.h:57` 默认 `InstallPolicy::DeferredAtStartup`（别名 `electron_compat.h:36` 的 `electron::kOnNextLaunch`）。三处已知收窄仍按 `docs/api.md` §11「Simple 档的证据与已知边界」与 `README.zh-cn.md:552-556` 的原文读，本页不另立一套表述；`error.h:120-122` 的 `InsecureTransport` 行动提示即「改用 https 或切 `SecurityLevel::High`」。
+5. **锚点 +2 漂移（WP-11 唯一影响面）**：WP-11 只往 `fns_cli` 源列表 `CMakeLists.txt:100-101` 插了一行 `tools/cli/src/release_trust.cpp`（含注释），**其后行号整体后移，用例数与五态势不变**（块内 `add_test(NAME` 现测仍 24）。已按此覆写的格子＝本页 §5／§10.6、`docs/api.md` §11 与其段末 dated 块、`docs/en/api.md` 同段、`docs/capability-matrix.md` 补记 ①／①′ 段后新增块、`docs/en/capability-matrix.md` 同位。换算表：
+
+   | 锚 | WP-10 记录 | WP-11 现测 |
+   | --- | --- | --- |
+   | `option(FENESTRA_ENABLE_UPDATER)` | :378 | **:380** |
+   | v2 模块块 | :379-580 | **:381-581** |
+   | v2 源列表尾（`electron_feed.cpp`） | :406 | **:408** |
+   | `target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)` | :404 | **:411** |
+   | Windows `version wintrust`／macOS frameworks | :410-414 | **:415**／**:418** |
+   | 24 项单测 `add_test` 区间 | :426-576 | **:428-578** |
+   | `electron_feed`／`electron_chain` 注册 | :570／:576 | **:572**／**:578** |
+   | `fns-sign` 独立门（option／if／add_executable／endif） | :544（WP-9 记） | **:586／:587／:593／:597** |
+   | 契约 `add_test(NAME release_chain_v2)` | :610 | **:612** |
+   | 契约块／缺 python3 警告／注册门 | :599-618／:600-604／:605 | **:601-620**／**:602-606**／**:607** |
+   | 归档 `*_back` 块（option／if／endif） | :252／:253／:372 | **:252／:253／:374** |
+6. **追记：本轮顺手发现的既有漂移（非 WP-11 造成）**，引用前先按现测读：
+   - `examples/update_smoke` 三格＝门 `CMakeLists.txt:1638`／注册 `:1639-1640`／e2e `fns_add_e2e_test(update_back update_smoke)` `:1732`。`docs/capability-matrix.md` 补记 ④ 原文写的 `:1597-1598` 属更旧的树（`:1597` 现＝`asset_smoke`），本轮只在两档能力矩阵的 dated 块里覆写，未改写 ④ 原文。
+   - 本页 §7 里「`e2e_update_back`（`CMakeLists.txt:1689-1691`）」指向的是 `fns_add_e2e_test` 宏体（现测 `add_test(NAME e2e_${name} …)` 在 **:1690**），真正的 BACK 门内注册在 **:1732**；两处不同物，引用时按需要写后者。
+   - 本页 §7 的 `relaunch_win_back`（原记 `:314-318`）现测＝块 `:317-320`（`add_test` 在 :320）。
+   - **判据沿用本仓纪律**：结论级行号必须按现测树 `grep -n` 字面串命中后才落笔，祖先树的数不覆写历史档，只加 dated 行。

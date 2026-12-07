@@ -1359,7 +1359,7 @@ Used by `fns gen bindings` output:
 
 ## 11. Auto update (optional, `fns/updater/*`)
 
-Build switch `FENESTRA_ENABLE_UPDATER=ON` (`CMakeLists.txt:378`), depending on `fns_crypto` (TweetNaCl was neutralised into `crypto/`) and `fns_http`; Windows additionally links `version` (post-install version read-back) and `wintrust` (Authenticode), macOS additionally links `Security` / `CoreFoundation` (`SecStaticCode`). v2 follows the *shape* of electron-updater; the plan and per-stage acceptance live in `docs/updater-v2-rebuild-plan.md`.
+Build switch `FENESTRA_ENABLE_UPDATER=ON` (`CMakeLists.txt:380`), depending on `fns_crypto` (TweetNaCl was neutralised into `crypto/`) and `fns_http`; Windows additionally links `version` (post-install version read-back) and `wintrust` (Authenticode), macOS additionally links `Security` / `CoreFoundation` (`SecStaticCode`). v2 follows the *shape* of electron-updater; the plan and per-stage acceptance live in `docs/updater-v2-rebuild-plan.md`.
 
 **Two trust tiers (`UpdaterOptions::security_level`, default `Simple`)**: Simple = HTTPS + artifact SHA-512 + the operating system's own package signature, with a bare JSON manifest and no keys to configure; High layers an Ed25519 manifest envelope and the `release_seq` replay cursor on top. Both tiers share the same decision order, and **a signed manifest is always verified first regardless of tier**; Simple only adds the case where there is no envelope at all. Security framing: Simple is at parity with electron-updater, High adds manifest tamper-proofing that electron-updater does not offer.
 
@@ -1396,6 +1396,13 @@ Build switch `FENESTRA_ENABLE_UPDATER=ON` (`CMakeLists.txt:378`), depending on `
 
 Four bounds, stated plainly: (1) **HTTPS is required regardless of `SecurityLevel`**, because an unsigned `latest.yml` cannot tell "the manifest was edited" from "the package was edited" on a plaintext channel, so the transport is that manifest's only authorship evidence; (2) it only holds under **Simple with no key registered** - with a key registered, or the tier set to High, a bare yml is `InvalidEnvelope`, so the adapter is not a bypass around the signed tier; (3) electron has no `release_seq` field, so the cursor sequence is packed from the version (`(major<<32)|(minor<<16)|patch`), which means this lineage **cannot express** "republish the same version number" (it reads as `AlreadySeen`), and `minor` / `patch` above 65535 is rejected; (4) `platform` / `arch` are stamped by the host (electron ships one yml per platform, nothing is guessed from file names), `stagingPercentage` is ignored so staged rollouts do not take effect on the fns side, and blockmap / byte deltas are not read. `ElectronFeedOptions::product` must equal `UpdaterOptions::product` (or both stay empty), otherwise the manifest is not claimed = `UnsupportedSchema`.
 
+**Reserved slots for the third stage (framing only, no implementation)**:
+
+- **`files[]` stays an array; it is not flattened.** One entry is `Artifact{url, sha512_b64, size, platform, arch}` (`manifest.h:58-66`; the base64 digest decodes to exactly 64 bytes, `size == 0` means the manifest omitted it). The future mount point for byte-level deltas (bsdiff / bspatch) and for blockmap **is a per-entry field in this slot** - the array itself does not move. Current state, stated plainly: blockmap and deltas are **never read**; the matching electron fields (`blockMapSize` and friends) are an **ignored** rather than rejected item (`electron_feed.cpp:225` skips unknown scalars inside an entry), so on an electron feed they neither take effect nor raise.
+- **The download-strategy slot is a documentation-level reservation** whose framing name is `DownloadStrategy`. **No such symbol exists in the code** (zero hits across `updater/`), so this paragraph must not be read as claiming delta, multi-source or pluggable download strategies are implemented. What carries fetch policy today is `DownloadPolicy{headers, auth, require_https, trust}` (`download.h:32-37`) - all four fields answer "which artifact, fetched how", none answers "how the package is assembled".
+- **The private-distribution seam is `AuthChallenge`**: the type at `http.h:41`, the assembly entry point `compose_request_headers` (`http.h:50-51`) - static `UpdaterOptions::headers` (`config.h:64`) are written first, the callback (`config.h:66`) appends or overwrites same-named entries, and a callback returning `false` means `AuthFailed` with the request never issued. **The manifest GET and the artifact download / resume share the same assembly**, so one integration covers both surfaces. The README owns the how-to-attach prose; this section only pins the code anchors.
+- **The security framing is not upgraded in wording**: Simple is **at parity** with electron-updater, High adds the manifest tamper-proofing and replay guarding electron does not offer - those two lines are literally the table in `electron_compat.h:20-21`. Defaults: `security_level = Simple` (`config.h:62`) and `DeferredAtStartup` (`config.h:57`). The three known narrowings of Simple are read from the "Simple-tier evidence and its known bounds" paragraph above and the two-tier README table verbatim; this section neither restates nor softens them. The `InsecureTransport` action hint is exactly "use HTTPS or switch to High" (`error.h:120-122`).
+
 **The three install policies (`UpdaterOptions::install_policy`)**:
 
 | Policy | electron side | Behaviour | Platforms that can be promised |
@@ -1417,6 +1424,21 @@ Other `UpdaterOptions` defaults: `security_level = Simple`, `auto_download = fal
 **Apply and relaunch**: installation requires the caller to select a strategy explicitly (there is no default-dispatch overload): silent Windows NSIS install with post-install version read-back, whole-directory replacement for portable trees, the macOS `.app` directory swap (`ditto` preserves signed resources), and Linux in-place AppImage replacement. `relaunch(exe, argv)` uses POSIX `execv` to replace the process, or Windows `CreateProcessW` + `ExitProcess`; **success never returns, returning means failure**, and `Runtime::release_single_instance()` must be called first. DEB/RPM explicitly go through system package managers; the framework does not own them.
 
 > **Evidence status**: every v2 capability starts its account as "unverified" and is only upgraded after real-machine runs (Windows / macOS / Debian13); the release-chain side of manifest generation and signing is described in [12 CI and the release chain](../code-wiki/en/12-ci-release.md) and the per-WP accounts in `docs/updater-v2-rebuild-plan.md`.
+
+> dated re-check (2026-12-07, after WP-11): the `CMakeLists.txt` anchors in this section moved **+2** across the
+> board. WP-11 only inserted one source line, `tools/cli/src/release_trust.cpp` (plus its comment), into the
+> `fns_cli` source list at `:100-101`, so everything after it shifted while **no case count changed**. Measured:
+> the module gate `option(FENESTRA_ENABLE_UPDATER)` :378 -> **:380**, the v2 block :379-580 -> **:381-581**,
+> the 24 unit-test `add_test` span :426-576 -> **:428-578** (`electron_feed` :570 -> **:572**, `electron_chain`
+> :576 -> **:578**), the contract `add_test(NAME release_chain_v2)` :610 -> **:612** (block :599-618 ->
+> **:601-620**, the explicit "python3 missing" warning :600-604 -> **:602-606**, and the
+> `if(TARGET fns-sign AND FNS_PYTHON3)` registration gate :605 -> **:607**), the tail of the updater source list
+> `electron_feed.cpp` :406 -> **:408**, `target_link_libraries(fns_updater ...)` :404 -> **:411** (Windows
+> `version wintrust` :410-414 -> **:415**, macOS `Security` / `CoreFoundation` -> **:418**), the independent
+> `fns-sign` gate at **:586-597** (option :586, `if` :587, `add_executable` :593, `endif` :597) and the archived
+> `*_back` block at **:253-374** (option :252, `if` :253, `endif` :374). Counting `add_test(NAME` inside the v2
+> block still yields **24**, so the "24 cases" figure elsewhere in this file stands. The per-cell re-measurement
+> method and the full third-stage reservation note live in `code-wiki/08-updater.md` section 11.
 
 ## 12. Version
 
