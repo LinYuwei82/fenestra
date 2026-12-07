@@ -391,6 +391,14 @@ if(FENESTRA_ENABLE_UPDATER)
         # WP-4 取数与下载：清单来源抽象＋流式下载（断点续传／SHA-512 边下边算）。
         updater/src/feed.cpp
         updater/src/download.cpp
+        # WP-5 落地与调度：四策略安装层＋relaunch＋事件流＋待装标记＋UpdaterService。
+        updater/src/apply.cpp
+        updater/src/apply_verify.cpp
+        updater/src/apply_win.cpp
+        updater/src/pe_probe.cpp
+        updater/src/events.cpp
+        updater/src/install.cpp
+        updater/src/service.cpp
     )
     target_include_directories(fns_updater PUBLIC updater/include)
     target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
@@ -477,6 +485,50 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(feed_test PRIVATE fns_updater)
     fns_apply_warnings(feed_test)
     add_test(NAME feed COMMAND feed_test)
+
+    # WP-5 落地层：PE 字节判定与 NSIS 装后校验契约（M-A～M-E）都是三平台可跑的纯逻辑面，
+    # 真进程执行路径（CreateProcessW／ditto）另由 windows 档与真机覆盖。
+    add_executable(pe_probe_test updater/tests/pe_probe_test.cpp)
+    target_include_directories(pe_probe_test PRIVATE updater/src)
+    target_link_libraries(pe_probe_test PRIVATE fns_updater)
+    fns_apply_warnings(pe_probe_test)
+    add_test(NAME pe_probe COMMAND pe_probe_test)
+
+    add_executable(nsis_verify_test updater/tests/nsis_verify_test.cpp)
+    target_include_directories(nsis_verify_test PRIVATE updater/src)
+    target_link_libraries(nsis_verify_test PRIVATE fns_updater)
+    fns_apply_warnings(nsis_verify_test)
+    add_test(NAME nsis_verify COMMAND nsis_verify_test)
+
+    add_executable(apply_test updater/tests/apply_test.cpp)
+    target_include_directories(apply_test PRIVATE updater/src)
+    target_link_libraries(apply_test PRIVATE fns_updater)
+    fns_apply_warnings(apply_test)
+    add_test(NAME apply COMMAND apply_test)
+
+    add_executable(events_test updater/tests/events_test.cpp)
+    target_include_directories(events_test PRIVATE updater/src)
+    target_link_libraries(events_test PRIVATE fns_updater)
+    fns_apply_warnings(events_test)
+    add_test(NAME events COMMAND events_test)
+
+    add_executable(install_test updater/tests/install_test.cpp)
+    target_include_directories(install_test PRIVATE updater/src)
+    target_link_libraries(install_test PRIVATE fns_updater)
+    fns_apply_warnings(install_test)
+    add_test(NAME install COMMAND install_test)
+
+    add_executable(service_test updater/tests/service_test.cpp)
+    target_include_directories(service_test PRIVATE updater/src)
+    target_link_libraries(service_test PRIVATE fns_updater)
+    fns_apply_warnings(service_test)
+    add_test(NAME service COMMAND service_test)
+
+    add_executable(service_policy_test updater/tests/service_policy_test.cpp)
+    target_include_directories(service_policy_test PRIVATE updater/src)
+    target_link_libraries(service_policy_test PRIVATE fns_updater)
+    fns_apply_warnings(service_policy_test)
+    add_test(NAME service_policy COMMAND service_policy_test)
     endif()
 
 endif()
