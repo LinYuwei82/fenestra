@@ -290,7 +290,12 @@ void stage_sign_binary(ReleaseCtx& ctx) {
     if (out.code == 0 && out.output.find("status: signed") != std::string::npos) {
         std::cout << "fns: sign(binary) 二进制已变更，重跑 package 使资产含签名产物\n";
         run_passthrough(package_command(ctx));
+        return;
     }
+    // 未签不只是黄列降级：v2 客户端默认 Simple 档把 .exe／.msi 当可签名形态，下游拿自家未签包
+    // 会当场判 package untrusted＝更新链断（2026-12-07 两台 Windows 真机复现，见重建方案 §25 的 D3）。
+    std::cout << "fns: 预警 windows 发布物未 Authenticode 签名 ⇒ Windows 下游若用 v2 默认 Simple 档会拒装自家包\n"
+                 "      （须显式设 security_level=High＋登记公钥，或补 FNS_ATS_*／FNS_SIGN_PFX_* 凭据后重跑本阶段）\n";
 }
 
 // —— manifest：gen_release_manifest.py 只出 payload（未签），信封由下一阶段生成 ——
