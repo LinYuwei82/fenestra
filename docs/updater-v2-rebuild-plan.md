@@ -351,3 +351,22 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   `quit_and_install` 与 `ApplyStrategy` 四实现＋`relaunch`、安装策略三档，
   以及裁决 C 要求的 WP-5 侧信任根用例（事件序断言里也要有「验签先于解析」的计数反向锚）。
 
+## 15. 裁决 A 落地（dated 2026-12-07 · 删旧静态门，不留后门）
+
+- **本笔＝删代码而非放宽作用域**：`scripts/check_deprecated_apply.py` 整体删除，`ci.yml` 的
+  「Check deprecated updater apply usage」步骤一并摘除（quality 作业 11 步 → **10 步**，`ruby -ryaml` 复解析通过）。
+  勘正 §11.2 A 的行号：该步实际在 `ci.yml:344-346`，非 §11.2 记的 `340-342`（后者系方案落笔时的快照）。
+- **删前证据**：脚本自身 rc=0（双仓无在案违例），删掉的不是「还拦着东西」的门；对新模块更是空断言——
+  v2 里根本没有单参 `apply_update`／`relaunch`，正则永不命中。
+- **结构防线仍在，且不依赖被删脚本**：`updater-back/include/fns/updater_back/apply.h:77`（`apply_update`）与
+  `:90`（`relaunch`）的 `[[deprecated]]` 原样冻结，配 `fns_apply_warnings` 的 `-Wall -Wextra -Werror`
+  ⇒ 任何新调用在编译期即红；唯一豁免＝`updater-back/tests/apply_test.cpp:23-27` 的 diagnostic pragma（该文件本就以覆盖旧重载为目的）。
+  即「静态扫描是第二道兜底，第一道是编译器」——§11.2 A 的删门判断以第一道仍在为前提。
+- **指针清扫（六处活文档）**：`code-wiki/{11-testing-quality,08-updater,12-ci-release}.md` 与英文同三份
+  （表格行删除／闸门描述改指编译期防线）＋`docs/api.md:573`、`docs/en/api.md:1376` 的括注＋
+  `updater-back/tests/apply_test.cpp:22` 的注释。**归档件不改写**：`docs/external-events.md` 四条 dated 日志、
+  `docs/capability-matrix.md:203` 的实测补记、本方案 §2 盘点与 §7 表——只在 `docs/updater-electron-direction.md:69`
+  追加 dated 说明（那段的「静态检查判据形态」思路仍成立，落地时按新模块重设作用域）。
+- **后置判据**：`.github/` 内 0 命中；`format.sh --check` rc=0（CI 同版 21.1.8）；`check_line_limit.py` OK；
+  `check_docs_i18n_parity.py` OK；两棵树重编 0 编译告警、ctest **112/112** 与默认 OFF **88/88**。
+
