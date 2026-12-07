@@ -132,6 +132,9 @@ jobs:
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
 
       - name: Configure
+        # 同 ci.yml 的 windows 档：默认壳是 pwsh，行尾反斜杠不续行⇒旗标会被当成独立命令
+        # （实测 run 47824342939/windows step4 即此红）。显式 bash 让三旗标真正进 cmake。
+        shell: bash
         run: |
           # 发布前跑满：v2 全链（含 release_chain_v2 契约探针）＋备用档 12 项＋cli_release_exec
           # （依赖 fns-sign，而 fns-sign 依赖 v2 target）都在这一步落账。

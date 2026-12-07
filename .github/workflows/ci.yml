@@ -41,6 +41,9 @@ jobs:
       - name: Package build (updater, signing tools)
         # v1 备用档唯一的常规覆盖点（#28 Q4 裁决：其余面走 nightly 全跑）；
         # 自 WP-6 起同窗叠开 v2：fns-sign 依赖 v2 target，且这一档顺带证「两 target 同树可编可测」。
+        # shell 必须显式 bash：Windows 作业默认 pwsh，行尾反斜杠不是续行符——实测 pwsh 下
+        # 旗标行变成独立命令报「term not recognized」，cmake 只收到上一行（updater 三旗标全丢）。
+        shell: bash
         run: |
           cmake -S . -B build-pack -G "Visual Studio 17 2022" -A x64 \
             -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON
@@ -343,6 +346,13 @@ jobs:
 
       - name: Run capture-channel gate tests
         run: python3 scripts/test_check_cmake_capture_channel.py
+
+      - name: Check workflow shell channel (windows jobs)
+        # Windows 作业默认壳＝pwsh，行尾反斜杠不续行⇒cmake 旗标会被静默丢弃（配置面被换掉）。
+        run: python3 scripts/check_workflow_shell_channel.py
+
+      - name: Run workflow shell-channel gate tests
+        run: python3 scripts/test_check_workflow_shell_channel.py
 
       - name: Run bench gate script tests
         # perf 拦截判据（历史中值 + asset/ctrl 配对比值）的契约回归测试。
