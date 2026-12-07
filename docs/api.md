@@ -631,7 +631,7 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 > 24 项单测 `add_test` 区间 :426-576→**:428-578**（`electron_feed` :570→**:572**、`electron_chain`
 > :576→**:578**）、契约 `add_test(NAME release_chain_v2)` :610→**:612**（块 :599-618→**:601-620**，
 > 缺 python3 的显式警告 :600-604→**:602-606**，`if(TARGET fns-sign AND FNS_PYTHON3)` 注册门
-> :605→**:607**）、更新器源列表尾 `electron_feed.cpp` :406→**:408**、
+> :605→**:607**）、更新器源列表尾 `electron_feed.cpp@84ff572`:406→**:408**、
 > `target_link_libraries(fns_updater …)` :404→**:411**（Windows `version wintrust` :410-414→**:415**、
 > macOS `Security`／`CoreFoundation`→**:418**）、`fns-sign` 独立门 **:586-597**（option :586／
 > `if` :587／`add_executable` :593／`endif` :597）、归档 `*_back` 块 **:253-374**（option :252／

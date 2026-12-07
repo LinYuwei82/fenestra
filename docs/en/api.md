@@ -1437,7 +1437,7 @@ Other `UpdaterOptions` defaults: `security_level = Simple`, `auto_download = fal
 > :576 -> **:578**), the contract `add_test(NAME release_chain_v2)` :610 -> **:612** (block :599-618 ->
 > **:601-620**, the explicit "python3 missing" warning :600-604 -> **:602-606**, and the
 > `if(TARGET fns-sign AND FNS_PYTHON3)` registration gate :605 -> **:607**), the tail of the updater source list
-> `electron_feed.cpp` :406 -> **:408**, `target_link_libraries(fns_updater ...)` :404 -> **:411** (Windows
+> `electron_feed.cpp@84ff572`:406 -> **:408**, `target_link_libraries(fns_updater ...)` :404 -> **:411** (Windows
 > `version wintrust` :410-414 -> **:415**, macOS `Security` / `CoreFoundation` -> **:418**), the independent
 > `fns-sign` gate at **:586-597** (option :586, `if` :587, `add_executable` :593, `endif` :597) and the archived
 > `*_back` block at **:253-374** (option :252, `if` :253, `endif` :374). Counting `add_test(NAME` inside the v2

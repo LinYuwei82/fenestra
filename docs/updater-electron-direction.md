@@ -21,7 +21,7 @@
 **边界（明确不做）**：
 
 - **不做 blockmap／字节级差量**。理由不是「难」，是**前提不成立**：字节级差量要求本地留存上一版安装包的**原字节**，
-  而今天的落盘纪律是「`dest + ".tmp"` 以 `ios::trunc` 打开、任何失败即删」（`updater/src/updater.cpp:104-121`），
+  而今天的落盘纪律是「`dest + ".tmp"` 以 `ios::trunc` 打开、任何失败即删」（`updater/src/updater.cpp@654efc2:104-121`），
   装完不留参照物；要补的是「参照物留存策略＋分块重建器＋发布链产 blockmap＋容器可复现」四件套，
   其中重建器是本模块**唯一直接决定落盘字节的新解码器**。而 electron 做 blockmap 的动机是 80–250 MB 的包体，
   fenestra 复用系统 WebView，包体在几百 KB 到几 MB 量级——省的带宽接近零，多出的攻击面是全模块最大的一笔。
@@ -37,9 +37,9 @@
 
 | 事实 | 锚点 |
 | ---- | ---- |
-| 公开契约明文排除自动化：「手动触发的更新检查与下载；不包含自动轮询，也不执行安装器」 | `updater/include/fns/updater/updater.h:76-78` |
+| 公开契约明文排除自动化：「手动触发的更新检查与下载；不包含自动轮询，也不执行安装器」 | `updater/include/fns/updater/updater.h@654efc2:76-78` |
 | 校验（大小＋哈希）是编排内部步骤，**故意**不提供可单独调用的公共 API | `updater.h:77-78`、`:89-98` |
-| 流式下载：`dest + ".tmp"`、`ios::trunc` 每次从零开始，任何失败/取消即 `discard()` 删半截件 | `updater/src/updater.cpp:104-121`、`:154-166` |
+| 流式下载：`dest + ".tmp"`、`ios::trunc` 每次从零开始，任何失败/取消即 `discard()` 删半截件 | `updater/src/updater.cpp@654efc2:104-121`、`:154-166` |
 | 校验门在**末尾**：先 `downloaded != size` → `SizeMismatch`，再 `hasher.hex_digest()` 比对 → `HashMismatch`，都过才 `rename` | `updater.cpp:179-195` |
 | 重试 `max_attempts` 只对 Network/HttpStatus 生效，且每次重进整包下载 | `updater.h:50-57` |
 | `HttpClient` 只有 `get(url)` 与 `get_stream(url, sink, stop)`，**没有请求头入口**；契约钉死「sink 只在确认 200 后调用，非 200 零交付」 | `updater/include/fns/updater/http.h:25`、`:28-33`、`:34-59` |
@@ -252,4 +252,4 @@
    本稿第 3 节 D3「YAML 只出现在发布链一侧」的落点＝`gen_release_manifest.py --from-latest-yml`。
    旧档用例数按平台不同（mac 实测 BACK 单开比默认多 11 例，Windows 另有 `relaunch_win_back`）。
 
-> **dated 锚点校正（2026-12-08 00:05 · 主线）**：本稿 `:24`／`:40`／`:41`／`:42` 四行引的 `updater/include/fns/updater/updater.h:76-78`、裸 `updater.h:77-78`／`:89-98`、`updater/src/updater.cpp:104-121`／`:154-166` 都是**v1 搬家前的路径**——号对、树错：v1 现为 `updater-back/include/fns/updater_back/updater.h` 与 `updater-back/src/updater.cpp`（同区间逐字命中），而 v2 同名件分别只有 56／166 行（头那格已越界，源那格界内错树）。本稿正文按「历史正文不改写」保留原样；逐格现读映射与被排除的假阳性见 `docs/updater-electron-comparison.md` §12 末段 dated 块。
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：本稿 `:24`／`:40`／`:41`／`:42` 四行引的 `updater/include/fns/updater/updater.h@654efc2:76-78`、裸 `updater.h:77-78`／`:89-98`、`updater/src/updater.cpp@654efc2:104-121`／`:154-166` 都是**v1 搬家前的路径**——号对、树错：v1 现为 `updater-back/include/fns/updater_back/updater.h` 与 `updater-back/src/updater.cpp`（同区间逐字命中），而 v2 同名件分别只有 56／166 行（头那格已越界，源那格界内错树）。本稿正文按「历史正文不改写」保留原样；逐格现读映射与被排除的假阳性见 `docs/updater-electron-comparison.md` §12 末段 dated 块。

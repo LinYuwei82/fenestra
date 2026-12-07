@@ -26,7 +26,7 @@
 | 非 Windows 且未注入 runner → `ApplyUnsupported`（即默认路径生产可用面仅 Windows） | `apply.cpp:273-277` |
 | `NsisOptions` 只有 `silent_args / installed_path / runner` 三字段；`installed_path` 为空时返回**安装包自身路径** | `updater/include/fns/updater/apply.h:34-42` |
 | Windows 无 zip 解包路径：`ditto` 只在 `__APPLE__`；`replace_tree` 要求 package 是目录 | `apply.cpp:177-234`（ditto :194）、`apply.cpp:126-131` |
-| 防重放游标在 `check_now` 第六步「新序号推进即提交」，先于下载/安装 | `updater/src/updater.cpp:311-320` |
+| 防重放游标在 `check_now` 第六步「新序号推进即提交」，先于下载/安装 | `updater/src/updater.cpp@654efc2:311-320` |
 | mdpad Win 分支已接 `make_nsis_strategy(silent_args="/S")`，**未配 `installed_path`** | mdpad `src/commands.cpp:325-331`（issue 正文记 :313-316 系旧锚，已修正） |
 | 既有契约测试：注入 runner 捕获命令串、rc=7→IoError、非 Win 无 runner→ApplyUnsupported | `updater/tests/apply_test.cpp:244-281` |
 | 错误码表现有 `IoError / ApplyUnsupported / Cancelled`，无一表达「包不可执行」或「装后校验失败」 | `updater/include/fns/updater/error.h:9-32` |
@@ -173,4 +173,4 @@ NSIS 安装脚本、`/D=` 安装目录约定、`manifest-windows` 平台包对�
 > 本稿 `README:627`、`README.md:627,642` 两处锚的现位：NSIS「静默执行安装器」口径在 `README.zh-cn.md:649`、`:667`；
 > 原行号 627/642 在翻根前的根 README 里已落在空行与无关代码行上（实测），勿按原号直接取文。
 
-> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:29` 的 `updater/src/updater.cpp:311-320`（防重放游标）现应读作 `updater-back/src/updater.cpp:311-320`＝v1 搬家留下的「号对、树错」；v2 同名件 166 行。详见 `docs/updater-electron-comparison.md` §12 末段 dated 块，本稿正文不改写。
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:29` 的 `updater/src/updater.cpp@654efc2:311-320`（防重放游标）现应读作 `updater-back/src/updater.cpp:311-320`＝v1 搬家留下的「号对、树错」；v2 同名件 166 行。详见 `docs/updater-electron-comparison.md` §12 末段 dated 块，本稿正文不改写。

@@ -1,7 +1,7 @@
 # 高频窗口与系统集成能力设计（fenestra#8 追赶项 A）
 
 > 状态：**已采纳（2026-12-05 午后，交付轮批量词「把没完工的按优先顺序全做了」；四裁决点按本稿建议案落定＝A② post 收口／B① 安装器卸载段＋回读真状态／C② 框架读写＋应用给路径（较会话早期呈报的「序列化钩子」方案翻案——装配期 restore 早于前端就绪、应用侧 IPC 拿不到该时序，钩子不可行）／D② 显式 drag_regions API）**。原「草案（未批准）」状态行保留作历史口径。行号锚点已对本会话读到的 main `488fc28` 源码逐条复核；未核实项标「待核」。体例对齐 `docs/window-lifetime-quit.md` / `docs/fs-write-guard.md` / `docs/about-window-win-dual-dpi.md`。
-> issue 复核注记（silent updater 检测侧）：按名检索 `wake_for_updates` / `update_now` / `fns:check-updates` 在 fenestra 与 mdpad 两仓工作树均未命中；注记所指 `5ec8df8` 实为 **mdpad** 的 docs 笔（残差⑥/⑦台账回填，正文含「可注入状态回归半边已归 fenestra#8」），两仓实际检测侧落面＝mdpad 应用层 `update_check` 命令（mdpad `src/commands.cpp:190`）＋fenestra `Updater::check_now()`（`updater/include/fns/updater/updater.h:87`）。检测侧不属本稿范围，仅如实引用；注记与仓内检索的出入留关账对账（待核）。
+> issue 复核注记（silent updater 检测侧）：按名检索 `wake_for_updates` / `update_now` / `fns:check-updates` 在 fenestra 与 mdpad 两仓工作树均未命中；注记所指 `5ec8df8` 实为 **mdpad** 的 docs 笔（残差⑥/⑦台账回填，正文含「可注入状态回归半边已归 fenestra#8」），两仓实际检测侧落面＝mdpad 应用层 `update_check` 命令（mdpad `src/commands.cpp:190`）＋fenestra `Updater::check_now()`（`updater/include/fns/updater/updater.h@654efc2:87`）。检测侧不属本稿范围，仅如实引用；注记与仓内检索的出入留关账对账（待核）。
 
 ## 1. 目标与边界
 
@@ -21,7 +21,7 @@
 | `StateStore`（JSON＋临时文件原子替换、load 非法回 false 不动内存）已在主干且除测试外**无内核消费者**；错误模型＝`Status` 八值（`Conflict` 按「追加末尾」纪律入枚举）——框架无 `docs/error-handling.md`，口径散在 api.md §2 | `include/fns/kernel/state.h:12-27`；`include/fns/kernel/status.h:12-21`；`docs/api.md:28` 起；mdpad 自造 `state.json`（mdpad `src/commands.cpp:45` 域） |
 | Main 命令跨线程 marshaling 已统一（#18②）：非 UI 线程 invoke＝`platform->post`＋同步等；`set_runtime` 已挂 `Platform*` 作判据；`running_on_ui_thread()` 默认 true 体例 | `command.cpp:147-162`；`command.h:97/:135`；`runtime.cpp:91`；`platform.h:142/:147` |
 | 三后端建窗入口＋Win 外框反推 `AdjustWindowRectExForDpi(..., GetDpiForSystem())`，样式硬编码 `WS_OVERLAPPEDWINDOW`＝无边框插桩点 | `win32_platform.cpp:59`；`cocoa_platform.mm:250`；`x11_platform_gtk.cpp:37`；`win32_window.h:317-333`（style :319、DPI :328） |
-| 内置 IPC 命令面＝点分（`fs.read/write/write_atomic/stat/list`、`window.self_info/close/set_dirty`、`app.quit`、`about.*`，后四者 exec_on=Main）；**无 `window.open`**（多窗由应用层注册，mdpad cmdgen 线名 snake_case、capability 点分）；事件主题＝点分串经 `deliver_topic` 回传前端 | `fs_commands.cpp:176-192`；`runtime_window.cpp:59-108`；`runtime_about.cpp:42/:58`；mdpad `generated/command_registry.gen.cpp:216-225`、`src/main.cpp:159`；`event.h:17-31`、`docs/api.md:545` |
+| 内置 IPC 命令面＝点分（`fs.read/write/write_atomic/stat/list`、`window.self_info/close/set_dirty`、`app.quit`、`about.*`，后四者 exec_on=Main）；**无 `window.open`**（多窗由应用层注册，mdpad cmdgen 线名 snake_case、capability 点分）；事件主题＝点分串经 `deliver_topic` 回传前端 | `fs_commands.cpp:176-192`；`runtime_window.cpp:59-108`；`runtime_about.cpp:42/:58`；mdpad `mdpad/generated/command_registry.gen.cpp:216-225`、`src/main.cpp:159`；`event.h:17-31`、`docs/api.md:545` |
 | 契约测试体例＝每能力独立 `tests/<name>_test.cpp`＋CMake 双注册（500 行闸门拆文件），子项目消费默认 OFF（提交 `a2aec74`），变异必红判据写法先例；capability-matrix 总览矩阵**无**热键/自启/窗口状态/无边框行（空白即现状）、#8 已入追赶项索引、§3 现有 §3.1–§3.11，落地后须按 §1 状态口径回写总览与各条目 | `CMakeLists.txt:115-124`（option :120/:122）、`:657-662`；`tests/main_thread_dispatch_test.cpp:1-4`；`docs/about-window-win-dual-dpi.md:60`；`docs/capability-matrix.md:74-87`、`:512`、`:518`、`:90-333` |
 | 客户区物理像素 DPI 契约（#18 §4）＋awareness 混读禁令——本稿拖拽区坐标与状态存取一律沿用 | `docs/about-window-win-dual-dpi.md:54-55`；`win32_window.h:323-328` |
 
@@ -576,4 +576,4 @@ F4 材质（独立一档，含 Win 版本闸表）；F5 消息框；F6 http WP-A
 > 旧第 17 行起逐行对齐，684 行仅 3 处不符＝被改写的「文档」英文入口行、旧 447 行（#10 WP-F 重写）与旧 695 行（许可笔 Apache-2.0→MIT）。个别锚在翻根前已随手册正文增长而漂移，引用前回 `README.zh-cn.md` 现文核对。
 > 历史段落不改写，仅本条追加。
 
-> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:4` 注记里的 `updater/include/fns/updater/updater.h:87`（`Updater::check_now()`）现应读作 `updater-back/include/fns/updater_back/updater.h:87`＝纯搬家、行号同值；同行 `generated/command_registry.gen.cpp:216-225` 与 `src/commands.cpp:190` 属 **mdpad** 侧文件（本仓同名生成件仅 56 行；现测 mdpad 那件 259 行、其 `src/commands.cpp:190`＝`UpdateInfo update_check()`），非缺陷。详见 `docs/updater-electron-comparison.md` §12 末段 dated 块。
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:4` 注记里的 `updater/include/fns/updater/updater.h@654efc2:87`（`Updater::check_now()`）现应读作 `updater-back/include/fns/updater_back/updater.h:87`＝纯搬家、行号同值；同行 `mdpad/generated/command_registry.gen.cpp:216-225` 与 `src/commands.cpp:190` 属 **mdpad** 侧文件（本仓同名生成件仅 56 行；现测 mdpad 那件 259 行、其 `src/commands.cpp:190`＝`UpdateInfo update_check()`），非缺陷。详见 `docs/updater-electron-comparison.md` §12 末段 dated 块。

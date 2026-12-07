@@ -494,14 +494,14 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
 
 | 旧锚（文中现写） | 出处 | 现读真源 | 判据 |
 | --- | --- | --- | --- |
-| `updater/include/fns/updater/updater.h:76-78` | 本稿外的 `docs/updater-electron-direction.md:40`／`docs/updater-v2-rebuild-plan.md:106` | `updater-back/include/fns/updater_back/updater.h:76-78` | :76＝「手动触发的更新检查与下载；不包含自动轮询，也不执行安装器。」；v2 同名头仅 **56** 行 ⇒ 越界 |
+| `updater/include/fns/updater/updater.h@654efc2:76-78` | 本稿外的 `docs/updater-electron-direction.md:40`／`docs/updater-v2-rebuild-plan.md:106` | `updater-back/include/fns/updater_back/updater.h:76-78` | :76＝「手动触发的更新检查与下载；不包含自动轮询，也不执行安装器。」；v2 同名头仅 **56** 行 ⇒ 越界 |
 | 裸 `updater.h:77-78`／`:89-98` | `docs/updater-electron-direction.md:41` | 同上头 :77-78／:87-90 | :87＝`check_now()` 声明、:90＝「大小与 SHA-256 校验是内部步骤，不提供可单独调用的公共 API。」；**裸名现同名两棵＝歧义写法，今后须带目录** |
-| `updater/include/fns/updater/updater.h:87` | `docs/catchup-window-system.md:4` 注记 | `updater-back/include/fns/updater_back/updater.h:87` | 行号同值＝纯搬家，无位移 |
-| `updater/src/updater.cpp:104-121`／`:154-166` | `docs/updater-electron-direction.md:24`／`:42` | `updater-back/src/updater.cpp:104-121`／`:154-166` | :104-107＝`temp += ".tmp"` ＋ `ios::trunc`；:156／:160／:164＝连续 `discard()`。v2 同名件 **166** 行，同区间是「第四步：验签之后才允许」⇒ 界内错树 |
-| `updater/src/updater.cpp:311-320` | `docs/updater-win-apply.md:29` | `updater-back/src/updater.cpp:311-320` | :311-312＝`release_seq == cursor->seq` 且版本不符 ⇒ `ReplayDetected` |
-| `src/kernel/fs_commands.cpp:210` | `docs/fs-write-guard.md:32` | `src/kernel/fs_commands.cpp:170`（同文件） | :170＝`descriptor.serial = true;  // 同名串行：避免并发写同一文件`；239→199 归因＝`7c14921` 拆分笔，非语义变更 |
+| `updater/include/fns/updater/updater.h@654efc2:87` | `docs/catchup-window-system.md:4` 注记 | `updater-back/include/fns/updater_back/updater.h:87` | 行号同值＝纯搬家，无位移 |
+| `updater/src/updater.cpp@654efc2:104-121`／`:154-166` | `docs/updater-electron-direction.md:24`／`:42` | `updater-back/src/updater.cpp:104-121`／`:154-166` | :104-107＝`temp += ".tmp"` ＋ `ios::trunc`；:156／:160／:164＝连续 `discard()`。v2 同名件 **166** 行，同区间是「第四步：验签之后才允许」⇒ 界内错树 |
+| `updater/src/updater.cpp@654efc2:311-320` | `docs/updater-win-apply.md:29` | `updater-back/src/updater.cpp:311-320` | :311-312＝`release_seq == cursor->seq` 且版本不符 ⇒ `ReplayDetected` |
+| `src/kernel/fs_commands.cpp@5db2bfe:210` | `docs/fs-write-guard.md:32` | `src/kernel/fs_commands.cpp:170`（同文件） | :170＝`descriptor.serial = true;  // 同名串行：避免并发写同一文件`；239→199 归因＝`7c14921` 拆分笔，非语义变更 |
 
-**同轮排除的假阳性（勿再当缺陷追）**：`code-wiki/08-updater.md:119`／`code-wiki/en/08-updater.md:121`、`docs/api.md:634`／`docs/en/api.md:1440`、`docs/updater-v2-rebuild-plan.md:706` 的 `electron_feed.cpp :406`，与 `docs/updater-v2-rebuild-plan.md:811` 的 `updater/src/electron_feed.cpp:408`＝**「源列表条目 :CMakeLists 行号」**写法，不是源文件行号。现测 `CMakeLists.txt:408` 正是 `updater/src/electron_feed.cpp`；`406` 是该条首次入库笔 `84ff572` 时的行号（WP-10 列），换算表本身正确。另 `NO-SUCH-PATH` 128 条基本＝跨仓引用（mote `shell/…`、mdpad `src/…` 与 `generated/command_registry.gen.cpp:216-225`、electron 上游 TS），本仓 `generated/command_registry.gen.cpp` 只有 56 行属正常。**残留风险面**＝v2／`updater-back` 同名件的**界内**锚点共 61 格，行号判据抓不到语义错树，只能靠带目录写路径或人工读；本轮只对上述六格下结论，余者未逐一判语义。
+**同轮排除的假阳性（勿再当缺陷追）**：`code-wiki/08-updater.md:119`／`code-wiki/en/08-updater.md:121`、`docs/api.md:634`／`docs/en/api.md:1440`、`docs/updater-v2-rebuild-plan.md:706` 的 `electron_feed.cpp@84ff572:406`，与 `docs/updater-v2-rebuild-plan.md:811` 的 `updater/src/electron_feed.cpp:408`＝**「源列表条目 :CMakeLists 行号」**写法，不是源文件行号。现测 `CMakeLists.txt:408` 正是 `updater/src/electron_feed.cpp`；`406` 是该条首次入库笔 `84ff572` 时的行号（WP-10 列），换算表本身正确。另 `NO-SUCH-PATH` 128 条基本＝跨仓引用（mote `shell/…`、mdpad `src/…` 与 `mdpad/generated/command_registry.gen.cpp:216-225`、electron 上游 TS），本仓 `generated/command_registry.gen.cpp` 只有 56 行属正常。**残留风险面**＝v2／`updater-back` 同名件的**界内**锚点共 61 格，行号判据抓不到语义错树，只能靠带目录写路径或人工读；本轮只对上述六格下结论，余者未逐一判语义。
 
 **dated 跨仓锚点现读（2026-12-08 00:38 · 主线）**：上一块只管本仓搬家面；本轮把工具
 `scripts/fns_doc_anchor_sweep.py`（本笔同入库）跑全量，现测
@@ -509,24 +509,24 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
 三层判读：
 
 - **HARD=20 无新缺陷**＝已登记旧锚（本块上一表的 6 格真源＋我自己 dated 块里字面引述的同一批，共 12 格）
-  ＋ `updater/src/electron_feed.cpp:406` 5 格（＝**历史 CMakeLists 条目线**，现树条目在 `:408`，
-  长度判据抓不到，见上一块末段）＋ `src/kernel/fs_commands.cpp:210` 3 格（真值现 `:170`，上一块已给）。
+  ＋ `updater/src/electron_feed.cpp@84ff572:406` 5 格（＝**历史 CMakeLists 条目线**，现树条目在 `:408`，
+  长度判据抓不到，见上一块末段）＋ `src/kernel/fs_commands.cpp@5db2bfe:210` 3 格（真值现 `:170`，上一块已给）。
 - **CROSS=21＝下游面同步失效**（下游各仓 12-07 集体做「拆分超长源码」，本仓引的行号随他们漂移；
   行号一律读各仓 **HEAD blob**，不读工作区——同一件工作区 98 行 vs HEAD 48 行的漂移窗本轮实测过）：
 
 | 旧跨仓锚 | 本仓出处 | 现读真源（钉下游 HEAD） | 判据／置信 |
 | --- | --- | --- | --- |
-| mote `shell/fenestra_win/mote_fenestra_win_shell.cpp:691-693`（框架 fs） | `docs/capability-matrix.md:128` | mote `shell/fenestra_win/mote_fenestra_win_window.inc:13` | 高＝旧基线 `b1c2ece`（1907 行，拆分笔 `ac0cb95`）该行与新行逐字同 |
+| `mote/shell/fenestra_win/mote_fenestra_win_shell.cpp@b1c2ece:691-693`（框架 fs） | `docs/capability-matrix.md:128` | mote `shell/fenestra_win/mote_fenestra_win_window.inc:13` | 高＝旧基线 `b1c2ece`（1907 行，拆分笔 `ac0cb95`）该行与新行逐字同 |
 | 同件 `:884`（拖放） | `:159`／`:877`＋en `:710` | `mote_fenestra_win_window.inc:206`（调用行 `:205`） | 高＝逐字同 |
 | 同件 `:962`（菜单） | `:405`／`:875`＋en `:708` | `mote_fenestra_win_window.inc:284`；`BuildMenu` 本体已移 `mote_fenestra_win_menu.cpp:202` | 高 |
 | 同件 `:1561`（对话框） | `:112` | `mote_fenestra_win_close.inc:35`（弹框调用本身 `:33`） | 高 |
 | 同件 `:1721`（多窗口） | `:185`／`:879`＋en `:712` | `mote_fenestra_win_app.inc:43`；引「多窗口」宜用 `:41`（`create_window`）／`:45`（`window_count`） | 高 |
 | 同件 `:76`（`LogLine`） | `:388`／`:782`＋en `:609` | `mote_fenestra_win_support.inc:1`（旧锚本身是函数体的 `{`，函数头在旧 `:75`） | 中 |
 | mote mac 面 `shell/fenestra_mac/mote_fenestra_shell.mm`（同格引用） | `:128`／`:159` | 件仍在 HEAD 但已拆薄（284 行）：框架 fs＝`:13`，拖放＝`:212`（旧 `:276` 失效）；`MoteSavePanel` 现 `mote_fenestra_document.inc:163`（旧 `:599` 越界） | 高 |
-| `shell/win/main.cpp:1844`（单实例） | `:144`／`:779`／`:896`＋en `:606`／`:730` | **两仓同名**（mote HEAD 197 行／xiaotu-inventory HEAD 250 行）；按行标签 `xiaotu-inventory` 现读＝`shell/win/main.cpp:238` | 高＝拆分笔 `0d83ae4`（12-07），前顶 `6f7d1aa` 该件 1962 行 |
-| `shell/win/main.cpp:1198`（关于框） | `:344`／`:781`／`:899`＋en `:608`／`:733` | **未定位**＝xiaotu HEAD 对「关于框」「编译期宏」「show_about」0 命中，`shell_log.cpp:33` 形似非同一函数体 | 残项：按符号名再查，勿凭猜钉行号 |
+| `xiaotu-inventory/shell/win/main.cpp@6f7d1aa:1844`（单实例） | `:144`／`:779`／`:896`＋en `:606`／`:730` | **两仓同名**（mote HEAD 197 行／xiaotu-inventory HEAD 250 行）；按行标签 `xiaotu-inventory` 现读＝`shell/win/main.cpp:238` | 高＝拆分笔 `0d83ae4`（12-07），前顶 `6f7d1aa` 该件 1962 行 |
+| `xiaotu-inventory/shell/win/main.cpp@6f7d1aa:1198`（关于框） | `:344`／`:781`／`:899`＋en `:608`／`:733` | **未定位**＝xiaotu HEAD 对「关于框」「编译期宏」「show_about」0 命中，`shell_log.cpp:33` 形似非同一函数体 | 残项：按符号名再查，勿凭猜钉行号 |
 
-- **SHADOW=3＝同名遮蔽**（工具降级，不记 HARD）：`generated/command_registry.gen.cpp:216-225`
+- **SHADOW=3＝同名遮蔽**（工具降级，不记 HARD）：`mdpad/generated/command_registry.gen.cpp:216-225`
   本仓树内该件仅 56 行、mdpad 同名件 259 行界内＝文档意图是 **mdpad** 件。今后跨仓格子写全
   `mdpad/generated/…` 或带仓名前缀，工具已支持剥仓名前缀解析。
 - **接门前置（若要进 `quality`，本笔只入库工具、不接门）**：映射表两块的「旧锚」列本身即死锚，
@@ -554,3 +554,66 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
   本项本身就是「接门前置」那条的实证：**带反引号＋`:行号` 的引述形一律被工具解析**，改写这些格时若不落成
   非解析形（去反引号或 `path@rev:line`），每追加一块就多两格假阳性。故本块的死锚只以名称引述，
   新增行号锚一律钉下游现读 HEAD 且实测界内。
+
+**dated 接门前置落地（2026-12-08 00:57 · 主线）**：上条前置本轮走完。把 §12 两张映射表的「旧锚」列、
+各文档 dated 校正块里字面引述的死锚、以及正文那批死锚，共 **33 格／10 份文件**统一改成**钉树书写形**
+`path@rev:line`（跨仓格另补仓名前缀）＝其中 29 格钉 rev、4 格只补前缀。正文叙述与行号一字未动＝改的是
+**引用形**不是历史值；所以 `docs/updater-electron-direction.md:255` 那句「本稿正文按『历史正文不改写』
+保留原样」按此读＝路径与行号不动、只补钉它所属的那棵树。
+
+钉的树（每格本笔自行现读复核，非沿用旧表）：
+
+- `updater/include/fns/updater/updater.h@654efc2`／`updater/src/updater.cpp@654efc2`＝**`4809c8e^`**（WP-1
+  改名笔的父）：该树头 106 行、源 394 行；:76＝「手动触发的更新检查与下载；不包含自动轮询，也不执行安装器。」、
+  :87＝`check_now()` 声明、:104-107＝`temp += ".tmp"`＋`ios::trunc`、:156／:160／:164＝连续 `discard()`、
+  :311-312＝`release_seq == cursor->seq` 且版本不符 ⇒ `ReplayDetected`。
+- `src/kernel/fs_commands.cpp@5db2bfe`＝**该稿落笔时的树**（锚在那一刻是现值，非旧锚）。判例两条：
+  ①我先按 `7c14921^`（现测＝`57867ca`）钉，那棵树 `descriptor.serial = true` 落在 **:586**＝**钉错树仍是死锚**，
+  行号对不上才是证据；②上表与 `docs/fs-write-guard.md:140` 那句「239→199 归因＝拆分笔 `7c14921`」**方向反了**，
+  现读链＝`7c14921`（12-04 07:21，把该件 615→239，拆完 serial 恰在 :210＝**零位移**）→ `5db2bfe`（18:46，239 行、
+  serial :210）→ **`19976c6`**（19:00，239→199，serial 移到 :170）→ HEAD 仍 :170。祖先性三跳
+  `merge-base --is-ancestor` 逐对实测。故本格的漂移笔是 `19976c6`（#19 WP1 写侧守卫落面），不是拆分笔；
+  「现读真源＝:170」不变，只改归因（本条归因段 00:58 补测，块头 00:57＝钉树改写完成的那分钟）。
+- `electron_feed.cpp@84ff572`（源列表条目首次入库笔）：该树 `CMakeLists.txt:406` 正是 `updater/src/electron_feed.cpp`
+  （现树 :408）⇒ 这类格在钉树后归 `cmake-entry`，本仓计数由 **4 升 11**。
+- 跨仓两格＝`mote/shell/fenestra_win/mote_fenestra_win_shell.cpp@b1c2ece`（该树 1907 行，:691-693＝
+  `setReadAccessRoot(profile)` 前导判据逐字复核）／`xiaotu-inventory/shell/win/main.cpp@6f7d1aa`（该树 1962 行，
+  :1844＝`CreateMutexW(nullptr, TRUE, kInstanceMutexName)`、:1198＝关于框注释头）＝**顺带解掉上表那条
+  「两仓同名 `shell/win/main.cpp`」歧义**：带前缀＋带树，工具无需再靠行标签猜。
+
+工具同笔升级（`scripts/fns_doc_anchor_sweep.py`）：**钉树不是逃逸口**——文件清单、行长、CMakeLists 条目线一律
+改从 rev 读（清单源由 `ls-files` 换成 `ls-tree REV`），rev 在**所有**仓都解析不了才记 `BAD-REV`（跨仓基线在本仓
+无此对象属正常，故首版判式写反时把三格跨仓钉树误红成 `BAD-REV`，已改）。变异自证三刀同落本稿 `:497` 一格：
+钉错树（`@HEAD`）→ `OUT-OF-RANGE len=56`；对树错号（`:76-120`）→ `OUT-OF-RANGE len=106`＝证明取的是**被钉那棵树**
+的行长而非 HEAD；假 rev（`@1234abcd`）→ `BAD-REV`。另在 /tmp 最小仓独立复跑同款五判据（钉旧树放行／钉新树红／
+未钉红／假 rev 红／条目线按旧树归 `cmake-entry`）。还原后该件与基线 md5 逐字节同（`8bbc0449725a89e6bfe192e373a1a82e`）。
+
+后置现测（钉本仓 HEAD）＝`pinned=29 in-tree=502 bare=491 cmake-entry=11 shorthand=4 ambig=19 ambig-bare=378
+HARD=0 CROSS=21 SHADOW=0`，`--strict` rc=0（改前同树读数为 `HARD=22 CROSS=24 SHADOW=4`，见上条勘正）；
+同轮 `check_docs_i18n_parity.py`／`fns_cmake_anchor_cells.py`／`check_line_limit.py` 均 rc=0。余 **21 格 CROSS**
+全在 `docs/capability-matrix.md` 中英正文（24−3＝本稿表内那三格已钉树转绿）＝下游漂移、上表已给现读真源，
+按口径**永久不进门**。**接门仍只差一步**：照 `docs.yml:18` 那条 parity 步的形态加
+`python scripts/fns_doc_anchor_sweep.py --strict`＝本笔**不接**，等词。
+
+**dated 接门落地（2026-12-08 01:16 · 主线）**：上条末句的「本笔不接」按后续授权作废，门已接在
+`.github/workflows/ci.yml` 的 `quality` 作业（**不接 `docs.yml`**＝那个按 `paths: docs/**` 过滤，
+只动 `code-wiki/**` 的笔会整批绕过）。三步形态：
+
+- `actions/checkout@v4` 加 `with: fetch-depth: 0`。这条不是装饰：反证实测＝把本笔工作树原件拷进
+  `git clone --depth 1 file://…` 的浅克隆跑 `--strict --fen-only` → **`HARD=26` 全为 `BAD-REV`、rc=1**
+  （浅检出里没有 `654efc2`／`21cc0b0` 这些历史对象）＝浅检出直接把钉树面判成一片假红。
+- `Check doc path:line anchors`＝`python3 scripts/fns_doc_anchor_sweep.py --strict --fen-only`。
+  新旗标 `--fen-only`＝**CI 口径**：runner 上没有兄弟仓检出，全量口径在那面会假红（实测同树不带该旗标
+  ＝`HARD=160`）。它把两格降级为不进门——①带仓名前缀的锚＝作者已声明归属他仓，记 `cross-skip`
+  （现测 8 格）；②本仓树里没有、又没声明归属的裸路径＝**无从判定它属于哪个仓**（现测 130 格，如
+  `shell/fenestra_win/mote_fenestra_win_window.inc`＝mote、`http.h`＝relayup），只报 `[UNRESOLVED]`
+  （截前 20 条＋总数）。**代价如实记**：CI 面因此不拦「本仓件改名后的裸路径断链」——本仓越界与钉树不实
+  两类照旧拦得住（＝本门要防的主类），全量口径仍留本地人工跑。CI 现测＝`pinned=29 cross-skip=8
+  unresolved=130 HARD=0 CROSS=0`、rc=0。
+- `Run doc-anchor gate tests`＝`scripts/test_fns_doc_anchor_sweep.py`（新增，13 测：钉旧树放行／钉新树红／
+  未钉红／假 rev 红／条目线按被钉树读／行号读树不读工作区／他仓漂移记 CROSS 不记 HARD／
+  钉他仓 rev 不折 `BAD-REV`／`--fen-only` 三面）。fixture 自建两棵互为反证的树（c1＝件 3 行＋条目在
+  CMakeLists:5，c2＝同件 10 行＋条目挪到 :3），不依赖任何兄弟仓现场。四刀变异各落点名断言：条目表改读
+  HEAD→2 红；行长改读 HEAD→`test_pinned_out_of_range_is_red` 红；`BAD-REV` 判式退回「本仓解析不了」→
+  `test_pinned_cross_repo_tree_passes` 红；削掉 `cross-skip` 分支→`test_fen_only_skips_declared_cross` 红。
+  还原后工具与基线 md5 逐字节同（`71f2eb723b98246b2a0c70c09cfaee0d`）。

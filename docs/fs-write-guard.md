@@ -29,7 +29,7 @@
 | mtime 口径已有平台函数（Windows `GetFileAttributesExW`、POSIX `st_mtim`，失败回 0），但藏在 `fs_commands.cpp` 匿名 namespace，仅 `fs.stat` 用 | `src/kernel/fs_commands.cpp:77-105`（fs.stat 消费 :150-155） |
 | 错误码枚举无冲突位：`Status` 七项（Ok/NotSupported/InvalidArgument/NotFound/Forbidden/WrongThread/Failed） | `include/fns/kernel/status.h:10-18` |
 | 错误码链路四处消费码名字符串：宿主回传映射（未知码折叠 `Failed`）、前端注入脚本注释枚举、TS 类型联合、文档 | `src/kernel/plugin_host_internal.h:29-35`；`include/fns/frontend/ipc_client.h:142-147`；`packages/fenestra-client/index.d.ts:11-20`；`docs/api.md:343`、`:483`、`docs/migration.md:113` |
-| 串行许可按命令名隔离，`fs.stat`→`fs.write` 两步不构成保护（api.md 已明写，本稿引用不推翻） | `docs/api.md:406`；`src/kernel/fs_commands.cpp:210` |
+| 串行许可按命令名隔离，`fs.stat`→`fs.write` 两步不构成保护（api.md 已明写，本稿引用不推翻） | `docs/api.md:406`；`src/kernel/fs_commands.cpp@5db2bfe:210` |
 | `fs.write_atomic` 无任何应用使用、无真机验证 | `docs/capability-matrix.md:114` |
 | 测试贴线：`tests/fs_commands_test.cpp` 已 498 行（≤500 闸门，超限优先拆文件不豁免） | `CONTRIBUTING.md:38`；拆文件先例 `CMakeLists.txt:135`、`:674` |
 
@@ -137,4 +137,6 @@ issue 判据 → 映射：契约测试/变异→WP1；「不带守卫逐字节�
 3. **`expect_sha256` 是否进本账**：建议**不进**（§4.4 已披露 mtime 粒度极限，sha256 需框架整读比对，属下一增强）。
 4. **`fs.read` 的 `mtime` 常发 vs opt-in**：建议**常发**（纯增量字段、无兼容成本，opt-in 反而制造「忘了带参数」的新坑）。
 
-> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:32` 的 `src/kernel/fs_commands.cpp:210` 现应读作同文件 `:170`（`descriptor.serial = true;  // 同名串行`）——239→199 行由拆分笔 `7c14921`（超 500 行按职责组拆）造成，语义未变。同类锚点全表见 `docs/updater-electron-comparison.md` §12 末段 dated 块。
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:32` 的 `src/kernel/fs_commands.cpp@5db2bfe:210` 现应读作同文件 `:170`（`descriptor.serial = true;  // 同名串行`）——239→199 行由拆分笔 `7c14921`（超 500 行按职责组拆）造成，语义未变。同类锚点全表见 `docs/updater-electron-comparison.md` §12 末段 dated 块。
+>
+> **dated 归因勘正（2026-12-08 00:59 · 主线）**：上行「239→199 由拆分笔 `7c14921` 造成」现读不成立。实测链＝`7c14921`（12-04 07:21）把该件 615→239 行、拆完 `descriptor.serial = true` 恰在 :210＝**该行号零位移**；真正挪它的是 **`19976c6`**（12-04 19:00，#19 WP1 写侧守卫落面，239→199 ⇒ serial 现 :170）。三笔祖先性用 `merge-base --is-ancestor` 逐对实测；`@5db2bfe`（18:46，239 行／serial :210）那棵树里本锚是**写下即现值**，不是旧锚。逐格行长与判例见 `docs/updater-electron-comparison.md` §12「dated 接门前置落地」块。本稿正文与上行旧叙述均不改写。
