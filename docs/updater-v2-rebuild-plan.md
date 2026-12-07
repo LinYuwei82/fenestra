@@ -256,3 +256,46 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   测试必须在回调内拷出字节；留 span＝悬垂读（首轮 `http_iface` 正是这样「绿得可疑」）。
   ② 变异还原后必须 `touch` 源并确认 `.o` 严格更新：同秒 mtime 会让 make 判定无需重编，
   表现是「源码 sha 已回到基线、用例仍红」的假红（本轮 M3／M5 各撞一次）。
+
+## 13. 落地轮（dated 2026-12-07 · WP-3 信任根）
+
+- **范围**：v2 自有 JSON／base64 严格解码＋外层信封、`Keyring`（`KeyPurpose`+`key_id`）、发布游标存储
+  （`judge_release` 纯判定＋内存／文件两实现）、`AutoUpdater::check_for_updates` 的顺序纪律。
+  新件＝`updater/src/{json,base64,manifest,keyring,state,updater}.*` ＋ `include/fns/updater/{manifest,keyring,state,updater}.h`
+  ＋四本用例 `updater/tests/{manifest,keyring,release_state,trust}_test.cpp`。
+- **四面账（本机实测）**：三门同开全量 ctest **107/107**（较 WP-2 ＝＋4 本，构建日志 0 warning）；
+  默认 OFF 86/86 且不产出 `libfns_updater*`；`check_line_limit.py` OK（新件最大 `json.cpp` 490 行，已贴近顶格）；
+  旧档 11 条 `_back` 未受影响。
+- **ctest 命名避让第二处**：`state`／`state_test` 已被 kernel 侧占用（`CMakeLists.txt:1037-1040`），
+  v2 游标用例据此更名 `release_state`／`release_state_test`。其余 `manifest`／`keyring`／`trust` 无撞名。
+- **裁决 C 三面落点**（不是文档声明，是跑出来的用例）：
+
+  | 条 | 用例 | 断言 |
+  | --- | --- | --- |
+  | ① 先验签后解析 | `trust` ①／①b／①c | 篡改 payload ＋ 用另一把合法密钥签 ⇒ `SignatureInvalid`，且 profile 的 `supports`/`parse` 计数**均为 0**；①c 用合法清单证明计数 1（否则「0」是空断言） |
+  | ② `release_seq` 回滚保护 | `trust` ②／②b／②c／②d ＋ `release_state` 判重全表 | 序号回退 ⇒ `ReplayDetected` 且游标保前值；同序号同版本 ⇒ 幂等放行；同序号异版本 ⇒ `ReplayDetected`；游标 `commit` 自身拒绝回退（store 层第二道门） |
+  | ③ 用途隔离 | `keyring` 2／3 ＋ `trust` ⑥⑦ | Appcast 钥不得签清单：`select(Manifest,"<appcast id>")` ⇒ `KeyNotFound`；缺 `key_id` 时唯一则取、多把 ⇒ `KeyAmbiguous`、零把 ⇒ `KeyNotFound` |
+  | Q3 谱系隔离 | `release_state` 用例 2 | `fns-v1` 游标 seq=9 不压制 `fns-v2` seq，反之亦然（键＝product＋format＋channel） |
+
+- **一处按「删代码」覆写裁决 C 的字面**：③ 原文写「`key_id` 缺失时按 v1 兼容取唯一 Manifest 键」——「唯一则取」保留，
+  但 v1 那条**「keyring 为空就回退裸 `public_key_hex`」的兜底在新模块不存在**（§11.2 A）。
+  后果是一条明确行为差：配置漏登记密钥时 v2 首次检查即 `KeyNotFound`，而非拿调用方另传的公钥凑合验（`trust` ⑥ 钉住）。
+- **`AlreadySeen` 语义定档**（首轮用例曾把它与「无更新」混为一谈，属测设错，不是实现错）：
+  同序号同版本＝**幂等放行、照常返回 `UpdateInfo`**，否则一次下载失败后再也拿不到同一版本；
+  「已是当前版本」才返回 `nullopt`。写进 `state.h` 注释与 `trust` ②b／②d 两条用例。
+- **首轮实测缺陷（v2 自有件，不外溢 v1）**：`base64_decode` 的尾组残留位只校了低 6 位，
+  两字符组里 `b` 的低 4 位残留被放过——`"YR=="` 曾被解成 `0x61` 而非拒绝。判据＝`manifest` 用例该行先红，
+  修＝掩码改 `0xFFFF`（位序 a=23..18／b=17..12／c=11..6／d=5..0）。非安全洞（比对用解码后的原始字节），
+  但违「严格解码」契约，留档以免后人在此处放松。
+- **五把变异锚闭环**（刀落上→点名用例先红→sha 级还原→重编回绿）：
+  M1 验签失败改成继续（`return SignatureInvalid` → `verified = true`）→ `trust` ① 红（`<value>`＋profile 计数非 0）；
+  M2 渠道判定的两个实参互换 → `trust` ④ 红（beta 漏进 stable，且 `cursor_key("beta")` 被污染）；
+  M3 同序号异版本并入幂等分支 → `release_state` 判重表＋`trust` ②c 双红；
+  M4 内存游标的回退拒绝改成恒假 → `release_state` 红；
+  M5 选钥忽略 `purpose` → `keyring` 红（三条：跨用途命中、`crossed` 不再报错）。
+- **手法补记（覆写 §12 的 ②）**：同秒 mtime 不只造成「还原后仍红」的假红，也造成「刀没落上」的**假锚**
+  （本轮 M2 第二轮就报了「变异未致红」，实为 mutated 构建被 make 跳过）。故 `bump()`（等待→`utime`→再等待）
+  在**每把刀落刀后与还原后各做一次**，不能只做还原侧。
+- **残项（交 WP-4）**：feed 取回（`HttpFeedSource`）、`sha512`（v2 自有件，当前清单只在解析期校形态）、
+  流式下载与断点续传（裁决 B 四类回退触发）、`Content-Range` 解析进 fuzz 面。
+
