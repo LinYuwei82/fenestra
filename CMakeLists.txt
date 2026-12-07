@@ -357,6 +357,59 @@ if(FENESTRA_ENABLE_UPDATER_BACK)
 
 endif()
 
+# ---------- v2 自动更新模块（默认关闭，不影响默认构建） ----------
+# 参照 electron-updater 形态重建，信任根与 v1 一致（验签先于解析＋release_seq 防重放）。
+# 与备用档 FENESTRA_ENABLE_UPDATER_BACK 可同时 ON：两者命名空间/目标名/ctest 名全不重名，
+# 缓冲期内互为回退路（回退姿势＝开备用档门，见 docs/updater-v2-rebuild-plan.md WP-8）。
+option(FENESTRA_ENABLE_UPDATER "Build the v2 auto-update module" OFF)
+if(FENESTRA_ENABLE_UPDATER)
+    add_library(fns_updater STATIC
+        updater/src/version.cpp
+        updater/src/channel.cpp
+        updater/src/http_system.cpp
+    )
+    target_include_directories(fns_updater PUBLIC updater/include)
+    target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
+    fns_apply_warnings(fns_updater)
+
+    if(FENESTRA_BUILD_TESTS)
+    # 错误码表：穷举性由 to_string 无 default ＋ -Wswitch 保证，本用例保证文案不塌陷。
+    add_executable(error_test updater/tests/error_test.cpp)
+    target_include_directories(error_test PRIVATE updater/src)
+    target_link_libraries(error_test PRIVATE fns_updater)
+    fns_apply_warnings(error_test)
+    add_test(NAME error COMMAND error_test)
+
+    add_executable(version_test updater/tests/version_test.cpp)
+    target_include_directories(version_test PRIVATE updater/src)
+    target_link_libraries(version_test PRIVATE fns_updater)
+    fns_apply_warnings(version_test)
+    add_test(NAME version COMMAND version_test)
+
+    add_executable(channel_test updater/tests/channel_test.cpp)
+    target_include_directories(channel_test PRIVATE updater/src)
+    target_link_libraries(channel_test PRIVATE fns_updater)
+    fns_apply_warnings(channel_test)
+    add_test(NAME channel COMMAND channel_test)
+
+    # Q1／Q2 的默认档是裁决，不是随手写的初值。（kernel 侧已有 `config` 用例，故本项命名
+    # updater_options，避免与平台配置测试重名。）
+    add_executable(options_test updater/tests/options_test.cpp)
+    target_include_directories(options_test PRIVATE updater/src)
+    target_link_libraries(options_test PRIVATE fns_updater)
+    fns_apply_warnings(options_test)
+    add_test(NAME updater_options COMMAND options_test)
+
+    # get_stream 默认退回实现的交付/取消契约（Fake 只实现 get）。
+    add_executable(http_iface_test updater/tests/http_iface_test.cpp)
+    target_include_directories(http_iface_test PRIVATE updater/src)
+    target_link_libraries(http_iface_test PRIVATE fns_updater)
+    fns_apply_warnings(http_iface_test)
+    add_test(NAME http_iface COMMAND http_iface_test)
+    endif()
+
+endif()
+
 # ---------- 发布清单签名工具（独立门，默认关闭） ----------
 # 早于清单切 v2 就位：fns-sign 不能压在更新模块门里，否则会出现
 # 「新清单已发、签名工具还在旧门内」的窗口。当前仍复用 v1 的 base64/信封代码，
