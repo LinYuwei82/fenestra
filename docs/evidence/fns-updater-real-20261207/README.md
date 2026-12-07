@@ -239,6 +239,15 @@ H255 `192.168.2.125`：同一编译器 19.44.35230，SDK 只有 10.0.22621.0，O
 - **本地 `echo` 写日志会吃掉路径里的反斜杠转义**：`"D:\fns-lineD…\build-upd"` 落盘成
   `D:ns-lineD…uild-upd`（`\f`＝换页、`\b`＝退格）。本轮踩在 `win200-win-ctest-e2e.log` 与
   `h255-win-ctest-cli.log` 头部，已用 python 按字节修回并留此记录；跨机路径串一律走文件或正斜杠。
+- **修完一类坑的同一轮，自己追加的台账又踩了它（连环踩）**：api.md 的站内 404 链接修掉后，本 README
+  追记 2 又写了 `[…](../../updater/tests/cancel_event_test.cpp)`，`docs/evidence/` 两级深 ⇒ `../../`
+  恰好逃出 mkdocs docs 面，strict 当场中止（run `47833310489`）。收尾判据＝`mkdocs build --strict`
+  RC=0 且输出里 `not found` 计 0（硬门），链接形 grep 只当辅助——**判例正文引用模式本身会被
+  grep 自命中**（本条引文就是命中的那 1 处），要 0 命中的可重复判据得把命令写进脚本或 CI，
+  正文只留结论。
+- **run `pending` 时 jobs 列表为空 ⇒ `pend=0` 是假落定**：哨把未注册作业读成「全部完成」，
+  Release 面被误判 settled。收尾三件套＝run 级 `completed` **且** jobs 已注册（`length>0`）**且**
+  未完作业数 0；只认其一都会漏。
 
 ## 残项／清理清单（本轮**未删**，等逐项裁；历史目录不动）
 
