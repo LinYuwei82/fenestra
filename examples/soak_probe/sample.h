@@ -7,7 +7,8 @@
 //
 // 口径与 examples/leak_probe/main.cpp 的 take_sample 对齐：
 // - Windows：GetProcessHandleCount / GetProcessMemoryInfo / CreateToolhelp32Snapshot；
-// - macOS：task_info(TASK_BASIC_INFO).resident_size / proc_pidinfo(PROC_PIDLISTFDS)；
+// - macOS：task_info(TASK_VM_INFO).phys_footprint / proc_pidinfo(PROC_PIDLISTFDS，传真缓冲
+//   并按返回量扩容；空缓冲探测只给容量分档值，见 sample.cpp 的 count_fds_mac)；
 // - Linux：/proc/self/status VmRSS / /proc/self/fd / /proc/self/task。
 // child / zombie 为本进程子进程计数（shell.spawn 双 fork 后应由 init 回收，
 // 残留即回归信号；判例见 src/kernel/shell_commands_exec_posix.cpp 的 spawn_detached）。

@@ -102,6 +102,28 @@ long long thread_count_mac() {
     return value;
 }
 
+// macOS 的 proc_pidinfo 不接受「空缓冲问需求量」：实测传 nullptr/0 恒返回同一个字节数
+// （连 dup 六个描述符后仍报 360 字节＝45 个），按返回值换算就是一条永不增长的假曲线。
+// 正解＝传真缓冲、只有返回量填满缓冲才扩容重试。判例＝fd 变异锚在 mac 恒 caught=false。
+long long count_fds_mac() {
+    const int self = static_cast<int>(getpid());
+    int cap = 64;
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        std::string buffer(static_cast<std::size_t>(cap) * PROC_PIDLISTFD_SIZE, '\0');
+        const int bytes =
+            proc_pidinfo(self, PROC_PIDLISTFDS, 0, buffer.data(), static_cast<int>(buffer.size()));
+        if (bytes < 0) {
+            return -1;
+        }
+        const int filled = bytes / static_cast<int>(PROC_PIDLISTFD_SIZE);
+        if (filled < cap) {
+            return filled;
+        }
+        cap *= 2;
+    }
+    return -1;
+}
+
 // sysctl 全进程表：ppid 命中自身即子进程；p_stat == SZOMB 即僵尸。
 // 自检：表内必须能看到本进程自身，否则说明枚举被截断或权限受限——此时
 // 「子进程 0、僵尸 0」是假绿，通道按不可用处理。
@@ -283,10 +305,9 @@ Sample take_sample(long long t_ms, int round) {
     if (kr == KERN_SUCCESS && vm_info.phys_footprint > 0) {
         sample.rss_kb = known(static_cast<long long>(vm_info.phys_footprint / 1024));
     }
-    const int self = static_cast<int>(getpid());
-    const int bytes = proc_pidinfo(self, PROC_PIDLISTFDS, 0, nullptr, 0);
-    if (bytes > 0) {
-        sample.fds = known(bytes / PROC_PIDLISTFD_SIZE);
+    const long long fds = count_fds_mac();
+    if (fds >= 0) {
+        sample.fds = known(fds);
     }
     const long long threads = thread_count_mac();
     if (threads > 0) {
