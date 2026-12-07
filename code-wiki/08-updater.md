@@ -27,6 +27,10 @@
 
 - **底座**（无状态、可单测）：`error.h`（含 `None` 共 27 值 + `to_string` + 7 码的 `error_detail`，新增 `InsecureTransport` / `AuthFailed` / `PackageUntrusted`）、`version.h`（恰三段、不 trim、无 `v` 前缀）、`channel.h`、`manifest.{h,cpp}`、`keyring.{h,cpp}`、`state.{h,cpp}`、`http.{h,cpp}`（`url_is_https` / `compose_request_headers`）、`feed.{h,cpp}`、`download.{h,cpp}`（`DownloadPolicy`）、`pkg_sign.{h,cpp}`、`apply*.{h,cpp}`、`electron_compat.h`（纯别名）。
 - **编排**：`AutoUpdater`（`updater.h:22-54`）＝`check_for_updates()` → `std::expected<std::optional<UpdateInfo>, UpdateError>`、`download_update(info, platform?, arch?, on_progress?, stop_token?)`、`downloader()`；构造可注入 `HttpClient`／`ReleaseStateStore`／`ManifestProfile`／`FeedSource`。
+- **异步取包面**（`async.{h,cpp}`，WP-12＝91／156 行）：`download_update_async(updater, info, AsyncDownloadOptions)`
+  → move-only 句柄 `AsyncDownload{valid, done, cancel, get}`；`AsyncDownloadOptions{platform, arch, on_progress, on_done, bus}`。
+  **薄封装而非第二套下载**：工作线程只调 `updater.downloader().download(...)`（`async.cpp:135-136`），重试／Range／
+  取消检查点／摘要校验全部沿用 §4；句柄析构＝`request_stop`＋`join`（`async.cpp:65-68`），`get()` 可重复取同一份缓存结果。
 - **调度**：`UpdaterService` + `ServiceOptions`（`service.h:29-121`）。
 - **事件流**（`events.h:16-107`）：9 种 kind（`checking` / `up-to-date` / `available` / `download-progress` / `downloaded` / `applying` / `applied` / `update-cancelled` / `error`）、`UpdateEvent{kind, info, received, total, error, package}`、`UpdateEventBus` 与 RAII `Subscription`——发射在锁外、退订幂等、订阅者异常向上抛。
 - 命名空间与 v1 归档隔离：v2 用 `fns::updater`，v1 用 `fns::updater_back`。

@@ -817,6 +817,8 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
 
   **线 A／C／D 文中凡引用 `CMakeLists.txt:409` 及其后的行号，按上表重算**（换算只有一条规则：≤408 不动，
   409-578 加 2，≥579 加 9）；用例数与五态势的账不受本笔影响（除下面那条 +1）。
+  ⇒ dated 指针（2026-12-07 · 主线定账轮补）：本句**按现况订正于 §24.1**＝`async_download` 随 `FENESTRA_ENABLE_UPDATER`
+  注册，**凡含 v2 的档各 +1**（五档实测 88／113／115／99／126）；此处保留的只是落地轮当时的措辞。
 - **实账（本机 macOS／arm64，全新 binaryDir `build-wp12`，未复用 `build-wp11`）**：
   `cmake configure` RC=0；`ctest -N` ＝ **115**（同一棵树去掉本笔＝114，差值恰为本笔的 `async_download` 一例，
   集合差已逐名核对：新增＝`async_download`，无删除）；全量 `ctest` ＝ **100% tests passed out of 115**，

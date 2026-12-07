@@ -295,6 +295,30 @@ Chinese source.
 > `docs/evidence/updater-downstream-20261207/inventory.md` (which also records that mote's pin `a2aec74`
 > predates WP-0, so mote is still compiling the v1 tree). The real-machine and CI verdicts are **unchanged**.
 
+> **Dated re-check (2026-12-07, WP-12 async download surface; overwrites the case counts and postures in items (1') and (2'))**:
+> (1'') v2 unit tests = **25** (plus `async_download`); the `add_test` span measures `CMakeLists.txt:430-580` (the new
+> registration block is `:581-587`, `add_test(NAME async_download` at `:587`) and the contract case `release_chain_v2`
+> is `:621`; the module option stays `:380` because it precedes both insert points. Conversion rule and the full
+> anchor table: `docs/updater-v2-rebuild-plan.md` section 24 - lines <=408 unchanged, 409-578 **+2**, >=579 **+9**.
+> (2'') The five macOS postures, each from a fresh binaryDir and `ctest -N` (measured in the main-line booking round,
+> section 24.1) = default OFF **88** / v2 only **113** / v2+SIGN **115** / archive only **99** / all three gates **126**,
+> i.e. **every posture that includes v2 gains +1** while the other two are byte-identical. ASan update-domain subset
+> **11/11** (`build-wp12-asan`; instrumentation proven by 709 asan symbols plus an undefined `___asan_init`), and the
+> three mutation anchors closed (cut the cancellation branch / cut the stop check at `download.cpp:261` / break the
+> progress bridge - each red lands on a named assertion).
+> (3'') New capability = **an official handle for fetching a package off the UI thread**: `download_update_async` /
+> `AsyncDownload` (`valid` / `done` / `cancel` / a repeatable `get`) in `async.h`. Shape = **a thin wrapper**: it starts
+> a thread, converts to a `std::stop_token` and delivers the terminal state, while the download still runs through the
+> same `UpdateDownloader::download`, so cancellation, Range resumption, retries and digest verification are cell-for-cell
+> identical to the synchronous entry (**a cancellation emits `update-cancelled` only, never `error`**; destroying the
+> handle means `request_stop` plus `join`). This releases mote's "missing async" migration gate; the call-site mapping and
+> the two genuine semantic differences (the `dest` parameter is gone, and there is no `max_attempts` counterpart) are in
+> `code-wiki/en/08-updater.md` section 3 and the dated note under item 1 of section 9 in
+> `docs/updater-electron-comparison.md`.
+> (4'') **The real-machine verdict is unchanged**: every WP-12 datum is macOS-local; Windows, Debian13 and CI were not
+> run (this pen is fenced off from pushing, dispatching and releasing), and `UpdaterService::tick()` remains a
+> synchronous entry - the service layer was not moved to async here.
+
 Chinese source: §3.7.
 
 ### 3.8 About page

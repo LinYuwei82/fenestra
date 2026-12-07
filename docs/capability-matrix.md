@@ -238,6 +238,23 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 > ④′ 上文 ③「真机面全未验」的判定**不变**：本轮全部证据仍是本机面（macOS ctest／ASan／变异），
 > Windows 与 Debian13 的 v2 全链无实拍，CI 定账未收，不得据此升档。
 
+> **2026-12-07 复核（WP-12 异步取包面轮，覆写 ①′／②′ 的用例数与档位）**：
+> ①″ v2 单测＝**25 项**（＋`async_download`），`add_test` 现测范围 `CMakeLists.txt:430-580`（新用例登记块
+> `:581-587`，`add_test(NAME async_download` ＝ `:587`），契约 `release_chain_v2` `:621`；模块门仍 `:380`
+> （在位移起点之前）。锚点换算规则与逐格表见 `docs/updater-v2-rebuild-plan.md` §24：≤408 不动／409-578 **+2**／≥579 **+9**。
+> ②″ macOS 五态势（各自全新 binaryDir 的 `ctest -N`，主线定账轮实测＝重建方案 §24.1）＝默认 OFF **88**／
+> 仅 v2 **113**／v2+SIGN **115**／仅归档 **99**／三档全开 **126**＝**凡含 v2 的三档各 +1**，其余两档逐字不变；
+> ASan 更新域子集 **11/11**（`build-wp12-asan`，`nm` 709 个 asan 符号＋`___asan_init` 未定义引用＝插桩真生效）；
+> 变异锚三把闭环（削取消分路／削 `download.cpp:261` 停止位／断进度转发，红因逐条命中点名断言）。
+> ③″ 新增能力＝**给 UI 线程之外取包的官方句柄**＝`async.h` 的 `download_update_async`／`AsyncDownload`
+> （`valid`／`done`／`cancel`／可重复 `get`）。形态＝**薄封装**：起线程＋转 `std::stop_token`＋交付终态，
+> 取包仍走同一个 `UpdateDownloader::download`，故取消／Range 续传／重试／摘要校验的语义与同步入口逐格相同
+> （**取消只出 `update-cancelled`，不出 `error`**；句柄析构＝`request_stop`＋`join`）。mote 迁移的「缺异步」硬门
+> 由此解除，调用点映射与两处真语义差（`dest` 参数消失／`max_attempts` 无对应格）见
+> `code-wiki/08-updater.md` §3 与 `docs/updater-electron-comparison.md` §9 条 1 的 dated 处置。
+> ④″ **真机判定仍不变**：WP-12 的证据全在 macOS 本机面，Windows／Debian13 与 CI 面**未跑**（本笔禁区＝
+> 不推送／不 dispatch／不发版）；`UpdaterService::tick()` 仍是同步入口，本笔没把服务层搬到异步。
+
 > **dated 复核（2026-12-07 · WP-11 后；只覆写 ①′ 的行号，用例数与五态势不变）**：WP-11 往 `fns_cli`
 > 源列表插了一行 `tools/cli/src/release_trust.cpp`（含注释＝`:100-101`），**其后所有 `CMakeLists.txt`
 > 锚整体 +2**：模块门 :378→**:380**、v2 块 :379-580→**:381-581**、`add_test` 区间 :426-576→

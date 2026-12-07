@@ -27,6 +27,11 @@
 
 - **Primitives** (stateless, unit-testable): `error.h` (27 values incl. `None` + `to_string` + `error_detail` for 7 codes, with `InsecureTransport` / `AuthFailed` / `PackageUntrusted` added), `version.h` (exactly three segments, no trimming, no `v` prefix), `channel.h`, `manifest.{h,cpp}`, `keyring.{h,cpp}`, `state.{h,cpp}`, `http.{h,cpp}` (`url_is_https` / `compose_request_headers`), `feed.{h,cpp}`, `download.{h,cpp}` (`DownloadPolicy`), `pkg_sign.{h,cpp}`, `apply*.{h,cpp}`, `electron_compat.h` (aliases only).
 - **Orchestration**: `AutoUpdater` (`updater.h:22-54`) = `check_for_updates()` → `std::expected<std::optional<UpdateInfo>, UpdateError>`, `download_update(info, platform?, arch?, on_progress?, stop_token?)`, `downloader()`; the constructor accepts injected `HttpClient` / `ReleaseStateStore` / `ManifestProfile` / `FeedSource`.
+- **The async download surface** (`async.{h,cpp}`, WP-12 = 91 / 156 lines): `download_update_async(updater, info, AsyncDownloadOptions)`
+  -> the move-only handle `AsyncDownload{valid, done, cancel, get}`; `AsyncDownloadOptions{platform, arch, on_progress, on_done, bus}`.
+  **A thin wrapper, not a second downloader**: the worker only calls `updater.downloader().download(...)` (`async.cpp:135-136`), so retries,
+  Range, the cancellation checkpoints and digest verification all stay as in section 4; destroying the handle means `request_stop` plus
+  `join` (`async.cpp:65-68`), and `get()` can be called repeatedly for the same cached result.
 - **Scheduling**: `UpdaterService` + `ServiceOptions` (`service.h:29-121`).
 - **Event stream** (`events.h:16-107`): 9 kinds (`checking` / `up-to-date` / `available` / `download-progress` / `downloaded` / `applying` / `applied` / `update-cancelled` / `error`), `UpdateEvent{kind, info, received, total, error, package}`, `UpdateEventBus` and RAII `Subscription` — emission happens outside the lock, unsubscribe is idempotent, subscriber exceptions propagate.
 - Namespaces stay isolated from the v1 archive: v2 uses `fns::updater`, v1 uses `fns::updater_back`.
