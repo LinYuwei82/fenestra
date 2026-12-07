@@ -6,6 +6,15 @@
 > 本笔只补文首处置说明与 §12.8 的 dated 锚点重测，**正文与 §12 各条一律不改写**（含 §12.6 那句「若入库须先按本节把
 > 正文一次性对齐」——该条件本轮**未执行**，理由与待裁清单见 §12.8 末段）。
 
+> **对齐处置（dated 2026-12-07 · 线 A 裁定轮，本笔）**：§12.8 末段那条待裁项已裁定＝**补做对齐**。理由＝文首所述
+> 入库条件是本稿自设的，而该稿已随 `4ab6b16` 入库；§1 这类「一屏结论」表会被当作**现况**读，留着「v2 只有 sha512
+> 复算／清单侧无请求头」这种对自家代码的失实断言，比留着旧措辞代价更大。
+> 本笔只改**被 WP-9／WP-10 覆写的结论格**（§1 四行＋净差句、§2 一处锚、§3 取消事件行、§4 两行、§5 两条、
+> §7／§8 的 `config.h` 锚、§9.2／§9.4／§9.6／§9.7、§10 一条边界），每格在原位标 `（原口径见 §12.9）`；
+> **§12.1–§12.8 一字不删**＝原口径、在途登记、撤回记录全部留在台账里。
+> **行号口径自此分两面**：本笔改写过的格子按现测树 **`4ab6b16`**（WP-11 之后的文档面顶端）逐格 `grep -n` 复核，
+> 结果与替换前原文一并列在 §12.9；未被本笔触及的格子仍按文首声明的 `01e8245` 读（其漂移由 §12.8 登记，未在本笔重测）。
+
 > 状态：**对比稿（2026-12-07 盘上实测，含 §12 勘误与锚点重算）**。本稿不做实现动作；v2 的残项队列以
 > `docs/updater-v2-rebuild-plan.md` §17 为准，本稿只回答「与 electron-updater 差在哪儿、差得有道理吗」。
 > 对比对象＝**重建中的 v2**（`updater/`，门 `FENESTRA_ENABLE_UPDATER` 默认 OFF，WP-0～WP-7 已落但
@@ -26,26 +35,28 @@
 | --- | --- | --- |
 | 形态 | Node/Electron 主进程内的 `autoUpdater` 单例（EventEmitter） | C++23 静态库；对象由宿主自建，无全局态 |
 | 开箱即用度 | **高**：默认自动查、自动下、退出时装 | **低**：默认不轮询、不自动下载（§11.1 Q2 裁决） |
-| 清单可信 | 裸 YAML，元数据**无 detached signature**；靠 TLS ＋仓库权限 | **Ed25519 签名信封**＋`key_id`＋用途隔离（`updater/include/fns/updater/manifest.h:20`） |
-| 回滚防护 | 只挡版本序（`allowDowngrade=false`） | 版本序**＋**`release_seq` 单调游标，回退＝`ReplayDetected`（`updater/include/fns/updater/state.h:56`） |
-| 包可信 | **OS 级签名校验**（Windows Authenticode／macOS Squirrel） | 只有清单声明的 `sha512` 复算（`updater/include/fns/updater/install.h:40`） |
+| 清单可信 | 裸 YAML，元数据**无 detached signature**；靠 TLS ＋仓库权限 | **两档**：默认 `Simple` 接受裸清单体，显式 `High` 才要求 **Ed25519 签名信封**＋`key_id`＋用途隔离（`updater/include/fns/updater/manifest.h:20`、`config.h:41-44` 与默认档 `:62`）。两档共有、且不降级的硬规则＝**带签名必先验签**，Simple 只多接受「完全不带签名」这一种形态（`config.h:39-40`；原口径见 §12.9） |
+| 回滚防护 | 只挡版本序（`allowDowngrade=false`） | 版本序**＋**`release_seq` 单调游标，回退＝`ReplayDetected`（`updater/include/fns/updater/state.h:58` 的 `commit` 拒绝游标回退） |
+| 包可信 | **OS 级签名校验**（Windows Authenticode／macOS Squirrel） | **Simple 档同样过操作系统签名核验**＝Windows `WinVerifyTrust`／macOS `SecStaticCode`（`updater/include/fns/updater/pkg_sign.h:18` 判定表＋`:59` 入口，证据三条见 `config.h:34-38`）；`.zip`／`.tar.gz`／`.AppImage`／`.dmg` 等非代码对象判 `Unsupported` 放行＝**与 electron 同水位而非更严**；`High` 档沿用清单摘要复算（`updater/include/fns/updater/install.h:40`）（原口径见 §12.9） |
 | 传输省量 | blockmap 字节差量（默认开） | 无差量；**断点续传四类回退**（默认开） |
-| 下发面 | 6 家 provider ＋鉴权头＋跨跳头策略 | `FeedSource` 抽象＋HTTP 一种实现，**无请求头入口**（`updater/include/fns/updater/http.h:43`） |
-| 灰度 | `stagingPercentage`（按用户 ID 数值比对） | 无此格 |
-| 验证账 | 生态级久经使用 | 本机 120/120＋ASan 19/19＋13 把变异锚；**CI 与真机账未收** |
+| 下发面 | 6 家 provider ＋鉴权头＋跨跳头策略 | `FeedSource` 抽象＋HTTP 一种实现，**带请求头**＝静态头 `config.h:64` ＋ 逐次回调 `:66`，由 `compose_request_headers`（`updater/include/fns/updater/http.h:50-51`）统一组装；无 provider 生态（§10）（原口径见 §12.9） |
+| 灰度 | `stagingPercentage`（按用户 ID 数值比对） | 无此格（吃 electron 清单时该字段被忽略＝渐进发布在 fns 侧不生效，`docs/api.md` §11） |
+| 验证账 | 生态级久经使用 | 本机五态势（全新 binaryDir，`ctest -N`）**88／112／114／99／125**＋ASan 更新器子集 **24/24**；变异锚按 WP 分批有名（重建方案 §20 六把／§21 七把／§22 七把）；**CI 与三平台真机账未收**（原口径见 §12.9） |
 
 **净差一句话**：electron 赢在分发便利与生态（provider、差量、灰度、通知、开箱自动装），v2 赢在
-**清单这一格可验证性**（签名＋序号＋用途隔离，且顺序纪律有变异锚钉住）。两边各缺对方一格硬能力：
-electron 缺「元数据签名」，v2 缺「安装包 OS 签名校验」——最后一格正在被 §12.4 的在途改造补上。
+**清单这一格可选的可验证性**（`High` 档的签名＋序号＋用途隔离，且顺序纪律有变异锚钉住）。
+「v2 缺安装包 OS 签名校验」这一格**已不再成立**＝WP-9 的 `pkg_sign` 把 Simple 档拉到与 electron 同一水位
+（§5.1、§12.6）；剩下的差额是**单向的**：electron 没有「元数据签名」这个格子，v2 没有 provider 生态／
+字节差量／灰度／内建通知（§9、§10）（原口径见 §12.9）。
 
 ## 2. API 形态
 
 | 语义 | electron（源码位点） | v2（头文件位点） |
 | --- | --- | --- |
-| 配置注入 | 单例上的可变属性：`autoDownload`／`allowDowngrade`／`autoInstallEvent`（`AppUpdater.ts:168/193/293`） | 构造期聚合：`updater/include/fns/updater/config.h:23` `UpdaterOptions`；调度参数另在 `updater/include/fns/updater/service.h:29` `ServiceOptions` |
+| 配置注入 | 单例上的可变属性：`autoDownload`／`allowDowngrade`／`autoInstallEvent`（`AppUpdater.ts:168/193/293`） | 构造期聚合：`updater/include/fns/updater/config.h:47` `UpdaterOptions`（原锚 `:23` 已漂移，WP-9 加了 `SecurityLevel` 注释块）；调度参数另在 `updater/include/fns/updater/service.h:29` `ServiceOptions` |
 | 检查 | `checkForUpdates()` → Promise | `updater/include/fns/updater/updater.h:36` `check_for_updates()` → `expected<optional<UpdateInfo>, UpdateError>`；`nullopt`＝无更新，**错误不返回部分结果** |
 | 一站式带通知 | `checkForUpdatesAndNotify(downloadNotification?)`（`AppUpdater.ts:806`） | **无对应物**（框架不内建通知与系统对话框） |
-| 下载 | `downloadUpdate()` → Promise<boolean>（异步、可取消） | `updater/include/fns/updater/updater.h:40` `download_update()`＝**同步**＋`std::stop_token`；下载器本体 `updater/include/fns/updater/download.h:35` |
+| 下载 | `downloadUpdate()` → Promise<boolean>（异步、可取消） | `updater/include/fns/updater/updater.h:40` `download_update()`＝**同步**＋`std::stop_token`；下载器本体 `updater/include/fns/updater/download.h:47`（原锚 `:35`） |
 | 装并重启 | `quitAndInstall(options \| boolean, legacyIsForceRunAfter?)`（`BaseUpdater.ts:262`） | `updater/include/fns/updater/service.h:86` `quit_and_install()` 按 `InstallPolicy` 三档分派 |
 | 启动补装 | `installPendingUpdateIfAvailable()`（`AppUpdater.ts:257`）＋ `"onNextLaunch"` 自动装 | `updater/include/fns/updater/service.h:90` `install_pending_at_startup()`（宿主启动早期显式调；`updater/include/fns/updater/install.h:52`） |
 | 事件订阅 | `on(event, handler)`（Node EventEmitter） | `updater/include/fns/updater/events.h:71` `UpdateEventBus::subscribe()` → `shared_ptr<Subscription>`，**析构即退订**；`unsubscribe()` 幂等 |
@@ -61,10 +72,10 @@ electron 缺「元数据签名」，v2 缺「安装包 OS 签名校验」——�
 | `checking-for-update` | `checking` | 都在网络动作之前 |
 | `update-not-available` | `up-to-date` | 同义 |
 | `update-available` | `available` | v2 的 `available` 语义更强：**已过信任根**的候选 |
-| `download-progress` | `download-progress` | v2 载荷只有 `received`/`total`（`updater/include/fns/updater/events.h:56-58`）；electron 是 `ProgressInfo`（含百分比与速率，字段名见 §11.3） |
-| `update-downloaded` | `downloaded` | v2 钉「末次进度上报与 `downloaded` 都只在校验通过之后」（`updater/include/fns/updater/download.h:25` 上方注释 `:22-24`） |
-| `update-cancelled` | **缺** | v2 只有 `UpdateError::Cancelled` 错误码（`updater/include/fns/updater/error.h:33`），没有取消事件格（在途已补 `UpdateEventKind::Cancelled`，见 §12.4） |
-| `login` | **缺** | v2 无交互式鉴权缝（与 §9.2 同源） |
+| `download-progress` | `download-progress` | v2 载荷只有 `received`/`total`（`updater/include/fns/updater/events.h:65-66`，原锚 `:56-58`）；electron 是 `ProgressInfo`（含百分比与速率，字段名见 §11.3） |
+| `update-downloaded` | `downloaded` | v2 钉「末次进度上报与 `downloaded` 都只在校验通过之后」（`updater/include/fns/updater/download.h:24` 的终态语义注释；原锚 `:25`／`:22-24`） |
+| `update-cancelled` | `update-cancelled`＝`UpdateEventKind::Cancelled`（`updater/include/fns/updater/events.h:30`） | WP-9 已补（原记「缺」＝§12.9）。错误码 `UpdateError::Cancelled`（`updater/include/fns/updater/error.h:34`）与事件格并存。**方向差异**＝v2 明确把「取消」与「失败」分开：`Cancelled` 与 `Error` 互斥、游标与待装标记都不动、**不计入连续失败数**（`events.h:61`，`docs/api.md` §11 事件流段）＝宿主不会因一次中止被推高退避 |
+| `login` | **无此格** | v2 不走「发事件等宿主补凭据」的姿势，改由配置期回调承担＝`AuthChallenge`（`updater/include/fns/updater/config.h:66`、`http.h:41`）：请求发出前同步问一次，返回 `false`＝`AuthFailed` 且**连接不发**（`error.h:40`）。原记「无交互式鉴权缝」仍成立＝没有会话式重登，但鉴权入口本身已有（§12.9） |
 | — | `applying`／`applied` | electron 无此两格；v2 因 `DeferredAtStartup` 需要「补装发生了什么」的可观测量 |
 
 ## 4. feed 与清单格式
@@ -72,14 +83,14 @@ electron 缺「元数据签名」，v2 缺「安装包 OS 签名校验」——�
 | 点 | electron | v2 |
 | --- | --- | --- |
 | 取几个文件 | `getChannelFilename` ＝ `` `${channel}.yml` ``（`util.ts:34`），Generic provider 只取该渠道文件；平台后缀规则见 §11.2 | **单份** `manifest-feed.json` 覆盖三平台×多形态，渠道内嵌在 payload 里 |
-| 外层结构 | 裸 YAML/JSON，无签名层 | `{"payload","signature","key_id?"}`（`updater/include/fns/updater/manifest.h:20`）；验签**只对 payload 原始字节**（`updater/include/fns/updater/keyring.h:56-57`） |
-| 摘要 | `sha512`（base64）＋ `blockMapSize` | 同形 `sha512_b64`（`updater/include/fns/updater/manifest.h:60`）；无 blockmap 格 |
-| 多产物 | `files[]`（url/sha512/size） | `files[]`（url/sha512/size/**platform/arch**）——平台/架构进清单，由宿主显式给探测值（`updater/include/fns/updater/download.h:43`） |
+| 外层结构 | 裸 YAML/JSON，无签名层 | **按档位分**：`High` 只认 `{"payload","signature","key_id?"}`（`updater/include/fns/updater/manifest.h:20`），验签**只对 payload 原始字节**（`updater/include/fns/updater/keyring.h:57`）；`Simple` 额外接受「外层连签名都没有」的裸清单体，代价是作者性证据改由 HTTPS＋摘要＋包体签名三条共同提供（`config.h:34-38`；`updater/src/updater.cpp:60-67`）。两档共有的规则＝带签名而验不过绝不降级放行（`updater.cpp:78-95`） |
+| 摘要 | `sha512`（base64）＋ `blockMapSize` | 同形 `sha512_b64`（`updater/include/fns/updater/manifest.h:62`，原锚 `:60`）；无 blockmap 格 |
+| 多产物 | `files[]`（url/sha512/size） | `files[]`（url/sha512/size/**platform/arch**）——平台/架构进清单，由宿主显式给探测值（`updater/include/fns/updater/download.h:55-58`，原锚 `:43`） |
 | 选择规则 | provider/updater 各自匹配 target | `updater/include/fns/updater/manifest.h:95` `select_artifact` 取**第一个**匹配项＝顺序契约；发布链按「同平台可安装形态在前」定序（`scripts/gen_release_manifest.py:14`） |
 | 身份/谱系 | 无「认领」概念 | `schema==2` ＋ `format=="fns-v2"` 才认领（`updater/include/fns/updater/manifest.h:55`，身份判定 `:45`）；v1 清单＝`UnsupportedSchema`，绝不按 v2 语义解释 |
 | 版本语义 | semver 全套（预发布、`allowPrerelease`） | **恰好三段纯数字**，不 trim、不带 `v`、无预发布位（`updater/include/fns/updater/version.h:13`） |
 | 灰度 | `stagingPercentage`（`AppUpdater.ts:843`，默认逻辑见 :666） | 无 |
-| 迁移入口 | — | 发布链 `gen_release_manifest.py --from-latest-yml` 读现成 electron feed；**客户端零 YAML 解析器** |
+| 迁移入口 | — | **两侧都有入口**：发布链 `gen_release_manifest.py --from-latest-yml` 读现成 electron feed；客户端自 WP-10 起可**直接吃 `latest.yml`**＝`make_electron_feed_source`（`updater/include/fns/updater/electron_feed.h`＋`updater/src/electron_feed.cpp:320-333`），是接在既有 `FeedSource` 缝上的适配层，`updater.cpp`／`manifest.cpp`／`download.cpp` 0 行改动。原记「客户端零 YAML 解析器」已失效＝现况是「**一个只读 electron 子集的严格解析器**」（19 格非法形态逐个 `InvalidManifest`，见 §12.7 与 `docs/updater-v2-rebuild-plan.md` §21） |
 
 ## 5. 信任根：两栏的对称差
 
@@ -95,41 +106,53 @@ electron 缺「元数据签名」，v2 缺「安装包 OS 签名校验」——�
 5. **成品二次复核**：`DeferredAtStartup` 补装前复算摘要，坏包连包带标记一起摘掉且不进入 apply
    （`updater/src/install.cpp:162-177`，`install` 用例 `apply_calls == 0` 反向锚）。
 
-**electron 强**：
+**electron 侧仍需注意的差（WP-9 对齐后重述，原两条结论见 §12.9）**：
 
-1. **安装包 OS 签名校验**：Windows 侧有 `windowsExecutableCodeSignatureVerifier.ts` 并对 pending NSIS 包做
-   Authenticode 校验（`types.ts:201`），macOS 走 Squirrel/ShipIt 的签名链。`01e8245` 的 v2 只做 sha512 复算，
-   **不经 OS 信任链**（绿树整树替换与 AppImage 原地替换皆然）——该格有在途改造，见 §12.4。
-2. **feed 与下载携带凭据**：`headers` ＋ `crossOriginHeaders` 逐跳决定带哪些头（`types.ts:11-18`），
-   支持私有仓库与需要鉴权的 CDN；`01e8245` 的清单侧只有 `get(url)`（`updater/include/fns/updater/http.h:43`、`updater/src/feed.cpp:17`）——
-   同样在途，见 §12.4。
+1. **OS 包签名那一格已同轨，覆盖面不同**：electron 在 Windows 侧有 `windowsExecutableCodeSignatureVerifier.ts`
+   并对 pending NSIS 包做 Authenticode 复核（`types.ts:201`），macOS 走 Squirrel/ShipIt 的签名链。v2 的 Simple 档
+   现在也在成品落地后、进度终态发出前过 `verify_package_trust()`（`updater/include/fns/updater/pkg_sign.h:59-66`，
+   判定表 `:18`；不过＝删成品按 `PackageUntrusted` 返回，`error.h:41`）。**残余差在两处**：① 归档类形态
+   （`.zip`／`.tar.gz`／`.AppImage`／`.dmg`）本身不是代码对象，判 `Unsupported` **放行**＝Simple 对这几格实际是
+   「TLS＋摘要」，与 electron 同水位而非更严（`docs/api.md` §11「Simple 档的证据与已知边界」）；② macOS 的
+   公证（notarization）链 v2 不复算，只看签名状态（`SecStaticCode` 层）。
+2. **携带凭据这一格已补，但姿势不同**：electron 是 `headers` ＋ `crossOriginHeaders` 逐跳决定带哪些头
+   （`types.ts:11-18`）；v2 是**静态头 ＋ 同步回调**（`config.h:64`／`:66` → `compose_request_headers`，
+   `http.h:50-51`），清单 GET 与产物下载／续传走同一次组装（`updater/src/updater.cpp:64-67`、
+   `updater/src/download.cpp:217`、`updater/src/electron_feed.cpp:324`），回调返回 `false`＝`AuthFailed` 且请求不发。
+   差异＝v2 没有「按 host 自动剥离凭据」的内置逐跳策略，要做只能在回调里按 URL 自己判（`README.zh-cn.md:718` 的口径）。
+   **本笔新测得一条边界（未修，登记在 §12.9）**：这套组装只覆盖**内置**取数路径；宿主若注入自定义
+   `FeedSource`——含公开的 `make_http_feed_source`（`updater/src/feed.cpp:18` 调的是**不带请求头**的
+   `get(url)`，`http.h:58`）——清单侧的 `headers`／`auth` 与 Simple 的 HTTPS 门**都不生效**（该文件本轮 0 改动，
+   注入源的传输由宿主自负）。
 3. **装失败不硬退**：`cancelQuitOnInstallFailure` 在装不上时取消那次「等安装的退出」并补发 `error`
    （`BaseUpdater.ts:455`）——v2 对应物是 `install_pending_at_startup` 失败保留标记，但**不会**拦住宿主已经走到的退出流程。
 
-**结论**：不是谁全面占优。v2 的取舍是「元数据可验证优先」——清单被替换在 v2 下必然炸在验签或序号上，
-在 electron 下只需拿到 CDN 或仓库写权限；electron 的取舍是「交付物可验证优先」——包由 OS 信任链兜住，
-清单本身不设防。
+**结论**：不是谁全面占优，且「谁更严」按档位分开说才成立（原句只对了 `High`，见 §12.9）。
+v2 的 `High` 档把作者性押在**清单可验证**上——清单被替换必然炸在验签或序号上，而 electron 下只需拿到 CDN
+或仓库写权限；v2 的默认 `Simple` 档则与 electron **同轨**——作者性来自 TLS＋摘要＋包体 OS 签名三条，
+比 electron 多的只有一格＝序号防重放（`release_seq`，electron 无对应格），少的则是归档类包体的包签名证据
+（判 `Unsupported` 放行）。两档共享的顺序纪律与游标键隔离不因档位而放松（§5 前段 1–3 条）。
 
 ## 6. 下载与续传
 
 | 点 | electron | v2 |
 | --- | --- | --- |
 | 省量手段 | blockmap／bsdiff 字节差量，`disableDifferentialDownload` 默认 false（`AppUpdater.ts:377`）＝**默认开** | 无差量（§1 边界）；省量来自续传 |
-| 半截件 | pending 缓存目录 `pending/` ＋ `update-info.json`（`DownloadedUpdateHelper.ts:112/413`），再校验时按新元数据的 checksum 复核（:226） | `<目标摘要前缀>.partial`（`updater/include/fns/updater/download.h:50`）——**按摘要键控**，跨版本拼接无法发生 |
-| 续传回退 | 差量失败回全量 ⚠️（细节未逐字读） | 四类全有用例＋变异锚：①服务端忽略 `Range` 回 200 → 就地转全量（`updater/src/download.cpp:208`）；②`206` 回显 `start`≠盘上偏移或 `total`≠清单 `size` → 本段作废（`:233`）；③`416` 且盘长≠声明 → 删前缀重下（`:277`）；④**校验类**失败必删 partial（`:290` 体积／`:302` 摘要）。只有传输类失败与取消保留 |
-| 重试上界 | 内部重试 ⚠️ 未核次数语义 | `kMaxAttempts = 2` 有硬断言（`updater/src/download.cpp:23`，`download_verify` 用例钉「一轮续传＋一轮全量」） |
+| 半截件 | pending 缓存目录 `pending/` ＋ `update-info.json`（`DownloadedUpdateHelper.ts:112/413`），再校验时按新元数据的 checksum 复核（:226） | `<目标摘要前缀>.partial`（`updater/include/fns/updater/download.h:64`，原锚 `:50`）——**按摘要键控**，跨版本拼接无法发生 |
+| 续传回退 | 差量失败回全量 ⚠️（细节未逐字读） | 四类全有用例＋变异锚：①服务端忽略 `Range` 回 200 → 就地转全量（`updater/src/download.cpp:229`）；②`206` 回显 `start`≠盘上偏移或 `total`≠清单 `size` → 本段作废（`:247`）；③`416` 且盘长≠声明 → 删前缀重下（`:298`）；④**校验类**失败必删 partial（`:311` 体积／`:330` 摘要，删除点 `:312`／`:323`）。只有传输类失败与取消保留（原锚 `:208/:233/:277/:290/:302` 属更早树） |
+| 重试上界 | 内部重试 ⚠️ 未核次数语义 | `kMaxAttempts = 2` 有硬断言（`updater/src/download.cpp:24`，原锚 `:23`；`download_verify` 用例钉「一轮续传＋一轮全量」） |
 | 缓存清理 | 装完/换代时清 pending 目录（`DownloadedUpdateHelper.ts:313/331`） | **无 TTL/LRU 清扫**＝残项（§9.3） |
 
 ## 7. 安装落点与退出时机
 
 | 档 | electron | v2 | 平台可承诺范围 |
 | --- | --- | --- | --- |
-| 退出不装，下次启动补装 | `autoInstallEvent = "onNextLaunch"` ＋ `quitAndInstall({ waitUntilNextLaunch: true })` 同族（`AppUpdater.ts:241-247`） | **`DeferredAtStartup`＝默认**（`updater/include/fns/updater/config.h:17`） | 三平台都可 |
+| 退出不装，下次启动补装 | `autoInstallEvent = "onNextLaunch"` ＋ `quitAndInstall({ waitUntilNextLaunch: true })` 同族（`AppUpdater.ts:241-247`） | **`DeferredAtStartup`＝默认**（`updater/include/fns/updater/config.h:25` 枚举、`:57` 实值；原锚 `:17`） | 三平台都可 |
 | 退出前装完再退出 | 默认 `"onQuit"`（`AppUpdater.ts:193`） | `ImmediateOnQuit`（可选） | macOS／Windows 可；**Linux 不可承诺**（会话结束／SIGTERM 只收得到最终通知） |
 | 装完直接重启 | `"onQuit"` ＋ `autoRunAppAfterInstall = true`（`:268`） ⚠️ 组合语义未逐字核 | `RelaunchNow`（可选，需宿主先让出单实例锁，`updater/include/fns/updater/apply.h:80`） | 三平台都可，但须宿主配合 |
 | 只下不装 | `"manual"`（`AppUpdater.ts:188`） | 策略为空的服务实例＝只查只下，`quit_and_install` 报 `ApplyUnsupported`（`updater/include/fns/updater/service.h:54`） | — |
 
-**值得记的发现**：v2 选 `DeferredAtStartup` 为默认的理由是「Linux 退出路径来不及装」（`updater/include/fns/updater/config.h:13-15` 与
+**值得记的发现**：v2 选 `DeferredAtStartup` 为默认的理由是「Linux 退出路径来不及装」（`updater/include/fns/updater/config.h:16-18` 与
 `docs/updater-v2-rebuild-plan.md` §11.1），而 electron 在 v7 里新增的 `"onNextLaunch"` ＋ 启动期
 `installPendingUpdateIfAvailable()` 是同一姿势。也就是说，本模块「与 electron 不同」的默认档，如今是
 **与 electron 最新形态同构**，只比它早了三档平台硬约束的显式声明。
@@ -138,10 +161,11 @@ electron 缺「元数据签名」，v2 缺「安装包 OS 签名校验」——�
 
 | 开关 | electron 默认 | v2 默认 | 证据 |
 | --- | --- | --- | --- |
-| 自动下载 | `true` | `false` | `AppUpdater.ts:168` ／ `updater/include/fns/updater/config.h:32` |
-| 轮询 | 由宿主自己 `checkForUpdates()`，但装/下全自动 | `poll_interval = 0`＝不轮询，`start()` 不起线程 | `updater/include/fns/updater/config.h:33` ＋ `updater/include/fns/updater/service.h:75` |
-| 退出时安装 | `"onQuit"` | `DeferredAtStartup` | `AppUpdater.ts:193` ／ `updater/include/fns/updater/config.h:31` |
-| 降级 | `allowDowngrade = false` | 版本低于当前＝`DowngradeRejected`，**且**序号回退＝`ReplayDetected` | `AppUpdater.ts:293` ／ `updater/include/fns/updater/error.h:21-22` |
+| 自动下载 | `true` | `false` | `AppUpdater.ts:168` ／ `updater/include/fns/updater/config.h:58`（原锚 `:32`） |
+| 轮询 | 由宿主自己 `checkForUpdates()`，但装/下全自动 | `poll_interval = 0`＝不轮询，`start()` 不起线程 | `updater/include/fns/updater/config.h:59` ＋ `updater/include/fns/updater/service.h:75` |
+| 退出时安装 | `"onQuit"` | `DeferredAtStartup` | `AppUpdater.ts:193` ／ `updater/include/fns/updater/config.h:57`（原锚 `:31`） |
+| 信任档位 | 无档位概念（裸清单＋TLS＋包签名） | `security_level = Simple`＝**默认零凭据**；`High` 才要求清单签名 | `updater/include/fns/updater/config.h:62`（枚举与口径注释 `:41-44`） |
+| 降级 | `allowDowngrade = false` | 版本低于当前＝`DowngradeRejected`，**且**序号回退＝`ReplayDetected` | `AppUpdater.ts:293` ／ `updater/include/fns/updater/error.h:22-23`（原锚 `:21-22`） |
 | 字节差量 | 开 | 无此功能 | `AppUpdater.ts:377` |
 | 重复错误上报 | ⚠️ 未核 | `suppress_repeat_errors = true`（同错误码只发一次） | `updater/include/fns/updater/service.h:37` |
 | 失败退避 | ⚠️ 未核 | `retry_backoff_base=60s`、`max_backoff=3600s`、抖动 `[0, 退避/8]` 且**纯函数** | `updater/include/fns/updater/service.h:31-35` |
@@ -154,19 +178,27 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
 
 1. **无异步下载面**：v1 的 `AsyncDownload`／`download_async`（`updater-back/include/fns/updater_back/updater.h:61/97`）
    在 v2 **不存在**；`download()` 与 `tick()` 都是同步。mote 迁移会直接撞这一格（下游映射表进 WP-8）。
-2. **清单侧无请求头**：`HttpClient::get(url)` 无 headers 入口，`StreamRequest.headers` 只服务包下载的 `Range`
-   （`updater/include/fns/updater/http.h:27/43`）⇒ 私有仓库 token／需要鉴权的 CDN 目前走不通（在途改造正补这格，见 §12.4）。
-3. **partial 无 TTL/LRU 清扫**：只在失败路径删自己那一份（`updater/src/download.cpp` 的 `remove_quietly` 六处），
+2. **清单侧有请求头，但只覆盖内置取数路径**：`UpdaterOptions::headers`／`auth`（`config.h:64`／`:66`）经
+   `compose_request_headers`（`http.h:50-51`）同时作用于清单 GET（`updater.cpp:64-67`）、electron 源
+   （`electron_feed.cpp:324`）与产物下载／续传（`download.cpp:217`）⇒ 原「私有仓库走不通」这条已不成立（§12.9）。
+   **残余缺口换了位置**＝宿主若注入自定义 `FeedSource`（含公开的 `make_http_feed_source`），
+   它调的是不带请求头的 `get(url)`（`feed.cpp:18`／`http.h:58`），配置里的头与 Simple 的 HTTPS 门都在该路径外生效与否
+   由宿主自定；这条边界已在 §12.9 登记为**待裁残项**（本笔只记不修）。
+3. **partial 无 TTL/LRU 清扫**：只在失败路径删自己那一份（`updater/src/download.cpp` 的 `remove_quietly`
+   八个调用点 `:156/:180/:196/:284/:289/:299/:312/:323`，本笔现测；原记「六处」），全模块 `ttl`／`lru`／`prune` 0 命中，
    跨版本残留会长期堆积。
-4. **无 v2 侧 e2e**：`update_smoke` 仍链 `fns_updater_back`（`CMakeLists.txt:1597`，门在 `:1596`，
-   e2e 注册 `:1690`）；v2 最接近端到端的是 `release_chain_v2` 契约探针（`CMakeLists.txt:570`）。
+4. **无 v2 侧 e2e**：`update_smoke` 仍链 `fns_updater_back`（`CMakeLists.txt:1639-1640`，门在 `:1638`，
+   e2e 注册 `fns_add_e2e_test(update_back update_smoke)` 在 `:1732`；原锚 `:1597/:1596/:1690` 属 `01e8245` 树）；
+   v2 最接近端到端的是 `release_chain_v2` 契约探针（`CMakeLists.txt:612`）与 24 项 v2 单测（`:428-578`）。
 5. **能力矩阵归零**：v1 攒的 mdpad 真机 0.1.0→0.2.0 PASS **不能移接到 v2 名下**；三平台退出安装真机各一条未跑。
-6. **文档面已收口（WP-7＝tip `01e8245`）**：`README.zh-cn.md:391`／`:553`／`:560` 已写 v2 单份清单＋
-   「轮询与自动下载默认关闭」，旧句「不包含自动轮询」在活文档面 0 命中（仅存于 v1 冻结原件
+6. **文档面已收口**：`README.zh-cn.md:393`／`:399` 写 v2 单份清单、`:539` 起「自动更新（可选模块）」章、
+   `:552-556` Simple 档三处已知收窄、`:565` 起「5 分钟接入（Simple 档，默认）」、`:648` `files[]` 保持数组
+   （以上为现测 `4ab6b16` 树，本笔逐格 `grep -n` 复算）。旧句「不包含自动轮询」在活文档面 0 命中（仅存于 v1 冻结原件
    `updater-back/include/fns/updater_back/updater.h:76`，属历史正文不改写）。
-   **残项只剩一处**：`docs/catchup-release-chain.md:16` 仍写 `manifest-<platform>.json` 旧形态。
-7. **远端账未收**：本机四态势（v2 单开 109/109、双开 120/120、BACK 单开 99、默认 OFF 88/88）＋ASan 19/19
-   不代称 CI 绿——无推送授权，`docs/updater-v2-rebuild-plan.md` §17 明记此点。
+   **残项只剩一处**：`docs/catchup-release-chain.md:16` 仍写 `manifest-<platform>.json` 旧形态（本笔现测仍在＝待裁，见 §12.9）。
+7. **远端账未收**：本机五态势（三门全关 **88**／仅 v2 **112**／v2+SIGN **114**／仅 BACK **99**／三档全开 **125**，
+   全新 binaryDir＋`ctest -N`）＋ ASan 更新器子集 **24/24** 不代称 CI 绿——无推送授权，
+   `docs/updater-v2-rebuild-plan.md` §21／§22 明记此点（原记四态势 109/120/99/88＋ASan 19/19 已作废＝§12.6、§12.7）。
 
 ## 10. 为什么故意不像 electron
 
@@ -174,9 +206,12 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
   首轮真源只有一个自家 URL；provider 多一个就多一条「清单从哪来」的信任路径。
 - **不做 blockmap**：包体几百 KB～几 MB，省带宽≈0，换来全模块最大的一处解码器攻击面。
   重开条件＝某狗粮应用交付包实测 ≥ 50 MB，或带宽受限下发成为一等需求。
-- **不接受裸 `latest.yml` 作真源**：与「信任根不降级」互斥；electron 字段语义只作为信封内字段命名
-  与发布链输入格式存在。（该边界正在被 §12.4 的 Simple 档重新裁量——注意它补的是「无签名清单体」，
-  仍然不是「直连第三方 electron CDN」。）
+- **`latest.yml` 的边界（本笔按 WP-9／WP-10 现况改写，原口径见 §12.9）**：**Simple 档接受** electron 的
+  `latest.yml` 作真源，且客户端直接读它（§4 末行）；**High 档照旧只认签名信封**，登记过公钥的宿主收到无签名清单
+  仍拒＝`InvalidEnvelope`／`KeyNotFound`，适配器不是绕过签名档的降级后门（`docs/api.md` §11 四条边界、
+  重建方案 §21）。这条边界从「不接受」改为「按档位接受」由用户「降维兼容」定调明示裁定，不是本稿的推断。
+  仍成立的一条＝**这不是「直连第三方 electron CDN」**：读谁的 `latest.yml` 由宿主自己填 `feed_url`，
+  且清单通道无条件要求 HTTPS（`electron_feed.cpp:320`，不看档位）。
 - **纯函数调度与同步 `tick()`**：为把轮询/退避灌进用例（不必真等 24h），也让同一次失败在任何进程里
   得到同一档位。
 - **不内建通知与 UI**：`checkForUpdatesAndNotify` 那一格留给宿主；框架只提供事件流。
@@ -281,6 +316,48 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
      ⑤ §4 末行「客户端零 YAML 解析器」——§12.7 已覆写，正文行未动。
      以上五条**是否合并进正文**（§12.6 自设的「入库前先对齐」条件）交裁定：本笔只入库＋加 dated 层，
      两套口径并存的状态**由本笔显式承认并留档**。
-   - **本稿口径未动的部分照旧有效**：§2/§3 的 API 形态映射、§6 续传四类回退（`download.cpp` 侧本轮 0 改动）、
-     §7「v2 默认档与 electron 最新形态同构」这条发现、§8 默认值取向、§10 「为什么故意不像 electron」、
-     §11 未核项五条（仍未核）。
+9. **正文对齐执行记录（dated 2026-12-07 · 线 A 裁定轮，本笔）**：裁定＝**补做** §12.6 自设的「入库前先对齐」条件。
+   判据不是体例偏好，是这本册子的读者画像——§1 那张「一屏结论」会被当成现况引用（首页、issue、跨仓迁移表都引它），
+   而其中三格在 `14c9d8e`／`982cc05`／`84ff572` 之后已是对自家代码的**失实断言**，不是历史。历史留在 §12：
+   §12.1–§12.8 **一字未删**，本笔只在被改的格子加 `（原口径见 §12.9）` 指针。
+
+   逐格处置（现测树＝**`4ab6b16`**，即 WP-11 之后的文档面顶端；每格本笔自行 `grep -n`／`sed` 复核，未沿用 §12.8 的数）：
+
+   | 格子 | 原口径 | 现口径 | 本笔现测锚 |
+   | --- | --- | --- | --- |
+   | §1 清单可信 | 只有 Ed25519 签名信封 | 两档；默认 `Simple` 接受裸清单体，`High` 才要信封 | `manifest.h:20`、`config.h:41-44`／`:62`／`:39-40`、`updater.cpp:78-95` |
+   | §1 包可信 | 只有 `sha512` 复算 | Simple 过 `WinVerifyTrust`／`SecStaticCode`；归档类 `Unsupported` 放行＝同水位 | `pkg_sign.h:18`／`:59-66`、`config.h:34-38`、`error.h:41`、`install.h:40`（High 沿用） |
+   | §1 下发面 | **无请求头入口** | 静态头＋逐次回调，清单与取包同一次组装 | `config.h:64`／`:66`、`http.h:50-51`、`updater.cpp:64-67`、`download.cpp:217`、`electron_feed.cpp:324` |
+   | §1 验证账 | 120/120＋ASan 19/19＋13 把变异锚 | 五态势 88／112／114／99／125＋ASan 24/24；变异锚 §20 六／§21 七／§22 七 | 重建方案 §21 末段（`:689-691` 的五态命名）、§22「门禁与回归账」 |
+   | §1 净差句末 | 「v2 缺包 OS 签名＝在途」 | 该格已对齐，差额变为单向 | 同上＋§5.1 |
+   | §2 配置注入 | `config.h:23` | `:47` | `grep -n 'struct UpdaterOptions' config.h` → 47 |
+   | §2 下载器本体 | `download.h:35` | `:47` | `grep -n 'class UpdateDownloader'` → 47 |
+   | §3 `update-cancelled` | **缺** | 有＝`UpdateEventKind::Cancelled` | `events.h:22`（枚举）／`:30`（格）／`:61`（与 Error 互斥、不动游标）、`error.h:34` |
+   | §3 `login` | 缺（无鉴权缝） | 无事件格，改由配置期回调 | `config.h:66`、`http.h:41`、`error.h:40` |
+   | §3 载荷／终态 | `events.h:56-58`／`download.h:25`、`:22-24` | `events.h:65-66`／`download.h:24` | 同左 |
+   | §4 外层结构／摘要／多产物 | 单档口径；`:60`；`:43` | 按档位分；`:62`；`:55-58` | `manifest.h:62`、`download.h:55-58`、`keyring.h:57`（原 `:56-57`） |
+   | §4 迁移入口 | 客户端零 YAML 解析器 | 有一个只读 electron 子集的严格解析器 | `electron_feed.h`＋`electron_feed.cpp:320-333`、重建方案 §21（19 格非法形态） |
+   | §5 electron 强 1／2 | OS 包签名／携带凭据＝v2 缺 | 两格已同轨，差额改写为「覆盖面」与「姿势」 | 同上＋§9.2 |
+   | §5 结论 | 「v2 元数据可验证优先」 | 按档位分开说才成立 | `config.h:30-40` |
+   | §6 续传四类／重试上界／partial 键 | `:208/:233/:277/:290/:302`、`:23`、`download.h:50` | `:229/:247/:298/:311(＋312)/:330(＋323)`、`:24`、`:64` | `grep -n '裁决 B①..④\|kMaxAttempts' download.cpp` → 229／247／298／311／24 |
+   | §7／§8 默认档锚 | `config.h:17`／`:31-33`／`:13-15`；`error.h:21-22` | `:25`＋`:57`／`:57-59`／`:16-18`；`:22-23` | 并新增一行「信任档位默认＝`Simple`」＝`config.h:62` |
+   | §9.2／§9.3／§9.4／§9.6／§9.7 | 无头／六处／旧 CMake 锚／旧 README 锚／四态势 | 见正文各行 | `feed.cpp:18`、`remove_quietly` 八个调用点、`CMakeLists.txt:1638/:1639-1640/:1732/:612/:428-578`、`README.zh-cn.md:393/:399/:539/:552-556/:565/:648` |
+   | §10 `latest.yml` 那条 | 不接受作真源 | 按档位接受（用户裁定，非本稿推断） | `electron_feed.cpp:320`（恒 HTTPS，不看档位）、`docs/api.md` §11 四条边界 |
+
+   **对 §12.8 两处重测数的订正（本笔现测）**：① `feed.cpp:17` 并非「仍命中」＝`client_->get(feed_url_)` 现第 **18** 行；
+   ② `state.h:37` 未漂移＝该行仍是 `AlreadySeen`（幂等放行），`:35` 是 `ReplayVerdict` 枚举本身——两个数都对，
+   只是 §12.8 把它们当成同一格。其余 §12.8 列的漂移值（`config.h:47`／`http.h:58`／`:62`／`:28`／`manifest.h:62`／
+   `events.h:97`／`state.h:58`／`download.h:47`／`:64`／`:40`／`apply.h:39/:64/:74`／README `:393/:399/:552/:565`／
+   CMake `:380/:408/:428-578/:586-597/:612/:1638/:1732`）本笔**逐格复核后全部成立**。
+
+   **本笔新测得的一条边界（只记不修，交裁）**：Simple 档的两条清单门（HTTPS 前缀、鉴权否决）与 `headers`／`auth`
+   只覆盖**内置**取数路径；宿主注入 `FeedSource`（含公开的 `make_http_feed_source`，其 `fetch()` 走不带请求头的
+   `get(url)`）时由注入方自负。已如实写进 `docs/api.md:600` 与 `docs/en/api.md:1404`（原 :599 那句「清单与取包
+   同一套」现加了「只对内置路径成立」的限定）。**待裁选项**＝是否让 `make_http_feed_source` 在构造期接一份
+   请求头（＝把内置路径的门搬进源里），或反过来把它降为「仅供用例」的内部件、公开面只留带配置的入口。
+   两者都要新增用例＋变异锚，属独立一笔，不在本对齐笔里动代码。
+
+   **本笔未触及、照旧有效的部分**＝§2 其余行（`updater.h:36/:40`、`service.h:29/:69/:75/:86/:90`、
+   `install.h:52`、`manifest.h:20` 本笔已复核仍命中）、§5「v2 强」1–5 条（`updater.h:19-20`、`state.h:30/:35/:37/:58`、
+   `keyring.h:16/:39`、`install.cpp:162-177` 未复核＝沿用 §12.8）、§7「默认档与 electron 同构」这条发现、
+   §10 其余四条、§11 未核项五条（仍未核）、以及 electron 侧全部行号（本笔无 electron 源树，一律未重测）。
