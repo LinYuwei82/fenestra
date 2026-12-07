@@ -222,3 +222,37 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   逐项确认新 API 有对应物才动下游。
 - **F · 受影响面勘正入文档**：WP-7 在能力矩阵与 `README.zh-cn.md` 里写明 **xiaotu-inventory 不链接 fenestra 更新器**
   （实测 include 与 target 引用均 0 命中），受影响面只有 mdpad 与 mote，避免后人按旧盘点误判。
+
+## 12. 落地轮（dated 2026-12-07 · WP-0／WP-1／WP-2）
+
+> 本节只记已实测的结果；§8 表与 §11 裁决原件不改写。引用行号均为落笔时的工作树实测值。
+
+- **WP-0＝`654efc2`，WP-1＝`4809c8e`，WP-2＝`edfb9f6`**（各自独立成笔，符合 §11.2 D）。三笔均在本地，
+  **未推**——推送与发布/tag 一样等明示词。
+- **WP-0 的「行为中性」证据**（三条独立，不接受「看起来没改」）：改前／改后 `ctest -N` 用例名集合 `diff` 为空
+  （98 条）；全量 ctest 98/98 绿；警告画像与基线逐条同为 38 条。另加一条这才是中立化的真目的：
+  **更新器 OFF 的默认构建首次可独立通过**（`http_commands_test`／`leak_probe`／插件测试不再伸手进可选模块）。
+- **WP-1 的两处与方案不同，按实况记**：
+  ① `FENESTRA_ENABLE_SIGN` 独立门**附带硬前置**——`tools/sign` 仍复用 v1 的 `base64_encode`／`base64_decode`／
+  `parse_envelope`，故门内 `if(NOT TARGET fns_updater_back) message(FATAL_ERROR …)`。解耦留到 WP-6 切 v2 语义时做，
+  §10「先给独立门」这条不因此失效：门已独立，依赖是显式报错而非隐式夹带。
+  ② `release.yml` 四处 configure 保留 BACK＋SIGN，没有按字面只开新门——`cli_release_exec` 是 publish 前的既定闸门，
+  静默从发布 ctest 里消失比多编一个旧档更糟。
+- **WP-2 收口判据逐条对账**：默认 OFF（默认构建 86 条用例、`libfns_updater*.a` 均不存在、新名 0 泄漏）；
+  开门即编译（与 BACK＋SIGN 三门同开全树通过）；每件 TU ≤500 行（`check_line_limit.py` OK，新件最大 162 行）；
+  错误码表与文案有对应用例（`error`／`version`／`channel`／`updater_options`／`http_iface`）。
+  两侧同开注册面＝103 条全绿，其中旧档 11 条带 `_back`。
+- **裁决 E 已实证**：新旧命名空间／target／ctest 名三套互不重名，同开同测通过；唯一撞名是 `config`
+  （kernel 侧既有）→ 配置默认档用例改名 `updater_options`，属命名避让，非语义冲突。
+- **五把变异锚闭环**（刀落上→点名用例先红→字节级还原→重编回绿）：
+  M1 `to_string` 两条文案塌陷（SizeMismatch 写成 hash mismatch）→ `error` 红；
+  M2 渠道改成只按 published 判定 → `channel` 红；
+  M3 版本段数判式 `!= 3` 改成 `> 3`（两段被接受）→ `version` 红；
+  M4 删掉 `get_stream` 进入前的取消检查 → `http_iface` 红（反向锚＝`get_calls` 必须为 0）；
+  M5 把 `poll_interval` 默认翻成 24h（违 Q2）→ `updater_options` 红。
+  M2 第一把刀曾写成 `return true`，被 `-Wunused-parameter` 挡在编译期＝无效变异，已换成可编译形态重跑。
+- **两条手法记档**（后续 WP 会反复用到）：
+  ① 块视图 `std::span<const std::byte>` 只在 sink 回调期间有效——响应体随 `get_stream` 返回析构，
+  测试必须在回调内拷出字节；留 span＝悬垂读（首轮 `http_iface` 正是这样「绿得可疑」）。
+  ② 变异还原后必须 `touch` 源并确认 `.o` 严格更新：同秒 mtime 会让 make 判定无需重编，
+  表现是「源码 sha 已回到基线、用例仍红」的假红（本轮 M3／M5 各撞一次）。
