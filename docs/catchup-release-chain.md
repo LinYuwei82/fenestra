@@ -43,10 +43,22 @@ github_repo = "owner/name"                             # 上传目标；缺省�
 tag_prefix = "v"                                       # tag = <prefix><version>
 notarize_profile = "fns-notary"                        # 可选；mac 公证 keychain-profile 名（§5.3）
 notes_file = "CHANGELOG.md"                            # 可选；Release 正文
+# trust_tier = "simple"                                # 可选；缺省＝"high"＝上面的必填密钥口径（§3.1）
 ```
 
 - 解析纪律：与 kernel 配置同源（strip_comment/parse_list 判例＝CLI 与 kernel 调用点必须同步改＋互引测试）。
 - 缺 `[release]` 段：`fns release` 报 invalid 并打印修复字段清单，不猜默认。
+
+### 3.1 `trust_tier`（WP-11 新增，2026-12-07）
+
+| 取值 | 语义 | 必填件 | 清单产物 |
+| --- | --- | --- | --- |
+| 缺省或 `high` | 既有口径：全签全验，`fns release` 的硬门一条不动 | `fns-sign` ＋ `secret_key_ref`（§5.1 白名单）＋ 64-hex `public_key` | `manifest-*.payload.json` ＋ `manifest-*.json` 信封 |
+| `simple` 且不配 `secret_key_ref` | **keyless 通道**＝与客户端 `SecurityLevel::Simple`（v2 默认档）对齐的零凭据发布 | 仅需 `gh` 与打包件；`public_key` 可整体留空（给了仍须 64-hex） | 只有裸清单 `manifest-*.payload.json`，按设计不产信封 |
+| `simple` 但配了 `secret_key_ref` | **不降级**＝「能签就签」，回到 `high` 的全签全验 | 同 `high` | 同 `high` |
+
+- 拼错的 tier（含 `Simple` 这种大小写）一律停手报「取值非法」：静默回落 `high` 等于把无凭据通道悄悄变成有凭据通道，反之亦然。
+- 判定式落在 `ReleaseConfig::keyless()`（`tools/cli/src/release_config.h`），解析与校验次序＝`targets → channel → trust_tier → public_key → tag_prefix → secret_key_ref 探测`；keyless 时**跳过** §5.1/§5.2 的引用探测（该探测以「引用存在」为前提）。
 
 ## 4. 管线状态机与幂等续传
 
@@ -59,6 +71,10 @@ plan → build → package → sign(binary) → manifest → sign(manifest) → 
 - **远端判等以线上为准**：`upload-assets` 前先列远端 Release 资产，用 GitHub 服务端 `digest` 免下载比对（发布判例卡），同内容跳过重传；同名异内容＝报错停手，不覆盖。
 - **tag/资产/清单原子性**：`tag` 与 `publish-release` 之间任何失败，状态表把后续列标红并给出续跑命令；`fns release status` 可独立复查实况（tag 存在？Release 存在？资产数？manifest.sig 可验签？）。
 - **未签禁传**：`upload-assets`/`publish-release` 的前置断言＝逐 payload↔信封 经 `fns-sign verify --envelope` 本地通过；**零信封＝未签，上传阶段不可达**。二进制 authenticode/codesign 缺失按 §5.3/§5.4 分级。
+- **keyless 分支（WP-11，2026-12-07）**：`trust_tier = "simple"` 且不配 `secret_key_ref` 时，`sign(manifest)` 按设计**如实出声跳过**（不是静默 no-op），`verify` 改核裸清单三件可核事实＝version 与 tag 一致（Q2）＋产物地址一律 `https://`＋payload 非空，回显带「黄列：本通道无清单签名＝无作者性证据」。**上面那条「零信封＝未签禁传」在 keyless 档换成这三件**，两档互不借道：`sign(binary)`／`upload-assets` 的远端判等与 §4 交互门一律照旧，产物证据仍是摘要＋包体签名（＝客户端 Simple 档吃的三件）。
+  - 残留反证：keyless 目录里若已有 `manifest-*.json` 信封（上一轮签过名？）＝状态表与产物矛盾，`verify` 必红停手，不吞下别档的残留。
+  - 裸清单里的产物地址若非 `https`＝发布侧当场红（客户端 Simple 档无条件要求 TLS，绿在发布侧、红在客户端是不可接受的错位）。
+  - `fns release status` 的读侧同步改：无信封且 keyless ⇒ 复查对象换成裸清单（下载 `manifest-*.payload.json` 比 version），并如实打「黄列＝无作者性证据」；非 keyless 时读侧行为逐字不变。
 - `--dry-run`：走完 plan→（只读探测：远端 Release/tag 实况、凭据可用性）打印完整计划表，零写操作（对齐 protocol_registration 惯例）。
 - **默认安全侧（P6 legacy 规则）**：到达 `upload-assets` 前停等交互确认；`--yes` 跳过（CI 用）；`--dry-run` 全只读。翻默认须晚于真实发布验收且独立成笔。
 
@@ -259,6 +275,34 @@ recognized as the name of a cmdlet, function, script file, or operable program.
   睡眠（`finish()` 在任务未终结时不复查 deadline，迟到的成功结果便赢过时限），但该机制**未证明**，
   故本轮**不提任何内核改动**（曾写的 `finish()` deadline 复查在两组对照实验里都不改变结果，已回退）。
   Windows/Linux 面结论不受此行影响。
+
+### 11.3 keyless 通道落地（2026-12-07 · WP-11，本地账）
+
+| sha（提交前以树内容为准） | 日期 | 面 | 判据 | 边界（未包含） |
+|---|---|---|---|---|
+| 码笔 `3fd4b73`（本地未推） | 2026-12-07 | **macOS/Linux 本机面的发布链 keyless 通道** | 全新树 `build-wp11`（`FENESTRA_ENABLE_UPDATER=ON` ＋ `FENESTRA_ENABLE_SIGN=ON`）`ctest` **114/114**；`cli_release` Passed（含 §3.1 的 5 条 tier 用例 `:387-409`）；`cli_release_exec` Passed（含 keyless 的 10/11/12/13/14 五条 `:826-926`，全部经 gh/git 桩＝远端零写）；三门禁 `check_line_limit` OK／`format.sh --check` rc=0／`check_docs_i18n_parity` OK；七把变异锚 K1–K7 逐把落红＋还原后回绿（日志 `/tmp/wp11-mut.log`） | **CI 定账未收**（未推、未取 per-job 明细）、**未跑真机 Windows 面**、**未做任何 dispatch/tag/发版**；CI 的 `windows` job 第一次 ctest 未开 updater 门⇒该面根本不注册这两条用例（§11「未注册 ≠ 通过」口径同样适用本笔）；五态 ctest 计数不变（88/112/114/99/125＝本笔未增删用例，只扩了两条既有脚本） |
+
+本轮三条判例（后续在同一条链上动手前先读）：
+
+1. **CMake 字符串夹具的两个静默吞参数坑**：`write_fixture(NAME x "a" "b")` 里第二个串被当成多余 argv **无声丢掉**
+   （症状＝CLI 报 `release.targets 为空`），`set(V "a" "b")` 则是 CMake 列表、下游展开成 `a;b`（症状＝CLI 报
+   `line 6: release.;targets: 未知键`）。夹具的整段 TOML 必须**一个变量一条串**；`MATCHES` 里的引号要写 `\"`，
+   多剥一层（`\\"`）会让引号提前闭合——**CMake 那三行 "Argument not separated from preceding token by
+   whitespace" 告警必须当红读**，不能只看 `ctest` 的 rc。
+2. **变异锚的 `.o` 时间戳坑（本轮 K4 首跑假绿复现）**：还原后再削同一文件，若 `touch` 的时间不晚于上一轮
+   还原构建产出的 `.o`，`cmake --build` 会判「无需重编」＝**削了源码但跑的是旧二进制**，表现为「刀没生效」的假绿。
+   固定手法＝每次落刀/还原都用 `touch -t $(date -v+30M …)` 推到未来，并在构建日志里 grep 到
+   `release_trust.cpp.o` 这一行才算刀落上；本轮 K4 按此重跑后独立复现红（`cli_release_exec` 红因命中
+   `chain_kbadv` 的 Q2 断言），并另以手工直调 CLI 二次确认。
+3. **两档互不借道是可测的**：keyless 的正向锚之外必须留反证对——残留信封（`chain_keyres`）拦「别档的产物被
+   静默接受」，植入清单的同形正向对照（`chain_kok`）钉住「版本/http 两条红确实由值触发」而非夹具路径不通。
+
+本轮一条观测（不改断言、只落账）：`build-wp11` 首轮 `ctest -j 6` 唯一红＝**#112 `e2e_async_ipc`（SIGTRAP）**。
+定性三连＝同树单跑 5/5 绿；紧接两次同参 `-j 6` 全量 114/114 绿；本笔**未碰任何内核／平台码**（diff 只在
+`tools/cli/**`＋`CMakeLists.txt:100-101`＋两条既有测试脚本）。用例经 `fns_add_e2e_test`（`CMakeLists.txt:1690`，
+调用点 `:1730`）注册、`TIMEOUT 120`＋`FNS_STRICT_CSP=1`，与既有 mac 面 e2e 计时竞速同类（§11 已知档与
+#25 测设账同族）。按口径记为**并发负载下的间歇观测**，不当产品红、也不据此称门已修；后续多轮采样前
+勿放宽该用例断言。
 
 
 

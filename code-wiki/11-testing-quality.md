@@ -7,8 +7,10 @@
 > 本机（macOS／`CMAKE_BUILD_TYPE=Release`／全新 configure）`ctest -N` 实测条目数，按门分档：三门全关 **88**、仅 `FENESTRA_ENABLE_UPDATER=ON` **112**、v2+`FENESTRA_ENABLE_SIGN=ON` **114**、仅 `FENESTRA_ENABLE_UPDATER_BACK=ON` **99**、v2+归档+SIGN **125**（WP-9 三例 `security_level`／`pkg_sign`／`cancel_event` 令每个 v2 档 ＋3；WP-10 两例 `electron_feed`／`electron_chain` 再 ＋2）。跨平台/跨档位数字不可横比。
 >
 > dated 锚点校正（2026-12-07，WP-10 轮）：上一行的档位数字＝WP-10 后在五棵全新树 `build-cnt10-*` 重测（旧档 88/110/112/99/123 是 WP-9 时代的账，保留在重建方案 §20）。本页其余**非更新器**的 `CMakeLists.txt:NNN` 行号是对更早的树量出来的，已随源列表与测试块插入而整体下移，引用前须按字面串重新定位——本轮只实测并改写了更新器相关格子（:378／:426-576／:599-618／:251-373）。
+>
+> dated 锚点校正（2026-12-07，WP-11 轮）：WP-11 只在 `CMakeLists.txt:100-101` 给 `fns_cli` 源列表插了一行 `release_trust.cpp`（含注释），**该点之后整体 +2**，故上条 WP-10 的账（:378／:426-576／:599-618／:251-373）自此是**存档而非现值**（现值＝:380／:428-578／:601-620／:253-374）。**用例数不变**：v2 单元仍 24、契约仍 1，五态计数 88/112/114/99/125 照旧（本轮在全新树 `build-wp11` 复算＝114）。本轮同时重测并改写了 CLI 注册区（:1245-1301，`fns-sign` 门 :1286-1294）与 §1.1 标题的区段说法——那两处不是 +2，而是更早提交的累计漂移；页内其它非更新器格子仍按上条纪律「引用前按字面串定位」。
 
-### 1.1 跨平台单测/契约测（`CMakeLists.txt:960-1540` 区段注册）
+### 1.1 跨平台单测/契约测（`add_test` 在根 `CMakeLists.txt` 首现 :166、末现 :1933；区段号随源列表插入持续漂移，引用前按用例名 grep 定位）
 
 | 域 | 用例 |
 | ---- | ---- |
@@ -22,7 +24,7 @@
 | 系统域 | `system_test`、`system_ui_test`、`secret_store_test`、`log_file_test`、`observability_test`、`crash_test`、`single_instance_test`、`autostart_test`、`file_association_test`、`file_drop_test`、`dialog_test`、`about_test`、`accessibility_test`、`clipboard_rich_test`、`hotkey_test`、`hotkey_combo_test`、`menu`→`standard_edit_menu_test`、`window_frameless_test`、`pdf_export_test`、`webview_eval_test`、`webview_user_data_test`、`resource_leak_test` |
 | 工具链 | `cmdgen_test`、`cmdgen_phase2_test`、`icon_test`、`platform_stub_test` |
 | 插件 | `plugin_test`、`plugin_host_test`、`plugin_host_reload/restart_test`、`plugin_install/manifest/signature_test`（fixture：`plugin_sample/bad_capability/crash/crash_once/reload.cpp`）→ 见 [07 §5](07-plugin-host.md) |
-| 更新器（门控，默认不注册） | v2＝`updater/tests/` 24 项（新增用例的 `add_test` 实测范围 `CMakeLists.txt:426-576`，块 :379-580）＋契约 `release_chain_v2`（:610，块 :599-618，另需 `fns-sign`＋python3，缺 python3 时 :600-604 只告警）；归档＝11 项 `*_back`（:251-372，`relaunch_win_back` 仅 Windows）＋`e2e_update_back` → 见 [08 §6/§7/§10](08-updater.md)（WP-10 实测行号） |
+| 更新器（门控，默认不注册） | v2＝`updater/tests/` 24 项（新增用例的 `add_test` 实测范围 `CMakeLists.txt:428-578`，块 :381-581）＋契约 `release_chain_v2`（:612，块 :601-620，另需 `fns-sign`＋python3，缺 python3 时 :602-606 只告警）；归档＝11 项 `*_back`（:253-374，`relaunch_win_back` 仅 Windows）＋`e2e_update_back` → 见 [08 §6/§7/§10](08-updater.md)（2026-12-07·WP-11 后重测） |
 
 ### 1.2 平台专属测试
 
@@ -34,7 +36,7 @@
 
 ### 1.3 CLI 脚本驱动测试（`cmake -P`）
 
-`scripts/test_cli_{templates,gen,build_errors,package_resources,release,release_exec,package}.cmake`，由 `CMakeLists.txt:1203-1259` 注册（形如 `cmake -DCLI=… -DOUT=… -P scripts/test_cli_*.cmake`；`cli_release_exec` 还额外要 `fns-sign` 目标在位，:1244-1252）。`cli_release_exec` 用 `.cmd`/PowerShell 桩模拟发布链（Windows 移植判例见记忆档，桩必须与产品同工具口径）。
+`scripts/test_cli_{templates,gen,build_errors,package_resources,release,release_exec,package}.cmake`，由 `CMakeLists.txt:1245-1301` 注册（形如 `cmake -DCLI=… -DOUT=… -P scripts/test_cli_*.cmake`；`cli_release_exec` 还额外要 `fns-sign` 目标在位，:1286-1294）。`cli_release_exec` 用 `.cmd`/PowerShell 桩模拟发布链（Windows 移植判例见记忆档，桩必须与产品同工具口径）。
 
 ### 1.4 e2e smoke（examples/ 双职：最小可运行 + 验收）
 
@@ -71,7 +73,7 @@
 | `gen_sbom.py` | 确定性 SBOM（vendored 依赖+许可证） |
 | `bench_history.py` / `test_bench_history.py` | 基准历史判据 / 判据的合同测试 |
 | `gen_release_manifest.py` | 发布清单 payload + 可选 fns-sign 信封（v2 单份 `manifest-feed.json`，schema 2／format `fns-v2`） |
-| `test_release_chain_v2.cmake` | v2 发布链↔客户端契约脚本：真脚本产清单、真 `fns-sign` 签信封、真 v2 客户端读通＋四类必拒形态（由 `CMakeLists.txt:599-618` 注册为 `release_chain_v2`） |
+| `test_release_chain_v2.cmake` | v2 发布链↔客户端契约脚本：真脚本产清单、真 `fns-sign` 签信封、真 v2 客户端读通＋四类必拒形态（由 `CMakeLists.txt:601-620` 注册为 `release_chain_v2`） |
 | `sign_macos.sh` / `notarize_macos.sh` / `sign_windows.ps1` / `test_windows_signing.ps1` | 签名公证链 / 自签往返自测 |
 | `package_appimage.sh` | linuxdeploy 打 AppImage（`--stage-only` 供 CI 校验） |
 | `acceptance_windows.ps1` | Windows 真实桌面验收 |

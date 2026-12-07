@@ -7,8 +7,10 @@
 > `ctest -N` measured on this machine (macOS / `CMAKE_BUILD_TYPE=Release` / fresh configure), per gate tier: all three gates off **88**, `FENESTRA_ENABLE_UPDATER=ON` only **112**, v2+`FENESTRA_ENABLE_SIGN=ON` **114**, `FENESTRA_ENABLE_UPDATER_BACK=ON` only **99**, v2+archive+SIGN **125** (the three WP-9 cases `security_level` / `pkg_sign` / `cancel_event` add 3 to every v2 tier; the two WP-10 cases `electron_feed` / `electron_chain` add 2 more). Numbers are not cross-comparable across platform or tier.
 >
 > Dated anchor correction (2026-12-07, WP-10 round): the tier counts above were re-measured in five fresh `build-cnt10-*` trees; the previous account (88/110/112/99/123) belongs to the WP-9 era and stays in rebuild plan §20. Every other `CMakeLists.txt:NNN` reference on this page was measured against an older tree and has shifted down as sources and test blocks were inserted, so re-locate each by its literal text before quoting it - this round only measured and rewrote the updater cells (:378 / :426-576 / :599-618 / :251-372).
+>
+> Dated anchor correction (2026-12-07, WP-11 round): WP-11 inserted exactly one `release_trust.cpp` line (with its comment) into the `fns_cli` source list at `CMakeLists.txt:100-101`, so **everything after that point shifts +2**; the WP-10 account above (:378 / :426-576 / :599-618 / :251-373) is now an archive rather than a current value (:380 / :428-578 / :601-620 / :253-374). **Case counts unchanged**: 24 v2 unit cases, 1 contract case, and the five-tier counts 88/112/114/99/125 still hold (re-counted this round in the fresh `build-wp11` tree = 114). This round also re-measured the CLI registration range (:1245-1301, `fns-sign` gate :1286-1294) and the §1.1 heading - those were cumulative drift from earlier commits, not +2; every other non-updater cell still follows the rule above: re-locate by literal text before quoting.
 
-### 1.1 Cross-platform unit/contract tests (registered in the `CMakeLists.txt:960-1540` range)
+### 1.1 Cross-platform unit/contract tests (`add_test` first appears at root `CMakeLists.txt:166`, last at :1933; the range shifts with every source-list insertion, so locate by case name before citing)
 
 | Domain | Cases |
 | ---- | ---- |
@@ -22,7 +24,7 @@
 | system domains | `system_test`, `system_ui_test`, `secret_store_test`, `log_file_test`, `observability_test`, `crash_test`, `single_instance_test`, `autostart_test`, `file_association_test`, `file_drop_test`, `dialog_test`, `about_test`, `accessibility_test`, `clipboard_rich_test`, `hotkey_test`, `hotkey_combo_test`, `menu`→`standard_edit_menu_test`, `window_frameless_test`, `pdf_export_test`, `webview_eval_test`, `webview_user_data_test`, `resource_leak_test` |
 | toolchain | `cmdgen_test`, `cmdgen_phase2_test`, `icon_test`, `platform_stub_test` |
 | plugins | `plugin_test`, `plugin_host_test`, `plugin_host_reload/restart_test`, `plugin_install/manifest/signature_test` (fixtures: `plugin_sample/bad_capability/crash/crash_once/reload.cpp`) → see [07 §5](07-plugin-host.md) |
-| updater (gated, not registered by default) | v2 = 24 cases from `updater/tests/` (new `add_test` calls measured at `CMakeLists.txt:426-576`, block :379-580) plus the `release_chain_v2` contract (:610, block :599-618, which additionally needs `fns-sign` and python3 — without python3, :600-604 only warns); archive = 11 `*_back` cases (:251-372, `relaunch_win_back` Windows-only) plus `e2e_update_back` → see [08 §6/§7/§10](08-updater.md) (WP-10 measured line numbers) |
+| updater (gated, not registered by default) | v2 = 24 cases from `updater/tests/` (new `add_test` calls measured at `CMakeLists.txt:428-578`, block :381-581) plus the `release_chain_v2` contract (:612, block :601-620, which additionally needs `fns-sign` and python3 - without python3, :602-606 only warns); archive = 11 `*_back` cases (:253-374, `relaunch_win_back` Windows-only) plus `e2e_update_back` → see [08 §6/§7/§10](08-updater.md) (re-measured 2026-12-07 after WP-11) |
 
 ### 1.2 Platform-specific tests
 
@@ -34,7 +36,7 @@ Precedent reminder: files isolated by `#if _WIN32` **do not compile** on a mac l
 
 ### 1.3 CLI script-driven tests (`cmake -P`)
 
-`scripts/test_cli_{templates,gen,build_errors,package_resources,release,release_exec,package}.cmake`, registered by `CMakeLists.txt:1203-1259` (shaped like `cmake -DCLI=… -DOUT=… -P scripts/test_cli_*.cmake`; `cli_release_exec` additionally requires the `fns-sign` target, :1244-1252). `cli_release_exec` simulates the release chain with `.cmd`/PowerShell stubs (the Windows-port precedent: stubs must invoke the same tools at the same wording as the product).
+`scripts/test_cli_{templates,gen,build_errors,package_resources,release,release_exec,package}.cmake`, registered by `CMakeLists.txt:1245-1301` (shaped like `cmake -DCLI=… -DOUT=… -P scripts/test_cli_*.cmake`; `cli_release_exec` additionally requires the `fns-sign` target, :1286-1294). `cli_release_exec` simulates the release chain with `.cmd`/PowerShell stubs (the Windows-port precedent: stubs must invoke the same tools at the same wording as the product).
 
 ### 1.4 e2e smoke (examples/ dual role: minimal runnable + acceptance)
 
@@ -71,7 +73,7 @@ Precedent reminder: files isolated by `#if _WIN32` **do not compile** on a mac l
 | `gen_sbom.py` | deterministic SBOM (vendored dependencies + licenses) |
 | `bench_history.py` / `test_bench_history.py` | benchmark history criterion / contract test of the criterion itself |
 | `gen_release_manifest.py` | release manifest payload + optional fns-sign envelope (the v2 single `manifest-feed.json`, schema 2 / format `fns-v2`) |
-| `test_release_chain_v2.cmake` | v2 release-chain↔client contract script: the real script produces the manifest, the real `fns-sign` signs the envelope, the real v2 client reads it plus four must-reject shapes (registered as `release_chain_v2` by `CMakeLists.txt:599-618`) |
+| `test_release_chain_v2.cmake` | v2 release-chain↔client contract script: the real script produces the manifest, the real `fns-sign` signs the envelope, the real v2 client reads it plus four must-reject shapes (registered as `release_chain_v2` by `CMakeLists.txt:601-620`) |
 | `sign_macos.sh` / `notarize_macos.sh` / `sign_windows.ps1` / `test_windows_signing.ps1` | signing/notarization chain / self-signed round-trip self-test |
 | `package_appimage.sh` | AppImage via linuxdeploy (`--stage-only` for CI validation) |
 | `acceptance_windows.ps1` | Windows real-desktop acceptance |

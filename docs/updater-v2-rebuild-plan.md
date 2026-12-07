@@ -698,3 +698,65 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   fns 不猜文件名——同目录下多平台产物必须像 electron 那样分文件下发（`latest.yml`／`latest-mac.yml`／`latest-linux.yml`）。
 - **仍开的面**：第二阶②「傻瓜发布工具」；`docs/updater-electron-comparison.md` 里「README 已宣称吃 electron 链」
   的口径从本笔起才是字面真话（此前只是设计意图）；WP-8 下游迁移与 v2 的 CI 定账不变。
+  > dated（2026-12-07 · WP-11 后）：本条「第二阶②」已落地＝见 §22；且本节的 `CMakeLists.txt` 行号
+  > （`:406`／`:566-576`／`:570`／`:576`／契约 `:610`／块 `:599-618`）因 WP-11 在 `:102` 插入两行而整体 **+2**，
+  > 现测值见 §22 的锚点表。§21 正文按 dated 留档不删。
+
+## 22. 落地轮（dated 2026-12-07 · WP-11 降维兼容第二阶②：发布侧 keyless 通道）
+
+- **触发**＝「终极定调」第二阶第②件「傻瓜发布工具」。落点解读：客户端默认档早在 WP-9 翻成 `Simple`（零凭据），
+  而发布侧 `fns release` 仍硬要 `fns-sign` ＋ `secret_key_ref` ＋ 64-hex 公钥＝**开箱可用只在读侧成立**。
+  本笔把发布侧补齐到同一水位＝`[release] trust_tier = "simple"` 且不配私钥引用 ⇒ 零凭据发版，缺省档一字不动。
+- **形态裁决（本笔最重要的取舍）**：**不动信任顺序，只换「清单可信那一格」的证据来源**。
+  `plan → build → package → sign(binary) → manifest → sign(manifest) → verify → 交互门 → upload → tag → publish` 的
+  阶段序列、状态表续传、服务端 digest 判等、交互门位置全部沿用；keyless 只在 `sign(manifest)`（如实出声跳过）与
+  `verify`（改核裸清单三件）两格分档。实证＝本笔 `git diff --name-only` 对 `release_stages.cpp` 的
+  `plan/build/package/upload/tag/publish` 与 `release_remote.cpp`／`release_secret.cpp` **0 行语义改动**。
+- **拆文件而非放宽闸门**：`release_stages.cpp` 原 497 行已贴 500 行闸，本笔要加两档分支＝必炸。
+  清单可信那一格（`sign(manifest)`＋`verify`＋产物名映射）独立成 `tools/cli/src/release_trust.cpp`（212 行），
+  母文件降到 396 行；`check_line_limit.py` 仍 `OK: all first-party sources <= 500 lines`，**未加任何豁免**。
+- **两档互不借道（判定式只有这一处）**：`ReleaseConfig::keyless()` ＝ `trust_tier == "simple" && secret_key_ref.empty()`。
+  于是 `simple` ＋配了引用＝仍是全签全验（「能签就签」，本档不提供绕过签名的路）；`high`／缺省＝既有必填口径；
+  拼错的 tier（含 `Simple` 大小写）**停手报「取值非法」**，静默回落等于把无凭据通道悄悄变成有凭据通道，反之亦然。
+- **真源锚点（本笔现测，行号对现工作树）**：
+  | 面 | 锚 |
+  | --- | --- |
+  | tier 字段＋keyless 判定式 | `tools/cli/src/release_config.h:26`（`trust_tier`）、`:29`（`keyless()`） |
+  | 校验次序（`targets→channel→trust_tier→public_key→tag_prefix→引用探测`） | `release_config.cpp:319-350`：tier 取值门 `:319`、keyless 时公钥可整体留空 `:326-335`、keyless 跳过 §5.1/§5.2 探测 `:341-350` |
+  | 前置件分档（缺 `fns-sign`／缺引用只在非 keyless 停手） | `release_pipeline.cpp:95-115`：判定式 `:97`、签名工具门 `:99`、keyless 如实出声 `:114` |
+  | keyless 的 `sign(manifest)` 出声跳过 | `release_trust.cpp:132-139`（两分支各打各的理由，绝不静默 no-op） |
+  | 裸清单三件核验 | `release_trust.cpp:60-93`；产物名映射 `:97-127`；残留信封反证 `:66-70`；HTTPS 扫描 `:24-56` |
+  | `status` 读侧分档 | `release.cpp:133-177`（`payload_names_of`／`status_payload_versions`）、分档点 `:238-250` |
+  | `--dry-run` 如实出声 | `release.cpp:53-76`（tier 行＋keyless 下的凭据文案，且不再回显误导性的引用探测注） |
+  | 构建注册 | `CMakeLists.txt:102`（新 TU）；发布链两条用例 `add_test(NAME cli_release :1276`／`cli_release_exec :1287`（守卫 `if(TARGET fns-sign)` `:1286`） |
+- **用例账（本笔未增删 ctest 用例，只扩两条既有脚本）**：
+  `scripts/test_cli_release.cmake:387-409` 新增 17a–17e（17a keyless dry-run 绿＋正向出声锚／17b 缺省档少公钥仍红＝反向锚／
+  17c 拼错 tier 必停／17d keyless 里公钥给了就得 64-hex／17e `simple`＋内联明文引用仍被 §5.1 白名单拦）；
+  `scripts/test_cli_release_exec.cmake:826-926` 新增 10–14（10 keyless 全链正向锚＋停在交互门前／11 残留信封反证／
+  12 与 13 把 version、地址两格红因**分别**钉住（done 列表含 `manifest,sign(manifest)` ⇒ 直接用植入清单，绕开生成器才能单独钉坏）／
+  14 同形正向对照＝合格植入清单必过 `verify`，钉住 12/13 的红是「值」不是「夹具路径不通」）。
+- **变异锚（七把刀，逐把现测；每把先证构建日志出现被削文件的 `.o`）**：
+  | 刀 | 变异 | 红点 |
+  | --- | --- | --- |
+  | K1 | `stage_sign_manifest` 的 `if (ctx.cfg.keyless())` → `&& false` | `cli_release_exec` 红在 `chain_keyless`＝「keyless 未出声跳过 sign(manifest)」 |
+  | K2 | `stage_verify` 的同名分档 → `&& false` | 红在 `chain_keyless`＝「keyless 未走裸清单核验」（并撞反证 B「撞进 high 档断言」） |
+  | K3 | 残留信封门 `!manifest_envelopes_of(...).empty()` → `&& false` | 红在 `chain_keyres`＝「残留信封未被拦」 |
+  | K4 | 裸清单 version 门 `manifest_version != ctx.cfg.version` → `&& false` | 红在 `chain_kbadv`＝「未拦下清单/tag 版本不一致」 |
+  | K5 | 裸清单地址门 `!urls_all_https(...)` → `&& false` | 红在 `chain_khttp`＝「未拦下 http 产物地址」 |
+  | K6 | `keyless()` 去掉 `&& secret_key_ref.empty()` | `cli_release` 红在 `tier_keyed`（＝`simple`＋引用被误降级） |
+  | K7 | `trust_tier` 取值门 → `&& false` | `cli_release` 红在 `tier_bogus`（＝拼错 tier 静默回落） |
+  逐把还原后 `cli_release`／`cli_release_exec` 回绿，日志 `/tmp/wp11-mut.log`。**本笔新判例**＝K4 首跑读到「刀没生效」的
+  假绿：还原构建产出的 `.o` 与下一次 `touch` 同秒 ⇒ `cmake --build` 判无需重编，跑的是上一把的旧二进制。
+  固定手法改成 `touch -t $(date -v+30M …)` 推未来＋日志 grep `<file>.cpp.o` 才算落刀，K4 按此复现红并另以手工直调 CLI 二次确认。
+- **门禁与回归账**：全新树 `build-wp11`（`FENESTRA_ENABLE_UPDATER=ON`＋`FENESTRA_ENABLE_SIGN=ON`）
+  `ctest` **114/114**、三门禁全过（行闸／`format.sh --check` rc=0／`parity OK: 3 篇`）。五态计数与 §21 同值
+  （88/112/114/99/125）＝本笔不动 `updater/**`，也不增删用例。**ASan 面本笔未跑**（改动全在 CLI，§21 的
+  更新器 24/24 仍是 v2 侧账，不可移花接木成本笔绿账）。
+- **文档面（本笔同轮）**：`docs/catchup-release-chain.md` 新增 §3.1（tier 三行表＋校验次序）／§4 keyless 分支段
+  （含残留信封与 http 两条反证、`status` 读侧同步）／§11.3（本地账＋边界＋三条判例）；`README.zh-cn.md:15`
+  与「一条龙入口」两条要点；`README.md` 首页 tier 段补 keyless；`fns init` 模板 `tools/cli/src/templates_project.cpp:160`
+  加注释态 `trust_tier` 行（该文件此前无 `[release]` tier 说明）。
+- **仍开的面（不得据本笔推断）**：**CI 定账未收**（未推、未取 per-job 明细）；**Windows 执行链的 keyless 面未跑**——
+  CI `windows` job 第一次 ctest 未开 `FENESTRA_ENABLE_UPDATER`，这两条用例在其中根本不注册（§11「未注册 ≠ 走」口径同样适用）；
+  **未做任何发版/tag/dispatch**；真机面（Win200／H255）未跑。任何「默认档翻成 simple」都必须另笔且晚于上述实账。
+

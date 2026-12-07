@@ -12,7 +12,7 @@ Fenestra 是一个参照 Tauri 思路、用 **C++23** 实现的桌面应用框�
 - **内核与平台后端**：窗口、WebView、IPC、资源协议、CSP、单实例、崩溃恢复与系统集成，覆盖 Windows（WebView2）、macOS（WKWebView）与 Linux（WebKitGTK）。
 - **命令网关与绑定生成器**：解析带注解的 C++ 声明，生成后端命令注册表与前端 TypeScript 类型绑定；生成器自带词法 / AST 解析，不依赖 libclang。
 - **工程 CLI（`fns`）**：`init / embed / gen bindings / icon / build / dev`，生成物已入库，开箱即可构建应用。
-- **可选扩展**：独立进程插件宿主、自动更新模块，以及打包、签名与发布脚本。自动更新默认走 **Simple 档**（HTTPS＋SHA-512＋包体操作系统签名，零凭据，兼容 electron 发布链）；清单本身的 Ed25519 防篡改／防重放是选装的 **High 档**。
+- **可选扩展**：独立进程插件宿主、自动更新模块，以及打包、签名与发布脚本。自动更新默认走 **Simple 档**（HTTPS＋SHA-512＋包体操作系统签名，零凭据，兼容 electron 发布链）；清单本身的 Ed25519 防篡改／防重放是选装的 **High 档**。发布侧同档对齐＝`fns release` 的 `trust_tier = "simple"` 且不配 `secret_key_ref` ⇒ 零凭据裸清单发布（缺省仍要求凭据，见「一条龙入口」）。
 
 > 默认构建编译内核与平台层，并产出独立的插件宿主可执行文件；更新模块等按 CMake 选项启用。
 
@@ -436,7 +436,8 @@ fns release status --dir <project>         # 线上 tag/Release/资产/清单验
 ```
 
 - 阶段链 `plan → build → package → sign(binary) → manifest → sign(manifest) → verify → upload-assets → tag → publish-release → status`，进度落 `.fns-release/<version>/state.json`；中断后重跑同一条命令即从该阶段续跑，已完成阶段自动跳过（v1 无 `--only` 单步模式）。
-- 上传前两道硬闸：`verify` 未签清单（零信封）＝停手不上传；默认在写远端前停等确认，非交互终端未显式 `--yes` 一律停（CI 传 `--yes`）。
+- 上传前两道硬闸：`verify` 未签清单（零信封）＝停手不上传；默认在写远端前停等确认，非交互终端未显式 `--yes` 一律停（CI 传 `--yes`）。keyless 档（见下条）把第一道闸换成「裸清单三件」＝version 与 tag 一致＋产物地址一律 HTTPS＋payload 非空，且目录里残留别档的信封仍红。
+- **零凭据发布（与客户端 `Simple` 档对齐）**：`[release] trust_tier = "simple"` 且**不配** `secret_key_ref` ⇒ `sign(manifest)` 如实出声跳过、只发裸 JSON 清单，前置件里的 `fns-sign` 与 64-hex 公钥都不再是必需；产物证据仍是客户端吃的三件（HTTPS＋SHA-512＋包体操作系统签名）。缺省（不写或写 `high`）＝既有必填口径一字未动；`simple` 但配了引用＝不降级，照旧全签全验；拼错的 tier（含大小写）一律停手，不静默回落。
 - 资产判等只信服务端 digest：同名同 digest＝跳过，同名异内容＝停手不覆盖，避免半发布被抹平。
 - 私钥引用只接受前缀白名单 `env:VAR`（变量的值＝私钥文件路径）与 `file:PATH`；签名期物化为系统临时目录下 0600 随机名文件，阶段结束即删。引用就近落在项目目录内且未被 `.gitignore` 覆盖时拒跑。
 - 分级降级如实回显：macOS 公证缺失＝黄列继续、清单签名缺失＝红列；Windows 无 PFX 凭据＝黄列。不冒充绿。

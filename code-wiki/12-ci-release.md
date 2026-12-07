@@ -47,6 +47,8 @@ stable 客户端固定地址 `releases/latest/download/manifest-feed.json`（lat
 
 `.github/workflows/release.yml` 目前仍走既有步骤（编排壳），`fns release`（[06 §7](06-cli.md)）复用同一批 scripts（`gen_release_manifest.py`/`sign_macos.sh`/`notarize_macos.sh`/`sign_windows.ps1`/`package_appimage.sh`）。收敛为「workflow 只注入凭据 + 调 `fns release --yes`」属**另行翻默认**项，未发生；新增发布链开关默认走旧行为（如 NSIS 门）。
 
+**发布侧 keyless 档（WP-11，2026-12-07）**：`[release] trust_tier = "simple"` 且**不配** `secret_key_ref` ⇒ `sign(manifest)` 按设计不产出信封，`verify` 改核裸清单三件（payload 存在／残留信封红／`version` 与 tag 一致）＋产物地址全 `https`，详见 [06 §7.5](06-cli.md)。边界如实记：**CI 侧今天仍只跑既有默认档**——`grep -rn trust_tier .github/workflows/`＝0 命中，workflow 从不写 `[release]` 段（应用侧 `Fenestra.toml` 才写），所以 keyless 通道目前只有本机执行链夹具（`scripts/test_cli_release*.cmake` 的用例 10–14／17a–17e）与七把变异锚的账，**没有 CI 面与 Windows 真机面**，翻发布默认或把它接进 workflow 之前不得称「已验」。
+
 ## 5. docs.yml、fuzz-nightly.yml 与其余夜间／运维件
 
 - **docs.yml**：触发 `docs/**`、`mkdocs.yml`、自身；python 3.13 + `pip install mkdocs-material`；**先 `check_docs_i18n_parity.py` 再 `mkdocs gh-deploy --force --strict`**（`pymdownx.snippets check_paths` 让缺片段直接构建失败；`exclude_docs: acceptance-*.md`）。站点 <https://linyuwei82.github.io/fenestra/>。

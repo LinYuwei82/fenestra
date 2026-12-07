@@ -32,7 +32,9 @@ This repository is a **compilable, complete implementation**, containing:
   SHA-512 plus the operating system's own package signature, no keys to configure, and it reads a
   plain JSON manifest in the shape electron-updater publishes, and it also consumes an electron-builder
   `latest.yml` directly through `make_electron_feed_source()`) and **High** (opt-in Ed25519 manifest
-  envelope with a replay cursor, which electron-updater does not offer). Full text in
+  envelope with a replay cursor, which electron-updater does not offer). `fns release` carries the
+  matching **keyless** publishing tier (`trust_tier = "simple"` with no `secret_key_ref`): a first
+  release needs no signing material, while the default tier still hard-requires it. Full text in
   [README.zh-cn.md](README.zh-cn.md#自动更新可选模块).
 
 ## Documentation
