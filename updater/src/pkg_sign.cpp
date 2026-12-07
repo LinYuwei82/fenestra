@@ -28,6 +28,9 @@
 namespace fns::updater {
 namespace {
 
+// 只有 Windows／macOS 两支按扩展名判「可签名形态」，Linux 恒不判⇒助手随之条件编译，
+// 免得在 Linux 侧成为无人使用的静态函数（`-Werror` 下 unused-function 直接红）。
+#if defined(_WIN32) || defined(__APPLE__)
 std::string extension_of(const std::filesystem::path& package) {
     std::string ext = package.extension().string();
     if (!ext.empty() && ext.front() == '.') {
@@ -37,6 +40,7 @@ std::string extension_of(const std::filesystem::path& package) {
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return ext;
 }
+#endif
 
 #if defined(_WIN32)
 // Windows：.exe／.msi 是更新包仅有的两种可签名形态。
@@ -54,7 +58,7 @@ PackageTrust verify_platform_signature(const std::filesystem::path& package) {
     file.cbStruct = sizeof(file);
     file.pcwszFilePath = package.c_str();
     file.hFile = nullptr;
-    file.pgKnownCertificate = nullptr;
+    file.pgKnownSubject = nullptr;
 
     WINTRUST_DATA data = {};
     data.cbStruct = sizeof(data);

@@ -98,7 +98,8 @@ int main() {
 
     // ---------- JSON：宁严勿宽 ----------
     CHECK(fns::updater::json::parse(R"({"a":1,"b":[true,null,"s"],"c":{"d":-2.5e3}})").has_value());
-    CHECK(fns::updater::json::parse(R"({"a":"\uD83D\uDE00"})").has_value());  // 合法代理对
+    // MSVC 将 raw 串里的 `\uD83D` 按通用字符名判（C3850），故这里用转义普通串：喂给解析器的字节序列不变。
+    CHECK(fns::updater::json::parse("{\"a\":\"\\uD83D\\uDE00\"}").has_value());  // 合法代理对
     CHECK(fns::updater::json::parse(" \n\t{} ").has_value());
     CHECK(!fns::updater::json::parse("").has_value());
     CHECK(!fns::updater::json::parse("{}{}").has_value());      // 尾部残留
@@ -111,7 +112,7 @@ int main() {
     CHECK(!fns::updater::json::parse(R"({"a"})").has_value());
     CHECK(!fns::updater::json::parse(R"({"a":"x})").has_value());  // 未闭合
     CHECK(!fns::updater::json::parse("{\"a\":\"a\x01b\"}").has_value());  // 裸控制字符
-    CHECK(!fns::updater::json::parse(R"({"a":"\uD83D"})").has_value());   // 落单前导代理
+    CHECK(!fns::updater::json::parse("{\"a\":\"\\uD83D\"}").has_value());   // 落单前导代理
     CHECK(!fns::updater::json::parse(R"({"a":"\x41"})").has_value());     // 非法转义
     {
         const std::string deep(70, '[');
