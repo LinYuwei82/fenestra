@@ -258,6 +258,11 @@ UTF-8 路径修复 `36a799e`、`712f42f`、`2249905`；测试 `tests/fs_commands
 > `docs/updater-electron-comparison.md` §6「重试上界」行。v2 并非「不管重试」＝`updater/src/download.cpp:24` 的
 > `kMaxAttempts = 2` ＋首轮 `.partial` 续传（`:184`／`:188-189`／`:220-221`）：被去掉的是**可配性**，不是能力。
 > 本条只补正指针，上文一字未改。
+> **dated 指针补正第二处（2026-12-08 · 主线，同轮）**：上一段只补了 `max_attempts` 半边——`dest` 参数消失那格
+> 同样**不在** `code-wiki/08-updater.md` §3（该节现测 12 行，「落点／目标路径／`download_now`」0 命中）。真源＝
+> `docs/updater-v2-downstream-migration.md` §4 条 2（`download_now(info, dest)` → `download_update(info, platform,
+> arch, …)`，落盘目录取 `config.h:52 download_dir`，返回值升格 `DownloadResult{path,bytes,digest}`）＋同稿 §2 表末
+> 「—（下载落点）」格。
 > ④″ **真机判定仍不变**：WP-12 的证据全在 macOS 本机面，Windows／Debian13 与 CI 面**未跑**（本笔禁区＝
 > 不推送／不 dispatch／不发版）；`UpdaterService::tick()` 仍是同步入口，本笔没把服务层搬到异步。
 

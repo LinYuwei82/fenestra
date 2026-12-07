@@ -323,6 +323,13 @@ Chinese source.
 > v2 does not ignore retries: `updater/src/download.cpp:24` fixes `kMaxAttempts = 2`, and the first attempt resumes
 > from `.partial` (`:184`, `:188-189`, `:220-221`) - what was removed is configurability, not the capability.
 > This entry only repairs the pointer; nothing above it was changed.
+> **dated pointer correction, second cell (2026-12-08, main line, same round)**: the entry above only repaired the
+> `max_attempts` half - the vanished `dest` parameter is **not** in `code-wiki/en/08-updater.md` section 3 either
+> (that section is 12 lines and contains no landing/target-path/`download_now` text). The readable source of truth is
+> item 2 of section 4 in `docs/updater-v2-downstream-migration.md` (`download_now(info, dest)` becomes
+> `download_update(info, platform, arch, ...)`, the landing directory comes from `config.h:52 download_dir`, and the
+> return type is upgraded to `DownloadResult{path,bytes,digest}`), plus the "download landing" row at the end of the
+> section 2 table in the same document.
 > (4'') **The real-machine verdict is unchanged**: every WP-12 datum is macOS-local; Windows, Debian13 and CI were not
 > run (this pen is fenced off from pushing, dispatching and releasing), and `UpdaterService::tick()` remains a
 > synchronous entry - the service layer was not moved to async here.
