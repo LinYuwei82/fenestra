@@ -133,9 +133,14 @@ void check_release_chain(std::string_view envelope, std::string_view payload_pat
     }
 
     // 取包：Fake 返回的正是清单指向的那段字节⇒边下边算的摘要必须与清单一致。
+    // 本探针验的是「发布链写出的信封被 High 通路读通」⇒取包腿显式设 High：留在默认 Simple 时，
+    // Windows 会把未签的桩 `.exe` 判 `PackageUntrusted`，把契约面混进档位面（包体证据门由
+    // pkg_sign_test／security_level_test 各自钉住，不在这里复述）。
     const std::string asset_bytes = read_text(asset);
     auto client = std::make_shared<FakeClient>(asset_bytes);
-    AutoUpdater downloader(options, client, store, nullptr,
+    auto download_options = options;
+    download_options.security_level = fns::updater::SecurityLevel::High;
+    AutoUpdater downloader(download_options, client, store, nullptr,
                            make_static_feed_source(body));
     auto taken = downloader.download_update(info, "windows", "x64");
     CHECK(taken.has_value());
