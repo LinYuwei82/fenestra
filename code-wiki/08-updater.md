@@ -1,6 +1,8 @@
-# 08 自动更新器（updater/）
+# 08 自动更新器（updater-back/，v1 备用档）
 
-> 可选模块：默认**不编译**，`-DFENESTRA_ENABLE_UPDATER=ON`（`CMakeLists.txt:233`）产出静态库 `fns_updater`（:235-258，链 `fns_crypto` + `fns_http`，Windows 加 `version` lib）。布局：`updater/include/fns/updater/*.h` + `updater/src/*.cpp` + `updater/tests/` + vendored `third_party/tweetnacl/`。设计文档：`docs/updater-win-apply.md`、`docs/catchup-release-chain.md`。
+> **v1 备用档（2026-12-07 · WP-1 改名笔）**：`fns_updater` 参照 electron-updater 从零重建，原名 `FENESTRA_ENABLE_UPDATER`／`fns_updater`／`fns::updater` 归新模块（`docs/updater-v2-rebuild-plan.md`）。本页所述即旧档，开关 `FENESTRA_ENABLE_UPDATER_BACK`、命名空间 `fns::updater_back`；旧档 12 项测试名统一带 `_back` 后缀。
+
+> 可选模块：默认**不编译**，`-DFENESTRA_ENABLE_UPDATER_BACK=ON`（`CMakeLists.txt:236`）产出静态库 `fns_updater_back`（:238-261，链 `fns_crypto` + `fns_http`，Windows 加 `version` lib）。布局：`updater-back/include/fns/updater_back/*.h` + `updater-back/src/*.cpp` + `updater-back/tests/`；vendored TweetNaCl 已中立化到 `crypto/third_party/tweetnacl/`（`fns-sign` 独立门 `:364`）。设计文档：`docs/updater-win-apply.md`、`docs/catchup-release-chain.md`。
 
 ## 1. 设计不变式
 
@@ -9,7 +11,7 @@
 3. 无外部密码学/网络依赖：Ed25519 用 vendored **TweetNaCl**（公有领域，`fns_crypto` 目标，`CMakeLists.txt:59-64`）；网络走系统 API（WinHTTP / NSURLSession / libcurl，缺失降级 `UnsupportedPlatform`，见 [04 §6](04-platform-layer.md)）。
 4. **手动触发**：仅 `check_now()`，无后台轮询。
 
-## 2. 配置与主类（`include/fns/updater/updater.h:22-104`）
+## 2. 配置与主类（`include/fns/updater_back/updater.h:22-104`）
 
 - `UpdateConfig{manifest_url, public_key_hex, current_version, state_file, channel, keyring, profile, state_store}`（后三项为聚合初始化兼容追加）。
 - `Updater{check_now, download_now, download_async}`。
@@ -52,4 +54,4 @@
 
 ## 6. 测试
 
-`updater/tests/`：主套件 `updater_test.cpp` + `updater_test_support/{codec,check,download,profile,state}.cpp`；`apply_test.cpp`、`pe_detect_test.cpp`、`nsis_verify_test.cpp`、`relaunch_win_test.cpp`；HTTP 面 `http_test.cpp`/`http_body_test.cpp`/`http_stream_test.cpp`（配 `local_http_server.{h,cpp}` 本地回环服务器）；`sign_test.cpp`、`channel_test.cpp`、`keyring_test.cpp`。注册于 `CMakeLists.txt:272-352`。端到端样例 `examples/update_smoke/`（页面触发检查→下载校验）。真机证据：`docs/evidence/updater-win-apply-20261204`、`relaunch-20261204`。
+`updater-back/tests/`：主套件 `updater_test.cpp` + `updater_test_support/{codec,check,download,profile,state}.cpp`；`apply_test.cpp`、`pe_detect_test.cpp`、`nsis_verify_test.cpp`、`relaunch_win_test.cpp`；HTTP 面 `http_test.cpp`/`http_body_test.cpp`/`http_stream_test.cpp`（配 `local_http_server.{h,cpp}` 本地回环服务器）；`sign_test.cpp`、`channel_test.cpp`、`keyring_test.cpp`。注册于 `CMakeLists.txt:272-352`。端到端样例 `examples/update_smoke/`（页面触发检查→下载校验）。真机证据：`docs/evidence/updater-win-apply-20261204`、`relaunch-20261204`。

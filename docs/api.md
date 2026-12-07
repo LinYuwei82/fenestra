@@ -1,6 +1,6 @@
 # Fenestra API 参考
 
-本文按头文件整理对外 API。所有内核类型位于 `fns::kernel`，帧协议位于 `fns::ipc`，命令运行时位于 `fns`，可选更新模块位于 `fns::updater`。默认构建只编译内核与平台层；更新模块需 `-DFENESTRA_ENABLE_UPDATER=ON`。
+本文按头文件整理对外 API。所有内核类型位于 `fns::kernel`，帧协议位于 `fns::ipc`，命令运行时位于 `fns`，可选更新模块位于 `fns::updater_back`。默认构建只编译内核与平台层；更新模块需 `-DFENESTRA_ENABLE_UPDATER_BACK=ON`。
 
 ## 1. 快速上手
 
@@ -553,9 +553,11 @@ WebView 重建：`restart_webview` 按“指标面板 → IPC 桥 → WebView”
 - 上下文与交互式命令：把 `fns::kernel::CommandContext` 声明为**首位参数**时，cmdgen 不把它编入 payload、也不出现在 TS 绑定里，适配器注入 `fns::kernel::current_command_context()`（按值或 `const&` 声明皆可）；出现在非首位或声明多次都会生成期失败。`FNS_COMMAND_ARGS(interactive = true)` 生成 `CommandEntry::interactive`，注册时写入描述符，IPC 桥与插件宿主据此豁免该命令的超时截止；TS 函数照常接受末位 `signal?: AbortSignal`，用户取消经 Cancel 帧送达处理器的 `ctx.cancel`。
 - `CommandEntry` 字段顺序与生成物初始化列表一致；`one_way` 当前由生成器固定写为 `false`，帧标志中的单向/分片/压缩/二进制位也尚未形成完整传输实现。
 
-## 11. 自动更新（可选，`fns/updater/*`）
+## 11. 自动更新（可选，`fns/updater_back/*`）
 
-编译开关 `FENESTRA_ENABLE_UPDATER=ON`，依赖仓库内置 TweetNaCl（Ed25519）。
+编译开关 `FENESTRA_ENABLE_UPDATER_BACK=ON`，依赖 `fns_crypto`（TweetNaCl 已于 WP-0 中立化到 `crypto/`）。
+
+> 2026-12-07 起本节为 **v1 备用档**（命名空间 `fns::updater_back`）；`fns::updater` 与 `FENESTRA_ENABLE_UPDATER` 归重建中的新模块，见 `docs/updater-v2-rebuild-plan.md`。
 
 | 头文件 | 内容 |
 | ---- | ---- |

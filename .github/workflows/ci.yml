@@ -38,9 +38,11 @@ jobs:
           .\build\Release\fns-gen.exe --check examples\commands.h generated
           .\build\Release\fns-gen.exe --check examples\demo_commands.h generated\demo
 
-      - name: Package build (updater, signing tools)
+      - name: Package build (updater-back, signing tools)
+        # v1 备用档唯一的常规覆盖点（#28 Q4 裁决：其余面走 nightly 全跑）。
         run: |
-          cmake -S . -B build-pack -G "Visual Studio 17 2022" -A x64 -DFENESTRA_ENABLE_UPDATER=ON
+          cmake -S . -B build-pack -G "Visual Studio 17 2022" -A x64 \
+            -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON
           cmake --build build-pack --config Release --parallel 4
           ctest --test-dir build-pack -C Release --output-on-failure
 
@@ -119,11 +121,13 @@ jobs:
       - name: Configure
         shell: bash
         run: |
-          extra=(-DFENESTRA_ENABLE_UPDATER=ON)
+          # 更新模块不进 unix／macos 常规矩阵：v1 备用档只在 windows build-pack
+          # 与 updater-back-nightly 跑；v2 新模块的门在 WP-2 起另行接入。
           if [ "$RUNNER_OS" = "Linux" ]; then
-            extra+=(-DFENESTRA_ENABLE_SQLITE=ON)
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFENESTRA_ENABLE_SQLITE=ON
+          else
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           fi
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "${extra[@]}"
 
       - name: Build
         run: cmake --build build --parallel 4

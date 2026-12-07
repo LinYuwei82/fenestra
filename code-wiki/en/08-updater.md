@@ -1,6 +1,8 @@
-# 08 Auto-Updater (updater/)
+# 08 Auto-Updater (updater-back/, archived v1)
 
-> Optional module: **not built by default**; `-DFENESTRA_ENABLE_UPDATER=ON` (`CMakeLists.txt:233`) produces the static library `fns_updater` (:235-258, links `fns_crypto` + `fns_http`, plus the `version` lib on Windows). Layout: `updater/include/fns/updater/*.h` + `updater/src/*.cpp` + `updater/tests/` + vendored `third_party/tweetnacl/`. Design docs: `docs/updater-win-apply.md`, `docs/catchup-release-chain.md`.
+> **Archived v1 (2026-12-07, WP-1 rename)**: `fns_updater` is being rebuilt from scratch against electron-updater, and the original names `FENESTRA_ENABLE_UPDATER` / `fns_updater` / `fns::updater` now belong to the new module (`docs/updater-v2-rebuild-plan.md`). Everything on this page is the archive: gate `FENESTRA_ENABLE_UPDATER_BACK`, namespace `fns::updater_back`, and all 12 archived ctest names carry a `_back` suffix.
+
+> Optional module: **not built by default**; `-DFENESTRA_ENABLE_UPDATER_BACK=ON` (`CMakeLists.txt:236`) produces the static library `fns_updater_back` (:238-261, links `fns_crypto` + `fns_http`, plus the `version` lib on Windows). Layout: `updater-back/include/fns/updater_back/*.h` + `updater-back/src/*.cpp` + `updater-back/tests/`; the vendored TweetNaCl was neutralised into `crypto/third_party/tweetnacl/` (`fns-sign` has its own gate at :364). Design docs: `docs/updater-win-apply.md`, `docs/catchup-release-chain.md`.
 
 ## 1. Design invariants
 
@@ -9,7 +11,7 @@
 3. No external crypto/network dependencies: Ed25519 uses vendored **TweetNaCl** (public domain, `fns_crypto` target, `CMakeLists.txt:59-64`); networking goes through system APIs (WinHTTP / NSURLSession / libcurl, degrading to `UnsupportedPlatform` when absent, see [04 §6](04-platform-layer.md)).
 4. **Manual triggering only**: just `check_now()`, no background polling.
 
-## 2. Configuration and main class (`include/fns/updater/updater.h:22-104`)
+## 2. Configuration and main class (`include/fns/updater_back/updater.h:22-104`)
 
 - `UpdateConfig{manifest_url, public_key_hex, current_version, state_file, channel, keyring, profile, state_store}` (the last three appended for aggregate-initialization compatibility).
 - `Updater{check_now, download_now, download_async}`.
@@ -52,4 +54,4 @@ Synchronous `download_and_write` (:47-85: size criterion + sha256 comparison + a
 
 ## 6. Tests
 
-`updater/tests/`: main suite `updater_test.cpp` + `updater_test_support/{codec,check,download,profile,state}.cpp`; `apply_test.cpp`, `pe_detect_test.cpp`, `nsis_verify_test.cpp`, `relaunch_win_test.cpp`; HTTP surface `http_test.cpp`/`http_body_test.cpp`/`http_stream_test.cpp` (with the `local_http_server.{h,cpp}` loopback server); `sign_test.cpp`, `channel_test.cpp`, `keyring_test.cpp`. Registered at `CMakeLists.txt:272-352`. End-to-end sample `examples/update_smoke/` (page-triggered check → download verification). Real-machine evidence: `docs/evidence/updater-win-apply-20261204`, `relaunch-20261204`.
+`updater-back/tests/`: main suite `updater_test.cpp` + `updater_test_support/{codec,check,download,profile,state}.cpp`; `apply_test.cpp`, `pe_detect_test.cpp`, `nsis_verify_test.cpp`, `relaunch_win_test.cpp`; HTTP surface `http_test.cpp`/`http_body_test.cpp`/`http_stream_test.cpp` (with the `local_http_server.{h,cpp}` loopback server); `sign_test.cpp`, `channel_test.cpp`, `keyring_test.cpp`. Registered at `CMakeLists.txt:272-352`. End-to-end sample `examples/update_smoke/` (page-triggered check → download verification). Real-machine evidence: `docs/evidence/updater-win-apply-20261204`, `relaunch-20261204`.

@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "base64.h"
-#include "fns/updater/error.h"
-#include "fns/updater/manifest.h"
+#include "fns/updater_back/error.h"
+#include "fns/updater_back/manifest.h"
 #include "fns/crypto/signature.h"
 
 namespace {
@@ -54,13 +54,13 @@ std::span<const std::byte> as_bytes(std::string_view text) {
     return {reinterpret_cast<const std::byte*>(text.data()), text.size()};
 }
 
-int fail(std::string_view message, fns::updater::UpdateError code) {
-    std::cerr << "fns-sign: " << message << " (" << fns::updater::to_string(code) << ")\n";
+int fail(std::string_view message, fns::updater_back::UpdateError code) {
+    std::cerr << "fns-sign: " << message << " (" << fns::updater_back::to_string(code) << ")\n";
     return 1;
 }
 
 int fail(std::string_view message, fns::crypto::CryptoError code) {
-    return fail(message, fns::updater::from_crypto_error(code));
+    return fail(message, fns::updater_back::from_crypto_error(code));
 }
 
 int command_sign(const std::string& manifest_path, const std::string& key_path,
@@ -86,9 +86,9 @@ int command_sign(const std::string& manifest_path, const std::string& key_path,
     }
 
     const auto payload_b64 =
-        fns::updater::base64_encode(std::span<const std::byte>(as_bytes(*payload)));
+        fns::updater_back::base64_encode(std::span<const std::byte>(as_bytes(*payload)));
     const auto signature_b64 =
-        fns::updater::base64_encode(std::span<const std::byte>(*signature));
+        fns::updater_back::base64_encode(std::span<const std::byte>(*signature));
     const std::string envelope = "{\"payload\":\"" + payload_b64 + "\",\"signature\":\"" +
                                  signature_b64 + "\"}\n";
     if (!write_file(out_path, envelope)) {
@@ -113,11 +113,11 @@ int command_verify(const std::string& manifest_path, const std::string& envelope
         std::cerr << "fns-sign: key is not valid hex\n";
         return 1;
     }
-    const auto envelope = fns::updater::parse_envelope(*envelope_text);
+    const auto envelope = fns::updater_back::parse_envelope(*envelope_text);
     if (!envelope) {
         return fail("envelope is invalid", envelope.error());
     }
-    const auto signature = fns::updater::base64_decode(envelope->signature_b64);
+    const auto signature = fns::updater_back::base64_decode(envelope->signature_b64);
     if (!signature) {
         return fail("signature is not base64", signature.error());
     }

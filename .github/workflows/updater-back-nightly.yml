@@ -1,0 +1,80 @@
+name: Updater-back nightly
+
+# v1 更新模块已降为备用档（docs/updater-v2-rebuild-plan.md WP-1／#28 Q4 裁决）：
+# 常规矩阵只留 windows build-pack 一档，本流水线负责「三平台全跑」的备用回归入口，
+# 保证 FENESTRA_ENABLE_UPDATER_BACK 不是一句空话。
+# 纪律与 fuzz-nightly 一致：独立 workflow，不拦主流水线，不做任何 publish/deploy。
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      build_config:
+        description: '构建配置（Release／Debug）'
+        required: false
+        default: 'Release'
+
+jobs:
+  updater_back:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev \
+            libx11-dev libxrandr-dev libsqlite3-dev libzstd-dev libcurl4-openssl-dev xvfb
+
+      - name: Pin reproducible timestamps
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Configure
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake -S . -B build -G "Visual Studio 17 2022" -A x64 \
+              -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON
+          else
+            cmake -S . -B build -DCMAKE_BUILD_TYPE='${{ github.event.inputs.build_config || 'Release' }}' \
+              -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON
+          fi
+
+      - name: Build
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake --build build --config '${{ github.event.inputs.build_config || 'Release' }}' --parallel 4
+          else
+            cmake --build build --parallel 4
+          fi
+
+      - name: Test (full suite, backup module enabled)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ctest --test-dir build -C '${{ github.event.inputs.build_config || 'Release' }}' \
+              --output-on-failure
+          elif [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a ctest --test-dir build --output-on-failure
+          else
+            ctest --test-dir build --output-on-failure
+          fi
+
+      - name: Assert the backup suite actually ran
+        # 空跑守卫：门没生效时 ctest 会「全绿但 0 项 _back」，不能算数。
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then CARG=-C; else CARG=; fi
+          names="$(ctest --test-dir build ${CARG} '${{ github.event.inputs.build_config || 'Release' }}' -N)"
+          echo "$names" | grep -q 'updater_back' || { echo "MISSING: updater_back"; exit 1; }
+          echo "$names" | grep -q 'keyring_back' || { echo "MISSING: keyring_back"; exit 1; }
+          echo "backup suite present: $(echo "$names" | grep -c '_back') entries"

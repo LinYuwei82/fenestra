@@ -24,10 +24,11 @@
     },
     {
       "name": "ci-windows-pack",
-      "displayName": "Windows x64 packaging (updater + signing tool)",
+      "displayName": "Windows x64 packaging (updater-back + signing tool)",
       "inherits": "ci-windows",
       "cacheVariables": {
-        "FENESTRA_ENABLE_UPDATER": "ON"
+        "FENESTRA_ENABLE_UPDATER_BACK": "ON",
+        "FENESTRA_ENABLE_SIGN": "ON"
       }
     },
     {

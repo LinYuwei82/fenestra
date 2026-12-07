@@ -12,7 +12,7 @@
 #include "../platform_factory.h"
 #include "fns/frontend/ipc_client.h"
 #include "fns/kernel/runtime.h"
-#include "fns/updater/updater.h"
+#include "fns/updater_back/updater.h"
 
 namespace {
 
@@ -28,14 +28,14 @@ constexpr std::string_view kSignatureB64 =
 constexpr std::string_view kPublicKeyHex =
     "cf9a54dbe68d41be793c6ace2d95b08d88ecf677dc89b9fac3e7418255e75023";
 
-class FakeHttpClient final : public fns::updater::HttpClient {
+class FakeHttpClient final : public fns::updater_back::HttpClient {
    public:
-    std::expected<fns::updater::HttpResponse, fns::updater::UpdateError> get(
+    std::expected<fns::updater_back::HttpResponse, fns::updater_back::UpdateError> get(
         std::string_view url) override {
         if (url.find("manifest") != std::string_view::npos) {
-            return fns::updater::HttpResponse{200, envelope_, {}, false};
+            return fns::updater_back::HttpResponse{200, envelope_, {}, false};
         }
-        return fns::updater::HttpResponse{200, "test", {}, false};
+        return fns::updater_back::HttpResponse{200, "test", {}, false};
     }
 
     void set_envelope(std::string envelope) { envelope_ = std::move(envelope); }
@@ -53,7 +53,7 @@ int main() {
     using fns::kernel::Runtime;
     using fns::kernel::RuntimeConfig;
     namespace fs = std::filesystem;
-    namespace updater = fns::updater;
+    namespace updater = fns::updater_back;
 
     std::error_code ec;
     const fs::path root = fs::temp_directory_path(ec) / "fenestra-update-smoke";

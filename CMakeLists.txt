@@ -196,7 +196,7 @@ endif()
 
 # ---------- kernel 公共 HTTP 传输层（#9 WP2：updater 三平台实现抽取搬家） ----------
 # 选型逻辑随迁：Windows WinHTTP／macOS NSURLSession／Linux libcurl（缺失时
-# UnsupportedPlatform 占位）。fns_kernel 与 fns_updater 共用同一实现。
+# UnsupportedPlatform 占位）。fns_kernel 与更新模块共用同一实现。
 if(WIN32)
     set(FNS_HTTP_TRANSPORT src/platform/http/http_winhttp.cpp)
     set(FNS_HTTP_PLATFORM_LIB winhttp)
@@ -230,133 +230,147 @@ target_include_directories(fns_http PUBLIC include)
 target_link_libraries(fns_http PUBLIC ${FNS_HTTP_PLATFORM_LIB})
 fns_apply_warnings(fns_http)
 
-# ---------- 可选自动更新模块（默认关闭，不影响默认构建） ----------
-option(FENESTRA_ENABLE_UPDATER "Build optional auto-update module" OFF)
-if(FENESTRA_ENABLE_UPDATER)
-    add_library(fns_updater STATIC
-        updater/src/version.cpp
-        updater/src/channel.cpp
-        updater/src/json.cpp
-        updater/src/base64.cpp
-        updater/src/sha256.cpp
-        updater/src/manifest.cpp
-        updater/src/keyring.cpp
-        updater/src/state.cpp
-        updater/src/updater.cpp
-        updater/src/apply.cpp
-        updater/src/apply_win.cpp
-        updater/src/apply_verify.cpp
-        updater/src/pe_detect.cpp
+# ---------- 备用档：v1 自动更新模块（默认关闭，不影响默认构建） ----------
+# v2 重建期间，原名 FENESTRA_ENABLE_UPDATER／fns_updater／fns::updater 留给新模块
+# （docs/updater-v2-rebuild-plan.md WP-1/WP-2）；本档仅作备用回归，命名一律带 _back。
+option(FENESTRA_ENABLE_UPDATER_BACK "Build the archived v1 auto-update module" OFF)
+if(FENESTRA_ENABLE_UPDATER_BACK)
+    add_library(fns_updater_back STATIC
+        updater-back/src/version.cpp
+        updater-back/src/channel.cpp
+        updater-back/src/json.cpp
+        updater-back/src/base64.cpp
+        updater-back/src/sha256.cpp
+        updater-back/src/manifest.cpp
+        updater-back/src/keyring.cpp
+        updater-back/src/state.cpp
+        updater-back/src/updater.cpp
+        updater-back/src/apply.cpp
+        updater-back/src/apply_win.cpp
+        updater-back/src/apply_verify.cpp
+        updater-back/src/pe_detect.cpp
         # #9 WP2：系统 HTTP 实现并入 fns::kernel，此处仅留 HttpClient 适配层。
-        updater/src/http_system.cpp
+        updater-back/src/http_system.cpp
     )
-    target_include_directories(fns_updater PUBLIC updater/include)
-    target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
+    target_include_directories(fns_updater_back PUBLIC updater-back/include)
+    target_link_libraries(fns_updater_back PUBLIC fns_crypto fns_http)
 
     # Ed25519 验签使用仓库内置的公有领域 TweetNaCl，无外部密码学依赖。
     if(WIN32)
-        target_link_libraries(fns_updater PUBLIC version)
+        target_link_libraries(fns_updater_back PUBLIC version)
     endif()
 
     if(FENESTRA_BUILD_TESTS)
-    add_executable(updater_test
-        updater/tests/updater_test.cpp
-        updater/tests/updater_test_support.cpp
-        updater/tests/updater_test_codec.cpp
-        updater/tests/updater_test_check.cpp
-        updater/tests/updater_test_download.cpp
-        updater/tests/updater_test_profile.cpp
-        updater/tests/updater_test_state.cpp
+    add_executable(updater_back_test
+        updater-back/tests/updater_test.cpp
+        updater-back/tests/updater_test_support.cpp
+        updater-back/tests/updater_test_codec.cpp
+        updater-back/tests/updater_test_check.cpp
+        updater-back/tests/updater_test_download.cpp
+        updater-back/tests/updater_test_profile.cpp
+        updater-back/tests/updater_test_state.cpp
     )
-    target_include_directories(updater_test PRIVATE updater/src updater/tests)
-    target_link_libraries(updater_test PRIVATE fns_updater)
-    add_test(NAME updater COMMAND updater_test)
+    target_include_directories(updater_back_test PRIVATE updater-back/src updater-back/tests)
+    target_link_libraries(updater_back_test PRIVATE fns_updater_back)
+    add_test(NAME updater_back COMMAND updater_back_test)
 
     # 安装层：AppImage 原地替换与 .app bundle 交换。
-    add_executable(apply_test updater/tests/apply_test.cpp)
-    target_include_directories(apply_test PRIVATE updater/src)
-    target_link_libraries(apply_test PRIVATE fns_updater)
-    fns_apply_warnings(apply_test)
-    add_test(NAME apply COMMAND apply_test)
+    add_executable(apply_back_test updater-back/tests/apply_test.cpp)
+    target_include_directories(apply_back_test PRIVATE updater-back/src)
+    target_link_libraries(apply_back_test PRIVATE fns_updater_back)
+    fns_apply_warnings(apply_back_test)
+    add_test(NAME apply_back COMMAND apply_back_test)
 
     # #17：PE 字节判定跨平台单测（合成 fixture，不依赖 Windows API）。
-    add_executable(pe_detect_test updater/tests/pe_detect_test.cpp)
-    target_include_directories(pe_detect_test PRIVATE updater/src)
-    target_link_libraries(pe_detect_test PRIVATE fns_updater)
-    fns_apply_warnings(pe_detect_test)
-    add_test(NAME pe_detect COMMAND pe_detect_test)
+    add_executable(pe_detect_back_test updater-back/tests/pe_detect_test.cpp)
+    target_include_directories(pe_detect_back_test PRIVATE updater-back/src)
+    target_link_libraries(pe_detect_back_test PRIVATE fns_updater_back)
+    fns_apply_warnings(pe_detect_back_test)
+    add_test(NAME pe_detect_back COMMAND pe_detect_back_test)
 
     # #17 WP2：NSIS 装后校验契约矩阵（注入 runner/version_probe，三平台可跑）。
-    add_executable(nsis_verify_test updater/tests/nsis_verify_test.cpp)
-    target_include_directories(nsis_verify_test PRIVATE updater/src)
-    target_link_libraries(nsis_verify_test PRIVATE fns_updater)
-    fns_apply_warnings(nsis_verify_test)
-    add_test(NAME nsis_verify COMMAND nsis_verify_test)
+    add_executable(nsis_verify_back_test updater-back/tests/nsis_verify_test.cpp)
+    target_include_directories(nsis_verify_back_test PRIVATE updater-back/src)
+    target_link_libraries(nsis_verify_back_test PRIVATE fns_updater_back)
+    fns_apply_warnings(nsis_verify_back_test)
+    add_test(NAME nsis_verify_back COMMAND nsis_verify_back_test)
 
     # §13.1 Windows relaunch 真实现（三进程：CreateProcessW+ExitProcess、argv
-    # 往返、单实例让位竞态）。POSIX 语义在 apply_test 的 fork+execv 用例内覆盖。
+    # 往返、单实例让位竞态）。POSIX 语义在 apply_back_test 的 fork+execv 用例内覆盖。
     if(WIN32)
-        add_executable(relaunch_win_test updater/tests/relaunch_win_test.cpp)
-        target_link_libraries(relaunch_win_test PRIVATE fns_updater fns_kernel)
-        fns_apply_warnings(relaunch_win_test)
-        add_test(NAME relaunch_win COMMAND relaunch_win_test)
+        add_executable(relaunch_win_back_test updater-back/tests/relaunch_win_test.cpp)
+        target_link_libraries(relaunch_win_back_test PRIVATE fns_updater_back fns_kernel)
+        fns_apply_warnings(relaunch_win_back_test)
+        add_test(NAME relaunch_win_back COMMAND relaunch_win_back_test)
     endif()
 
     # 网络层工厂冒烟：不依赖外网，仅校验实现存在与错误映射。
-    add_executable(http_test updater/tests/http_test.cpp)
-    target_link_libraries(http_test PRIVATE fns_updater)
-    fns_apply_warnings(http_test)
-    add_test(NAME http COMMAND http_test)
+    add_executable(http_back_test updater-back/tests/http_test.cpp)
+    target_link_libraries(http_back_test PRIVATE fns_updater_back)
+    fns_apply_warnings(http_back_test)
+    add_test(NAME http_back COMMAND http_back_test)
 
     # 回归：完整响应体在 Worker 线程读取（本地回环服务，不依赖外网）。
-    add_executable(http_body_test
-        updater/tests/http_body_test.cpp
+    add_executable(http_body_back_test
+        updater-back/tests/http_body_test.cpp
         tests/support/local_http_server.cpp)
-    target_include_directories(http_body_test PRIVATE updater/tests tests/support)
-    target_link_libraries(http_body_test PRIVATE fns_updater)
+    target_include_directories(http_body_back_test PRIVATE updater-back/tests tests/support)
+    target_link_libraries(http_body_back_test PRIVATE fns_updater_back)
     if(WIN32)
         # 本地 HTTP 服务使用 Winsock。
-        target_link_libraries(http_body_test PRIVATE ws2_32)
+        target_link_libraries(http_body_back_test PRIVATE ws2_32)
     endif()
-    fns_apply_warnings(http_body_test)
-    add_test(NAME http_body COMMAND http_body_test)
-    set_tests_properties(http_body PROPERTIES TIMEOUT 60)
+    fns_apply_warnings(http_body_back_test)
+    add_test(NAME http_body_back COMMAND http_body_back_test)
+    set_tests_properties(http_body_back PROPERTIES TIMEOUT 60)
 
     # get_stream 流式契约回归（issue #13）：非 200 零交付 / 块间取消 / 截断报错 / chunked。
-    add_executable(http_stream_test
-        updater/tests/http_stream_test.cpp
+    add_executable(http_stream_back_test
+        updater-back/tests/http_stream_test.cpp
         tests/support/local_http_server.cpp)
-    target_include_directories(http_stream_test PRIVATE updater/tests tests/support)
-    target_link_libraries(http_stream_test PRIVATE fns_updater)
+    target_include_directories(http_stream_back_test PRIVATE updater-back/tests tests/support)
+    target_link_libraries(http_stream_back_test PRIVATE fns_updater_back)
     if(WIN32)
-        target_link_libraries(http_stream_test PRIVATE ws2_32)
+        target_link_libraries(http_stream_back_test PRIVATE ws2_32)
     endif()
-    fns_apply_warnings(http_stream_test)
-    add_test(NAME http_stream COMMAND http_stream_test)
-    set_tests_properties(http_stream PROPERTIES TIMEOUT 60)
+    fns_apply_warnings(http_stream_back_test)
+    add_test(NAME http_stream_back COMMAND http_stream_back_test)
+    set_tests_properties(http_stream_back PROPERTIES TIMEOUT 60)
 
-    add_executable(sign_test updater/tests/sign_test.cpp)
-    target_link_libraries(sign_test PRIVATE fns_crypto)
-    add_test(NAME sign COMMAND sign_test)
+    add_executable(sign_back_test updater-back/tests/sign_test.cpp)
+    target_link_libraries(sign_back_test PRIVATE fns_crypto)
+    add_test(NAME sign_back COMMAND sign_back_test)
 
     # 发布渠道：解析、清单 channel 字段与订阅过滤。
-    add_executable(channel_test updater/tests/channel_test.cpp)
-    target_include_directories(channel_test PRIVATE updater/src)
-    target_link_libraries(channel_test PRIVATE fns_updater)
-    add_test(NAME channel COMMAND channel_test)
+    add_executable(channel_back_test updater-back/tests/channel_test.cpp)
+    target_include_directories(channel_back_test PRIVATE updater-back/src)
+    target_link_libraries(channel_back_test PRIVATE fns_updater_back)
+    add_test(NAME channel_back COMMAND channel_back_test)
 
     # 多密钥 keyring：按用途/key_id 选钥与独立验签。
-    add_executable(keyring_test updater/tests/keyring_test.cpp)
-    target_include_directories(keyring_test PRIVATE updater/src)
-    target_link_libraries(keyring_test PRIVATE fns_updater)
-    fns_apply_warnings(keyring_test)
-    add_test(NAME keyring COMMAND keyring_test)
+    add_executable(keyring_back_test updater-back/tests/keyring_test.cpp)
+    target_include_directories(keyring_back_test PRIVATE updater-back/src)
+    target_link_libraries(keyring_back_test PRIVATE fns_updater_back)
+    fns_apply_warnings(keyring_back_test)
+    add_test(NAME keyring_back COMMAND keyring_back_test)
     endif()
 
-    # 发布清单签名工具：签名与校验更新信封（Ed25519）。
+endif()
+
+# ---------- 发布清单签名工具（独立门，默认关闭） ----------
+# 早于清单切 v2 就位：fns-sign 不能压在更新模块门里，否则会出现
+# 「新清单已发、签名工具还在旧门内」的窗口。当前仍复用 v1 的 base64/信封代码，
+# 故要求同批开 FENESTRA_ENABLE_UPDATER_BACK；WP-6 把语义切到 v2 后再解耦。
+option(FENESTRA_ENABLE_SIGN "Build the fns-sign release manifest signer" OFF)
+if(FENESTRA_ENABLE_SIGN)
+    if(NOT TARGET fns_updater_back)
+        message(FATAL_ERROR
+            "FENESTRA_ENABLE_SIGN 需要 fns_updater_back：请同时设 -DFENESTRA_ENABLE_UPDATER_BACK=ON"
+            "（v1 签名工具复用 v1 的 base64 与信封代码，解耦在 WP-6）")
+    endif()
     add_executable(fns-sign tools/sign/src/main.cpp)
-    target_include_directories(fns-sign PRIVATE updater/src)
-    target_link_libraries(fns-sign PRIVATE fns_updater)
+    target_include_directories(fns-sign PRIVATE updater-back/src)
+    target_link_libraries(fns-sign PRIVATE fns_updater_back)
     fns_apply_warnings(fns-sign)
 endif()
 
@@ -1370,9 +1384,9 @@ add_executable(system_showcase
 target_link_libraries(system_showcase PRIVATE fns_kernel fns_platform)
 fns_apply_warnings(system_showcase)
 
-if(FENESTRA_ENABLE_UPDATER)
+if(FENESTRA_ENABLE_UPDATER_BACK)
     add_executable(update_smoke examples/update_smoke/main.cpp)
-    target_link_libraries(update_smoke PRIVATE fns_kernel fns_platform fns_updater)
+    target_link_libraries(update_smoke PRIVATE fns_kernel fns_platform fns_updater_back)
     fns_apply_warnings(update_smoke)
 endif()
 
@@ -1382,7 +1396,7 @@ if(WIN32)
                    system_showcase)
         fns_copy_webview2_loader(${target})
     endforeach()
-    if(FENESTRA_ENABLE_UPDATER)
+    if(FENESTRA_ENABLE_UPDATER_BACK)
         fns_copy_webview2_loader(update_smoke)
     endif()
 endif()
@@ -1463,8 +1477,8 @@ endif()
 
 fns_add_e2e_test(not_found not_found_smoke)
 fns_add_e2e_test(async_ipc async_ipc_smoke)
-if(FENESTRA_ENABLE_UPDATER)
-    fns_add_e2e_test(update update_smoke)
+if(FENESTRA_ENABLE_UPDATER_BACK)
+    fns_add_e2e_test(update_back update_smoke)
 endif()
 
 # ---- #11 WP-B showcase：剪贴板历史（docs/catchup-showcase.md） ----

@@ -134,7 +134,7 @@ fenestra/
 ├─ tools/cli/              # fns CLI：init / embed / build / dev
 ├─ bench/                  # 性能基准（启动、分发、帧往返、常驻内存）与历史曲线
 ├─ crypto/                 # 中立 Ed25519 验签层（含 vendored TweetNaCl，供内核与更新模块共用）
-├─ updater/                # 可选自动更新模块（默认不编译）
+├─ updater-back/           # 备用档：v1 自动更新模块（默认不编译；fns_updater 重建中，见 docs/updater-v2-rebuild-plan.md）
 ├─ docs/                   # 技术方案文档及其资源（_shared / assets）
 ├─ scripts/                # 质量闸门、性能基准、签名公证、打包与验收脚本
 ├─ tests/                  # 帧编解码、生成器、内核头文件、平台与生命周期测试
@@ -534,11 +534,11 @@ window.__fns.onEvent((topic, payload) => { /* 内核事件 */ });
 
 ## 自动更新（可选模块）
 
-自动更新默认**不编译**，仅在显式开启时作为独立静态库 `fns_updater` 构建，不影响框架默认产物的体积。
+自动更新默认**不编译**，仅在显式开启时作为独立静态库 `fns_updater_back` 构建，不影响框架默认产物的体积。
 
 ```powershell
 cmake -S . -B build-updater -G "Visual Studio 17 2022" -A x64 `
-  -DFENESTRA_ENABLE_UPDATER=ON
+  -DFENESTRA_ENABLE_UPDATER_BACK=ON
 cmake --build build-updater --config Release
 ctest --test-dir build-updater -C Release --output-on-failure
 ```
@@ -557,22 +557,22 @@ ctest --test-dir build-updater -C Release --output-on-failure
 ### 使用
 
 ```cpp
-#include "fns/updater/updater.h"
+#include "fns/updater_back/updater.h"
 
-fns::updater::UpdateConfig cfg;
+fns::updater_back::UpdateConfig cfg;
 cfg.manifest_url = "https://example.com/fenestra/latest.json";
 cfg.public_key_hex = "<64 位十六进制 Ed25519 公钥>";
-cfg.current_version = *fns::updater::parse_version("1.4.1");
+cfg.current_version = *fns::updater_back::parse_version("1.4.1");
 cfg.state_file = "state/update_state.txt";
 // 订阅渠道：stable（默认）或 beta；beta 同时接收正式版发布。
-cfg.channel = fns::updater::ReleaseChannel::Stable;
+cfg.channel = fns::updater_back::ReleaseChannel::Stable;
 
-fns::updater::Updater updater(cfg);
+fns::updater_back::Updater updater(cfg);
 if (auto info = updater.check_now()) {
     // 手动确认后下载并校验
     auto path = updater.download_now(*info, "downloads/fenestra-setup.exe");
 } else {
-    // info.error() 为 fns::updater::UpdateError
+    // info.error() 为 fns::updater_back::UpdateError
 }
 ```
 
@@ -583,13 +583,13 @@ if (auto info = updater.check_now()) {
 `download_async()` 立即返回句柄，网络与校验在后台线程执行；流式读写、进度回调、取消与重试均为通用能力：
 
 ```cpp
-fns::updater::DownloadOptions options;
+fns::updater_back::DownloadOptions options;
 options.max_attempts = 3;  // >1 时仅对 Network / HttpStatus 重试
 options.on_progress = [](std::uint64_t downloaded, std::uint64_t total) {
     // 后台线程按块回调（沿用网络库 8–64 KB 缓冲区）；
     // total 为 0 表示清单未提供 size。需要限制 UI 更新频率请自行节流。
 };
-options.on_complete = [](const fns::updater::DownloadResult& result) {
+options.on_complete = [](const fns::updater_back::DownloadResult& result) {
     // 整个任务结束时触发一次：成功 / 失败 / 取消，且在最后一次进度之后。
 };
 
@@ -607,13 +607,13 @@ auto result = task.wait();  // std::expected<std::filesystem::path, UpdateError>
 清单签名密钥与应用内 appcast 密钥按「用途 + key_id」隔离，各自独立验签：
 
 ```cpp
-fns::updater::Keyring ring;
-ring.add({"manifest-2026", fns::updater::KeyPurpose::Manifest, "<64 位十六进制公钥>"});
-ring.add({"appcast-2026", fns::updater::KeyPurpose::Appcast, "<64 位十六进制公钥>"});
+fns::updater_back::Keyring ring;
+ring.add({"manifest-2026", fns::updater_back::KeyPurpose::Manifest, "<64 位十六进制公钥>"});
+ring.add({"appcast-2026", fns::updater_back::KeyPurpose::Appcast, "<64 位十六进制公钥>"});
 cfg.keyring = ring;  // 非空时优先于 cfg.public_key_hex
 
 // 清单信封可带 "key_id"；appcast 签名独立校验：
-auto ok = fns::updater::verify_envelope(ring, fns::updater::KeyPurpose::Appcast, envelope);
+auto ok = fns::updater_back::verify_envelope(ring, fns::updater_back::KeyPurpose::Appcast, envelope);
 ```
 
 `keyring` 为空时完全沿用原有单一 `public_key_hex` 行为。
@@ -623,12 +623,12 @@ auto ok = fns::updater::verify_envelope(ring, fns::updater::KeyPurpose::Appcast,
 `ManifestProfile` 只负责认领与解析：`supports(schema, product)` 决定是否处理该清单，`parse()` 产出统一的 `UpdateInfo`（版本、build/`release_seq`、产物、可选字段）。profile 不验签、不比较版本、不做渠道/灰度/强制判定；这些语义始终留在编排层，因此注入 v2 profile 仍复用同一套 `Keyring` 验签与多密钥隔离。
 
 ```cpp
-class V2Profile final : public fns::updater::ManifestProfile {
+class V2Profile final : public fns::updater_back::ManifestProfile {
    public:
     bool supports(int schema, std::string_view product) const override {
         return schema == 2 && product == "my-app";
     }
-    std::expected<fns::updater::UpdateInfo, fns::updater::UpdateError> parse(
+    std::expected<fns::updater_back::UpdateInfo, fns::updater_back::UpdateError> parse(
         std::string_view payload_json) const override {
         // 只解析 v2 字段并填充统一的 UpdateInfo。
     }
@@ -650,9 +650,9 @@ cfg.state_store = make_my_state_store();
 `apply_update(package, strategy)` 由调用方决定更新包如何落地；内置策略包括 Windows NSIS 静默安装、绿色包整树替换、Linux AppImage 与 macOS .app 交换，也可自行实现 `ApplyStrategy` 接入 Sparkle 等外部安装方式：
 
 ```cpp
-auto strategy = fns::updater::make_nsis_strategy();  // 执行 `<package> /S`
-// auto strategy = fns::updater::make_green_tree_strategy(install_root);
-if (auto installed = fns::updater::apply_update(*path, *strategy)) {
+auto strategy = fns::updater_back::make_nsis_strategy();  // 执行 `<package> /S`
+// auto strategy = fns::updater_back::make_green_tree_strategy(install_root);
+if (auto installed = fns::updater_back::apply_update(*path, *strategy)) {
     // ...
 }
 ```
@@ -671,14 +671,14 @@ if (auto installed = fns::updater::apply_update(*path, *strategy)) {
 `relaunch(exe, argv)` 以新可执行文件 + 完整命令行重启应用（§13.1）：POSIX `execv` 替换当前进程；Windows `CreateProcessW` 拉起新进程后 `ExitProcess(0)` 终止当前进程——成功一律不返回，返回即失败。macOS 传 bundle 内 `Contents/MacOS` 下的可执行文件。relaunch 前必须先 `Runtime::release_single_instance()` 让位（Windows 新进程会撞存活互斥体被误判为 Secondary；POSIX 有 `FD_CLOEXEC` 天然释放，统一口径仍先放）。单参 `relaunch(executable)` 已标记 `[[deprecated]]`（丢失重启后 argv）。
 
 ```cpp
-#include "fns/updater/apply.h"
+#include "fns/updater_back/apply.h"
 
 if (auto path = updater.download_now(*info, "downloads/update.zip")) {
-    auto strategy = fns::updater::make_app_bundle_strategy();  // 或 NSIS / 绿色包 / 自定义策略
+    auto strategy = fns::updater_back::make_app_bundle_strategy();  // 或 NSIS / 绿色包 / 自定义策略
     // ApplyStrategy::pre_apply 在交换前执行可取消的确认/保存，返回 false → Cancelled（§13.2）。
-    if (auto installed = fns::updater::apply_update(*path, *strategy)) {
+    if (auto installed = fns::updater_back::apply_update(*path, *strategy)) {
         runtime.release_single_instance();  // §13.1：先让位，再拉起
-        fns::updater::relaunch(*installed, {document_path});  // 成功不返回
+        fns::updater_back::relaunch(*installed, {document_path});  // 成功不返回
     }
 }
 ```

@@ -850,3 +850,12 @@ request URI），与 Windows `NewWindowRequested`／mac `decidePolicyForNavigati
 
 与第 4/5 节的关系：追赶项 #8 落地后须按第 1 节状态口径回写第 2 节总览矩阵与各能力条目，不得以"已建 issue"充当任何验证层级。
 
+（2026-12-07 追记，路径口径）**更新模块已改名备用档**：`updater/` → `updater-back/`，
+`fns::updater` → `fns::updater_back`，`fns_updater` → `fns_updater_back`，门
+`FENESTRA_ENABLE_UPDATER` → `FENESTRA_ENABLE_UPDATER_BACK`（`fns-sign` 另起
+`FENESTRA_ENABLE_SIGN`）；Ed25519 与环回 HTTP 桩已中立化到 `crypto/`、`tests/support/`。
+**本文件与 `docs/catchup-*.md`／`docs/updater-win-apply.md`／`docs/external-events.md`／
+`docs/shell-http-commands.md` 中所有早于该笔的 `updater/…`、`fns::updater::…`、
+`FENESTRA_ENABLE_UPDATER` 字样，一律按现 `updater-back/` 一侧读**（历史正文与下游快照
+`mdpad`／`mote` 的 `fns::updater` 引用属当时实况，不改写）。重建口径见
+`docs/updater-v2-rebuild-plan.md`。

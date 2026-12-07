@@ -16,7 +16,7 @@
 | `FENESTRA_BUILD_TESTS` | 130/132 | ON at top level / OFF as a subproject | master switch for tests and fuzz replay targets |
 | `FENESTRA_ENABLE_FUZZING` | 168 | OFF | libFuzzer targets; non-Clang is a direct `FATAL_ERROR` (:168-182) |
 | `FENESTRA_ENABLE_BENCH` | 186 | OFF | `fns_bench` |
-| `FENESTRA_ENABLE_UPDATER` | 233 | OFF | `fns_updater` + its tests |
+| `FENESTRA_ENABLE_UPDATER_BACK` | 233 | OFF | `fns_updater_back` + its tests |
 | `FENESTRA_ENABLE_ZSTD` | 493 | ON | probe zstd → `fns_zstd` INTERFACE + `FENESTRA_HAS_ZSTD=1` (PUBLIC to `fns_kernel`, linked into `fns_cli`, :493-514) |
 | `FENESTRA_ENABLE_SQLITE` | 517 | OFF | `find_package(SQLite3 QUIET)` → `FNS_HAS_SQLITE=1` (`Database` interface, graceful degradation when missing) |
 | `FENESTRA_ENABLE_ACCEPTANCE_TESTS` | 1494 | ON (effective only on Windows) | `acceptance_windows` CTest |
@@ -35,7 +35,7 @@
 | `fns_cli` (output name **`fns`**) | 84-110 | 17 source files; links `fns_cmdgen`+`fns_icon`; Win `ws2_32` |
 | `fns_icon` | 113-122 | vendored stb imaging (warnings suppressed) |
 | `fns_http` | 225-230 | compiles a single platform-specific backend (see [04 §6](04-platform-layer.md)) |
-| `fns_updater` | 235-258 | links `fns_crypto`+`fns_http` |
+| `fns_updater_back` | 235-258 | links `fns_crypto`+`fns_http` |
 | `fns-sign` | 356-359 | Ed25519 manifest signing CLI |
 | `fns_kernel` | 378-528 | core library; PUBLIC links `fns_ipc`+`fns_http`, PRIVATE `fns_crypto`/`dl`; Win `advapi32 dbghelp`; Apple CoreGraphics; XRandR pkg-config (missing → `FNS_NO_X11=1`) |
 | `fns_plugin_host` | 481-489 | host-process executable (+`shell32`) |
@@ -89,7 +89,7 @@ cmake --build --preset ci-linux
 
 # common combinations
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release                        # default: kernel+platform+CLI+host
-cmake -S . -B build-up -DFENESTRA_ENABLE_UPDATER=ON                   # + updater
+cmake -S . -B build-up -DFENESTRA_ENABLE_UPDATER_BACK=ON                   # + updater
 cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON                   # + benchmarks
 cmake -S . -B build-fuzz -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_FUZZING=ON  # + fuzz (needs Clang)
 ```

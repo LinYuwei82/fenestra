@@ -6,8 +6,8 @@
 
 | 任务 | runner | 内容 |
 | ---- | ---- | ---- |
-| `windows` | windows-2022 | 固定 `SOURCE_DATE_EPOCH` → VS17 2022 x64 configure → build → ctest → **`fns-gen --check`**（`examples/commands.h`→`generated` 与 `demo_commands.h`→`generated/demo` 双查漂移）→ 第二配置目录 `build-pack -DFENESTRA_ENABLE_UPDATER=ON` + ctest → `test_windows_signing.ps1` 自签往返 → 有 ATS/PFX secrets 才 `sign_windows.ps1` → `cpack -G ZIP`（无凭证改名 `*-unsigned.zip`）→ zip 必含 `*/bin/fns_plugin_host.exe` → artifact |
-| `unix` | 矩阵 [ubuntu-24.04, macos-latest]（:94-97） | apt 依赖（gtk-3/webkit2gtk-4.1/libsecret/curl/sqlite/zstd/x11/xrandr/xvfb）→ `-DFENESTRA_ENABLE_UPDATER=ON`（Linux 另加 SQLITE）→ ctest → macOS codesign+notarize（`ditto` zip）→ `cpack -G TGZ`（unsigned 回退）→ tar 必含 `/bin/fns_plugin_host` |
+| `windows` | windows-2022 | 固定 `SOURCE_DATE_EPOCH` → VS17 2022 x64 configure → build → ctest → **`fns-gen --check`**（`examples/commands.h`→`generated` 与 `demo_commands.h`→`generated/demo` 双查漂移）→ 第二配置目录 `build-pack -DFENESTRA_ENABLE_UPDATER_BACK=ON` + ctest → `test_windows_signing.ps1` 自签往返 → 有 ATS/PFX secrets 才 `sign_windows.ps1` → `cpack -G ZIP`（无凭证改名 `*-unsigned.zip`）→ zip 必含 `*/bin/fns_plugin_host.exe` → artifact |
+| `unix` | 矩阵 [ubuntu-24.04, macos-latest]（:94-97） | apt 依赖（gtk-3/webkit2gtk-4.1/libsecret/curl/sqlite/zstd/x11/xrandr/xvfb）→ `-DFENESTRA_ENABLE_UPDATER_BACK=ON`（Linux 另加 SQLITE）→ ctest → macOS codesign+notarize（`ditto` zip）→ `cpack -G TGZ`（unsigned 回退）→ tar 必含 `/bin/fns_plugin_host` |
 | `perf` | 矩阵 [ubuntu-24.04, windows-2022] | `FENESTRA_ENABLE_BENCH=ON` + `FNS_BENCH_BUDGET=off` → 3 轮 `fns_bench` → `check_binary_size.py 3145728` → `bench_history.py --tolerance 0.30 --baseline-window 10 --block-regression`（判据见 [11 §2](11-testing-quality.md)）→ 上传 history |
 | `bench-history` | needs: perf，仅 push/dispatch（`permissions: contents: write`） | 合并/去重/排序 jsonl → 推专用分支 `bench-history` |
 | `quality` | **ubuntu-26.04** | clang-tidy + pip `clang-format==21.1.8` → `format.sh --check`、`check_line_limit.py`、`test_bench_history.py`、`check_deprecated_apply.py`、`gen_sbom.py`、`bash -n` + AppImage `--stage-only`、clang-tidy 覆盖 `src/kernel/` 与 `src/platform/(null|linux)/`（排除 `_win32.cpp`）。选 26.04 根因：Ubuntu 24.04 的 clang-tidy 18 受 `__cpp_concepts` 门遮蔽 C++23 `<expected>`（改 ubuntu-26.04 + 动态 `libclang-rt-${major}-dev`，判例留档） |
@@ -18,7 +18,7 @@
 
 - **publish 作业硬条件**：`(push && tag) || (dispatch && publish=='true')` —— **推 main 不再自动切 beta**（门笔 `2fb9d98`；门在被推的树里生效）。
 - `meta`：tag→stable 原 tag；dispatch+publish+main→`vX.Y.<patch+1>-beta.<run_number>`（prerelease）；semver 校验。
-- `windows/macos/linux`：各自 pin `SOURCE_DATE_EPOCH`、`-DFENESTRA_ENABLE_UPDATER=ON`（Linux 加 SQLITE）、build+ctest、有凭证才签名/公证、打包；**NSIS 步骤受 `vars.FNS_WINDOWS_NSIS == 'true' || inputs.windows_nsis == 'true'` 门控**（默认关闭＝行为与旧版一致仅 zip；开启后 windows 清单 url 指向 NSIS `.exe`）；输出 signing/notary 状态；上传 artifacts。
+- `windows/macos/linux`：各自 pin `SOURCE_DATE_EPOCH`、`-DFENESTRA_ENABLE_UPDATER_BACK=ON`（Linux 加 SQLITE）、build+ctest、有凭证才签名/公证、打包；**NSIS 步骤受 `vars.FNS_WINDOWS_NSIS == 'true' || inputs.windows_nsis == 'true'` 门控**（默认关闭＝行为与旧版一致仅 zip；开启后 windows 清单 url 指向 NSIS `.exe`）；输出 signing/notary 状态；上传 artifacts。
 - `publish` 步骤：build `fns-sign` → `gen_release_manifest.py --assets dist --out-dir manifests --version --release-seq --channel --base-url --notes --signer` → 组装 notes → `gh release create/upload --clobber`（3 次退避重试）→ 可选 Gitee API（无 `GITEE_TOKEN` 跳过并 warning）→ **npm 发布仅 stable**（`release.yml:475-496`：`npm version --allow-same-version` → `npm publish --access public`，`npm view` 预判幂等）。
 
 ### 产物与清单体系

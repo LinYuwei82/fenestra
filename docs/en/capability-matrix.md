@@ -658,3 +658,14 @@ Risk notes (file facts only, no product judgement):
 | [#29](https://github.com/LinYuwei82/fenestra/issues/29) | Size-benchmark history: same-machine Tauri control / cross-platform × delivery-artifact measurement / making size tiers part of release and its cost (mac arm64 baseline archived in `docs/evidence/fns-size-20261206/`; Windows / Debian and the delivery-artifact surface untested) |
 
 Relationship to sections 4/5: after catch-up item #8 lands, §2 of this matrix and the per-capability entries must be backfilled according to the §1 status vocabulary; "an issue was opened" never stands in for any verification tier.
+
+(Appended 2026-12-07, path calibration) The update module has been renamed to an archive:
+`updater/` -> `updater-back/`, `fns::updater` -> `fns::updater_back`, `fns_updater` ->
+`fns_updater_back`, gate `FENESTRA_ENABLE_UPDATER` -> `FENESTRA_ENABLE_UPDATER_BACK`
+(`fns-sign` moved to its own `FENESTRA_ENABLE_SIGN`); Ed25519 and the loopback HTTP stub were
+neutralised into `crypto/` and `tests/support/`. Every `updater/…`, `fns::updater::…` and
+`FENESTRA_ENABLE_UPDATER` mention in this file and in `docs/catchup-*.md`,
+`docs/updater-win-apply.md`, `docs/external-events.md`, `docs/shell-http-commands.md` that predates
+that change must be read against the `updater-back/` side (historical prose and the downstream
+`mdpad`/`mote` snapshots keep their original names because they describe the tree as observed).
+Rebuild scope: `docs/updater-v2-rebuild-plan.md`.

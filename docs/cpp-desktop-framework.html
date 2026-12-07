@@ -1546,8 +1546,8 @@ document.body.textContent = reply;
     <section id="s12update">
       <div class="sec-head"><span class="sec-num">12</span><h2>自动更新机制</h2></div>
       <p>
-        自动更新以<strong>可选模块</strong>形式落地：CMake 选项 <code>FENESTRA_ENABLE_UPDATER</code> 默认 <code>OFF</code>，
-        默认构建不会编入任何更新代码；开启后生成独立静态库 <code>fns_updater</code>，不改变框架默认产物的体积与启动路径。
+        自动更新以<strong>可选模块</strong>形式落地：CMake 选项 <code>FENESTRA_ENABLE_UPDATER_BACK</code> 默认 <code>OFF</code>，
+        默认构建不会编入任何更新代码；开启后生成独立静态库 <code>fns_updater_back</code>，不改变框架默认产物的体积与启动路径。
       </p>
       <ul>
         <li><strong>触发方式</strong>：仅手动调用 <code>check_now()</code>，不内置后台轮询；检查与下载均返回 <code>std::expected</code>。</li>
@@ -1577,7 +1577,7 @@ document.body.textContent = reply;
       </div>
       <div class="callout tip">
         <span class="ct">实现状态</span>
-        参考实现已落地于仓库 <code>updater/</code>：版本比较、清单解析、Ed25519 验签、渠道过滤、防降级/防重放、原子状态文件、系统 HTTP 下载、SHA-256 校验与 apply 层均有单元测试覆盖；三平台网络实现按构建期探测降级。
+        参考实现已落地于仓库 <code>updater-back/</code>：版本比较、清单解析、Ed25519 验签、渠道过滤、防降级/防重放、原子状态文件、系统 HTTP 下载、SHA-256 校验与 apply 层均有单元测试覆盖；三平台网络实现按构建期探测降级。
       </div>
     </section>
 

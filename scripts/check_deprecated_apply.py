@@ -15,7 +15,7 @@ ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).reso
 EXTENSIONS = {".h", ".hpp", ".c", ".cc", ".cpp", ".mm"}
 EXEMPT_FILES = {
     # 唯一允许调用旧重载的测试文件：它必须继续验证兼容分发行为。
-    "updater/tests/apply_test.cpp",
+    "updater-back/tests/apply_test.cpp",
 }
 EXEMPT_PREFIXES = (
     "third_party/",

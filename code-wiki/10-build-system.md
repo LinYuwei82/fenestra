@@ -16,7 +16,7 @@
 | `FENESTRA_BUILD_TESTS` | 130/132 | 顶层 ON / 作子项目 OFF | 测试与 fuzz replay 目标总开关 |
 | `FENESTRA_ENABLE_FUZZING` | 168 | OFF | libFuzzer 目标；非 Clang 直接 `FATAL_ERROR`（:168-182） |
 | `FENESTRA_ENABLE_BENCH` | 186 | OFF | `fns_bench` |
-| `FENESTRA_ENABLE_UPDATER` | 233 | OFF | `fns_updater` + 其测试 |
+| `FENESTRA_ENABLE_UPDATER_BACK` | 233 | OFF | `fns_updater_back` + 其测试 |
 | `FENESTRA_ENABLE_ZSTD` | 493 | ON | 探测 zstd → `fns_zstd` INTERFACE + `FENESTRA_HAS_ZSTD=1`（PUBLIC 传 `fns_kernel`、链入 `fns_cli`，:493-514） |
 | `FENESTRA_ENABLE_SQLITE` | 517 | OFF | `find_package(SQLite3 QUIET)` → `FNS_HAS_SQLITE=1`（`Database` 接口，缺失优雅降级） |
 | `FENESTRA_ENABLE_ACCEPTANCE_TESTS` | 1494 | ON（仅 Windows 生效） | `acceptance_windows` CTest |
@@ -35,7 +35,7 @@
 | `fns_cli`（输出名 **`fns`**） | 84-110 | 17 源文件；链 `fns_cmdgen`+`fns_icon`；Win `ws2_32` |
 | `fns_icon` | 113-122 | vendored stb 图像（告警抑制） |
 | `fns_http` | 225-230 | 按平台编译单文件后端（见 [04 §6](04-platform-layer.md)） |
-| `fns_updater` | 235-258 | 链 `fns_crypto`+`fns_http` |
+| `fns_updater_back` | 235-258 | 链 `fns_crypto`+`fns_http` |
 | `fns-sign` | 356-359 | Ed25519 清单签名 CLI |
 | `fns_kernel` | 378-528 | 核心库；PUBLIC 链 `fns_ipc`+`fns_http`，PRIVATE `fns_crypto`/`dl`；Win `advapi32 dbghelp`；Apple CoreGraphics；XRandR pkg-config（缺失 `FNS_NO_X11=1`） |
 | `fns_plugin_host` | 481-489 | 宿主进程可执行（+`shell32`） |
@@ -89,7 +89,7 @@ cmake --build --preset ci-linux
 
 # 常用组合
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release                        # 默认：内核+平台+CLI+宿主
-cmake -S . -B build-up -DFENESTRA_ENABLE_UPDATER=ON                   # +更新器
+cmake -S . -B build-up -DFENESTRA_ENABLE_UPDATER_BACK=ON                   # +更新器
 cmake -S . -B build-bench -DFENESTRA_ENABLE_BENCH=ON                  # +基准
 cmake -S . -B build-fuzz -DFENESTRA_BUILD_TESTS=OFF -DFENESTRA_ENABLE_FUZZING=ON  # +fuzz（需 Clang）
 ```

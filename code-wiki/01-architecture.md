@@ -41,7 +41,7 @@ KernelIpcBridge ◀──Base64 帧──▶ WebView 文本通道 ◀──▶ w
 | ---- | ---- | ---- |
 | `src/kernel` | `include/fns/**`（含 `platform.h` 抽象） | 直接 include 任何 win32/cocoa/x11 头 |
 | `src/platform/*` | 内核公共头 + 各自 OS SDK | 反向依赖 kernel 实现 |
-| `tools/*`、`updater/`、`src/host` | `include/fns/ipc`（复用帧协议）、系统 API | 不参与框架运行期链接（updater/host 为可选独立目标） |
+| `tools/*`、`updater-back/`、`src/host` | `include/fns/ipc`（复用帧协议）、系统 API | 不参与框架运行期链接（updater-back/host 为可选独立目标） |
 
 平台后端**没有运行期探测**：应用代码在编译期用 `_WIN32/__APPLE__/else` 选择 `make_win32_platform()` / `make_cocoa_platform()` / `make_x11_platform()`（`tools/cli/src/templates_project.cpp:55-59`）；CMake 侧按平台只编对应 `fns_platform_*` 目标并 alias 到 `fns_platform`（`CMakeLists.txt:543-738`，详见 [10 构建系统](10-build-system.md)）。
 
@@ -97,7 +97,7 @@ run():    逐窗 show() → Platform::run()（进平台主循环）
 | 工程 CLI | `tools/cli/`（`fns`） | init/embed/gen bindings/icon/build/dev/package/release | [06](06-cli.md) |
 | 动态库插件 | `include/fns/kernel/plugin*.h` | 稳定 C ABI 的进程内插件 | [07](07-plugin-host.md) |
 | 插件宿主 | `src/host/`（`fns_plugin_host`） | 独立进程隔离、代理命令、崩溃重建降级 | [07](07-plugin-host.md) |
-| 自动更新 | `updater/` | 签名清单 + 防降级/防重放 + 下载校验 + 应用策略 + relaunch | [08](08-updater.md) |
+| 自动更新 | `updater-back/` | 签名清单 + 防降级/防重放 + 下载校验 + 应用策略 + relaunch | [08](08-updater.md) |
 | 前端包 | `packages/fenestra-client/` | npm `@fenestra-js/client`（纯 JS+类型，无原生绑定） | [09](09-frontend-client.md) |
 | 生成物 | `generated/` | `command_registry.gen.cpp` 等，入库 + `--check` 防漂移 | [05](05-cmdgen.md) |
 | 质量闸门 | `scripts/`、`.github/` | 格式化/静态检查/行数/供应链/基准回归/签名发布 | [11](11-testing-quality.md)、[12](12-ci-release.md) |

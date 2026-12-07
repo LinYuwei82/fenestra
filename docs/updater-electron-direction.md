@@ -215,3 +215,23 @@
 2. **Q3（D5）资源外置是否升为一等交付形态**：不升则 WP-D 挂起，只保留 WP-C 的多产物结构。
 3. **D3 的边界确认**：本轮「支持 electron feed」＝发布链能吃 `latest.yml` ＋客户端对齐字段语义，
    **不**＝客户端直连第三方 electron CDN。若你要的是后者，得回「信任根」那格重裁。
+
+---
+
+## 勘误（2026-12-07 · WP-0/WP-1 落笔后追加，正文原件不改写）
+
+1. **本稿全部 `updater/…` 与 `fns/updater/…` 行号锚已失效**：`updater/` 目录改名为
+   `updater-back/`（提交 `654efc2` 之后的改名笔），头文件迁为 `fns/updater_back/*.h`，
+   命名空间 `fns::updater` → `fns::updater_back`，target `fns_updater` → `fns_updater_back`，
+   门 `FENESTRA_ENABLE_UPDATER` → `FENESTRA_ENABLE_UPDATER_BACK`（旧档默认 OFF）。
+   原名 `FENESTRA_ENABLE_UPDATER`／`fns_updater`／`fns::updater` 由重建中的 v2 模块占用。
+2. **Ed25519 与测试桩已中立化**：TweetNaCl 与签名头不在 `updater/` 内，而在
+   `crypto/third_party/tweetnacl/`、`crypto/include/fns/crypto/signature.h`（命名空间
+   `fns::crypto`）；环回 HTTP 服务桩在 `tests/support/local_http_server.*`（命名空间
+   `fns_test_support`）。本稿第 2 节表内「TweetNaCl 另在 `updater/third_party/tweetnacl`」
+   一句按此读。
+3. **第 6 节三点已由用户裁定**（2026-12-07，见 `docs/updater-v2-rebuild-plan.md` §11.1）：
+   Q1＝`DeferredAtStartup` 为默认，`ImmediateOnQuit`／`RelaunchNow` 保留为可选并按平台写明差异；
+   Q3＝开新谱系（v2 清单，不复用 v1 名字）；D3 边界按本稿第 6.3 条的收窄口径成立。
+   另 Q2＝首轮轮询与自动下载默认关，Q4＝旧档 12 项测试只在 windows build-pack 跑一档，
+   外加 nightly／dispatch 全跑入口（`.github/workflows/updater-back-nightly.yml`）。

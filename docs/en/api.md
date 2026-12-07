@@ -5,8 +5,8 @@ single-sourced through `docs/_shared/snippets/api/` and never inlined.
 
 This document lists the public API by header. All kernel types live in `fns::kernel`, the frame
 protocol in `fns::ipc`, the command runtime in `fns`, and the optional update module in
-`fns::updater`. The default build compiles only the kernel and platform layers; the update module
-requires `-DFENESTRA_ENABLE_UPDATER=ON`.
+`fns::updater_back`. The default build compiles only the kernel and platform layers; the update module
+requires `-DFENESTRA_ENABLE_UPDATER_BACK=ON`.
 
 ## 1. Quick start
 
@@ -1356,9 +1356,11 @@ Used by `fns gen bindings` output:
   `false` by the generator, and the one-way/chunked/compressed/binary bits of the frame flags do not yet
   have a complete transport implementation.
 
-## 11. Auto update (optional, `fns/updater/*`)
+## 11. Auto update (optional, `fns/updater_back/*`)
 
-Build switch `FENESTRA_ENABLE_UPDATER=ON`, relying on the repository's bundled TweetNaCl (Ed25519).
+Build switch `FENESTRA_ENABLE_UPDATER_BACK=ON`, relying on `fns_crypto` (TweetNaCl was neutralised into `crypto/` at WP-0).
+
+> As of 2026-12-07 this section describes the **archived v1** module (namespace `fns::updater_back`); `fns::updater` and `FENESTRA_ENABLE_UPDATER` now belong to the module being rebuilt — see `docs/updater-v2-rebuild-plan.md`.
 
 | Header | Contents |
 | ---- | ---- |

@@ -3,10 +3,10 @@
 // kernel 公共 HTTP 传输层（#9 WP2，docs/shell-http-commands.md §2 D5）：
 // 由 updater 的三平台 HttpClient 抽取扩容而来——搬家＋加请求头/响应头/方法/体，
 // 并把「自动跟随重定向」降级为请求级选项（max_redirects＝0 关闭，供 http.fetch
-// 做逐跳白名单校验）。updater 侧 fns/updater/http.h 保留原抽象，系统实现改为
+// 做逐跳白名单校验）。updater-back 侧 fns/updater_back/http.h 保留原抽象，系统实现改为
 // 对本网关的适配（API 不破）。
 //
-// 契约（各平台实现同一口径，由 updater http_*_test ＋ kernel http_commands_test 钉住）：
+// 契约（各平台实现同一口径，由 updater-back 的 http_*_back_test ＋ kernel http_commands_test 钉住）：
 //   • send()：同步请求；非 2xx 不是错误，原样返回 status/headers/body；网络失败＝
 //     Network；到 timeout_ms＝Network（与抽取前一致，不设独立超时码）。
 //   • max_redirects > 0＝传输层自动跟随（上限以平台为准）；＝0＝不跟随，3xx 连同
@@ -44,7 +44,7 @@ struct HttpRequest {
     std::size_t max_response_bytes = 0;  // 0＝不设限（send 路径的截断闸门）。
 };
 
-// 字段顺序保持 status/body 在前＝updater 侧 `HttpResponse{200, body}` 聚合构造不破。
+// 字段顺序保持 status/body 在前＝updater-back 侧 `HttpResponse{200, body}` 聚合构造不破。
 struct HttpResponse {
     int status = 0;
     std::string body;
@@ -87,7 +87,7 @@ class HttpTransport {
 };
 
 // 系统实现选型：Windows WinHTTP／macOS NSURLSession／Linux libcurl
-// （缺失时 UnsupportedPlatform 占位）。updater 与 http.fetch 共用同一实现。
+// （缺失时 UnsupportedPlatform 占位）。updater-back 与 http.fetch 共用同一实现。
 std::unique_ptr<HttpTransport> make_system_http_transport();
 
 }  // namespace fns::kernel
