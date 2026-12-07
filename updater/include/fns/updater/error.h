@@ -98,7 +98,8 @@ constexpr std::string_view to_string(UpdateError code) noexcept {
 constexpr std::string_view error_detail(UpdateError code) noexcept {
     switch (code) {
         case UpdateError::CursorVersionMissing:
-            return "游标同序号缺版本证据：需持久化 cursor.version 并在 commit_seq 时一并写入。";
+            return "游标同序号缺版本证据：需持久化 cursor.version，"
+                   "随 ReleaseStateStore::commit 一并写入。";
         case UpdateError::UnsupportedSchema:
             return "清单身份不在认领范围：v2 模块只接受 schema 2 ＋ format \"fns-v2\"；"
                    "v1 清单一律拒绝，绝不按 v2 语义解释。";
