@@ -302,6 +302,38 @@ void test_auth_headers_and_veto() {
     std::filesystem::remove_all(dir);
 }
 
+// 11) 默认档＝Simple：开箱零凭据能吃裸清单，且默认就带 HTTPS 硬门。
+// 本用例刻意不给 security_level 赋值——翻回 High 会让这里先红，而不是等用户接完才发现要配密钥。
+void test_default_tier_is_simple() {
+    UpdaterOptions opts;
+    CHECK(opts.security_level == SecurityLevel::Simple);
+    CHECK(opts.keyring.empty());
+    CHECK(opts.headers.empty());
+    CHECK(!static_cast<bool>(opts.auth));
+    opts.feed_url = "https://example.test/feed.json";
+    opts.product = "demo";
+    opts.current_version = Version{1, 4, 1};
+
+    const auto dir = scratch("default");
+    auto store = memory_store(dir.c_str());
+    auto counting = std::make_shared<CountingProfile>();
+    auto client = std::make_shared<HeaderClient>(payload_json("1.4.2", 7));
+    fns::updater::AutoUpdater updater(opts, client, store, counting);
+    auto checked = updater.check_for_updates();
+    CHECK(checked.has_value());
+    CHECK(checked.has_value() && checked->has_value());
+    CHECK(counting->parse_calls == 1);
+
+    // 默认档不放行明文：不读清单也不发请求，避免「默认＝更松」的误读。
+    auto plain = std::make_shared<HeaderClient>(payload_json("1.4.2", 8));
+    UpdaterOptions http_opts = opts;
+    http_opts.feed_url = "http://example.test/feed.json";
+    fns::updater::AutoUpdater http_updater(http_opts, plain, store);
+    CHECK_ERR(http_updater.check_for_updates(), UpdateError::InsecureTransport, "默认档明文清单");
+    CHECK(plain->requests == 0);
+    std::filesystem::remove_all(dir);
+}
+
 }  // namespace
 
 int main() {
@@ -315,6 +347,7 @@ int main() {
     test_broken_envelope_is_not_bare();
     test_high_requires_envelope();
     test_auth_headers_and_veto();
+    test_default_tier_is_simple();
     std::printf("security_level_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");
     return g_failures == 0 ? 0 : 1;
 }

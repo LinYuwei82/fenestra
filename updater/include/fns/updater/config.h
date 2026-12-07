@@ -57,7 +57,9 @@ struct UpdaterOptions {
     InstallPolicy install_policy = InstallPolicy::DeferredAtStartup;
     bool auto_download = false;
     std::chrono::seconds poll_interval{0};  // 0＝不轮询
-    SecurityLevel security_level = SecurityLevel::High;
+    // 开箱即用＝Simple：只要清单不带信封就走「HTTPS＋摘要＋包体签名」三条证据，接一条
+    // electron 发布链无需配密钥。要清单本身也防篡改／防重放就把这里改成 High 并登记公钥。
+    SecurityLevel security_level = SecurityLevel::Simple;
     // 清单与包体请求都附带的静态请求头（鉴权用 Simple 档跑私有源时的最省写法）。
     std::vector<HttpHeaderEntry> headers;
     // 需要逐次计算凭据（签名 URL／短期 token）时用它；空＝不追加动态头。
