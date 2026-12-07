@@ -760,3 +760,12 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   CI `windows` job 第一次 ctest 未开 `FENESTRA_ENABLE_UPDATER`，这两条用例在其中根本不注册（§11「未注册 ≠ 走」口径同样适用）；
   **未做任何发版/tag/dispatch**；真机面（Win200／H255）未跑。任何「默认档翻成 simple」都必须另笔且晚于上述实账。
 
+## 23. 指针（dated 2026-12-07 · WP-8 下游迁移映射另文件落文）
+
+- 线 C 产出＝`docs/updater-v2-downstream-migration.md`（逐格映射表／语义差清单／断链复现配方／三档拆单，
+  他仓正文草稿在 `/tmp/fns-wp8-*.md`，**未建跨仓 issue、未改任何下游工作树**）。
+  本文件 §19 仍是落地轮快照，**历史正文不改写**；两处冲突以新文件的现测覆写为准：
+  mote 含 `fns::updater::` 的跟踪源件＝11（＋1 件 CMake 注释，非 9）、异步面多出 `shell/win/updater_win_fenestra_download.inc:46/:48`，
+  且本地另有 `dev_card_cpp`（pin `3458fef`，2 源件）与 `devcard2`（pin `4d82027`，10 源件）两家 v1 消费方——
+  pin 均早于改名笔 `4809c8e`⇒breaking 只在抬 pin 时兑现。**本笔不执行 §5 配方，等迁移词。**
+
