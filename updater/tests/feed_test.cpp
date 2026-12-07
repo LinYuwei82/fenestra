@@ -1,12 +1,15 @@
 // WP-4 清单来源（feed）回归：注入源与 HTTP 源在信任根面前必须同形——
 // 静态注入既不绕过验签，也不绕过 schema 认领；来源失败时不得再偷偷去抓 HTTP。
 // HttpFeedSource 自身只负责「取回文本＋映射错误码」，不碰解码与验签。
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <expected>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "fns/updater/error.h"
 #include "fns/updater/feed.h"
@@ -30,6 +33,7 @@ using fns_updater_test::tampered;
 using fns_updater_test::v1_payload_json;
 using fns::updater::AutoUpdater;
 using fns::updater::FeedSource;
+using fns::updater::HttpHeaderEntry;
 using fns::updater::HttpClient;
 using fns::updater::HttpResponse;
 using fns::updater::UpdateError;
@@ -61,6 +65,59 @@ class FailingClient final : public HttpClient {
 
     int requests = 0;
 };
+
+// 把两条 GET 重载分开计数的具名桩：带头重载的默认实现会退回无头版（`http.h:60-65`），
+// 光靠 FakeClient 分不清源走的哪条路、头有没有真带上，所以凭据用例必须自己覆写两个重载。
+class HeaderProbeClient final : public HttpClient {
+   public:
+    std::expected<HttpResponse, UpdateError> get(std::string_view url) override {
+        ++plain_calls;
+        last_url = std::string(url);
+        return reply();
+    }
+
+    std::expected<HttpResponse, UpdateError> get(std::string_view url,
+                                                 const std::vector<HttpHeaderEntry>& headers) override {
+        ++headed_calls;
+        last_url = std::string(url);
+        last_headers = headers;
+        return reply();
+    }
+
+    int plain_calls = 0;
+    int headed_calls = 0;
+    std::string last_url;
+    std::vector<HttpHeaderEntry> last_headers;
+
+   private:
+    std::expected<HttpResponse, UpdateError> reply() const {
+        HttpResponse response;
+        response.status = 200;
+        response.body = body_;
+        return response;
+    }
+
+    std::string body_ = "{\"payload\":\"AAA=\"}";
+};
+
+// 首个同名头的下标（无＝-1）：期望位置由桩收到的向量现算，不硬编码。
+int header_at(const std::vector<HttpHeaderEntry>& headers, std::string_view name) {
+    for (std::size_t i = 0; i < headers.size(); ++i) {
+        if (headers[i].name == name) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+// 同名头的条数：回调改写同名头应当只剩一条，追加会留下两条。
+int header_count(const std::vector<HttpHeaderEntry>& headers, std::string_view name) {
+    int found = 0;
+    for (const auto& entry : headers) {
+        found += entry.name == name ? 1 : 0;
+    }
+    return found;
+}
 
 }  // namespace
 
@@ -167,6 +224,94 @@ int main() {
         CHECK(result && result->has_value());
         CHECK(client->requests == 1);
         CHECK(cursor_seq(store, cursor_key()) == 42);
+    }
+
+    // ⑨ 正向锚：登记静态头＋回调后，桩收到的是组装后的头——静态先入、回调追加动态头、
+    // 同名由回调改写（只剩一条）。
+    {
+        auto client = std::make_shared<HeaderProbeClient>();
+        auto feed = fns::updater::make_http_feed_source(
+            client, "https://example.test/feed.json",
+            std::vector<HttpHeaderEntry>{{"Authorization", "Bearer static"}, {"X-Trace", "keep"}},
+            [](std::string_view, std::vector<HttpHeaderEntry>& headers) {
+                headers.push_back({"X-Dynamic", "from-auth"});
+                for (auto& entry : headers) {
+                    if (entry.name == "Authorization") {
+                        entry.value = "Bearer rewritten";
+                    }
+                }
+                return true;
+            });
+        auto fetched = feed->fetch();
+        CHECK(fetched.has_value());
+        CHECK(client->headed_calls == 1);
+        CHECK(client->plain_calls == 0);
+        CHECK(client->last_headers.size() == 3zu);
+        const int auth = header_at(client->last_headers, "Authorization");
+        const int trace = header_at(client->last_headers, "X-Trace");
+        const int dyn = header_at(client->last_headers, "X-Dynamic");
+        CHECK(auth >= 0 && client->last_headers[auth].value == "Bearer rewritten");
+        CHECK(header_count(client->last_headers, "Authorization") == 1);  // 改写而非追加
+        CHECK(trace >= 0 && client->last_headers[trace].value == "keep");
+        CHECK(dyn >= 0 && client->last_headers[dyn].value == "from-auth");
+        CHECK(auth >= 0 && dyn >= 0 && auth < dyn);  // 静态头先入，动态头由回调追加在后
+        CHECK(trace >= 0 && dyn >= 0 && trace < dyn);
+    }
+
+    // ⑩ 只给静态头（无回调）＝头逐字带到带头重载；只给回调（无静态头）＝动态头照样带上。
+    {
+        auto client = std::make_shared<HeaderProbeClient>();
+        auto static_only = fns::updater::make_http_feed_source(
+            client, "https://example.test/feed.json",
+            std::vector<HttpHeaderEntry>{{"Private-Token", "tok"}});
+        CHECK(static_only->fetch().has_value());
+        CHECK(client->headed_calls == 1);
+        CHECK(client->plain_calls == 0);
+        CHECK(client->last_headers.size() == 1zu);
+        CHECK(header_at(client->last_headers, "Private-Token") >= 0);
+
+        auto auth_only = fns::updater::make_http_feed_source(
+            client, "https://example.test/feed.json", std::vector<HttpHeaderEntry>{},
+            [](std::string_view, std::vector<HttpHeaderEntry>& headers) {
+                headers.push_back({"Authorization", "Bearer token"});
+                return true;
+            });
+        CHECK(auth_only->fetch().has_value());
+        CHECK(client->headed_calls == 2);
+        CHECK(header_at(client->last_headers, "Authorization") >= 0);
+    }
+
+    // ⑪ 反向锚：不给凭据＝逐字旧行为，只调不带请求头的 get(url)；显式给空集合同形。
+    {
+        auto client = std::make_shared<HeaderProbeClient>();
+        auto defaulted = fns::updater::make_http_feed_source(client, "https://example.test/feed.json");
+        auto fetched = defaulted->fetch();
+        CHECK(fetched.has_value());
+        CHECK(fetched.has_value() && *fetched == "{\"payload\":\"AAA=\"}");
+        CHECK(client->plain_calls == 1);
+        CHECK(client->headed_calls == 0);
+        CHECK(client->last_headers.empty());
+
+        auto explicit_empty = fns::updater::make_http_feed_source(
+            client, "https://example.test/feed.json", std::vector<HttpHeaderEntry>{}, nullptr);
+        CHECK(explicit_empty->fetch().has_value());
+        CHECK(client->plain_calls == 2);  // 判据是「有没有凭据」，不是「有没有写参数」
+        CHECK(client->headed_calls == 0);
+        CHECK(client->last_url == "https://example.test/feed.json");
+    }
+
+    // ⑫ 反向锚：回调否决＝AuthFailed 且请求根本不发起（两条重载计数都为 0）。
+    {
+        auto client = std::make_shared<HeaderProbeClient>();
+        auto feed = fns::updater::make_http_feed_source(
+            client, "https://example.test/feed.json",
+            std::vector<HttpHeaderEntry>{{"X-Trace", "keep"}},
+            [](std::string_view, std::vector<HttpHeaderEntry>&) { return false; });
+        const auto fetched = feed->fetch();
+        CHECK(!fetched.has_value());
+        CHECK(!fetched.has_value() && fetched.error() == UpdateError::AuthFailed);
+        CHECK(client->plain_calls == 0);
+        CHECK(client->headed_calls == 0);
     }
 
     std::printf("feed_test: %s\n", g_failures == 0 ? "ALL PASS" : "FAIL");

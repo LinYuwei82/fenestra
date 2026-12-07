@@ -184,6 +184,13 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
    **残余缺口换了位置**＝宿主若注入自定义 `FeedSource`（含公开的 `make_http_feed_source`），
    它调的是不带请求头的 `get(url)`（`feed.cpp:18`／`http.h:58`），配置里的头与 Simple 的 HTTPS 门都在该路径外生效与否
    由宿主自定；这条边界已在 §12.9 登记为**待裁残项**（本笔只记不修）。
+   - dated 处置（2026-12-07 · 线 A 落地轮，本笔）：**上面这条的凭据半边已修掉**＝`make_http_feed_source` 现接受可选
+     静态头与 `AuthChallenge`（`feed.h:28-31`），给了凭据便在源内走同一次 `compose_request_headers`（`feed.cpp:41`）
+     并命中带请求头的 `get(url, headers)`（`feed.cpp:44`／`http.h:62`），回调否决＝`AuthFailed` 且请求根本不发起
+     （`feed.cpp:42`）；**不给凭据＝逐字旧行为**，仍调无头 `get(url)`（`feed.cpp:38`）＝默认档行为面一字未动。
+     **残余只剩档位那半，且是按裁定保留**：Simple 的清单 HTTPS 前缀门仍只在内置路径上判（`updater.cpp:60`），
+     注入任何源（含 `make_http_feed_source`）都不经那道门＝不把 `SecurityLevel` 语义搬进源里，宿主自写源时自负传输层。
+     原文不删；本行的 `feed.cpp:18` 是**改动前**位置，现测该 `client_->get(feed_url_)` 在 **`:38`**。
 3. **partial 无 TTL/LRU 清扫**：只在失败路径删自己那一份（`updater/src/download.cpp` 的 `remove_quietly`
    八个调用点 `:156/:180/:196/:284/:289/:299/:312/:323`，本笔现测；原记「六处」），全模块 `ttl`／`lru`／`prune` 0 命中，
    跨版本残留会长期堆积。
@@ -356,6 +363,39 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
    同一套」现加了「只对内置路径成立」的限定）。**待裁选项**＝是否让 `make_http_feed_source` 在构造期接一份
    请求头（＝把内置路径的门搬进源里），或反过来把它降为「仅供用例」的内部件、公开面只留带配置的入口。
    两者都要新增用例＋变异锚，属独立一笔，不在本对齐笔里动代码。
+
+   **dated 处置（2026-12-07 · 线 A 落地轮，本笔）**：上面「待裁选项」裁定＝**取第一项**（构造期接凭据），但按
+   「只带凭据、不搬档位语义」落地。判据不是省事：`make_http_feed_source` 是 `feed.h` 里的**公开工厂**，而全仓命中只有
+   `feed.h:28` 声明＋`feed.cpp:66` 定义＋`feed_test.cpp` 的 11 处构造＝**生产侧 0 调用点**（本笔现测，含并行会话新写的
+   `async.*` 三件 0 命中）；把它降为「仅供用例」的内部件要动公开面，且逼每个私有分发宿主自写一份源。加**默认空**的
+   两个参数则旧行为可逐字保留并由反向锚钉住。落地＝`feed.h:28-31`（静态头＋`AuthChallenge`）→ 给了凭据即在源内走同一次
+   `compose_request_headers`（`feed.cpp:41`）并命中带头重载（`feed.cpp:44`／`http.h:62`），回调否决＝`AuthFailed` 且
+   请求根本不发起（`feed.cpp:42`）；不给＝无头 `get(url)`（`feed.cpp:38`／`http.h:58`）。**HTTPS 前缀门按裁定没有搬进源**
+   （源不知道 `SecurityLevel`）＝注入路径仍不经那道门（`updater.cpp:53-59` 分岔，门在 `:60`），这条已在
+   `docs/api.md` 与 `docs/en/api.md` 同段按现况改写，本稿 §9.2 的 dated 行同步覆写读法。
+   实测账＝macOS／Release／全新 binaryDir，**基线＝`5f2a3e2`＋本笔三件、在隔离 worktree 跑**（主树当时有并行会话在途的
+   `async.*` 与未提交的 `CMakeLists.txt` 改动，ninja 会自动重跑 cmake 把半截件编进本笔验证链＝假红，故验证迁出主树）：
+   `ctest -N` **112**（与 §12.8 登记值逐字相同＝未增删用例，新用例全落在既有 `feed_test.cpp` 的 ⑨⑩⑪⑫ 四块）；
+   全量 **111/112**＝唯一红 `cocoa_window_lifetime`（归因见下「未测面」；**首样本曾记作「ctest 退出码 0」不采信**＝
+   那条命令是 `ctest | tail -5`，管道把退出码换成了 `tail` 的，同「watch 包装要 `exit $s`」判例）；ASan 更新域 **24/24**，instrumentation 先证后信＝`nm` 命中
+   **1803** 个 `asan` 符号＋`libclang_rt.asan_osx_dynamic.dylib` 已在链接面；变异锚**两把**＝①削掉源内 compose
+   后 `feed_test` 红在点名断言（`:249-258` 组装头未到／`:270-271` 与 `:281` 单边凭据／`:311-314` 否决未生效）；
+   ②把分流条件 `!auth_` 翻成 `auth_` 后红在 `:291-292` 与 `:298-299`（不给凭据必须走无头 `get`）＋`:280-281`
+   （只给回调也要走组装），而 ⑨⑫ 不动＝两把刀各揭穿自己那一半，反向锚「非空断言」由 ②证成。
+   还原必 `cmp` 逐字节一致＋强制重编才采信回绿（判例＝重建方案 §22 的 K4 假绿；本笔另踩中两次同款＝变异体编译失败时
+   **旧二进制仍报 ALL PASS**、`touch -t` 误写过去日期使 ninja 判「no work to do」）。三门禁现测＝`check_line_limit.py` OK（`feed.h` 36／
+   `feed.cpp` 78／`feed_test.cpp` 319 行，未加任何豁免）、`format.sh --check` OK（clang-format 21.1.8）、
+   `check_docs_i18n_parity.py` OK。**未测面如实记**＝Windows／Linux 编译面与真机未跑、CI 账未收（本笔无推送授权）；
+   `cocoa_window_lifetime` 在隔离树（本笔三件已落）全量里同样唯一红，且**单跑 `--repeat until-pass:2`＝一次红一次绿**
+   （31.66s Failed／31.74s Passed）＝计时性 flake，非本笔引入；结构侧再钉一条＝该目标只链
+   `fns_kernel fns_platform_cocoa`（`CMakeLists.txt:1492`，现测于 `5f2a3e2` 与 `10a166f` 两版同值；**脏工作树里现是
+   `:1501`**＝并行会话未提交的 `CMakeLists.txt` 改动把其后行号前移，勿据此改锚）＝与本笔改的 `fns_updater` 无链接关系；§1「下发面」行与 §5 那条（现测 `:124`）里「注入源不带请求头」的旧表述
+   按本笔指令**未改写**，其现况只由 §9.2 与本段的 dated 行覆读。README 侧的接入写法（`opt.headers`／`opt.auth` 只演示
+   内置路径）本笔未动＝仍待另笔补注入源的凭据写法。
+   **本笔自记的一处锚点漂移**＝`feed.h` 按项目惯例补 `#include <vector>`（对齐 `config.h:7` 的显式包含风格），使
+   `class FeedSource` 由 `:15` → 现测 **`:16`**，其后声明整体后移（`make_http_feed_source` 现 `:28-31`、
+   `make_static_feed_source` 现 `:34`）。本稿 §10（现测 `:212`）与 §12 重测表（`:306`）里的 `feed.h:15` 属改动前锚，
+   按本笔指令**未改写**＝读时按 `:16` 换算；code-wiki 两侧的 feed 段（`:11`）已按新值改好。
 
    **本笔未触及、照旧有效的部分**＝§2 其余行（`updater.h:36/:40`、`service.h:29/:69/:75/:86/:90`、
    `install.h:52`、`manifest.h:20` 本笔已复核仍命中）、§5「v2 强」1–5 条（`updater.h:19-20`、`state.h:30/:35/:37/:58`、
