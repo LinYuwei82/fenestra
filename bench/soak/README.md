@@ -23,6 +23,8 @@ stdout 解析后追加：
 | `metrics` | 逐通道中值＋`*_last`＋`*_peak`（暖机样本与 `kind=teardown` 行都不进曲线） |
 | `metrics.rss_kb` | **macOS 侧口径分界（2026-12-06）**：本笔根修前取 `task_basic_info.resident_size`，之后取 `task_vm_info.phys_footprint`（含压缩＋换出量，与 Instruments／活动监视器同口径）。两者跨口径不可直接比大小，故分界前后的行属不同基线族——趋势门本身按「同桶最近 N 条」取中值，遇到分界只会进换代告警，不会据此拦截。**分界的物理方向**：`phys_footprint` 不计**干净 file-backed 驻留页**（只读映射触发后 `resident_size` +65552 KiB 而 `phys_footprint` 仅 +32 KiB；脏匿名页则两者同增，实测件 `docs/evidence/fns-soak-20261206/rss-caliber-probe.md`），故宿主档修后读数**低于**修前属正常，不得读成内存改善。**已入账样本**：修前 macos/host 2 条（短档 86304／长跑 53368）＋修后 1 条（28849，label `mac-host-rerun-20261206`）；因此对第 4 行算出的 `基线 69836 → -58.7%` 是跨口径合成的数字，**无物理含义**，只在换代告警层面出现 |
 
+| `metrics.fds` | **macOS 侧口径分界（2026-12-08）**：本笔根修前用 `proc_pidinfo(PROC_PIDLISTFDS, 0, nullptr, 0)` 的返回值换算描述符数，该调用在 mac 上**不给真实需求量**而给**按 fd 表容量分档**的值⇒修前的 mac 行 `fds`／`fds_last`／`fds_peak` 是常量档位（现存 4 条 mac 行全为 `45.0`），其「fd 稳定」只等于「采样窗内未跨容量档」，不等于无 fd 泄漏；修后＝`count_fds_mac()` 传真缓冲并按返回量扩容，是在用描述符真读数（机理与探针对照表见 `docs/stability.md` §2.4.1）。跨口径不可比，故修后 mac 的 fd 曲线自下一轮长跑起重开，旧行只留原读数不改写。**Linux／Windows 不受影响**：Linux 走 `/proc/self/fd` 真目录计数，Windows 该通道本就 NA（`no-posix-fd-table`） |
+
 ## 记录与对比
 
 ```bash

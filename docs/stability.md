@@ -174,6 +174,34 @@ Linux 长跑镜像固定在 `ubuntu-26.04`：`ubuntu-24.04` 的 apt clang 18 因
 `test_run_length_metrics_do_not_trend`）。三次变异的原文（命令／红用例名／还原复算）见
 `docs/evidence/fns-soak-20261206/python-mutants.md`。
 
+#### 2.4.1 dated 复核（2026-12-08 · macOS 的 `fd` 通道此前测的是**容量档**，不是在用描述符数）
+
+`soak-nightly` 首跑（run `47723320424`，@`b14dac3`，2026-12-07T00:34:42Z）在 macOS 上给出
+`fns_soak_anchor: mutate=fd caught=false expected=red verdict=pass`（`anchor_fd exit=5`）
+＝§2.4 那行 `caught=true` **在同档下不可复现**。回源到取样实现：`proc_pidinfo(pid, PROC_PIDLISTFDS,
+0, nullptr, 0)` 在 macOS 上不返回真实需求量，返回的是**按 fd 表容量分档**的字节数，换算值只在跨档
+瞬间跳变。本机（arm64／Release）独立探针，20 次 `dup(STDERR_FILENO)`：
+
+| 轮次 | 0 | 1 | 2 | 4 | 9 | 14 | 19 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 空缓冲探测（旧码口径） | 45 | 45 | 45 | 45 | 45 | 45 | 45 | 45 |
+| 传真缓冲探测（新码口径） | 3 | 4 | 5 | 7 | 12 | 17 | 22 | 23 |
+
+- §2.4 的归档原件 `anchor-null-fd.log` 逐行正是这一形状：round 0–18 恒 `fds=45`，**round 19 跳到
+  70**（容量升档）⇒ `fds_growth=25>8` 属**撞档运气**而非在用数增长；nightly 那本基线在 `170` 档、
+  20 轮未跨档，同一枚锚就 `caught=false`。两处读数同源于同一失真，不是环境差异。
+- 修法＝`examples/soak_probe/sample.cpp` 新增 `count_fds_mac()`：传真实缓冲，只有返回量填满缓冲才
+  扩容重试；读不出仍记 NA（绝不按 0 参与门限）。`sample.h` 的口径注释同步（并顺带订正那句残留的
+  `TASK_BASIC_INFO.resident_size`——RSS 早在 `2cfbba8` 已改 `phys_footprint`）。
+- 修后复测（同档 `--platform null --duration 20 --interval 1`）＝五枚锚**全部** `caught=true`／
+  `rc=0`，`fd` 锚红因点名通道＝`fds_growth=12>8;fds_monotonic_run=14`；常规 `null` 档 40 s
+  `rc=0 verdict=pass`＝真读数不造成假红；`host` 档 60 s 退 `3`＝`insufficient_samples=6`，属样本
+  不足而非红。
+- **履历口径影响（历史件一字不改）**：`bench/history/soak.jsonl` 四条 mac 记录的
+  `fds`／`fds_last`／`fds_peak` 全是 `45.0`＝容量档常量。故 §2.5／§2.5.1 两条 ≥2h 长跑里的
+  「fd 稳定」只能读成**260 轮内未跨容量档**，不等于无 fd 泄漏；同两轮的 RSS／线程／子进程／槽位
+  通道为真读数，其结论不受该格影响。修后口径的 mac fd 曲线自下一轮长跑起重开。
+
 ### 2.5 ≥2h 长跑曲线账（macOS 宿主档，**修前口径 `resident_size`**，已收）
 
 ```
@@ -355,6 +383,47 @@ build-perf/Release/fns_bench.exe: 805888 bytes (limit 3145728) → OK: binary wi
   `build-after-fix.log`），读数以 §2.4／§2.5 为准；纯 Python 侧不受影响（
   `scripts/soak_history.py` 重放前后 md5 同为 `9ebd0a9ac4772fc770508285f076ead5`，三枚变异探针
   结论照旧成立）。
+
+### 2.8 `soak-nightly` 首跑账＋两处作业缺陷（dated 2026-12-08）
+
+**§2.6 那行「`soak-nightly` 仍未跑」的读数自此被覆写**（原行不删，按追加纪律留档）：该流水线
+**已真实触发过一次**，只是两行元数据失真＋首跑本身把作业侧两处缺陷显形，故不能读成「有长跑账」。
+
+- **触发事实**：run `47723320424`，`event=schedule`，`head_sha=b14dac3`，起于
+  2026-12-07T00:34:42Z，三平台 job 各自落账（`fail-fast: false`）。**本轮无一条 ≥2h 长跑曲线成立**。
+- **元数据订正（回源实测，非推断）**：§2.6 原记 workflow api id `205224183`＝现测 **404 不存在**，
+  `Soak nightly` 的真 id＝**`442785621`**；原记 cron `30 5 * * *`＝与仓内原文不符，自创建笔
+  `9a6eab6` 起至现顶一直是 **`37 18 * * *`**（`git show` 复核，从未改过）。实际首跑时刻比 18:37Z
+  晚约 6 h＝GitHub schedule 触发延迟，属平台侧现象，**不据此改 cron**。
+
+三平台逐面（jobs 端点实读）：
+
+| job | 结果 | 首因 |
+| --- | --- | --- |
+| `soak (ubuntu-24.04)` | **success** | 短档门＋四枚锚全 `exit=0`，`Long run (>=2h curve)` 真起跑并落账 |
+| `soak (windows-2022)` | **failure** | `Fail on broken anchors`：`gate_null`／`anchor_rss`／`anchor_slot`／`anchor_handle` **全 `exit=127`**，原文 `No such file or directory`；`Long run` 步＝`skipped` |
+| `soak (macos-latest)` | **failure** | `anchor_fd exit=5`（`caught=false`）；`Long run` 步＝`skipped` |
+
+**缺陷一（Windows）＝产物路径硬编＋`--config` 缺失**。作业里 `cmake --build ... --target soak_probe`
+未带 `--config`，而 windows runner 默认 Visual Studio **多配置生成器**会忽略
+`-DCMAKE_BUILD_TYPE`，日志实证落点是 `build-soak\Debug\soak_probe.exe`；调用侧硬编
+`./build-soak/soak_probe` ⇒ 四个用例从未起跑（127），却被记成「一轮长跑门账」。修法＝
+`.github/workflows/soak-nightly.yml` 的 Build 步加 `--config Release`，按 `RUNNER_OS` 分层解析
+产物路径（Win＝`build-soak/Release/soak_probe.exe`），**文件不存在即 `exit 1` 并列目录**，路径经
+`$GITHUB_ENV` 的 `PROBE` 传给后续四个步（七处调用点全替换）。反向锚＝路径判式若与生成器分层不符，
+作业在 Build 步就红，不再伪装成一轮长跑。
+
+**缺陷二（macOS）＝`fd` 通道失真**，机理、探针对照表、修后复测与履历口径影响全部钉在
+§2.4.1（该节即为本缺陷而开）。
+
+**本轮未收的账（勿读成已收）**：
+
+1. 修后两处缺陷**尚未推主干**，故 `soak-nightly` 三平台首本「有效账」仍＝**未跑**；需推送后由
+   dispatch 或次个自然 cron 重开。
+2. Windows `handles` 通道历史仍 0 条（§3 缺口第 1 条口径不变）。
+3. 同桶（macos/host）≥5 条修后口径历史仍远未达 `MIN_TREND_SAMPLES=5`，趋势门仍只产告警行。
+4. **`perf (windows-2022)` 两本红账（`4c088bd`／`4cc9f0b`）不被本节任何读数覆写**，本页仍不得
+   被读成「稳定面全绿」。
 
 ## 3. 已知缺口（保留，不回填为通过）
 
