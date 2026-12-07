@@ -416,3 +416,57 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   已验签清单，不新增 wire 面种子）。
 - **残项（交 WP-6）**：`gen_release_manifest.py` 出 v2、`fns-sign` 新语义（`key_id`＋`--from-latest-yml`）
   与解耦 v1 base64／信封、v1 清单以 `UnsupportedSchema` 拒绝的发布链演练。
+
+## 17. 落地轮（dated 2026-12-07 · WP-6 发布链切 v2）
+
+- **交付面**：`scripts/gen_release_manifest.py`（只出 schema 2；**单份** `manifest-feed.payload.json`
+  ＋ `manifest-feed.json`；新增 `--product`／`--key-id`／`--from-latest-yml`；`files[]` 按「同平台可安装形态
+  在前」定序＝客户端 `select_artifact` 取首个匹配项的顺序契约）；`tools/sign/src/main.cpp`（改链 v2 的
+  `base64`／`decode_envelope`／`parse_manifest_identity`，新增身份闸门与 `--key-id` 收发，v1 分支删除）；
+  `CMakeLists.txt`（`FENESTRA_ENABLE_SIGN` 的硬依赖从 `fns_updater_back` 换成 `fns_updater`；
+  新用例 `release_chain_v2` ＝ `scripts/test_release_chain_v2.cmake` × `updater/tests/release_chain_v2_probe.cpp`）；
+  CI／preset 六处门位（`ci.yml` unix 与 windows build-pack、`release.yml` 三平台 build-rel 与 publish 侧
+  `build-sign`、`updater-back-nightly.yml`、`CMakePresets.json`）＋ `release.yml` 正文改指 `manifest-feed.json`。
+- **矩阵口径落定**：v2（含 `fns-sign` 与契约探针）进 unix／macos 常规矩阵；windows `build-pack` **双开**
+  同树跑（顺带证裁决 E 的缓冲窗＝两 target 可编可测）；`updater-back-nightly` 改为**只开 BACK**，
+  实证「回退姿势＝单门可用」——该树 `cli_release_exec` 注册数 0（无 `fns-sign`）＝反向锚，
+  备用档若隐式依赖 v2 或签名工具就会在此显形。
+- **本机四态势账**（macOS／AppleClang 17／Release，每态势**全新 binaryDir**）：v2 单开 **109/109**、
+  BACK 单开 **99**（唯一红 `cocoa_window_lifetime`＝窗口域已知档，默认 OFF 树同一例绿⇒时序相关，非模块引入）、
+  双开 **120/120**、默认 OFF **88/88**；四棵树编译告警数相同（37 条全是既有 `ld: ignoring duplicate
+  libraries: 'libfns_kernel.a'`，diff 空＝v2 面 0 新警告）；`fuzz_seed_replay` OK；
+  ASan（Debug＋`-fsanitize=address`）更新域 **19/19**；`check_line_limit.py`／`format.sh --check`（21.1.8）／
+  `check_docs_i18n_parity.py` 全 rc=0。
+- **判例一（本轮最重）＝「全绿」账要在全新树复现，子集绿不是全量绿**：`nsis_verify` 在全新 v2 树
+  **SEGFAULT**，而 §16 那本记的是「ON 树 119/119」——两个错叠加：① 那台 `build-wp6` 里
+  `pe_probe_test`／`nsis_verify_test` **二进制根本没产出**，我却只跑过 `-R "cli_release|release_chain_v2"`
+  子集（`ctest -N` 的 Total Tests 与日志内该用例名行才是「跑到了」的证据）；② 真因是测试桩
+  `options.runner = Runner{}.hook()`——lambda 捕获临时量 `this`，`options.runner` 活到 `apply_update` 内部
+  ⇒ **stack-use-after-scope**（ASan 报 `nsis_verify_test.cpp:35` 读越界，栈帧落在 `main` 的临时对象上）。
+  旧二进制没显形＝UB 恰好没踩到，属假绿。修＝五处桩全部改**具名** `Runner`，并补
+  `CHECK(runner.calls == 1)` 把「失败判在装后复核层，不是没跑安装器」钉成点名断言。
+  **判据新增**：持有捕获型 `std::function` 的桩用例须过一遍 ASan；引用 N/N 前先核 `ctest -N` 计数。
+- **判例二＝OUT 目录名与目标文件同名会被自己毁掉**：`release_chain_v2` 首次运行报
+  `exit permission denied`——早前一次失败运行把 `file(REMOVE_RECURSE ${OUT})` 的 `OUT`（当时等于探针
+  可执行文件路径）重建成**目录**，占住了 exe 位置。改名为 `release-chain-v2-work` 并清残件后正常。
+- **判例三＝`if(DP_TOKEN STREQUAL "")` 不是「未传即默认」**：CMake 在变量未定义时比较的是**字面名**，
+  `dep_probe` 的 `TOKEN` 默认值永不生效；写作 `if("${DP_TOKEN}" STREQUAL "")`。该缺陷的表现是
+  `[dep:sign-mac]` 这类旧入口判据被新措辞误红，而不是断言静默通过。
+- **变异锚四把（逐把：落刀 grep 回读新串＝1／原串＝0 → 构建 0 新警告 → ctest 红 → 红因命中点名断言
+  → 还原＋`touch` → 回绿）**：
+  | 锚 | 刀口 | 点名红因 |
+  | --- | --- | --- |
+  | M-1 | `tools/sign` 身份闸门旁路（`&& identity.schema == 99`） | `[反向锚] fns-sign 仍肯签 schema 1 清单`（并触发「拒签仍落信封」） |
+  | M-2 | `files_from_latest` 盘上摘要复核短路 | `[反向锚] 摘要不符仍退出 0＝latest.yml 被无条件采信` |
+  | M-3 | `files_from_assets` 排序改「压缩包优先」 | 探针 `picked->url.ends_with(".exe")` |
+  | M-4 | `verify` 只在信封无标签时判 `key_id` | `[反向锚] key_id 不符仍验签通过（多钥轮换形同空转）` |
+  M-1 的刀口要「两个条件一起失效」才显形：夹具是 schema 1 **且** 无 `format`，任一单独闸门都能拦住＝
+  削一边仍绿属预期重叠覆盖，非假锚。
+- **契约边界（本笔裁定，WP-7 落文档）**：发布链默认**不写** `product`＝通用 feed。`V2Profile::supports()`
+  在 profile 侧带产品名时要求清单同值，故「客户端按产品收窄 ＋ 清单不带 product」＝`UnsupportedSchema`。
+  要按产品隔离 feed 时发布链显式 `--product`，不做静默兜底。
+- **残项**：① v2 的 **CI 账未收**（未获推送授权，本机四态势不代称远端绿）；② `release.yml` 的
+  dispatch／tag 签名链演练未跑＝等发布词；③ 资产名从 `manifest-<platform>.json` 改为
+  `manifest-feed.json`＝下游若按旧名取资产需同步（进 WP-8 调用点表）；④ `README.zh-cn.md:390`、
+  `docs/catchup-release-chain.md:16`、`code-wiki/{,en/}12-ci-release.md` 仍写旧形态（WP-7 中英对偶一并改）。
+  已随手勘正＝`fns release status` 的资产配对注释按「v2 单份 `manifest-feed`」重写（原写「逐平台」）。

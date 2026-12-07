@@ -237,3 +237,10 @@
    Q3＝开新谱系（v2 清单，不复用 v1 名字）；D3 边界按本稿第 6.3 条的收窄口径成立。
    另 Q2＝首轮轮询与自动下载默认关，Q4＝旧档 12 项测试只在 windows build-pack 跑一档，
    外加 nightly／dispatch 全跑入口（`.github/workflows/updater-back-nightly.yml`）。
+4. **发布链已切 v2（2026-12-07 · WP-6，dated 追加）**：清单从「每平台一份 `manifest-<platform>.json`」
+   改为**单份 `manifest-feed.json`**（`files[]` 覆盖三平台×双形态，顺序＝客户端选择顺序），
+   `gen_release_manifest.py` 只出 schema 2，`fns-sign` 只依赖 v2 模块（旧信封／base64 分支已删）；
+   CI 口径＝v2 进 unix／macos 常规矩阵，windows `build-pack` 双开同树跑，nightly 改为
+   **只开 `FENESTRA_ENABLE_UPDATER_BACK`**（证「回退姿势单门可用」，故该档不再注册 `cli_release_exec`）。
+   本稿第 3 节 D3「YAML 只出现在发布链一侧」的落点＝`gen_release_manifest.py --from-latest-yml`。
+   旧档用例数按平台不同（mac 实测 BACK 单开比默认多 11 例，Windows 另有 `relaunch_win_back`）。
