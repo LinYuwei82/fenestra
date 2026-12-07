@@ -851,3 +851,18 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
   仍是同步入口（`:69`），本笔没把服务层搬到异步；一次调用一条线程，没有池化与并发上限（宿主自己控）；
   `bus` 非空时宿主须保证 bus 比句柄活得久（与 `UpdateEventBus::Subscription` 同规）；
   真机端到端（mote 侧接线）＝线 C 的③档，本笔只交付可抄的形状与语义，不改任何下游工作树。
+
+### 24.1 五态势计数按实测覆写（dated 2026-12-07 · 主线定账轮，钉 `ce63e02`）
+
+- §24 那句「用例数与五态势的账不受本笔影响（除下面那条 +1）」**按现况订正**：`async_download` 随
+  `FENESTRA_ENABLE_UPDATER` 注册 ⇒ **凡含 v2 的档各 +1**，不含 v2 的两档才不动；§24 只测了 `v2+SIGN` 一档。
+- 五档全新 binaryDir 实测（macOS／arm64／`CMAKE_BUILD_TYPE=Release`／`ctest -N`）：三门全关 **88**／仅 v2 **113**／
+  v2+SIGN **115**／仅 BACK **99**／三档全开 **126**。对 §22 的 88／112／114／99／125 ＝ 含 v2 的三档各 +1、
+  其余两档逐字不变 ⇒ 本行把该结论从算术推导升格为实测。configure 目录为 `/tmp/fns-ladder-{off,v2,v2sign,back,all}`，
+  验毕即删（重建配方＝上面五档旗标逐条 configure，不写进仓内）。
+- 计数纪律：此后凡报用例数必须带**档名＋旗标**；写「登记值」而不带档＝不可复核，不得入正文。
+- 多旗标 configure 的 zsh 判例：`$var` 不分词 ⇒ `cmake … $flags` 传两个以上 `-D` 时只有第一个生效
+  （本轮首跑把 `v2sign`／`all` 都读成 113，是假账）。多旗标一律字面量展开，报计数前先证目标档真在 cache 里。
+- 同轮锚点定稿（`ce63e02` 后 `CMakeLists.txt` ＝ 2029 行，主线逐格现测）：`feed:504`／`security_level:555`／
+  `electron_chain:580`／`async_download:587`／契约 `release_chain_v2:621`／BACK 门 `:1647`／`update_back` e2e `:1741`。
+
