@@ -1998,7 +1998,10 @@ if(FENESTRA_ENABLE_INSTALL)
 
     set(CPACK_PACKAGE_NAME "Fenestra")
     set(CPACK_PACKAGE_VENDOR "Fenestra")
-    set(CPACK_PACKAGE_VERSION "0.1.0")
+    # 包内版本＝发布链注入项（release.yml 的 meta.outputs.version），缺省保持历史行为＝
+    # 未注入时本地产物逐字节不变（#33：此前硬写导致包内顶层目录名恒 Fenestra-0.1.0-*）。
+    set(FENESTRA_RELEASE_VERSION "0.1.0" CACHE STRING "Version stamped into CPack artifacts")
+    set(CPACK_PACKAGE_VERSION "${FENESTRA_RELEASE_VERSION}")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "C++23 desktop application framework")
     set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
     set(CPACK_PACKAGE_INSTALL_DIRECTORY "Fenestra")

@@ -136,7 +136,8 @@ jobs:
           # 发布前跑满：v2 全链（含 release_chain_v2 契约探针）＋备用档 12 项＋cli_release_exec
           # （依赖 fns-sign，而 fns-sign 依赖 v2 target）都在这一步落账。
           cmake -S . -B build-rel -G "Visual Studio 17 2022" -A x64 \
-            -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON
+            -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON \
+            -DFENESTRA_RELEASE_VERSION=${{ needs.meta.outputs.version }}
 
       - name: Build
         run: cmake --build build-rel --config Release --parallel 4
@@ -331,7 +332,8 @@ jobs:
           # 同上：Linux 面也是发布前跑满的一档（appimage/deb 在此产出）。
           cmake -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
             -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_UPDATER_BACK=ON -DFENESTRA_ENABLE_SIGN=ON \
-            -DFENESTRA_ENABLE_SQLITE=ON
+            -DFENESTRA_ENABLE_SQLITE=ON \
+            -DFENESTRA_RELEASE_VERSION=${{ needs.meta.outputs.version }}
 
       - name: Build
         run: cmake --build build-rel --parallel 4
