@@ -111,7 +111,7 @@ $ git grep -l "download_async\|AsyncDownload" 5f2a3e2 -- updater-back
 | 错误码 | `error.h:22-23/:34/:39-41` | `:22 DowngradeRejected`／`:23 ReplayDetected`／`:34 Cancelled`／`:39 InsecureTransport`／`:40 AuthFailed`／`:41 PackageUntrusted`（`to_string` `:46`） |
 | 游标 | `state.h:28-31` | `CursorKey{product, format, channel}`，`:30 format`＝与清单 `format` 同值 |
 | 清单认领 | `manifest.h:43-44/:55/:60-66/:69-75` | 只认 `schema==2 && format=="fns-v2"`，`kManifestFormat`，`Artifact{url,sha512_b64,size,platform,arch}`，`UpdateInfo{version,release_seq,channel,notes,artifacts}` |
-| 网络契约 | `http.h:54/:58/:62/:76/:109` | `class HttpClient`／`get(url)`／`get(url, headers)`／`get_stream(const StreamRequest&, sink, stop)`／`make_system_http_client()` |
+| 网络契约 | `http.h:54/:58/:62-63/:76/:109` | `class HttpClient`／`get(url)`／`get(url, headers)`／`get_stream(const StreamRequest&, sink, stop)`／`make_system_http_client()` |
 | 装链 | `apply.h:20/:26/:32/:39/:41-59/:64/:68/:71/:74/:81` | `ApplyStrategy`／`pre_apply`／`apply`／`make_green_tree_strategy`／`NsisOptions`／`make_nsis_strategy`／`make_app_bundle_strategy`／`make_appimage_strategy`／`apply_update`／`relaunch` |
 | 版本 | `version.h:13/:33/:35` | `Version`／`std::optional<Version> parse_version`／`format_version` |
 | 密钥 | `keyring.h:16-17/:29/:34/:37/:48` | `KeyPurpose::Manifest`／`SigningKey::public_key_hex`／`class Keyring`／`add`／`verify` |
@@ -171,7 +171,7 @@ mdpad 未用而 v2 新增的格子：轮询／自动下载／事件（`service.h
 | 同文件 `:172` `UpdateConfig config` | v1 `:22` | `config.h:47` | ① | 改名 |
 | 同文件 `:174-175` `make_unique<Updater>(std::move(config), make_system_http_client())` | v1 `:82` `unique_ptr<HttpClient>` | `updater.h:27` ＋ `http.h:109` | ② | v2 ctor 收 `shared_ptr`；`make_system_http_client()` 返回 `unique_ptr` ⇒ 需 `std::shared_ptr<HttpClient>(std::move(...))` 或整体省略走默认实现 |
 | 同文件 `:176` `AsyncDownload task = updater->download_async(...)` | v1 `:97` | 无 | ③ | 同上占位 |
-| 同文件 `:181` `const DownloadResult result = task.wait()` | v1 `:41` `expected<path,…>` 别名 | `download.h:39-43`（struct） | ②③ | v2 `DownloadResult` 变结构体；`result.path` 语义在异步面裁定后才有对应 |
+| 同文件 `:181` `const DownloadResult result = task.wait()` | v1 `:40` `expected<path,…>` 别名 | `download.h:39-43`（struct） | ②③ | v2 `DownloadResult` 变结构体；`result.path` 语义在异步面裁定后才有对应 |
 | `shell/win/updater_win_fenestra_net.inc:21` `unique_ptr<HttpClient> client = make_system_http_client()` | v1 `:82` | `http.h:109`＋`updater.h:27` | ② | 同 `:174-175` 格的 shared_ptr 姿势差 |
 | `shell/win/updater_win_fenestra_install.inc:7/:18-19` | `NsisOptions`／`make_nsis_strategy`／`apply_update` | `apply.h:41/:64/:74` | ① | 同名同形，装链不动 |
 | 同文件 `:50-52` | `make_green_tree_strategy`／`apply_update` | `apply.h:39/:74` | ① | 同上 |
