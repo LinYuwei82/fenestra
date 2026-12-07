@@ -101,8 +101,8 @@ PluginSignatureResult verify_plugin_signature(const std::filesystem::path& plugi
     }
 
     const auto verified = fns::crypto::verify_ed25519(std::span<const std::byte>(*plugin_bytes),
-                                                       std::span<const std::byte>(*signature),
-                                                       std::span<const std::byte>(*public_key));
+                                                      std::span<const std::byte>(*signature),
+                                                      std::span<const std::byte>(*public_key));
     if (!verified) {
         return fail(PluginSignatureStatus::CryptoUnavailable, "Ed25519 验签后端不可用");
     }

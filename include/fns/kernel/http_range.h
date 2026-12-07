@@ -12,7 +12,8 @@ namespace fns::kernel {
 
 struct HttpHeaderEntry;
 
-// 已校验的 Content-Range 区间：闭区间 [start, end]，total_known＝false 时 total 无意义（服务端写 *）。
+// 已校验的 Content-Range 区间：闭区间 [start, end]，total_known＝false 时 total 无意义（服务端写
+// *）。
 struct ContentRange {
     std::uint64_t start = 0;
     std::uint64_t end = 0;
