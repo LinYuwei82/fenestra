@@ -26,6 +26,8 @@ using fns::updater::UpdateError;
 namespace {
 
 // 运行器桩：记下收到的命令串与调用次数——命令拼装形态是要被钉住的契约。
+// 桩必须**具名**：`hook()` 返回的 lambda 捕获 `this`，而 `options.runner` 活到 apply_update
+// 之内，写成 `Runner{}.hook()`＝临时量在全表达式结束即销毁＝use-after-scope（ASan 实测栈读越界）。
 struct Runner {
     int rc = 0;
     std::string seen_command;
@@ -126,22 +128,26 @@ int main() {
     // M-B：rc=0 但目标不存在 ⇒ ApplyVerifyFailed。
     {
         NsisOptions options;
-        options.runner = Runner{}.hook();
+        Runner runner;
+        options.runner = runner.hook();
         options.installed_path = dir / "never_created";
         CHECK_ERR(apply_update(package, *fns::updater::make_nsis_strategy(options)),
                   UpdateError::ApplyVerifyFailed, "M-B 未落地");
+        CHECK(runner.calls == 1);  // 失败判在「装完复核」层，不是没跑安装器
     }
 
     // M-D：要求版本却读不到（probe 失败）⇒ ApplyVerifyFailed。
     {
         NsisOptions options;
+        Runner runner;
         Probe probe;
-        options.runner = Runner{}.hook();
+        options.runner = runner.hook();
         options.installed_path = installed;
         options.expected_version = "1.4.2";
         options.version_probe = probe.hook();
         CHECK_ERR(apply_update(package, *fns::updater::make_nsis_strategy(options)),
                   UpdateError::ApplyVerifyFailed, "M-D 回读失败");
+        CHECK(runner.calls == 1);
         CHECK(probe.calls == 1);
         CHECK(probe.seen_path == installed);  // installed_exe 留空 ⇒ 回读目标即 installed_path
     }
@@ -149,13 +155,15 @@ int main() {
     // 未要求版本 ⇒ 一次都不回读（M-C 的口径是「跳过」，不是「读到了再忽略」）。
     {
         NsisOptions options;
+        Runner runner;
         Probe probe;
         probe.value = "9.9.9";
-        options.runner = Runner{}.hook();
+        options.runner = runner.hook();
         options.installed_path = installed;
         options.version_probe = probe.hook();
         auto result = apply_update(package, *fns::updater::make_nsis_strategy(options));
         CHECK(result.has_value());
+        CHECK(runner.calls == 1);
         CHECK(probe.calls == 0);
     }
 
@@ -179,13 +187,15 @@ int main() {
         };
         for (const Case& item : cases) {
             NsisOptions options;
+            Runner runner;
             Probe probe;
             probe.value = item.got;
-            options.runner = Runner{}.hook();
+            options.runner = runner.hook();
             options.installed_path = installed;
             options.expected_version = item.want;
             options.version_probe = probe.hook();
             auto result = apply_update(package, *fns::updater::make_nsis_strategy(options));
+            CHECK(runner.calls == 1);  // 每个分支都真跑了安装器：红因落在版本判定，不是短路
             if (item.expect_ok) {
                 CHECK(result.has_value());
             } else {
@@ -203,15 +213,17 @@ int main() {
             out << "MZ";
         }
         NsisOptions options;
+        Runner runner;
         Probe probe;
         probe.value = "2.0.1";
-        options.runner = Runner{}.hook();
+        options.runner = runner.hook();
         options.installed_path = installed;
         options.installed_exe = exe;
         options.expected_version = "2.0.1";
         options.version_probe = probe.hook();
         auto result = apply_update(package, *fns::updater::make_nsis_strategy(options));
         CHECK(result.has_value());
+        CHECK(runner.calls == 1);
         CHECK(probe.seen_path == exe);
     }
 
