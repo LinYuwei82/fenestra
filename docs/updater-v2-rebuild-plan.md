@@ -969,3 +969,15 @@ CI 面（per-job）本轮仍只在推后才可取；本笔追加不改变「未�
 - 帐面＝`docs/evidence/fns-updater-real-20261207/ci-perjob-{01bb273,0934bcd}.txt`：两轮 publish 均
   `completed/skipped`、指向两 sha 的 tag 均 0，硬禁区（不发版／不 tag／不 dispatch／不设仓库变量）无违例；
   `01bb273` 的 docs 红由本仓 `01bb273` 笔自身的 api 反引号修法闭合（deploy success），与更新器无涉。
+
+## 26. 指针（dated 2026-12-07 晚 · 线 C 收笔后的主干推进覆写，只追加）
+
+- 线 C 的 `docs/updater-v2-downstream-migration.md` 已按现测 main `bcb3418` 追加四段 dated 复核，
+  不改写其 §0／§4 原账：§1.1（锚点位移清单：`CMakeLists.txt` include 行 `:410→:412`、`config.h`
+  `security_level`／`auth` `:62/:66→:64/:68`、BACK 档首个 `if` `:252→:253`）、§4.11.1（**本文件 §24 落地后
+  ③ 档全部改判 ②**，逐格改法见 `~/fns-wp8-drafts/fns-wp8-mote-async.md`，并补一条 §24 未列的语义差＝
+  v2 树 0 命中 `max_attempts`，正向对照 `updater-back/include/fns/updater_back/updater.h` 2 命中 ⇒
+  mote `shell/win/updater_win_fenestra_download.inc:46` 的三次重试无对应物）、§6.1（跨仓正文真源从
+  `/tmp` 改到 `/Users/lin/fns-wp8-drafts/`＝原 `/tmp` 七件连同审计脚本被清扫，归属未明，已重建）、
+  §8（三面 run 本笔自算＝CI／Release／docs 三本对 `bcb3418` 均 `completed/success`＋两侧 0 tag 指向该 sha；步级 publish 明细归线 D 台账）。
+- 本笔同样**未执行**迁移映射 §5 的任何断链配方，未改他仓工作树，未 push／tag／dispatch。

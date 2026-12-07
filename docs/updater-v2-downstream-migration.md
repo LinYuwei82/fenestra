@@ -117,6 +117,31 @@ $ git grep -l "download_async\|AsyncDownload" 5f2a3e2 -- updater-back
 | 密钥 | `keyring.h:16-17/:29/:34/:37/:48` | `KeyPurpose::Manifest`／`SigningKey::public_key_hex`／`class Keyring`／`add`／`verify` |
 | electron 别名 | `electron_compat.h:8-19/:36/:41/:53` | 映射注释真源／`kOnNextLaunch`／`installPendingUpdateIfAvailable`／`quitAndInstall` |
 
+## 1.1 dated 重钉（2026-12-07 晚 · 现测 main `bcb3418`）
+
+本文件主体锚钉 `5f2a3e2`（写盘时的 main，仍是 §0 取证的有效基线）。落笔期间主干被并行车道推进 15 笔
+到 `bcb3418`（`github/main` 与 `origin/main`〔＝gitee〕同顶，本文件的 `10a166f`／`cad7af4` 已在链内）。
+按现测 main 复算后的**位移清单**（余下 §1 各锚逐条重测仍在位）：
+
+| 锚 | 钉 `5f2a3e2` | 现测 `bcb3418` | 成因 |
+| --- | --- | --- | --- |
+| `CMakeLists.txt` 的 `target_include_directories(fns_updater PUBLIC updater/include)` | `:410` | **`:412`**（`:410` 现为 `updater/src/async.cpp`） | WP-12 把 async 源编进 target |
+| `config.h` `security_level = Simple` | `:62` | **`:64`** | 线 A 在 `:60-63` 插入 Windows Authenticode 注释 |
+| `config.h` `AuthChallenge auth` | `:66` | **`:68`** | 同上（＋2） |
+| `config.h` 字段区末 | `:66` | `:68` ⇒ §1 的 `:47-66` 读作 `:47-68` | 同上 |
+| `option(FENESTRA_ENABLE_UPDATER`／`add_library(fns_updater STATIC` | `:380`／`:382` | **未位移**（仍 `:380`／`:382`） | — |
+| `FENESTRA_ENABLE_UPDATER_BACK` 首个 `if` | `:252` | **`:253`**；`updater-back/include` 的 include 行仍 `:271` | — |
+
+复算命令（可直接重跑）：
+
+```
+$ git -C /Users/lin/Projects/fenestra show "bcb3418:CMakeLists.txt" | grep -n \
+    "option(FENESTRA_ENABLE_UPDATER \|add_library(fns_updater STATIC\|target_include_directories(fns_updater "
+$ git -C /Users/lin/Projects/fenestra show "bcb3418:updater/include/fns/updater/config.h" | grep -n "security_level\|AuthChallenge auth"
+```
+
+**结论不受影响**：本文件的全部断链判定只依赖「符号在不在 v2 树」与「签名形状」，与上述行位移无关。
+
 ## 2. mdpad 调用点 → v2 逐格映射
 
 接入面（`/Users/lin/Projects/mdpad/CMakeLists.txt`）：`:15-17` 未给 `FENESTRA_ROOT` 即 `FATAL_ERROR`；
@@ -242,6 +267,32 @@ mdpad 未用而 v2 新增的格子：轮询／自动下载／事件（`service.h
     会出现「名字对上了但形状/入参不同」的**撞名型静默风险**——比纯断链更难归因。迁移词落地前，
     该风险只记账，不改锚。
 
+### 4.11.1 dated 追加（2026-12-07 晚 · 线 B 已入库，③ 档改判）
+
+线 B 的异步面已随主干落地（现测 main `bcb3418`，WP-12）＝
+`updater/include/fns/updater/async.h`，并已编进 target（`CMakeLists.txt:410` 的 `updater/src/async.cpp`）。
+上一条登记的「同名异形」风险**由推测转为实证**，且比推测更温和——撞名损害面只有两处：
+
+| 面 | v1（钉 `5f2a3e2`，`updater_back/updater.h`） | v2（现测 main，`async.h`） |
+| --- | --- | --- |
+| 入口 | `:97-98` 成员 `download_async(UpdateInfo, filesystem::path dest, DownloadOptions)` | `:88-89` **自由函数** `download_update_async(const AutoUpdater&, const UpdateInfo&, AsyncDownloadOptions)` |
+| 句柄 | `:61-64` `struct AsyncDownload{stop_source, future}`＋`wait()` | `:53` `class AsyncDownload`（pimpl，仅移动）：`valid()` `:64`／`done()` `:67`／`cancel()` `:70`／`get()` `:73` |
+| 入参 | `:50-57` `DownloadOptions{max_attempts=1, on_progress, on_complete}` | `:35-41` `AsyncDownloadOptions{platform, arch, on_progress, on_done, bus}` |
+| 回调类型 | `DownloadProgressCallback`／`DownloadCompleteCallback` | `DownloadProgress`（`download.h:26`）／`DownloadDone`（`async.h:31`，注释 `:30`＝**在工作线程调用**） |
+| 命名空间 | `fns::updater_back` | `fns::updater`（`:28`）＝与 mote 现有书写名空间同名，故 `AsyncDownload task` 这类声明行**不改也编得过** |
+
+**新增语义差（原表未列）**：v2 **没有 `max_attempts`**——
+`git grep -n "max_attempts" bcb3418 -- updater` 无输出，正向对照
+`git grep -c "max_attempts" bcb3418 -- updater-back/include/fns/updater_back/updater.h` ＝ 2。
+v2 侧的 `DownloadPolicy{headers, auth, require_https, trust}`（`download.h:32-37`）管鉴权与包体证据，
+**不管重试次数** ⇒ mote `shell/win/updater_win_fenestra_download.inc:46` 的 `max_attempts = 3` 无对应物，
+要么宿主外层循环自凑，要么明确退化并记 Notes（见 `~/fns-wp8-drafts/fns-wp8-mote-async.md` 第 6 格）。
+另两条行为差：v2 析构＝request_stop＋**join**（`async.h:47-48`）⇒「关对话框即弃句柄」会把大包收尾算在析构那一刻；
+`cancel()` 只置令牌不等收尾（`:69-70`）。
+
+**本文件所有标 ③ 的格据此改判为 ②（可执行）**，逐格改法不在正文里重写，统一见
+`~/fns-wp8-drafts/fns-wp8-mote-async.md`；§5.2 第三条的「未声明」判式对现测 main 已不成立。
+
 ## 5. 断链复现配方（只读，**本笔不实际执行**，等迁移词）
 
 ### 5.1 mdpad 侧：指现顶端＝编译期红
@@ -334,6 +385,18 @@ BACK 默认 `OFF`）回到 v1 行为，但 include 路径与命名空间必须�
 拆单纪律：每单一笔＝该仓自有门禁全绿＋真机端到端一次＋**回退姿势（§5.3）实测一次**（§19 验收判据）；
 ③ 档不与 ①／② 混笔——线 B 未裁就动异步格＝把裁定权让给下游。
 
+### 6.1 dated 追加（2026-12-07 晚）
+
+- **`/tmp` 正文已失**：本笔原按任务口径把七份跨仓正文写在 `/tmp/fns-wp8-*.md`，稍后实测**全不在场**
+  （同轮的 `/tmp/wp8-audit` 审计脚本亦不在；线 D 的清理台账只列了它自己的 21 件，未含本车道件＝归属未明）。
+  ⇒ 正文真源改放 **`/Users/lin/fns-wp8-drafts/`**（不易被 `/tmp` 清扫波及），`/tmp` 下同名副本仅作便利，
+  **不得当唯一存处**。上表「正文草稿」列的 `/tmp/...` 路径按同名替换到该目录读。
+- 同目录另存 `check_anchors.py`＝本文件的锚点门（`python3 check_anchors.py HEAD`，现测
+  `checked=65 problems=0`；按 `5f2a3e2` 跑则 `async.h` 报 MISSING，正确反映该头在旧 pin 不存在）。
+- **档位变动**：线 B 已入库（§4.11.1）⇒ 上表 **WP8-T3 由 ③ 改判 ②**，「等线 B 裁定」不再成立；
+  WP8-M3 的「0 格」结论经复核仍成立（mdpad 只有同步 `download_now` 两处）。拆单纪律里「③ 档不混笔」
+  一句对 mote 已无适用对象，保留给未来（如 electron 兼容层再扩面）。
+
 ## 7. 结论边界（不得据本文件推断的事）
 
 - 本文件**只读**：未执行 §5 任何配方（含 `cmake` 配置与构建），未改 mdpad／mote／xiaotu／relayup／devcard 任何工作树。
@@ -345,3 +408,14 @@ BACK 默认 `OFF`）回到 v1 行为，但 include 路径与命名空间必须�
   若线 B 先入库，本文件 ③ 格与 §5.2 的「未声明」判式需按新 HEAD 重算。
 - 他仓 HEAD／pin 均为 2026-12-07 现测；引用前重跑第 0 节命令，勿凭本文件断言当前值。
 - fenestra 侧 `5f2a3e2` 的 **CI 定账未收**（见 §22 与本仓记忆档），本文件不构成任何绿账主张。
+
+## 8. dated 覆写（2026-12-07 晚 · 收笔后主干推进）
+
+- 上一条「`5f2a3e2` CI 定账未收」已被后续覆写：线 D 把链推进到 `bcb3418`，本笔**自行复算**三面＝
+  run `47834586279`(CI)／`47834586301`(Release)／`47834586328`(docs) 均 `completed/success` 且 `head_sha` 逐字为
+  `bcb3418…`，两侧 0 个 tag 指向该 sha（`git ls-remote --tags` 计数 0／0）。per-job 明细与 publish=skipped
+  的步级取证归线 D 台账，本文件不重复主张。**本文件仍不构成任何绿账主张**——它只主张符号与签名事实。
+- §0 的「异步面现况」与 §4 第 11 条的「等线 B」两句，按 §1.1／§4.11.1 的 dated 追加读；
+  原文保留只为留取证时点，不作现况引用。
+- §6 的 `/tmp` 正文路径按 §6.1 改读 `/Users/lin/fns-wp8-drafts/`（原 `/tmp` 件已被清扫，归属未明）。
+- 本笔全程未执行 §5 任何配方、未改任何他仓工作树、未建跨仓 issue、未 push、未 tag。
