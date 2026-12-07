@@ -1,0 +1,3 @@
+  ```json
+  {"type":"file_drop","paths":["C:\\data\\a.txt","C:\\data\\b.txt"]}
+  ```

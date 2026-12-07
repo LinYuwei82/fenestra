@@ -1,0 +1,7 @@
+ninja: Entering directory `build-soak'
+[1/6] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/verdict.cpp.o
+[2/6] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/cli.cpp.o
+[3/6] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/main.cpp.o
+[4/6] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/planes.cpp.o
+[5/6] Building CXX object CMakeFiles/soak_probe.dir/examples/soak_probe/round.cpp.o
+[6/6] Linking CXX executable soak_probe

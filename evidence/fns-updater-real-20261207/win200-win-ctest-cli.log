@@ -1,0 +1,9 @@
+Test project D:/fns-lineD-20261207/build-upd
+    Start 83: cli_release
+1/2 Test #83: cli_release ......................   Passed    2.58 sec
+    Start 84: cli_release_exec
+2/2 Test #84: cli_release_exec .................   Passed   30.19 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =  32.78 sec

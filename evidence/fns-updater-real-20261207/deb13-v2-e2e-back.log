@@ -1,0 +1,11 @@
+Test project /home/lin/fns-lineD-20261207/build-v2
+    Start 122: e2e_update_back
+1/1 Test #122: e2e_update_back ..................   Passed    1.24 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+e2e    =   1.24 sec*proc (1 test)
+gui    =   1.24 sec*proc (1 test)
+
+Total Test time (real) =   1.25 sec

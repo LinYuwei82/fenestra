@@ -1,0 +1,40 @@
+# fns11 WP-C showcase_editor 本机证据（macOS, 2026-12-06 00:4x）
+
+- 树基线＝本地 `2c71908104673ddc3ed25b8b64dc3eb5463c8910`（含并行会话未推件；本档件归 #11 WP-C）。
+- 构建：`cmake -B build-showcase` + `--target showcase_editor / fns`（Apple clang 17, Debug）。
+
+## e2e（ctest，两 showcase 同树并跑）
+```
+1/2 Test #85: e2e_showcase_clipboard ...........   Passed    2.15 sec
+2/2 Test #86: e2e_showcase_editor ..............   Passed    1.16 sec
+100% tests passed out of 2
+```
+
+## 直跑双路判定（exit 码不带管道，防 $? 取错）
+```
+$ ./build-showcase/showcase_editor --e2e --state build-showcase/showcase-editor-e2e \
+      "$PWD/build-showcase/showcase-editor-e2e/doc/startup.md"
+showcase_editor e2e: OK (opens=2 saves=2)
+exit=0
+```
+
+## 相对 --state 修复实拍（fs 相对路径按 roots 解析的演示假象，main 已强制绝对化）
+```
+$ ./build-showcase/showcase_editor --e2e --state build-showcase/showcase-editor-e2e
+showcase_editor e2e: OK (opens=2 saves=2)
+rel_exit=0
+```
+修复前同命令（相对目录）＝判定行 `FAIL (js="fail:exception:document.open: 路径为空或不可读" …)`
+（该次 exit 码因管道未单独实测，判定行即红据）。
+
+## macOS 面启动期 pending 队列说明
+`publish_startup_external_events` 在 APPLE 下跳过 StartupArgs 派生的 FileOpen
+（instance_runtime.cpp:306-312，odoc 原生链路为准）＝本机该断言分支不触发，
+非永绿断言：Linux/Windows 面由 ctest 位置参数 `doc/startup.md` 入队驱动断言
+（CI per-job 定账后引用），macOS 冷启动＝真机档。剧本以 `boot.startup.length`
+为条件进入，两侧共享同一结构定序。
+
+## 闸门
+- `python3 scripts/check_line_limit.py` → `OK: all first-party sources <= 500 lines`
+  （app.h 251／ui.h 198／commands.cpp 147／main.cpp 215）。
+- `bash scripts/format.sh --fix` 后 `--check` 绿。

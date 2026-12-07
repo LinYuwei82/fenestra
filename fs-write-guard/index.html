@@ -1,0 +1,1117 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/fs-write-guard/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>fs 写侧守卫与读侧基线设计（fenestra#19 / DOGFOODING 残差⑥） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fs-fenestra19-dogfooding-6" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              fs 写侧守卫与读侧基线设计（fenestra#19 / DOGFOODING 残差⑥）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 目标与边界
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-main-6eb56f3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 现状盘点（证据，本会话对 main 6eb56f3 复核）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-fsread-mtime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 方案一：读侧基线下发（fs.read 回传 mtime）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-fswrite-fswrite_atomic" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 方案二：写侧守卫（fs.write / fs.write_atomic）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 方案二：写侧守卫（fs.write / fs.write_atomic）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-payload-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 payload 字段（命名待定＝裁决点 2）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 判定顺序钉死（守卫在文件系统变更之前）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 校验实现与失败口径
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 披露口径（文档必写）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-500" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 落点与 500 行闸门
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-statusconflict-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 方案三：冲突错误码 Status::Conflict（码名＝裁决点 1）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 默认口径与回归钉子
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 绑定与消费面注意
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 测试方案
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-docs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 文档同步（docs 笔）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 工作包拆分与判据映射
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 裁决点（批准前需用户裁定）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fs-fenestra19-dogfooding-6">fs 写侧守卫与读侧基线设计（fenestra#19 / DOGFOODING 残差⑥）<a class="headerlink" href="#fs-fenestra19-dogfooding-6" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>状态：<strong>设计稿，待批准</strong>（先设计后实现；本文件批准前不动实现代码）。
+来源：<a href="https://github.com/LinYuwei82/fenestra/issues/19">fenestra#19</a>。行号锚点已对本会话读到的 main <code>6eb56f3</code> 源码逐条复核；mdpad 侧事实经 issue 正文转引（建账时对 mdpad main 复核过），本稿不重复核。
+行文与阶段拆解体例对齐 <code>docs/updater-win-apply.md</code>。</p>
+</blockquote>
+<h2 id="1">1. 目标与边界<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p><strong>目标</strong>：让框架具备「覆盖守卫」的最小闭环——<code>fs.read</code> 下发基线（mtime），<code>fs.write</code> / <code>fs.write_atomic</code> 支持框架内前置校验（存在性策略＋乐观并发），不匹配即回<strong>可辨识的冲突错误</strong>且不落盘；不带守卫参数时行为与今日逐字节一致。C1（外部修改被静默覆盖）与 C3（截断写坏文档，消费侧改用 <code>fs.write_atomic</code> 即闭环）的框架前置由此补齐。</p>
+<p><strong>设计口径一句话</strong>：读侧加一个 <code>mtime</code> 字段，写侧加三个可选守卫字段，闸门在框架内、开文件之前；冲突独立错误码，默认口径不动。</p>
+<p><strong>边界（不做）</strong>：</p>
+<ul>
+<li>不改默认行为：不带守卫参数＝无条件覆盖（legacy），是否翻默认是独立决策（发布链开关默认 legacy 的既有纪律）。</li>
+<li>不做 <code>expect_sha256</code> 内容级基线（裁决点 3，本账建议不进）。</li>
+<li>不做跨命令事务/文件锁：守卫是<strong>尽力而为的乐观并发</strong>，校验点与写点之间仍有毫秒级窗口（见 §4.4 披露口径）。</li>
+<li>不加未知 payload 字段的拒绝校验：今日 <code>fs.write</code> 忽略多余字段，突然拒绝会破坏回归锚；拼写风险由文档与绑定层承担（见 §7 绑定注意）。</li>
+<li>不做 <code>fs.watch</code>／文件监视（框架尚无推送通道，issue 修法 6 已排除影子/临时副本方案 D）。</li>
+<li>不改 mdpad：消费侧接线与真机判据是 WP3，落 mdpad 仓独立账（issue 判据已写明证据去向）。</li>
+</ul>
+<h2 id="2-main-6eb56f3">2. 现状盘点（证据，本会话对 main <code>6eb56f3</code> 复核）<a class="headerlink" href="#2-main-6eb56f3" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>事实</th>
+<th>锚点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fs_write</code> 无条件截断覆盖：payload 只取 <code>path</code>/<code>content</code>，<code>ofstream(binary\|trunc)</code> 直接开，返回仅 <code>{path,size}</code></td>
+<td><code>src/kernel/fs_commands_io.cpp:204-250</code>（trunc :235，返回 :248-249）</td>
+</tr>
+<tr>
+<td><code>fs_read</code> 返回 <code>{path,size,content}</code>，无 mtime/etag；已有 <code>fs::status</code> 调用可复用</td>
+<td><code>fs_commands_io.cpp:170-202</code>（拼接 :198-200）</td>
+</tr>
+<tr>
+<td><code>fs_write_atomic</code> 临时文件＋rename、任一步失败清理且目标字节不变——C3 能力已在主干</td>
+<td><code>fs_commands_io.cpp:347-401</code>；<code>docs/api.md:383</code></td>
+</tr>
+<tr>
+<td>mtime 口径已有平台函数（Windows <code>GetFileAttributesExW</code>、POSIX <code>st_mtim</code>，失败回 0），但藏在 <code>fs_commands.cpp</code> 匿名 namespace，仅 <code>fs.stat</code> 用</td>
+<td><code>src/kernel/fs_commands.cpp:77-105</code>（fs.stat 消费 :150-155）</td>
+</tr>
+<tr>
+<td>错误码枚举无冲突位：<code>Status</code> 七项（Ok/NotSupported/InvalidArgument/NotFound/Forbidden/WrongThread/Failed）</td>
+<td><code>include/fns/kernel/status.h:10-18</code></td>
+</tr>
+<tr>
+<td>错误码链路四处消费码名字符串：宿主回传映射（未知码折叠 <code>Failed</code>）、前端注入脚本注释枚举、TS 类型联合、文档</td>
+<td><code>src/kernel/plugin_host_internal.h:29-35</code>；<code>include/fns/frontend/ipc_client.h:142-147</code>；<code>packages/fenestra-client/index.d.ts:11-20</code>；<code>docs/api.md:343</code>、<code>:483</code>、<code>docs/migration.md:113</code></td>
+</tr>
+<tr>
+<td>串行许可按命令名隔离，<code>fs.stat</code>→<code>fs.write</code> 两步不构成保护（api.md 已明写，本稿引用不推翻）</td>
+<td><code>docs/api.md:406</code>；<code>src/kernel/fs_commands.cpp@5db2bfe:210</code></td>
+</tr>
+<tr>
+<td><code>fs.write_atomic</code> 无任何应用使用、无真机验证</td>
+<td><code>docs/capability-matrix.md:114</code></td>
+</tr>
+<tr>
+<td>测试贴线：<code>tests/fs_commands_test.cpp</code> 已 498 行（≤500 闸门，超限优先拆文件不豁免）</td>
+<td><code>CONTRIBUTING.md:38</code>；拆文件先例 <code>CMakeLists.txt:135</code>、<code>:674</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-fsread-mtime">3. 方案一：读侧基线下发（<code>fs.read</code> 回传 mtime）<a class="headerlink" href="#3-fsread-mtime" title="Permanent link">&para;</a></h2>
+<ol>
+<li><code>fs_read</code> 输出改为 <code>{path, size, mtime, content}</code>，新增 <code>mtime</code> 为 Unix 毫秒，语义与 <code>fs.stat.mtime</code> 完全同源（含读失败回 0）。</li>
+<li>平台函数 <code>file_mtime_ms</code> 从 <code>fs_commands.cpp</code> 匿名 namespace <strong>上收到 <code>fs_commands_io.h/.cpp</code></strong>（<code>fs_detail</code> 命名空间），<code>fs.stat</code> 与 <code>fs.read</code> 共用一份实现。行数影响：<code>fs_commands_io.cpp</code> 403→约 435 行，仍 ≤500。</li>
+<li>兼容性：纯增量 JSON 字段，前端 <code>JSON.parse</code> 消费方无感；<code>fs.stat</code> 输出不变。回归钉子按「写侧逐字节一致＋读侧既有字段不变」表述（§6）。</li>
+<li><code>content</code> 仍排在最后（今日拼接顺序不动），新字段插在 <code>size</code> 与 <code>content</code> 之间，避免任何按前缀断言的既有测试抖动。</li>
+</ol>
+<h2 id="4-fswrite-fswrite_atomic">4. 方案二：写侧守卫（<code>fs.write</code> / <code>fs.write_atomic</code>）<a class="headerlink" href="#4-fswrite-fswrite_atomic" title="Permanent link">&para;</a></h2>
+<h3 id="41-payload-2">4.1 payload 字段（命名待定＝裁决点 2）<a class="headerlink" href="#41-payload-2" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型/取值</th>
+<th>缺省</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>if_exists</code></td>
+<td>字符串 <code>"overwrite"</code> | <code>"fail"</code></td>
+<td><code>overwrite</code></td>
+<td><code>fail</code> 且目标已存在 → 拒绝，不写</td>
+</tr>
+<tr>
+<td><code>expect_mtime</code></td>
+<td>整数（Unix 毫秒）</td>
+<td>不带</td>
+<td>实时 mtime 与之不等（含目标不存在）→ 拒绝，不写</td>
+</tr>
+<tr>
+<td><code>expect_size</code></td>
+<td>整数（字节）</td>
+<td>不带</td>
+<td>实时 size 与之不等（含目标不存在）→ 拒绝，不写</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>任一带出即激活守卫；同带多个按 <strong>AND</strong> 判定（全部相等才放行）。</li>
+<li>值非法（<code>if_exists</code> 非两枚举、<code>expect_*</code> 非整数或负数）→ <code>InvalidArgument</code>（detail 指可取值），<strong>不是</strong>冲突。</li>
+</ul>
+<h3 id="42">4.2 判定顺序钉死（守卫在文件系统变更之前）<a class="headerlink" href="#42" title="Permanent link">&para;</a></h3>
+<p>JSON 合法 → 必填字段与守卫字段类型（InvalidArgument）→ <code>resolve_path</code> 白名单（Forbidden）→ 写入字节上限（InvalidArgument）→ <strong>守卫前置校验</strong>（Conflict/Failed）→ 落盘。既有顺序不动，只在末两步之间插入闸门；<code>fs.write</code> 在 <code>create_directories</code> 与 <code>ofstream</code> 之前判（避免守卫拒绝时顺手建出父目录）。</p>
+<h3 id="43">4.3 校验实现与失败口径<a class="headerlink" href="#43" title="Permanent link">&para;</a></h3>
+<ul>
+<li>读取实时态用 <code>fs::status</code>：目标不存在（<code>exists=false</code>）时 <code>if_exists=fail</code> 放行、<code>expect_*</code> 一律判冲突（detail 注明「文件已不存在」）。</li>
+<li>状态<strong>读不出</strong>（ec 非零且非「不存在」，如权限）→ <code>Failed</code>（detail：无法确认文件状态、未写入），不折叠成 Conflict，与「没权限/磁盘满」分流口径一致。</li>
+<li>冲突返回 <code>Status::Conflict</code>（§5），detail 三要素齐备：实际观测（<code>exists/size/mtime</code> 实测值）＋请求期望（带的守卫值）＋改法（重新 <code>fs.read</code> 取新基线，向用户提示冲突后决定覆盖或合并）。</li>
+<li><code>fs_write_atomic</code> 守卫点＝入口一次（临时文件写之前）。rename 前不再二查：入口与 rename 间隔仅微秒级，二查收益不抵实现与披露复杂度；该窗口如实写进 §4.4。</li>
+</ul>
+<h3 id="44">4.4 披露口径（文档必写）<a class="headerlink" href="#44" title="Permanent link">&para;</a></h3>
+<p>守卫是<strong>乐观并发检查，不是锁</strong>：校验通过后到写入点之间外部程序仍可改动文件；<code>expect_mtime</code> 精度受文件系统时间戳粒度限制（FAT 系秒级），同秒同尺寸的极端改动可漏检。消费侧提示文案应写「可能已被外部修改」而非「已被修改」；需要更强保证的场景属于未来 <code>expect_sha256</code>/锁语义（裁决点 3），本稿不扩。</p>
+<h3 id="45-500">4.5 落点与 500 行闸门<a class="headerlink" href="#45-500" title="Permanent link">&para;</a></h3>
+<p>守卫参数解析＋前置校验独立成 <code>src/kernel/fs_commands_guard.{h,cpp}</code>（预计 &lt;150 行），<code>fs_write</code>/<code>fs_write_atomic</code> 各加一处调用（约 10 行）；<code>fs_commands_io.cpp</code> 保持 440 行内、守卫语义可单测。命名空间沿用 <code>fs_detail</code>。</p>
+<h2 id="5-statusconflict-1">5. 方案三：冲突错误码 <code>Status::Conflict</code>（码名＝裁决点 1）<a class="headerlink" href="#5-statusconflict-1" title="Permanent link">&para;</a></h2>
+<p>新增独立状态码并走全链路，各点同步：</p>
+<table>
+<thead>
+<tr>
+<th>触点</th>
+<th>改动</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/fns/kernel/status.h:10-18/:21-39</code></td>
+<td>枚举追加 <code>Conflict</code>＋<code>status_name</code> 返回 <code>"conflict"</code>（实现勘正 2026-12-04：<code>Conflict</code> <strong>追加在 <code>Failed</code> 之后</strong>而非之前——枚举无聚合初始化诉求，保持既有全部序号稳定更安全）</td>
+</tr>
+<tr>
+<td><code>src/kernel/plugin_host_internal.h:29-35</code></td>
+<td><code>status_from_error_code</code> 识别 <code>"conflict"</code></td>
+</tr>
+<tr>
+<td><code>include/fns/frontend/ipc_client.h:142-147</code></td>
+<td>注释枚举加 <code>conflict</code>（走通用 <code>Error</code>+code 路径，无特殊映射，实现零改动）</td>
+</tr>
+<tr>
+<td><code>packages/fenestra-client/index.d.ts:11-20</code></td>
+<td><code>FenestraErrorCode</code> 联合加 <code>"conflict"</code></td>
+</tr>
+<tr>
+<td><code>docs/api.md:343/:483</code>、<code>docs/migration.md:113</code>、<code>packages/fenestra-client/README.md:48</code></td>
+<td>错误码列表补 <code>conflict</code></td>
+</tr>
+</tbody>
+</table>
+<p>注意：<code>conflict</code> 对旧前端表现为带 <code>code</code> 的普通 <code>Error</code>（<code>errorFor</code> 通用分支），无兼容破坏。</p>
+<h2 id="6">6. 默认口径与回归钉子<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>不带守卫参数＝今日行为逐字节一致</strong>：<code>fs.write</code> / <code>fs.write_atomic</code> 的打开模式、文件系统变更序列、返回 JSON 文本全部不变——契约测试对不带守卫的两条命令断言精确输出串（沿用 <code>tests/fs_commands_test.cpp</code> 既有断言即绿，不放宽）。</li>
+<li><code>fs.read</code> 唯一变化＝新增 <code>mtime</code> 字段；既有 <code>{path,size,content}</code> 三字段值与顺序不变。</li>
+<li>翻默认（无参数即守卫）不在本账；<code>FsOptions</code> 不加全局开关字段（避免「框架隐式改写语义」的第二决策面）。</li>
+</ul>
+<h2 id="7">7. 绑定与消费面注意<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>fns gen bindings</code> 对 fs 命令的出码只透传 payload 字符串，守卫字段是 JSON 内约定，绑定产物无结构变化；类型安全靠文档＋消费侧自律（如 mdpad <code>frontend/src/bindings</code> 层自选封装 <code>{if_exists?, expect_mtime?, expect_size?}</code> 入参）。</li>
+<li><code>mdpad</code>「另存为」现有 <code>fs.stat</code> 自查覆盖确认（issue 转引 main.ts:373-393）接线后可退役为 <code>if_exists:"fail"</code>＋冲突分流——属 WP3 范围，本仓不代改。</li>
+</ul>
+<h2 id="8">8. 测试方案<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<p>新独立文件 <code>tests/fs_write_guard_test.cpp</code>（现测试 498 行贴线，500 闸门按先例拆文件并在 <code>CMakeLists.txt</code> 注释注明原因）＋<code>fs_commands_test.cpp</code> 原样回归。用例清单：</p>
+<ol>
+<li><strong>回归锚</strong>：不带守卫时 <code>fs.write</code>/<code>fs.write_atomic</code> 返回串与既有逐字节一致、<code>fs.read</code> 既有字段不变且含 <code>mtime</code>。</li>
+<li><code>if_exists:"fail"</code> 命中已存在 → <code>Conflict</code>，目标字节不变、无临时残留；不存在时放行创建。</li>
+<li><code>expect_mtime</code> 过期（外部 <code>ofstream</code> 追加后再写）→ <code>Conflict</code>＋detail 含实测值三要素。</li>
+<li><code>expect_size</code> 过期 → <code>Conflict</code>。</li>
+<li>守卫字段值非法 → <code>InvalidArgument</code>（与冲突分流断言）。</li>
+<li>目标不存在＋<code>expect_mtime</code> → <code>Conflict</code>（detail 注明不存在）。</li>
+<li><code>fs.write_atomic</code> 守卫拒绝路径：不落临时文件、不产生 <code>.fns-tmp-*</code> 残留（目录枚举断言）。</li>
+<li>判定顺序钉：越界路径＋过期守卫 → <code>Forbidden</code> 优先（守卫不但白名单越权）。</li>
+<li>mtime 断言只测单调关系（改动后 mtime ≥ 原值、基线回传可用），<strong>不测亚粒度精度</strong>——避免 FAT 类环境假红；三平台各自跑 ctest 后如实分档。</li>
+</ol>
+<p><strong>变异检查（沿用 fenestra#13 <code>get_stream</code> 手法）</strong>：实现轮临时摘掉守卫闸门（跳过 precheck），全套必红；变异验证记录写进当轮 <code>docs/evidence/</code>，变异形态不入库。</p>
+<h2 id="9-docs">9. 文档同步（docs 笔）<a class="headerlink" href="#9-docs" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>docs/api.md</code>：fs 段线格式（:380）补守卫字段与 <code>mtime</code>；新增「写侧守卫」小节（语义＋§4.4 披露）；:406 串行段追加「守卫同样不构成锁，仅消除应用侧两步 TOCTOU」；:343/:483 错误码列表补 <code>conflict</code>。</li>
+<li><code>docs/capability-matrix.md</code>：守卫语义行更新；「fs.write_atomic 无应用使用」行待 WP3 mdpad 接线后翻。</li>
+<li><code>docs/troubleshooting.md</code>：新增条目——前端收到 <code>conflict</code> 的分流建议（重读基线→冲突 UI→用户决定），并明写「应用侧 <code>fs.stat</code>→<code>fs.write</code> 两步不构成保护」。</li>
+<li><code>docs/migration.md</code>、<code>packages/fenestra-client/README.md</code>、<code>include/fns/kernel/fs_commands.h</code> 头注释块（payload 表）同步。</li>
+</ul>
+<h2 id="10">10. 工作包拆分与判据映射<a class="headerlink" href="#10" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>WP</th>
+<th>内容</th>
+<th>落笔</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WP1</td>
+<td>fenestra 代码：status.h＋guard 文件＋read/write/atomic 接线＋<code>tests/fs_write_guard_test.cpp</code>＋CMake 注册</td>
+<td>fenestra 一笔 code（测试同笔）</td>
+</tr>
+<tr>
+<td>WP2</td>
+<td>fenestra 文档：§9 全部</td>
+<td>fenestra 一笔 docs，分笔纪律</td>
+</tr>
+<tr>
+<td>WP3</td>
+<td>mdpad 消费侧：显式保存改 <code>fs.write_atomic</code>＋<code>expect_mtime</code>（基线存自 <code>fs.read</code>）、另存为改 <code>if_exists:"fail"</code>、冲突提示 UI；真机判据 C1（外部改动→不再静默覆盖）与 C3（写盘中途 kill→原文件字节完整、无截断、无临时残留）；证据入 mdpad <code>docs/evidence/</code>，DOGFOODING 残差⑥行指针回填</td>
+<td>mdpad 仓，code/docs 分笔；三平台真机各自分档，未跑如实标未验证</td>
+</tr>
+</tbody>
+</table>
+<p>issue 判据 → 映射：契约测试/变异→WP1；「不带守卫逐字节一致」→WP1 用例 1；「冲突可辨识」→WP1 用例 2-5＋§5 链路；消费侧真机→WP3；三平台分档→WP1（ctest 面）＋WP3（真机面）。</p>
+<h2 id="11">11. 裁决点（批准前需用户裁定）<a class="headerlink" href="#11" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>错误码名</strong>：<code>conflict</code>（建议，语义宽、HTTP 409 类比）vs <code>precondition_failed</code>（HTTP 412，更贴乐观并发）。</li>
+<li><strong>守卫参数名</strong>：<code>if_exists</code> / <code>expect_mtime</code> / <code>expect_size</code>（建议按此）；备选 etag 统一串（不推荐：引入新格式约定且无服务端类比）。</li>
+<li><strong><code>expect_sha256</code> 是否进本账</strong>：建议<strong>不进</strong>（§4.4 已披露 mtime 粒度极限，sha256 需框架整读比对，属下一增强）。</li>
+<li><strong><code>fs.read</code> 的 <code>mtime</code> 常发 vs opt-in</strong>：建议<strong>常发</strong>（纯增量字段、无兼容成本，opt-in 反而制造「忘了带参数」的新坑）。</li>
+</ol>
+<blockquote>
+<p><strong>dated 锚点校正（2026-12-08 00:05 · 主线）</strong>：<code>:32</code> 的 <code>src/kernel/fs_commands.cpp@5db2bfe:210</code> 现应读作同文件 <code>:170</code>（<code>descriptor.serial = true;  // 同名串行</code>）——239→199 行由拆分笔 <code>7c14921</code>（超 500 行按职责组拆）造成，语义未变。同类锚点全表见 <code>docs/updater-electron-comparison.md</code> §12 末段 dated 块。</p>
+<p><strong>dated 归因勘正（2026-12-08 00:59 · 主线）</strong>：上行「239→199 由拆分笔 <code>7c14921</code> 造成」现读不成立。实测链＝<code>7c14921</code>（12-04 07:21）把该件 615→239 行、拆完 <code>descriptor.serial = true</code> 恰在 :210＝<strong>该行号零位移</strong>；真正挪它的是 <strong><code>19976c6</code></strong>（12-04 19:00，#19 WP1 写侧守卫落面，239→199 ⇒ serial 现 :170）。三笔祖先性用 <code>merge-base --is-ancestor</code> 逐对实测；<code>@5db2bfe</code>（18:46，239 行／serial :210）那棵树里本锚是<strong>写下即现值</strong>，不是旧锚。逐格行长与判例见 <code>docs/updater-electron-comparison.md</code> §12「dated 接门前置落地」块。本稿正文与上行旧叙述均不改写。</p>
+</blockquote>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

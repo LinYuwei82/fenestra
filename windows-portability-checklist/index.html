@@ -1,0 +1,1020 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/windows-portability-checklist/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Windows 可移植性清单（v2 更新器与发布链） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#windows-v2" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Windows 可移植性清单（v2 更新器与发布链）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. 先决条件：Windows 编译面必须真的被编过
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d1-windows-sdk-pgknowncertificate-pgknownsubject" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D1 Windows SDK 成员名（pgKnownCertificate → pgKnownSubject）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d2-raw-ud83dmsvc-c3850" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D2 raw 字面量里的 \uD83D（MSVC C3850）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d3-simple" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D3 档位口径串面（Simple 的包体签名门混进契约测试）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d4-windows-simple" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D4 Windows 未签自家包 × 默认 Simple 档
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d5-gcc-werror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D5 未使用的平台辅助函数（GCC -Werror）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d6-cmake-harness-ansi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D6 .cmake harness 的捕获通道（ANSI 码页转码）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d7-cpack-33" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D7 CPack 包内版本（#33）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d8-windows-pwsh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D8 Windows 作业的默认壳是 pwsh：行尾反斜杠不续行＝旗标静默丢失
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#d9-checkmsvc-c4127wx" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        D9 测试里的编译期锚用 CHECK：MSVC 是 C4127，/WX 直接抬成编译错
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#windows-v2_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        复用清单（下次在中文 Windows 上跑 v2 之前）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="windows-v2">Windows 可移植性清单（v2 更新器与发布链）<a class="headerlink" href="#windows-v2" title="Permanent link">&para;</a></h1>
+<p>dated 2026-12-07。真源＝本轮在中文 Windows 真机（GBK 码页）与 Debian13／macOS 上实测落地的
+六类缺陷（编号沿用线 D 的 D1–D6），另加两类主线本轮钉出的打包／工作流面缺陷（D7 CPack 版本、D8 workflow 默认壳）。本清单只收<strong>已被证伪过的写法</strong>：
+每条都给出「症状 → 根因 → 结构性修法 → 落点 → 怎么验」，不复述通用交叉编译常识。</p>
+<p>平台口径：macOS／Linux／Windows 三侧同为 CI 一等公民；Windows 面区分
+「CI windows-2022（CMake 3.31.6）」与「中文真机（chcp 936，CMake 4.4.4／4.5.0）」——
+后者的码页与 CMake 版本差异是 D6 一类缺陷的唯一暴露面。</p>
+<hr />
+<h2 id="0-windows">0. 先决条件：Windows 编译面必须真的被编过<a class="headerlink" href="#0-windows" title="Permanent link">&para;</a></h2>
+<p><strong>判据</strong>：CI 的 <code>ci.yml</code>／<code>release.yml</code> windows job 日志里，被点名的源文件名必须出现。</p>
+<p>本轮实测的反例结论：GitHub 顶端 <code>f683412</code> 的树里 <code>updater/src/pkg_sign.cpp</code> <strong>不存在</strong>
+（<code>git cat-file -e</code> 报 ABSENT，<code>git show &lt;sha&gt;:CMakeLists.txt | grep pkg_sign</code> 零命中），
+而该 sha 的 windows <code>build-pack</code> 只带 <code>-DFENESTRA_ENABLE_UPDATER=ON</code>（对那棵树是空选项），
+日志里 <code>pkg_sign</code> 0 命中。⇒ 任何「CI 7/7 绿」的旧账都<strong>不能</strong>当作 v2 Windows 编译面的证据。
+D1 能潜伏至今正是因为这条：本地 mac 绿＋CI 不编＝缺陷无人看见。</p>
+<p>推论（等词轮的推送须知）：未推的落后笔第一次推上去时，windows 面是否真编到 v2，
+要用「日志里出现该文件名＋该测试号」来判，不能只看 job success。</p>
+<hr />
+<h2 id="d1-windows-sdk-pgknowncertificate-pgknownsubject">D1 Windows SDK 成员名（<code>pgKnownCertificate</code> → <code>pgKnownSubject</code>）<a class="headerlink" href="#d1-windows-sdk-pgknowncertificate-pgknownsubject" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：真 MSVC 报 <code>C2039: "pgKnownCertificate" 不是 "WINTRUST_FILE_INFO" 的成员</code>；
+  用 <code>/DpgKnownCertificate=...</code> 之类的规避旗标能让它编过，但那是把名字问题挪进构建参数。</li>
+<li><strong>根因</strong>：<code>WINTRUST_FILE_INFO</code> 的公开成员叫 <code>pgKnownSubject</code>（CERT_CONTEXT 指针），
+  文档口径的三件套是 <code>pgCert</code>／<code>pgChainContext</code>／<code>pgKnownSubject</code>。</li>
+<li><strong>修法</strong>：改用真名（值仍 <code>nullptr</code>＝不预置已知主体），一处改完无需任何规避位。</li>
+<li><strong>落点</strong>：<code>updater/src/pkg_sign.cpp:61</code>。</li>
+<li><strong>怎么验</strong>：仓内自带的五点锚脚本口径——<code>cl /nologo /c /std:c++latest /EHsc /utf-8 /W4 /WX /permissive-</code>
+  下旧文件红在 <code>:57</code>、新文件 RC=0；H255 真机在<strong>无旗标</strong> <code>cmake configure＋build</code> 下同样通过
+  （<code>CFG_RC=0</code>／<code>BUILD_RC=0</code>，<code>manifest</code>／<code>pkg_sign</code> ctest Passed）。</li>
+</ul>
+<h2 id="d2-raw-ud83dmsvc-c3850">D2 raw 字面量里的 <code>\uD83D</code>（MSVC C3850）<a class="headerlink" href="#d2-raw-ud83dmsvc-c3850" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：MSVC 对 raw string 内的 <code>\uD83D\uDE00</code> 判 <code>C3850</code>（通用字符名规则不吃孤立
+  surrogate escape）；clang/gcc 接受。</li>
+<li><strong>根因</strong>：raw 串把反斜杠原样交给词法分析器，MSVC 与另两家在「<code>\u</code> 后是否算通用字符名」
+  上判定不同；测试要的是<strong>喂给解析器的字节序列</strong>，不是 C++ 字面量写法。</li>
+<li><strong>修法</strong>：这类夹具一律写转义普通串（<code>"{\"a\":\"\\uD83D\\uDE00\"}"</code>），字节不变、三家同形。</li>
+<li><strong>落点</strong>：<code>updater/tests/manifest_test.cpp:101-102</code>（注释写明原因）＋同文件另一处代理对用例。</li>
+<li><strong>怎么验</strong>：同 D1 五点锚（旧红 <code>:101</code>／<code>:114</code>，新绿），且 mac 侧 <code>manifest_test</code> 复跑仍 ALL PASS
+  ——改写法不得改变解析器输入，否则是改测试而不是修可移植性。</li>
+</ul>
+<h2 id="d3-simple">D3 档位口径串面（Simple 的包体签名门混进契约测试）<a class="headerlink" href="#d3-simple" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：<code>release_chain_v2</code> 在 Windows 红，红因是「包体未 Authenticode 签名」——而它验的
+  本该是「带信封的 v2 链」。</li>
+<li><strong>根因</strong>：契约探针刻意登记密钥、断言 <code>key_id</code>，即已选择 High 语义，却把 <code>security_level</code>
+  留在默认 Simple，于是 Simple 的第 ③ 条（操作系统包体签名）被卷进契约面。</li>
+<li><strong>修法</strong>：取包腿显式 <code>SecurityLevel::High</code>（走 <code>pkg_sign.h</code> 注明的 DigestOnly 既有口径），
+  一处改完全平台同规。<strong>否决</strong>两条替代方案：把夹具改用非代码扩展名＝把发现藏起来；
+  在探针里加 <code>#if defined(__linux__)</code> 分档断言＝让同一契约在 Windows 上不被验。
+  分档断言只适合 <code>pkg_sign_test</code>（它验的就是档位本身）。</li>
+<li><strong>落点</strong>：<code>updater/tests/release_chain_v2_probe.cpp:142</code>；档位语义注释在
+  <code>updater/include/fns/updater/config.h:36-44</code>。</li>
+<li><strong>怎么验</strong>：mac 侧 Simple 本就放行＝本机造不出红，<strong>刀只在 Windows 落</strong>；H255 实测该探针
+  从红转绿，且全程无需规避旗标。连带产品侧后果已写进展品文案与 api：
+  <code>4572a86</code>（<code>fns release</code> 在 Windows 未签时出声）＋<code>1ca1bbc</code>（中英 api 的 Simple 边界段）。</li>
+</ul>
+<h2 id="d4-windows-simple">D4 Windows 未签自家包 × 默认 Simple 档<a class="headerlink" href="#d4-windows-simple" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：<code>fns release</code> 只报黄列（<code>sign(binary) windows authenticode: skipped(no-credential)</code>），
+  没说下游会拒装——用户以为「链跑通了」，实际自家更新器吃不下自家包。</li>
+<li><strong>根因</strong>：分级降级（§5.3）让链继续，但 Simple 档要求包体签名，未签即不匹配。</li>
+<li><strong>修法</strong>：在未签分支追加出声预警，写清两条出路（补凭据重跑该阶段，或下游显式 High＋登记公钥）；
+  并把这条后果写进中英 <code>docs/api.md</code> 的 Simple 边界段。能力矩阵／README 不复述，避免多一处漂移面。</li>
+<li><strong>落点</strong>：<code>tools/cli/src/release_stages.cpp</code> 的预警串（含 <code>security_level=High</code> 那句）。</li>
+<li><strong>怎么验</strong>：H255 真机首样本已取——<code>cli_release</code>／<code>cli_release_exec</code>／<code>cli_package</code>
+  <code>100% tests passed out of 3</code>（Release，无旗标），且 <code>build/release_exec_probe/.cap-out</code>
+  里黄列行之后紧跟预警两行原文（文件通道＝字节原样）。</li>
+</ul>
+<h2 id="d5-gcc-werror">D5 未使用的平台辅助函数（GCC <code>-Werror</code>）<a class="headerlink" href="#d5-gcc-werror" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：Debian13 GCC 14.2 报 <code>'extension_of' defined but not used</code> ＠<code>pkg_sign.cpp:31</code>，
+  RC=1；mac 侧同样会撞 <code>-Werror</code>。</li>
+<li><strong>根因</strong>：函数只被 Windows/macOS 分支调用，Linux 分支不引用它，而它写在平台守卫之外。</li>
+<li><strong>修法</strong>：把定义收进 <code>#if defined(_WIN32) || defined(__APPLE__)</code>。<strong>不加</strong> <code>-Wno-unused-function</code>
+  （豁免位＝把「这个函数在某平台确实没用」这条信息丢掉）。</li>
+<li><strong>落点</strong>：<code>updater/src/pkg_sign.cpp:33-34</code>。</li>
+<li><strong>怎么验</strong>：<code>g++ -std=c++23 -c -Wall -Wextra -Werror</code> 改前 RC=1、改后 RC=0。
+  <strong>新判例</strong>：<code>-fsyntax-only</code> <strong>不触发</strong> <code>-Wunused-function</code>——用它验这类门会两版都回 0，
+  得出假绿。必须真 <code>-c</code>。</li>
+</ul>
+<h2 id="d6-cmake-harness-ansi">D6 <code>.cmake</code> harness 的捕获通道（ANSI 码页转码）<a class="headerlink" href="#d6-cmake-harness-ansi" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：D3 修生效后，H255 上 <code>release_chain_v2</code> 没转绿，红挪到
+  <code>[from-yml] 未落盘核对判据行</code>。非产品红、非探针红。</li>
+<li><strong>根因</strong>：Windows 上 <code>execute_process(OUTPUT_VARIABLE)</code> 把子进程字节按<strong>系统 ANSI 码页</strong>
+  （GetACP＝936）解码后再当 UTF-8 用；同一串 UTF-8 字节走文件通道＝原字节，走管道通道＝双编码。
+  于是 harness 里任何中文 <code>MATCHES</code>／<code>STREQUAL</code> 在非 UTF-8 码页的 Windows 上永不成立。
+  <code>file(WRITE)</code> 与脚本文件读取不受影响（字面串仍是干净 UTF-8）——坏的是捕获通道，不是字面串。</li>
+<li><strong>修法</strong>：照同仓先例（<code>scripts/test_cli_release.cmake:29-34</code> 的注释判例＋同函数里的
+  <code>OUTPUT_FILE</code>＋<code>file(READ)</code> 写法）把捕获改成文件中转；<code>test_release_chain_v2.cmake</code> 的 9 处
+  捕获点全部换成 <code>cap_run</code> 函数。只动 harness，不动产品输出。
+  该先例还写明为什么 CI 看不见这类红：<strong>windows-2022 runner 的 ACP＝437，中文判据在那儿
+  「侥幸通过」＝码页相关，不可依赖</strong>。</li>
+<li><strong>落点</strong>：<code>scripts/test_release_chain_v2.cmake:40</code>（<code>cap_run</code>）与 :59/:88/:126/:132/:158/:163/:179/:193/:200。</li>
+<li><strong>怎么验（判据闭环）</strong>：字节真值对照（文件通道 vs 管道通道）＋修复前红在该断言＋修复后 H255
+  <code>Passed</code>＋mac 同绿＋<strong>变异</strong>（把判据换成盘上不会出现的中文串，红因仍落在同一条 FATAL＝判据非空转）
+  ＋还原＝绿。</li>
+<li><strong>残余面与门</strong>：<code>scripts/test_cli_release_exec.cmake:613/:622</code> 仍用 <code>OUTPUT_VARIABLE</code>，但只捕获
+  <code>cmake -E md5sum</code> 的十六进制＋路径（纯 ASCII，且按 hex 等值比较）＝不在缺陷类内。为防同类回归，
+  已加结构门 <code>scripts/check_cmake_capture_channel.py</code>（＋契约测试
+  <code>scripts/test_check_cmake_capture_channel.py</code>，已接进 <code>ci.yml</code> quality 作业）：
+  「管道捕获值参与含非 ASCII 字面串的比较」＝红，文件通道与纯 ASCII 比较＝放行。</li>
+</ul>
+<h2 id="d7-cpack-33">D7 CPack 包内版本（<code>#33</code>）<a class="headerlink" href="#d7-cpack-33" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：<code>fns release</code>／CI 重命名后的资产名是对的（<code>Fenestra-&lt;tag&gt;-windows-x64.zip</code>／
+  <code>-linux-x64.tar.gz</code>），但<strong>包内顶层目录名</strong>恒 <code>Fenestra-0.1.0-*</code>——v0.2.1 亦同状。</li>
+<li><strong>根因</strong>：<code>CMakeLists.txt</code> 的 <code>set(CPACK_PACKAGE_VERSION "0.1.0")</code> 硬写，而工程
+  <code>project(fenestra LANGUAGES CXX)</code> 不带 VERSION，发布链的 tag 版本从未进入 CPack。</li>
+<li><strong>修法</strong>：新增可注入的缓存变量，缺省保持旧值⇒未注入时本地产物逐字节不变（向后兼容）：
+  <code>CMakeLists.txt:2003-2004</code>（<code>FENESTRA_RELEASE_VERSION</code>）；release.yml 的 windows Configure
+  （:140）与 linux Configure（:336）注入 <code>-DFENESTRA_RELEASE_VERSION=${{ needs.meta.outputs.version }}</code>。
+  <strong>不改 <code>ci.yml</code></strong>：CI 没有 tag 派生版本，在那里造一个＝引入第二真源。
+  <strong>不动 mac 发布腿</strong>：mac 资产由 <code>cmake --install</code>＋<code>ditto</code> 直接命名，不走 CPack。
+  <strong>不用</strong>「project VERSION」方案（把版本真源搬进 CMakeLists）与「tar 事后改名」方案
+  （破 <code>SOURCE_DATE_EPOCH</code> 逐字节钉扎）。</li>
+<li><strong>怎么验</strong>：<code>cpack -G TGZ</code> 缺省＝<code>Fenestra-0.1.0-Darwin.tar.gz</code>／顶目录同名（反向锚：未注入不变）；
+  注入 <code>9.9.9</code>＝<code>Fenestra-9.9.9-Darwin.tar.gz</code>／顶目录 <code>Fenestra-9.9.9-Darwin/</code>；<code>cpack -G ZIP</code>
+  同面（对应 windows 便携 zip 生成器）；变异锚＝在<strong>修复前</strong>的树上传 <code>-DFENESTRA_RELEASE_VERSION=9.9.9</code>，
+  CPackConfig 仍写 <code>0.1.0</code>（证明旗标是真机制而非顺带绿）。</li>
+<li><strong>DEB 面（已于 Debian 13 真机补测，2026-12-07，树钉 <code>01bb273</code>、隔离目录 <code>~/fns33-deb-20261207</code>）</strong>：
+  <code>-DFENESTRA_ENABLE_DEB=ON</code> 时 CPack 生成器列表＝
+  <code>TGZ;DEB</code>，缺省配置 <code>CPACK_PACKAGE_VERSION "0.1.0"</code> ⇒ 产物 <code>fenestra_0.1.0_amd64.deb</code>、
+  <code>dpkg-deb -f</code> 的 <code>Version: 0.1.0</code>（反向锚＝未注入时旧行为逐字不变）；同一 build 目录改注入
+  <code>-DFENESTRA_RELEASE_VERSION=9.9.9</code> 后 <code>cpack -G DEB</code> ⇒ <code>fenestra_9.9.9_amd64.deb</code>＋<code>Version: 9.9.9</code>，
+  包内 <code>./usr/bin/fns</code>／<code>./usr/bin/fns_plugin_host</code> 齐备（证 DEB 链本身可用，不是空壳产物）。
+  该面与 TGZ／ZIP 共用同一个 <code>CPACK_PACKAGE_VERSION</code>，机制同一条，故无需在发布链上另加旗标。
+  注：<code>CPACK_DEBIAN_PACKAGE_SHLIBDEPS=ON</code> 需要 <code>dpkg-dev</code>（<code>dpkg-shlibdeps</code>），缺失时 <code>cpack -G DEB</code> 会红——
+  这是打包机依赖，不是本缺陷的一部分。</li>
+</ul>
+<h2 id="d8-windows-pwsh">D8 Windows 作业的默认壳是 pwsh：行尾反斜杠不续行＝旗标静默丢失<a class="headerlink" href="#d8-windows-pwsh" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：Release run <code>47824342939</code> 的 windows／step 4「Configure」红，报
+  <code>The term '-DFENESTRA_ENABLE_UPDATER=ON' is not recognized as a name of a cmdlet…</code>；
+  而同一段日志里 cmake 已经 <code>Configuring done</code>＋<code>Build files have been written</code>——
+  <strong>配置成功的那次没吃到 updater 三旗标</strong>。</li>
+<li><strong>根因</strong>：GitHub 的 windows runner 在步骤未写 <code>shell:</code> 时默认用 <strong>pwsh</strong>，而 pwsh 的续行符是
+  反引号，不是反斜杠。于是 <code>cmake … \</code> 与下一行 <code>-DFENESTRA_…=ON</code> 被当成两条语句：
+  第一条多收一个字面 <code>\</code>，第二条被当命令名。Linux/macOS 作业默认 bash，同写法合法。</li>
+<li><strong>影响面（现测归属）</strong>：两行式写法由 <code>07c07cf</code>（WP-6）引入，且 <code>07c07cf</code> <strong>不是</strong>
+  上一个 CI 绿顶 <code>f683412</code> 的祖先（<code>f683412</code> 处仍是单行写法）⇒ 历史绿账不被本条覆写；
+  但自此之后 windows 的 <code>build-rel</code>／<code>build-pack</code> 会把 <code>FENESTRA_ENABLE_UPDATER</code>／
+  <code>_BACK</code>／<code>_SIGN</code> 全丢掉——<strong>红只是表象，真正的危害是「配置面被悄悄换掉却仍可能绿」</strong>。</li>
+<li><strong>修法</strong>：这类步骤显式写 <code>shell: bash</code>（或把命令收成单行）。落点＝
+  <code>ci.yml</code> windows 作业「Package build (updater, signing tools)」与
+  <code>release.yml</code> windows 作业「Configure」；两处注释都写明为什么不能省 <code>shell:</code>。</li>
+<li><strong>怎么验</strong>：本地同形对照（pwsh 7.7 vs bash 跑同一段两行块）＝bash 一次调用收到全部旗标、
+  pwsh 打印 <code>A \</code> 后把旗标行当命令名报错；再配结构门
+  <code>scripts/check_workflow_shell_channel.py</code>（六例自测：坏形态点名到 job／step／行号，
+  显式 bash、单行写法、Linux 作业均不误伤，显式 pwsh 仍拦）＋全仓 7 个 workflow 扫描 0 命中。</li>
+<li><strong>判据</strong>：报「windows 面已验」除了文件名／测试号锚（§0），还要证<strong>旗标真进了 cmake</strong>——
+  看该步日志里 configure 前的命令行或该档注册的测试总数，别只看 job success。</li>
+</ul>
+<hr />
+<h2 id="d9-checkmsvc-c4127wx">D9 测试里的编译期锚用 <code>CHECK</code>：MSVC 是 C4127，<code>/WX</code> 直接抬成编译错<a class="headerlink" href="#d9-checkmsvc-c4127wx" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>症状</strong>：CI run <code>47826472586</code> 的 windows／step 9「Package build (updater, signing tools)」与
+  Release run <code>47826472565</code> 的 windows／Build <strong>同因</strong>红，整本日志只有这一条：
+  <code>updater\tests\cancel_event_test.cpp(127,5): warning C4127: conditional expression is constant</code>
+  ＋同位置 <code>error C2220: the following warning is treated as an error</code>。</li>
+<li><strong>根因</strong>：每个 v2 测试自带 <code>#define CHECK(cond)</code> 展开成 <code>if (!(cond))</code>。当被断言的是
+  <strong>编译期事实</strong>（此处＝electron 别名 <code>kOnNextLaunch</code> 就是默认档 <code>InstallPolicy::DeferredAtStartup</code>），
+  条件恒真／恒假。clang／gcc 默认不对 <code>if</code> 的常量条件报警，MSVC 报 C4127；
+  <code>fns_apply_warnings</code> 统一带 <code>/WX</code> ⇒ 警告即错误。<strong>mac／Linux 全绿完全不覆盖这一条</strong>（同 §0 的口径）。</li>
+<li><strong>修法</strong>：编译期可判定的锚一律 <code>static_assert</code>（违规在编译期就拦，比运行期 CHECK 更强）；
+  只有需要真跑一遍才知道的事实才留 <code>CHECK</code>。落点＝<code>updater/tests/cancel_event_test.cpp:127-129</code>
+  （修笔 <code>0934bcd</code>）。<strong>不加豁免位</strong>（<code>#pragma warning(disable:4127)</code>／<code>/wd4127</code> 违本仓「结构修法优先」规）。</li>
+<li><strong>面覆盖怎么证</strong>（这条最容易漏成「撞到一个算一个」）：把该步日志的 TU 回显清单拉出来比对——
+  本次 <code>build-pack</code> 编译了 275 个源文件，<code>updater/tests/*.cpp</code> <strong>26/26 全在其中</strong>，
+  而整本 error 只有 1 条 ⇒ 同类站点在 v2 测试面已穷尽。取清单时要先 <code>tr -d '\r'</code>
+  （Windows 日志是 CRLF，行尾锚 <code>$</code> 不加处理会 0 命中而误判成「没编到」）。</li>
+<li><strong>后置锚</strong>：修后顶端 <code>0934bcd</code> 的 Release windows＝<code>completed/success</code>（该腿与 build-pack 同旗标同树）。</li>
+</ul>
+<hr />
+<h2 id="windows-v2_1">复用清单（下次在中文 Windows 上跑 v2 之前）<a class="headerlink" href="#windows-v2_1" title="Permanent link">&para;</a></h2>
+<ol>
+<li>无旗标 <code>cmake -S . -B build-rel -G "Visual Studio 17 2022" -A x64</code>＋全量 build＋<code>ctest -C Release</code>：
+   <strong>任何需要额外 <code>/D</code> 或 <code>-Wno-</code> 的写法都算缺陷</strong>，按 D1／D2／D5 的结构性修法处理，不加豁免位。</li>
+<li>harness 若新增中文判据，先跑 <code>python3 scripts/check_cmake_capture_channel.py</code>（同规则也适用于
+   新写的 <code>.cmake</code> 测试）。</li>
+<li>取证落盘按仓内 cmd/pwsh 批处理纪律：批必须自落盘、CRLF、纯 ASCII 优先；判绿以产物为准，
+   不以 ssh 返回码为准（详见 <code>docs/catchup-release-chain.md</code> 与真机取证档）。</li>
+<li>报「Windows 面绿」必须带日志名与测试号（如 <code>#57 Passed 32.72s</code>），并说明码页环境。</li>
+<li>改 workflow 的 windows 步骤时先跑 <code>python3 scripts/check_workflow_shell_channel.py</code>：
+   未写 <code>shell:</code> 的 windows 步骤默认 pwsh，反斜杠续行会让构建旗标静默丢失（D8）。</li>
+<li>新写测试锚点时先问「这条件编译期能不能判定」：能就用 <code>static_assert</code>，用 <code>CHECK</code> 会在
+   Windows 侧变成 C4127＋/WX 的编译错，而 mac／Linux 永远看不见（D9）。</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

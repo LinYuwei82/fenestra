@@ -1,0 +1,1857 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/updater-v2-downstream-migration/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Fenestra v2 更新器 · 下游迁移映射（WP-8 只读盘点＋拆单） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fenestra-v2-wp-8" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Fenestra v2 更新器 · 下游迁移映射（WP-8 只读盘点＋拆单）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. 口径与现测基线
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-v2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. v2 侧现测锚（引用锚总表）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11-dated-2026-12-07-main-bcb3418" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.1 dated 重钉（2026-12-07 晚 · 现测 main bcb3418）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-mdpad-v2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. mdpad 调用点 → v2 逐格映射
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-mote-v2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. mote 调用点 → v2 逐格映射
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 语义差清单（不是纯改名）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 语义差清单（不是纯改名）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#4111-dated-2026-12-07-b-3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.11.1 dated 追加（2026-12-07 晚 · 线 B 已入库，③ 档改判）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 断链复现配方（只读，本笔不实际执行，等迁移词）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. 断链复现配方（只读，本笔不实际执行，等迁移词）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-mdpad" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 mdpad 侧：指现顶端＝编译期红
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-mote-pin-bump-configure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 mote 侧：pin 一 bump 即撞，且 configure 不会拦
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#53" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.3 回退姿势（两侧通用，非零改动）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-tmp-issue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 迁移拆单（三档，正文已落 /tmp 等词，不落库、不建跨仓 issue）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. 迁移拆单（三档，正文已落 /tmp 等词，不落库、不建跨仓 issue）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#61-dated-2026-12-07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6.1 dated 追加（2026-12-07 晚）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 结论边界（不得据本文件推断的事）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-dated-2026-12-07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. dated 覆写（2026-12-07 晚 · 收笔后主干推进）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fenestra-v2-wp-8">Fenestra v2 更新器 · 下游迁移映射（WP-8 只读盘点＋拆单）<a class="headerlink" href="#fenestra-v2-wp-8" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>本文件＝线 C 产出：<strong>只读盘点</strong>，不改任何下游仓、不改本仓 <code>CMakeLists.txt</code> 与 <code>updater/**</code>。
+与 <code>docs/updater-v2-rebuild-plan.md</code> §19 的关系：§19＝落地轮的盘点快照（含 devcard 两家），
+本文件＝<strong>逐格映射表＋语义差清单＋复现配方＋拆单</strong>，并把 §19 里已过时的行数按 2026-12-07 现测覆写。
+任何跨仓改动与跟踪 issue 创建都<strong>等明示词</strong>；本笔只落这份文档与 <code>/tmp</code> 正文草稿。
+节号约定：<strong>§0–§7＝本文件</strong>；写作 <code>§19</code>／<code>§22</code> 之类指 <code>docs/updater-v2-rebuild-plan.md</code> 的节。</p>
+</blockquote>
+<h2 id="0">0. 口径与现测基线<a class="headerlink" href="#0" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>仓</th>
+<th>本机路径</th>
+<th>现测 HEAD</th>
+<th>接入姿势</th>
+<th>工作树</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fenestra</td>
+<td><code>/Users/lin/Projects/fenestra</code></td>
+<td><code>5f2a3e2</code></td>
+<td>—</td>
+<td>干净（本笔只写 <code>docs/</code>）</td>
+</tr>
+<tr>
+<td>mdpad</td>
+<td><code>/Users/lin/Projects/mdpad</code></td>
+<td><code>b241744</code></td>
+<td><code>add_subdirectory</code> ＋ 构建期注入清单地址</td>
+<td>干净</td>
+</tr>
+<tr>
+<td>mote</td>
+<td><code>/Users/lin/Projects/mote</code></td>
+<td><code>a787bd3</code></td>
+<td><code>add_subdirectory</code> ＋ pin 文件 <code>tools/release/FENESTRA_REF.txt:4</code></td>
+<td><code>tools/release/</code> 三件被他轮在改，本笔未碰</td>
+</tr>
+<tr>
+<td>dev_card_cpp</td>
+<td><code>/Users/lin/Projects/dev_card_cpp</code></td>
+<td><code>6371e7d</code></td>
+<td><code>FetchContent</code> 归档（pin <code>3458fef</code>）</td>
+<td>未碰</td>
+</tr>
+<tr>
+<td>devcard2</td>
+<td><code>/Users/lin/Projects/devcard2</code></td>
+<td><code>7dc84e7</code></td>
+<td><code>FetchContent</code> 归档（pin <code>4d82027</code>）</td>
+<td>未碰</td>
+</tr>
+<tr>
+<td>xiaotu-inventory</td>
+<td><code>/Users/lin/Projects/xiaotu-inventory</code></td>
+<td><code>0d83ae4</code></td>
+<td>不链接本仓更新器</td>
+<td>未碰</td>
+</tr>
+<tr>
+<td>relayup</td>
+<td><code>/Users/lin/Projects/relayup</code></td>
+<td><code>4ab2ff9</code></td>
+<td>不链接本仓更新器</td>
+<td>未碰</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>行号一律由 <code>grep -n</code> 对现工作树／<code>git grep -n &lt;pat&gt; HEAD</code> 现测；sha 一律现读，不引「main」。
+  <strong>本仓侧锚全部钉 <code>5f2a3e2</code></strong>（含 <code>CMakeLists.txt:380/:382/:410</code>；线 B 的在途笔已使该文件
+  <code>:410 → :412</code> 位移，故按 HEAD 引，不按工作树）。</li>
+<li>四条 pin 的谱系判定（都是 v1 树，故<strong>今天全绿</strong>＝breaking 尚未兑现）：</li>
+</ul>
+<div class="highlight"><pre><span></span><code>git merge-base --is-ancestor &lt;pin&gt; 4809c8e   # 4809c8e ＝ WP-1 改名笔（v1 → updater-back）
+a2aec74f  (mdpad 同树 / mote pin) → 是祖先
+3458fef1  (dev_card_cpp pin)      → 是祖先
+4d82027a  (devcard2 pin)          → 是祖先
+</code></pre></div>
+<ul>
+<li><strong>对基线清单的三处现测覆写</strong>（引用时以本节为准）：</li>
+<li>mote 含 <code>fns::updater::</code> 的<strong>跟踪源件＝11 个</strong>（＋<code>modules/update/CMakeLists.txt</code> 注释＝12 件），
+     不是 9 个：<code>git -C /Users/lin/Projects/mote grep -l "fns::updater::" HEAD -- '*.cpp' '*.h' '*.inc' '*.hpp'</code>
+     → <code>shell/mac/{updater_adapters,updater_controller,updater_fenestra_install,updater_mac_http}.inc</code>、
+     <code>shell/win/{updater_win_fenestra_download,updater_win_fenestra_flow,updater_win_fenestra_install,updater_win_fenestra_net}.inc</code>、
+     <code>modules/update-fenestra/{include/mote/update_fenestra.h,src/update_fenestra.cpp}</code>、<code>native/tests/update_fenestra_tests.cpp</code>。
+     （<code>grep -r</code> 会多计 <code>build/local-e2e/update_probe.mm</code>＝被 <code>.gitignore:8 /build/</code> 忽略的探针副本，非源件。）</li>
+<li>mote 的异步面比基线多一处：除 <code>shell/mac/updater_fenestra_install.inc</code> 与 <code>shell/win/updater_win_fenestra_flow.inc</code>，
+     还有 <strong><code>shell/win/updater_win_fenestra_download.inc:46/:48</code></strong>（<code>fenestra_download_options</code> 造 <code>DownloadOptions</code>）。</li>
+<li><strong>本地另有两家 v1 消费方未列入「只有两家」口径</strong>：<code>dev_card_cpp</code>（2 个源件）与 <code>devcard2</code>（10 个源件，
+     <code>shell/fenestra/{app_bootstrap,update_apply,update_helper,update_service}.cpp</code>＋<code>tests/update_*</code>）。
+     两家 pin 均在 <code>4809c8e</code> 之前⇒breaking 只在抬 pin 时兑现。本文件的逐格表<strong>只做 mdpad／mote</strong>
+     （＝直接吃工作树的样本），devcard 两家按 §19 结论另笔跟。</li>
+<li><code>xiaotu-inventory</code>／<code>relayup</code> 对本仓更新器<strong>零引用</strong>（否定结论，附命令与输出）：</li>
+</ul>
+<div class="highlight"><pre><span></span><code>$ grep -rl "fns/updater\|fns::updater\|fns_updater" /Users/lin/Projects/xiaotu-inventory \
+      --include='*.cpp' --include='*.h' --include='*.inc' --include='CMakeLists.txt' | wc -l
+0
+$ grep -rn "fns_updater" /Users/lin/Projects/relayup --include='*.txt' --include='*.cmake' | wc -l
+0
+（relayup 同形两条命令皆 0 命中；xiaotu-inventory 的 cmake 目标面亦 0）
+</code></pre></div>
+<ul>
+<li>v2 树（按已入库的 <code>5f2a3e2</code> 取证）里 v1 符号<strong>全 0 命中</strong>＝即时断链型的硬证，非静默错。
+  右列是同一命令换路径的正向对照（证「取值通道非空」，非永绿判式）：</li>
+</ul>
+<div class="highlight"><pre><span></span><code>$ cd /Users/lin/Projects/fenestra
+$ for p in "class Updater " "struct UpdateConfig" check_now download_now download_async AsyncDownload;
+    do printf "%-20s updater=%s updater-back=%s\n" "$p" \
+        "$(git grep -l -- "$p" 5f2a3e2 -- updater 2&gt;/dev/null | wc -l | tr -d ' ')" \
+        "$(git grep -l -- "$p" 5f2a3e2 -- updater-back 2&gt;/dev/null | wc -l | tr -d ' ')"; done
+class Updater        updater=0 updater-back=1
+struct UpdateConfig  updater=0 updater-back=1
+check_now            updater=0 updater-back=6
+download_now         updater=0 updater-back=3
+download_async       updater=0 updater-back=2
+AsyncDownload        updater=0 updater-back=2
+</code></pre></div>
+<p>v1 原件在 <code>updater-back/include/fns/updater_back/</code>（9 个头，<code>ls</code> 现测），命名空间 <code>fns::updater_back</code>
+  （<code>updater-back/include/fns/updater_back/updater.h:20</code>）。</p>
+<ul>
+<li><strong>异步面（线 B）现况</strong>：已入库的 <code>5f2a3e2</code> 里 v2 <strong>无任何异步符号</strong>（否定结论按 HEAD 取证）：</li>
+</ul>
+<div class="highlight"><pre><span></span><code>$ git grep -l "download_async\|AsyncDownload" 5f2a3e2 -- updater | wc -l
+0
+# 正向对照（证明取值通道非空，同一命令换路径即命中）：
+$ git grep -l "download_async\|AsyncDownload" 5f2a3e2 -- updater-back
+5f2a3e2:updater-back/include/fns/updater_back/updater.h
+5f2a3e2:updater-back/src/updater.cpp
+5f2a3e2:updater-back/tests/updater_test_download.cpp
+</code></pre></div>
+<p>dated 观测＝本笔写盘期间（2026-12-07 19:4x）工作树新出现<strong>未入库</strong>的线 B 在途件
+  <code>updater/include/fns/updater/async.h</code>、<code>updater/src/async.cpp</code>、<code>updater/tests/async_download_test.cpp</code>
+  ＋ <code>updater/{include/fns/updater/feed.h,src/feed.cpp,tests/feed_test.cpp}</code> 的未提交改动。
+  同一循环改扫工作树即见差异＝<code>class Updater</code>/<code>struct UpdateConfig</code>/<code>check_now</code>/<code>download_now</code>/<code>download_async</code> 仍全 0，
+  但 <strong><code>AsyncDownload</code> 由 0 变 3</strong>（<code>grep -rl -- AsyncDownload updater/</code>）＝在途件用了与 v1 <strong>同名</strong>的类型。
+  其声明面（<code>grep -n "^class \|^struct \|^using \|AsyncDownload" updater/include/fns/updater/async.h</code>）含
+  <code>DownloadDone</code>／<code>AsyncDownloadOptions</code>／<code>AsyncDownload</code>／<code>download_update_async</code>。
+  <strong>本笔不据这些在途件立锚、不判其形</strong>（线 B 地盘）；下文所有标 ③ 的格因此只写「等线 B 裁定」，不预先绑定任一形态。</p>
+<h2 id="1-v2">1. v2 侧现测锚（引用锚总表）<a class="headerlink" href="#1-v2" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>面</th>
+<th>锚</th>
+<th>现测内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>编排入口</td>
+<td><code>updater/include/fns/updater/updater.h:22</code></td>
+<td><code>class AutoUpdater</code></td>
+</tr>
+<tr>
+<td>构造</td>
+<td>同文件 <code>:27-31</code></td>
+<td><code>AutoUpdater(UpdaterOptions, std::shared_ptr&lt;HttpClient&gt;, std::shared_ptr&lt;ReleaseStateStore&gt;, std::shared_ptr&lt;const ManifestProfile&gt;, std::shared_ptr&lt;FeedSource&gt;)</code></td>
+</tr>
+<tr>
+<td>检查</td>
+<td>同文件 <code>:36</code></td>
+<td><code>std::expected&lt;std::optional&lt;UpdateInfo&gt;, UpdateError&gt; check_for_updates()</code></td>
+</tr>
+<tr>
+<td>下载</td>
+<td>同文件 <code>:40-42</code></td>
+<td><code>download_update(const UpdateInfo&amp;, std::string_view platform, std::string_view arch, const DownloadProgress&amp; = {}, std::stop_token = {})</code></td>
+</tr>
+<tr>
+<td>配置</td>
+<td><code>config.h:47-66</code></td>
+<td><code>:48 feed_url</code>／<code>:49 product</code>／<code>:50 channel</code>／<code>:51 optional&lt;Version&gt; current_version</code>／<code>:52 download_dir</code>／<code>:53 state_path</code>／<code>:56 Keyring keyring</code>／<code>:57 InstallPolicy = DeferredAtStartup</code>／<code>:58 auto_download = false</code>／<code>:59 poll_interval{0}</code>／<code>:62 security_level = Simple</code>／<code>:64 headers</code>／<code>:66 auth</code></td>
+</tr>
+<tr>
+<td>安全档</td>
+<td><code>config.h:41-44</code></td>
+<td><code>enum class SecurityLevel { Simple, High }</code></td>
+</tr>
+<tr>
+<td>服务面</td>
+<td><code>service.h:69/:75/:86/:90</code></td>
+<td><code>tick()</code>／<code>start()</code>／<code>quit_and_install()</code>／<code>install_pending_at_startup()</code>（<code>ServiceOptions</code> 在 <code>:29-44</code>，其中 <code>:39/:40</code> ＝ platform／arch）</td>
+</tr>
+<tr>
+<td>事件面</td>
+<td><code>events.h:22/:30/:97</code></td>
+<td><code>enum class UpdateEventKind</code>（<code>:30 Cancelled</code>）／<code>UpdateEventBus::subscribe</code></td>
+</tr>
+<tr>
+<td>补装</td>
+<td><code>install.h:52</code></td>
+<td><code>install_pending_at_startup(download_dir, ApplyStrategy&amp;, relaunch_exe, relaunch_argv)</code></td>
+</tr>
+<tr>
+<td>错误码</td>
+<td><code>error.h:22-23/:34/:39-41</code></td>
+<td><code>:22 DowngradeRejected</code>／<code>:23 ReplayDetected</code>／<code>:34 Cancelled</code>／<code>:39 InsecureTransport</code>／<code>:40 AuthFailed</code>／<code>:41 PackageUntrusted</code>（<code>to_string</code> <code>:46</code>）</td>
+</tr>
+<tr>
+<td>游标</td>
+<td><code>state.h:28-31</code></td>
+<td><code>CursorKey{product, format, channel}</code>，<code>:30 format</code>＝与清单 <code>format</code> 同值</td>
+</tr>
+<tr>
+<td>清单认领</td>
+<td><code>manifest.h:43-44/:55/:60-66/:69-75</code></td>
+<td>只认 <code>schema==2 &amp;&amp; format=="fns-v2"</code>，<code>kManifestFormat</code>，<code>Artifact{url,sha512_b64,size,platform,arch}</code>，<code>UpdateInfo{version,release_seq,channel,notes,artifacts}</code></td>
+</tr>
+<tr>
+<td>网络契约</td>
+<td><code>http.h:54/:58/:62-63/:76/:109</code></td>
+<td><code>class HttpClient</code>／<code>get(url)</code>／<code>get(url, headers)</code>／<code>get_stream(const StreamRequest&amp;, sink, stop)</code>／<code>make_system_http_client()</code></td>
+</tr>
+<tr>
+<td>装链</td>
+<td><code>apply.h:20/:26/:32/:39/:41-59/:64/:68/:71/:74/:81</code></td>
+<td><code>ApplyStrategy</code>／<code>pre_apply</code>／<code>apply</code>／<code>make_green_tree_strategy</code>／<code>NsisOptions</code>／<code>make_nsis_strategy</code>／<code>make_app_bundle_strategy</code>／<code>make_appimage_strategy</code>／<code>apply_update</code>／<code>relaunch</code></td>
+</tr>
+<tr>
+<td>版本</td>
+<td><code>version.h:13/:33/:35</code></td>
+<td><code>Version</code>／<code>std::optional&lt;Version&gt; parse_version</code>／<code>format_version</code></td>
+</tr>
+<tr>
+<td>密钥</td>
+<td><code>keyring.h:16-17/:29/:34/:37/:48</code></td>
+<td><code>KeyPurpose::Manifest</code>／<code>SigningKey::public_key_hex</code>／<code>class Keyring</code>／<code>add</code>／<code>verify</code></td>
+</tr>
+<tr>
+<td>electron 别名</td>
+<td><code>electron_compat.h:8-19/:36/:41/:53</code></td>
+<td>映射注释真源／<code>kOnNextLaunch</code>／<code>installPendingUpdateIfAvailable</code>／<code>quitAndInstall</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="11-dated-2026-12-07-main-bcb3418">1.1 dated 重钉（2026-12-07 晚 · 现测 main <code>bcb3418</code>）<a class="headerlink" href="#11-dated-2026-12-07-main-bcb3418" title="Permanent link">&para;</a></h2>
+<p>本文件主体锚钉 <code>5f2a3e2</code>（写盘时的 main，仍是 §0 取证的有效基线）。落笔期间主干被并行车道推进 15 笔
+到 <code>bcb3418</code>（<code>github/main</code> 与 <code>origin/main</code>〔＝gitee〕同顶，本文件的 <code>10a166f</code>／<code>cad7af4</code> 已在链内）。
+按现测 main 复算后的<strong>位移清单</strong>（余下 §1 各锚逐条重测仍在位）：</p>
+<table>
+<thead>
+<tr>
+<th>锚</th>
+<th>钉 <code>5f2a3e2</code></th>
+<th>现测 <code>bcb3418</code></th>
+<th>成因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CMakeLists.txt</code> 的 <code>target_include_directories(fns_updater PUBLIC updater/include)</code></td>
+<td><code>:410</code></td>
+<td><strong><code>:412</code></strong>（<code>:410</code> 现为 <code>updater/src/async.cpp</code>）</td>
+<td>WP-12 把 async 源编进 target</td>
+</tr>
+<tr>
+<td><code>config.h</code> <code>security_level = Simple</code></td>
+<td><code>:62</code></td>
+<td><strong><code>:64</code></strong></td>
+<td><code>5165508</code>（12-07 20:55 线 D 可移植性清单笔）在<strong>新 <code>:62-63</code></strong> 插入两行 Windows Authenticode 注释（hunk <code>@@ -59,6 +59,8 @@</code>）＝非线 A：线 A 在该头的笔 <code>982cc05</code> 改值不改行，不产生位移</td>
+</tr>
+<tr>
+<td><code>config.h</code> <code>AuthChallenge auth</code></td>
+<td><code>:66</code></td>
+<td><strong><code>:68</code></strong></td>
+<td>同上（＋2）</td>
+</tr>
+<tr>
+<td><code>config.h</code> 字段区末</td>
+<td><code>:66</code></td>
+<td><code>:68</code> ⇒ §1 的 <code>:47-66</code> 读作 <code>:47-68</code></td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code>option(FENESTRA_ENABLE_UPDATER</code>／<code>add_library(fns_updater STATIC</code></td>
+<td><code>:380</code>／<code>:382</code></td>
+<td><strong>未位移</strong>（仍 <code>:380</code>／<code>:382</code>）</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>FENESTRA_ENABLE_UPDATER_BACK</code> 首个 <code>if</code></td>
+<td><code>:252</code></td>
+<td><strong><code>:253</code></strong>；<code>updater-back/include</code> 的 include 行仍 <code>:271</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>复算命令（可直接重跑）：</p>
+<div class="highlight"><pre><span></span><code>$ git -C /Users/lin/Projects/fenestra show "bcb3418:CMakeLists.txt" | grep -n \
+    "option(FENESTRA_ENABLE_UPDATER \|add_library(fns_updater STATIC\|target_include_directories(fns_updater "
+$ git -C /Users/lin/Projects/fenestra show "bcb3418:updater/include/fns/updater/config.h" | grep -n "security_level\|AuthChallenge auth"
+</code></pre></div>
+<p><strong>结论不受影响</strong>：本文件的全部断链判定只依赖「符号在不在 v2 树」与「签名形状」，与上述行位移无关。</p>
+<h2 id="2-mdpad-v2">2. mdpad 调用点 → v2 逐格映射<a class="headerlink" href="#2-mdpad-v2" title="Permanent link">&para;</a></h2>
+<p>接入面（<code>/Users/lin/Projects/mdpad/CMakeLists.txt</code>）：<code>:15-17</code> 未给 <code>FENESTRA_ROOT</code> 即 <code>FATAL_ERROR</code>；
+<code>:20 set(FENESTRA_ENABLE_UPDATER ON)</code>（无条件）；<code>:21 add_subdirectory</code>；<code>:26 enable_testing()</code>（狗粮机要能测）；
+<code>:31</code> 链 <code>fns_updater</code>；<code>:89-94</code> 自带 <code>mdpad_updater_verify_test</code>（fixture 目录 <code>tests/fixtures</code>）。
+⇒ 门与 target 名在 v2 <strong>同名保留</strong>（<code>CMakeLists.txt:380/:382/:410</code>），断链全在源码半边。</p>
+<table>
+<thead>
+<tr>
+<th>mdpad 锚（<code>src/commands.cpp</code> 除注明）</th>
+<th>v1 面</th>
+<th>v2 现测锚</th>
+<th>档</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:20-22</code>（include apply/updater/version）</td>
+<td><code>fns/updater/*.h</code></td>
+<td>路径不变（v2 同名头）</td>
+<td>①</td>
+<td>v2 <code>updater.h:8-13</code> 已传递包含 config/download/http/manifest/state</td>
+</tr>
+<tr>
+<td><code>:37</code> <code>unique_ptr&lt;fns::updater::Updater&gt;</code></td>
+<td><code>Updater</code></td>
+<td><code>updater.h:22</code> <code>AutoUpdater</code></td>
+<td>①</td>
+<td>即时编译红：v2 <code>class Updater</code> 0 命中</td>
+</tr>
+<tr>
+<td><code>:130</code>／<code>:203</code> <code>parse_version</code></td>
+<td><code>version.h(v1):23</code> <code>expected&lt;Version,…&gt;</code></td>
+<td><code>version.h:33</code> <code>optional&lt;Version&gt;</code></td>
+<td>②</td>
+<td><code>!current</code>／<code>*current</code> 仍成立，但 <code>.error()</code>／<code>to_string(err)</code> 分支失效：解析失败无错误码可取</td>
+</tr>
+<tr>
+<td><code>:137</code> <code>UpdateConfig cfg</code></td>
+<td><code>updater_back/updater.h:22</code></td>
+<td><code>config.h:47</code> <code>UpdaterOptions</code></td>
+<td>①</td>
+<td>改名</td>
+</tr>
+<tr>
+<td><code>:138</code> <code>cfg.manifest_url</code></td>
+<td>v1 <code>:23</code></td>
+<td><code>config.h:48</code> <code>feed_url</code></td>
+<td>①</td>
+<td>字段改名；端点形态另见语义差 5</td>
+</tr>
+<tr>
+<td><code>:139</code> <code>cfg.public_key_hex</code></td>
+<td>v1 <code>:24</code></td>
+<td><code>keyring.h:29/:34/:37</code> ＋ <code>config.h:54-56</code></td>
+<td>②</td>
+<td>v2 <strong>options 层无该字段</strong>（<code>grep -rn public_key_hex updater/</code> 只命中 <code>keyring.h</code> 与用例）⇒ 须 <code>Keyring{}.add({key_id, Manifest, hex})</code>；<code>High</code> 档空 keyring＝<code>KeyNotFound</code>；<code>Simple</code> 档留空＝按无签名清单处置</td>
+</tr>
+<tr>
+<td><code>:140</code> <code>cfg.current_version = *current</code></td>
+<td>v1 <code>:25</code> <code>Version</code></td>
+<td><code>config.h:51</code> <code>optional&lt;Version&gt;</code></td>
+<td>②</td>
+<td>赋值合法，留默认＝不做降级判定</td>
+</tr>
+<tr>
+<td><code>:142</code> <code>cfg.state_file</code></td>
+<td>v1 <code>:26</code> <code>filesystem::path</code></td>
+<td><code>config.h:53</code> <code>state_path</code>（<code>std::string</code>）</td>
+<td>①</td>
+<td>改名＋类型；游标键语义见语义差 6</td>
+</tr>
+<tr>
+<td>—（下载落点）</td>
+<td>v1 <code>dest</code> 参数</td>
+<td><code>config.h:52 download_dir</code></td>
+<td>②</td>
+<td>成品文件名不再由调用方给（见 <code>:381/:383</code> 格）</td>
+</tr>
+<tr>
+<td><code>:144</code> <code>make_unique&lt;Updater&gt;(std::move(cfg))</code></td>
+<td>v1 <code>:82</code> 第二参 <code>unique_ptr&lt;HttpClient&gt;</code></td>
+<td><code>updater.h:27-31</code> 第二参 <code>shared_ptr&lt;HttpClient&gt;</code></td>
+<td>②</td>
+<td>mdpad 走默认实现＝可整体省略；若注入 Fake 需 <code>make_shared</code></td>
+</tr>
+<tr>
+<td><code>:195</code>／<code>:373</code> <code>check_now()</code></td>
+<td>v1 <code>:87</code> <code>expected&lt;UpdateInfo,…&gt;</code></td>
+<td><code>updater.h:36</code> <code>check_for_updates()</code> ＝ <code>expected&lt;optional&lt;UpdateInfo&gt;,…&gt;</code></td>
+<td>①＋②</td>
+<td>三层判定：<code>!info</code>＝失败／<code>!info-&gt;has_value()</code>＝<strong>服务端无更新</strong>／有值才是候选。<code>if (!info)</code> 单看仍能编译，把「无更新」误报成失败＝静默型，必改判式</td>
+</tr>
+<tr>
+<td><code>:202</code>／<code>:338</code> <code>format(info-&gt;version)</code></td>
+<td>v1 <code>:25</code></td>
+<td><code>version.h:35 format_version</code></td>
+<td>①</td>
+<td>函数改名</td>
+</tr>
+<tr>
+<td><code>:204</code> <code>info-&gt;version &gt; *current</code></td>
+<td>—</td>
+<td><code>updater.h:36</code> 返回值双层解引用</td>
+<td>②</td>
+<td><code>(**info).version</code>／<code>info-&gt;value().version</code></td>
+</tr>
+<tr>
+<td><code>:300</code>／<code>:302</code>／<code>:315</code>／<code>:321</code>／<code>:327</code> <code>ApplyStrategy</code> 子类与工厂</td>
+<td>v1 <code>:17/:23/:27</code></td>
+<td><code>apply.h:20/:26/:32</code></td>
+<td>①</td>
+<td><code>pre_apply</code>／<code>apply</code> <strong>签名逐字相同</strong>⇒<code>SaveFlushStrategy</code> 零改动（§19「装链几乎不动」在此格成立）</td>
+</tr>
+<tr>
+<td><code>:333-338</code> <code>NsisOptions</code> 六字段</td>
+<td>v1 <code>:35-57</code></td>
+<td><code>apply.h:41-59</code></td>
+<td>①</td>
+<td>字段名与默认值全同（<code>silent_args="/S"</code>、<code>wait_timeout{0}</code>、<code>runner</code>、<code>version_probe</code>）</td>
+</tr>
+<tr>
+<td><code>:339/:342/:345</code> 三平台策略工厂</td>
+<td>v1 同名</td>
+<td><code>apply.h:64/:68/:71</code></td>
+<td>①</td>
+<td><code>make_nsis_strategy</code>／<code>make_app_bundle_strategy</code>／<code>make_appimage_strategy</code> 全部同名保留</td>
+</tr>
+<tr>
+<td><code>:381</code>／<code>:383</code> <code>download_now(*info, dir/"pkg.exe\|pkg.zip")</code></td>
+<td>v1 <code>:91</code></td>
+<td><code>updater.h:40-42 download_update(info, platform, arch, progress, stop)</code> ＋ <code>download.h:39-43 DownloadResult</code></td>
+<td>①＋②</td>
+<td>①改名；②目标路径参数消失（改 <code>download_dir</code>），且<strong>宿主须自探 platform／arch 串</strong>（v2 无自动探测：<code>grep -rn "current_platform\|platform_of" updater/include</code> 0 命中），返回从 <code>path</code> 变 struct ⇒ <code>package-&gt;path</code></td>
+</tr>
+<tr>
+<td><code>:391</code> <code>apply_update(*package, flush)</code></td>
+<td>v1 同名</td>
+<td><code>apply.h:74</code></td>
+<td>①</td>
+<td>同名单；实参改 <code>package-&gt;path</code></td>
+</tr>
+<tr>
+<td><code>:403</code> <code>relaunch(target, argv)</code></td>
+<td>v1 <code>:87</code></td>
+<td><code>apply.h:81</code></td>
+<td>①</td>
+<td>同名单；v1 的单参 deprecated 形（v1 <code>:90-91</code>）在 v2 不存在＝mdpad 未用，无影响</td>
+</tr>
+<tr>
+<td><code>:197/:375/:387/:394/:405</code> <code>to_string(...)</code></td>
+<td>v1 同名</td>
+<td><code>error.h:46</code></td>
+<td>①</td>
+<td>新增 3 码见语义差 7</td>
+</tr>
+<tr>
+<td><code>tests/updater_verify_test.cpp:20-22</code></td>
+<td>include 路径</td>
+<td>同路径</td>
+<td>①</td>
+<td>—</td>
+</tr>
+<tr>
+<td>同文件 <code>:26-30</code>（<code>using UpdateConfig/Updater</code>）</td>
+<td>v1</td>
+<td><code>config.h:47</code>／<code>updater.h:22</code></td>
+<td>①</td>
+<td>即时编译红</td>
+</tr>
+<tr>
+<td>同文件 <code>:74</code> <code>config.current_version = *parse_version(...)</code></td>
+<td>v1</td>
+<td><code>config.h:51</code></td>
+<td>②</td>
+<td>同 <code>:140</code> 格</td>
+</tr>
+<tr>
+<td>同文件 <code>:83/:84</code> 夹具 <code>manifest-0.3.1.sig</code>／<code>manifest-replay-seq3.sig</code></td>
+<td>v1 信封（<code>tests/fixtures/</code> 现存 4 件：两份 <code>.sig</code>＋两份 <code>.payload.json</code>）</td>
+<td><code>manifest.h:43-44</code>＋<code>error.h:24</code></td>
+<td>②</td>
+<td><strong>v2 不认领 v1 清单</strong>＝直接 <code>UnsupportedSchema</code>；夹具要换成 v2 谱系（<code>schema:2</code>＋<code>format:"fns-v2"</code>＋base64 <code>sha512</code>＋<code>files[]</code>＋<code>release_seq</code>），不能只改路径</td>
+</tr>
+<tr>
+<td>同文件 <code>:107/:136</code> <code>format(info-&gt;version)</code></td>
+<td>v1</td>
+<td><code>version.h:35</code></td>
+<td>①＋②</td>
+<td>改名＋双层解引用</td>
+</tr>
+</tbody>
+</table>
+<p>mdpad 未用而 v2 新增的格子：轮询／自动下载／事件（<code>service.h:69/:75</code>、<code>events.h:22/:97</code>、
+<code>config.h:57-59</code>）与启动补装（<code>install.h:52</code>、<code>service.h:86/:90</code>）——属可选增量，不是迁移必需。</p>
+<h2 id="3-mote-v2">3. mote 调用点 → v2 逐格映射<a class="headerlink" href="#3-mote-v2" title="Permanent link">&para;</a></h2>
+<p>接入面：<code>native/CMakeLists.txt:20</code> <code>option(MOTE_FENESTRA_SHELL … OFF)</code>；<code>:23-24</code> 在其下
+<code>set(FENESTRA_ENABLE_UPDATER ON CACHE BOOL … FORCE)</code>；<code>modules/update/CMakeLists.txt:39</code>
+<code>target_link_libraries(mote_update_fenestra PUBLIC mote_update fns_updater)</code>＝<strong>target 名撞车面</strong>
+（v2 占用原名 <code>CMakeLists.txt:382</code>）。pin＝<code>tools/release/FENESTRA_REF.txt:4</code>（<code>:3</code> 那句探针宣称见 §5 缺陷）。</p>
+<table>
+<thead>
+<tr>
+<th>mote 锚</th>
+<th>v1 面</th>
+<th>v2 现测锚</th>
+<th>档</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>shell/win/updater_win_fenestra_flow.inc:2</code>（注释）</td>
+<td>—</td>
+<td><code>updater.h:40-42</code></td>
+<td>③</td>
+<td>注释宣称「download_async 流式进度＋取消＋重试」；v2 无异步＝线 B 在途</td>
+</tr>
+<tr>
+<td>同文件 <code>:41</code> <code>fns::updater::AsyncDownload *task</code></td>
+<td>v1 <code>:61-74</code></td>
+<td>已入库面 0 对应（第 0 节按 HEAD 取证）</td>
+<td>③</td>
+<td>占位：等线 B 裁定（在途草稿已现同名异形 <code>AsyncDownload</code>，见语义差 11 的风险登记）；进度回调可先落 <code>download.h:26 DownloadProgress</code>＋<code>std::stop_token</code></td>
+</tr>
+<tr>
+<td>同文件 <code>:61/:63</code> <code>download_error_text(UpdateError)</code></td>
+<td>v1 枚举</td>
+<td><code>error.h:14-42</code></td>
+<td>②</td>
+<td>同名；<code>:64</code> 的 switch <strong>有 <code>:75 default:</code></strong> ⇒ 不编译红，但 <code>InsecureTransport</code>／<code>AuthFailed</code>／<code>PackageUntrusted</code> 落 default＝面向用户「未知错误」，须补文案</td>
+</tr>
+<tr>
+<td>同文件 <code>:135</code> <code>static const Keyring keyring = makeUpdateKeyring()</code></td>
+<td>v1 同名</td>
+<td><code>keyring.h:34</code></td>
+<td>①</td>
+<td>无需改</td>
+</tr>
+<tr>
+<td>同文件 <code>:172</code> <code>UpdateConfig config</code></td>
+<td>v1 <code>:22</code></td>
+<td><code>config.h:47</code></td>
+<td>①</td>
+<td>改名</td>
+</tr>
+<tr>
+<td>同文件 <code>:174-175</code> <code>make_unique&lt;Updater&gt;(std::move(config), make_system_http_client())</code></td>
+<td>v1 <code>:82</code> <code>unique_ptr&lt;HttpClient&gt;</code></td>
+<td><code>updater.h:27</code> ＋ <code>http.h:109</code></td>
+<td>②</td>
+<td>v2 ctor 收 <code>shared_ptr</code>；<code>make_system_http_client()</code> 返回 <code>unique_ptr</code> ⇒ 需 <code>std::shared_ptr&lt;HttpClient&gt;(std::move(...))</code> 或整体省略走默认实现</td>
+</tr>
+<tr>
+<td>同文件 <code>:176</code> <code>AsyncDownload task = updater-&gt;download_async(...)</code></td>
+<td>v1 <code>:97</code></td>
+<td>无</td>
+<td>③</td>
+<td>同上占位</td>
+</tr>
+<tr>
+<td>同文件 <code>:181</code> <code>const DownloadResult result = task.wait()</code></td>
+<td>v1 <code>:40</code> <code>expected&lt;path,…&gt;</code> 别名</td>
+<td><code>download.h:39-43</code>（struct）</td>
+<td>②③</td>
+<td>v2 <code>DownloadResult</code> 变结构体；<code>result.path</code> 语义在异步面裁定后才有对应</td>
+</tr>
+<tr>
+<td><code>shell/win/updater_win_fenestra_net.inc:21</code> <code>unique_ptr&lt;HttpClient&gt; client = make_system_http_client()</code></td>
+<td>v1 <code>:82</code></td>
+<td><code>http.h:109</code>＋<code>updater.h:27</code></td>
+<td>②</td>
+<td>同 <code>:174-175</code> 格的 shared_ptr 姿势差</td>
+</tr>
+<tr>
+<td><code>shell/win/updater_win_fenestra_install.inc:7/:18-19</code></td>
+<td><code>NsisOptions</code>／<code>make_nsis_strategy</code>／<code>apply_update</code></td>
+<td><code>apply.h:41/:64/:74</code></td>
+<td>①</td>
+<td>同名同形，装链不动</td>
+</tr>
+<tr>
+<td>同文件 <code>:50-52</code></td>
+<td><code>make_green_tree_strategy</code>／<code>apply_update</code></td>
+<td><code>apply.h:39/:74</code></td>
+<td>①</td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code>shell/win/updater_win_fenestra_download.inc:46/:48</code> <code>DownloadOptions</code></td>
+<td>v1 <code>:50-57</code></td>
+<td>无（异步选项类型）</td>
+<td>③</td>
+<td>线 B</td>
+</tr>
+<tr>
+<td><code>shell/mac/updater_fenestra_install.inc:5-24</code> <code>UpdateErrorText</code></td>
+<td>v1 枚举</td>
+<td><code>error.h:14-42</code></td>
+<td>②</td>
+<td><code>:24 default:</code> ⇒ 新码静默落 default，补文案</td>
+</tr>
+<tr>
+<td>同文件 <code>:31</code> <code>Keyring</code>／<code>:63 AsyncDownload*</code>／<code>:103 Updater&amp;</code>／<code>:107 UpdateInfo</code></td>
+<td>—</td>
+<td><code>keyring.h:34</code>／③／<code>updater.h:22</code>／<code>manifest.h:69</code></td>
+<td>①＋③</td>
+<td>类型改名与异步格</td>
+</tr>
+<tr>
+<td>同文件 <code>:115/:122</code> <code>DownloadOptions options</code>＋<code>options.on_complete</code></td>
+<td>v1 <code>:50/:56</code></td>
+<td>无</td>
+<td>③</td>
+<td>线 B（v2 进度＝<code>download.h:26</code> 回调＋<code>std::stop_token</code>，无完成回调类型）</td>
+</tr>
+<tr>
+<td>同文件 <code>:128-129</code> <code>AsyncDownload task = updater.download_async(std::move(info), package, std::move(options))</code></td>
+<td>v1 <code>:97</code></td>
+<td>无</td>
+<td>③</td>
+<td>线 B</td>
+</tr>
+<tr>
+<td>同文件 <code>:131/:135</code> <code>task.wait()</code>／<code>== Cancelled</code></td>
+<td>v1 <code>:41/:30</code></td>
+<td><code>download.h:39</code>／<code>error.h:34</code></td>
+<td>②③</td>
+<td><code>Cancelled</code> 同名</td>
+</tr>
+<tr>
+<td>同文件 <code>:144/:145/:155</code></td>
+<td><code>make_app_bundle_strategy</code>／<code>apply_update</code>／<code>relaunch</code></td>
+<td><code>apply.h:68/:74/:81</code></td>
+<td>①</td>
+<td>同名可用</td>
+</tr>
+<tr>
+<td>同文件 <code>:188/:190-191</code> <code>UpdateConfig</code>／<code>make_unique&lt;Updater&gt;(std::move(config), std::make_unique&lt;MacHttpClient&gt;())</code></td>
+<td>v1 <code>:22/:82</code></td>
+<td><code>config.h:47</code>＋<code>updater.h:27</code></td>
+<td>①＋②</td>
+<td>注入形参 <code>unique_ptr</code> → <code>shared_ptr</code></td>
+</tr>
+<tr>
+<td><code>shell/mac/updater_mac_http.inc:7/:73/:115-117</code> <code>class MacHttpClient final : HttpClient</code> 的 <code>get_stream(std::string_view url, sink, stop) override</code></td>
+<td>v1 <code>http.h:34-36</code></td>
+<td><code>http.h:76</code> <code>get_stream(const StreamRequest&amp;, …)</code></td>
+<td>②</td>
+<td><strong>本文件最硬的一格</strong>：v2 无该签名虚函数 ⇒ <code>override</code> 找不到覆写目标＝编译红（不是静默退回）。改法：签名换 <code>const StreamRequest&amp;</code>（<code>http.h:28-37</code>，<code>url</code>/<code>headers</code>/<code>on_head</code>），并按 <code>http.h:68-74</code> 契约补 2xx-含-206 判定、<code>on_head</code> 回调与「取消后不再调 sink」</td>
+</tr>
+<tr>
+<td><code>shell/mac/updater_adapters.inc:8-11</code> <code>shared_ptr&lt;HttpClient&gt; client = make_shared&lt;MacHttpClient&gt;()</code></td>
+<td>—</td>
+<td><code>updater.h:27</code></td>
+<td>①</td>
+<td>v2 反而<strong>天然匹配</strong>（v1 要 <code>unique_ptr</code>，此处已是 <code>shared_ptr</code>）</td>
+</tr>
+<tr>
+<td><code>shell/mac/updater_controller.inc:82</code> <code>Keyring</code></td>
+<td>v1 同名</td>
+<td><code>keyring.h:34</code></td>
+<td>①</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>modules/update-fenestra/src/update_fenestra.cpp:35/:52-55/:61/:79-80/:108</code> ＋ <code>include/mote/update_fenestra.h:4/:21/:28/:33</code></td>
+<td><code>Keyring</code>／<code>KeyPurpose::Manifest</code>／<code>keyring.verify</code>／<code>UpdateError</code></td>
+<td><code>keyring.h:16-17/:37/:48</code>＋<code>error.h:14</code></td>
+<td>①</td>
+<td><strong>整半无需改</strong>（§19 同结论，现测复核）：v2 保留 <code>add</code>/<code>verify</code>/<code>KeyPurpose</code> 同形</td>
+</tr>
+<tr>
+<td><code>native/tests/update_fenestra_tests.cpp:112/:116/:152/:155/:199-200/:232-235</code></td>
+<td><code>Keyring</code>／<code>KeyPurpose</code></td>
+<td><code>keyring.h:34/:16-17/:37</code></td>
+<td>①</td>
+<td>同名；夹具若用 v1 信封清单则落语义差 5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4">4. 语义差清单（不是纯改名）<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>「无更新」从错误面挪进值面</strong>：v1 <code>check_now()</code>＝<code>expected&lt;UpdateInfo, UpdateError&gt;</code>
+   （<code>updater-back/include/fns/updater_back/updater.h:87</code>）；v2 <code>check_for_updates()</code>＝
+   <code>expected&lt;std::optional&lt;UpdateInfo&gt;, UpdateError&gt;</code>（<code>updater.h:36</code>，注释同文件 <code>:34-35</code>）。
+   只把 <code>check_now</code> 改成 <code>check_for_updates</code> 的机械替换<strong>能编过但语义失真</strong>（<code>if (!info)</code> 之后仍按「有值」用）。
+   同版本幂等重取仍返回该条（<code>state.h:37-38 AlreadySeen</code>）。</li>
+<li><strong>下载不再接收目标路径，改收 platform／arch</strong>：v1 <code>download_now(info, dest)</code>（v1 <code>:91-92</code>）→
+   v2 <code>download_update(info, platform, arch, progress, stop)</code>（<code>updater.h:40-42</code>）；产物由
+   <code>UpdateInfo.artifacts[]</code>（<code>manifest.h:60-75</code>，<code>platform</code>/<code>arch</code> 空＝不限）选档，落盘目录取
+   <code>config.h:52 download_dir</code>，返回值升格为 <code>DownloadResult{path,bytes,digest}</code>（<code>download.h:39-43</code>）。
+   <strong>v2 不提供宿主探测</strong>（<code>grep -rn "current_platform\|platform_of\|arch_of" updater/include</code> 0 命中）
+   ⇒ 每家必须自带平台串（<code>service.h:39-40</code> 同形），这是新增的必需工作项。</li>
+<li><strong>清单由单产物升格为多产物、摘要换算法</strong>：v1 <code>UpdateInfo{url, sha256_hex, size}</code>（v1 <code>manifest.h:39-47</code>）
+   → v2 <code>Artifact{url, sha512_b64, size, platform, arch}</code>（<code>manifest.h:60-66</code>）；
+   装后校验／补装复算都用 base64 <code>sha512</code>（<code>install.h:40-41 verify_package_digest</code>）。</li>
+<li><strong>信任根分两档，且 options 层没有裸公钥格</strong>：<code>SecurityLevel</code>（<code>config.h:41-44</code>）默认
+   <code>Simple</code>（<code>:62</code>）。<code>public_key_hex</code> 只在 <code>SigningKey</code> 里存在（<code>keyring.h:29</code>），
+   <code>UpdaterOptions</code> 无该字段⇒v1 的单钥写法必须改写成 <code>Keyring::add</code>（<code>keyring.h:37</code>）；
+   <code>High</code> 档 keyring 为空＝一律 <code>KeyNotFound</code>（<code>config.h:54-55</code>），<strong>没有裸公钥兜底</strong>。</li>
+<li><strong>v2 不认领 v1 清单</strong>：只认 <code>schema==2 &amp;&amp; format=="fns-v2"</code>（<code>manifest.h:43-44</code>、<code>kManifestFormat</code>
+   <code>:55</code>），旧 v1 清单判为不认领⇒<code>UnsupportedSchema</code>（<code>error.h:24</code>），
+   <strong>绝不按 v2 语义解释旧清单</strong>。因此下游现存的 <code>.sig</code> 单产物端点／夹具（mdpad
+   <code>tests/fixtures/manifest-0.3.1.sig</code>、<code>commands.cpp:138</code> 默认 <code>…/stable/manifest.sig</code>）
+   在 v2 下是<strong>功能级断链</strong>，与编译错误无关。</li>
+<li><strong>游标键含 <code>format</code></strong>（<code>state.h:28-31</code>，注释 <code>:25-27</code>＝Q3 硬要求）：v1 与 v2 的 <code>release_seq</code> 各自成谱系。
+   ⇒ 迁移时不能「把 <code>state.json</code> 原样搬过去」：v2 首次见到的 seq 属新键，不会与 v1 seq 互判重放；
+   反过来若把 v1 游标灌进 v2 键，会把 v2 谱系头几版误判成重放。字段名也换：v1 <code>state_file</code>→v2 <code>state_path</code>。</li>
+<li><strong>错误码新增 3 条</strong>（v2 有、v1 无，差集现算）：<code>InsecureTransport</code>（<code>error.h:39</code>）、
+   <code>AuthFailed</code>（<code>:40</code>）、<code>PackageUntrusted</code>（<code>:41</code>）。下游凡 <code>switch (UpdateError)</code> <strong>带 <code>default:</code></strong>
+   （mote <code>shell/mac/updater_fenestra_install.inc:24</code>、<code>shell/win/updater_win_fenestra_flow.inc:75</code>）
+   ⇒ 不编译红但文案落空；凡<strong>不带 default</strong> 的 switch 才会被 <code>-Wswitch</code> 钉住（本仓口径见 <code>error.h:13/:45</code>）。</li>
+<li><strong><code>HttpClient</code> 契约换形</strong>：<code>get_stream</code> 首参由 <code>std::string_view url</code>（v1 <code>http.h:34</code>）变
+   <code>const StreamRequest&amp;</code>（v2 <code>http.h:76</code>，结构 <code>:28-37</code> 含 <code>headers</code>／<code>on_head</code>）；新增带静态头的
+   <code>get(url, headers)</code>（<code>:62-66</code>）与 <code>AuthChallenge</code>（<code>:41-42</code>）；2xx 语义从「只认 200」放宽到
+   「2xx 含 206」（<code>:69</code>）。自实现注入且写了 <code>override</code> 的下游＝即时编译红（mote mac 那处）。</li>
+<li><strong>默认档差异</strong>（Q2 裁决，v1 根本没有这些格子）：<code>auto_download=false</code>（<code>config.h:58</code>）、
+   <code>poll_interval=0</code>＝不轮询（<code>:59</code>）、<code>install_policy=DeferredAtStartup</code>（<code>:57</code>，
+   即「下载完不动手，下次启动补装后重启」＝electron <code>onNextLaunch</code>，别名 <code>electron_compat.h:36 kOnNextLaunch</code>）、
+   <code>security_level=Simple</code>（<code>:62</code>）。⇒ 迁移后「什么都不自动发生」是<strong>预期行为</strong>，不是回归。</li>
+<li><strong>兼容别名层</strong>：<code>electron_compat.h</code>（<code>:8-19</code> 是映射真源注释、<code>:41 installPendingUpdateIfAvailable</code>、
+    <code>:53 quitAndInstall</code>）。<code>quitAndInstall</code> <strong>成功不返回</strong>（注释 <code>:51</code>），且要求宿主先让出单实例锁
+    （<code>:52</code>）——mdpad 现在的 <code>release_single_instance()</code>＋<code>relaunch()</code> 手写次序（<code>commands.cpp:402-403</code>）
+    与该前置同源，可直接对照，不必改姿势。</li>
+<li><strong>异步面缺格＝线 B 在途</strong>：v1 的 <code>download_async</code>／<code>AsyncDownload</code>／<code>DownloadOptions</code>／
+    <code>DownloadCompleteCallback</code> 四件在已入库的 v2（<code>5f2a3e2</code> 的 <code>updater/**</code>）无任何对应（第 0 节按 HEAD 取证＋正向对照）。
+    本表所有标 ③ 的格<strong>留占位，不得据本文件推断改法</strong>。
+    <strong>新增风险登记</strong>＝线 B 的在途草稿（未入库）已使用 <code>AsyncDownload</code> 这一<strong>同名异形</strong>类型
+    （<code>updater/include/fns/updater/async.h</code>，第 0 节 dated 观测）：若最终以此名入库，mote 的
+    <code>shell/win/updater_win_fenestra_flow.inc:41/:176</code> 与 <code>shell/mac/updater_fenestra_install.inc:63/:128</code>
+    会出现「名字对上了但形状/入参不同」的<strong>撞名型静默风险</strong>——比纯断链更难归因。迁移词落地前，
+    该风险只记账，不改锚。</li>
+</ol>
+<h3 id="4111-dated-2026-12-07-b-3">4.11.1 dated 追加（2026-12-07 晚 · 线 B 已入库，③ 档改判）<a class="headerlink" href="#4111-dated-2026-12-07-b-3" title="Permanent link">&para;</a></h3>
+<p>线 B 的异步面已随主干落地（现测 main <code>bcb3418</code>，WP-12）＝
+<code>updater/include/fns/updater/async.h</code>，并已编进 target（<code>CMakeLists.txt:410</code> 的 <code>updater/src/async.cpp</code>）。
+上一条登记的「同名异形」风险<strong>由推测转为实证</strong>，且比推测更温和——撞名损害面只有两处：</p>
+<table>
+<thead>
+<tr>
+<th>面</th>
+<th>v1（钉 <code>5f2a3e2</code>，<code>updater_back/updater.h</code>）</th>
+<th>v2（现测 main，<code>async.h</code>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入口</td>
+<td><code>:97-98</code> 成员 <code>download_async(UpdateInfo, filesystem::path dest, DownloadOptions)</code></td>
+<td><code>:88-89</code> <strong>自由函数</strong> <code>download_update_async(const AutoUpdater&amp;, const UpdateInfo&amp;, AsyncDownloadOptions)</code></td>
+</tr>
+<tr>
+<td>句柄</td>
+<td><code>:61-64</code> <code>struct AsyncDownload{stop_source, future}</code>＋<code>wait()</code></td>
+<td><code>:53</code> <code>class AsyncDownload</code>（pimpl，仅移动）：<code>valid()</code> <code>:64</code>／<code>done()</code> <code>:67</code>／<code>cancel()</code> <code>:70</code>／<code>get()</code> <code>:73</code></td>
+</tr>
+<tr>
+<td>入参</td>
+<td><code>:50-57</code> <code>DownloadOptions{max_attempts=1, on_progress, on_complete}</code></td>
+<td><code>:35-41</code> <code>AsyncDownloadOptions{platform, arch, on_progress, on_done, bus}</code></td>
+</tr>
+<tr>
+<td>回调类型</td>
+<td><code>DownloadProgressCallback</code>／<code>DownloadCompleteCallback</code></td>
+<td><code>DownloadProgress</code>（<code>download.h:26</code>）／<code>DownloadDone</code>（<code>async.h:31</code>，注释 <code>:30</code>＝<strong>在工作线程调用</strong>）</td>
+</tr>
+<tr>
+<td>命名空间</td>
+<td><code>fns::updater_back</code></td>
+<td><code>fns::updater</code>（<code>:28</code>）＝与 mote 现有书写名空间同名，故 <code>AsyncDownload task</code> 这类声明行<strong>不改也编得过</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>新增语义差（原表未列）</strong>：v2 <strong>没有 <code>max_attempts</code></strong>——
+<code>git grep -n "max_attempts" bcb3418 -- updater</code> 无输出，正向对照
+<code>git grep -c "max_attempts" bcb3418 -- updater-back/include/fns/updater_back/updater.h</code> ＝ 2。
+v2 侧的 <code>DownloadPolicy{headers, auth, require_https, trust}</code>（<code>download.h:32-37</code>）管鉴权与包体证据，
+<strong>不管重试次数</strong> ⇒ mote <code>shell/win/updater_win_fenestra_download.inc:46</code> 的 <code>max_attempts = 3</code> 无对应物，
+要么宿主外层循环自凑，要么明确退化并记 Notes（见 <code>~/fns-wp8-drafts/fns-wp8-mote-async.md</code> 第 6 格）。
+另两条行为差：v2 析构＝request_stop＋<strong>join</strong>（<code>async.h:47-48</code>）⇒「关对话框即弃句柄」会把大包收尾算在析构那一刻；
+<code>cancel()</code> 只置令牌不等收尾（<code>:69-70</code>）。</p>
+<p><strong>本文件所有标 ③ 的格据此改判为 ②（可执行）</strong>，逐格改法不在正文里重写，统一见
+<code>~/fns-wp8-drafts/fns-wp8-mote-async.md</code>；§5.2 第三条的「未声明」判式对现测 main 已不成立。</p>
+<p><strong>主线补裁（dated 2026-12-07 23:40 · 答线 C 的归属请求）</strong>：<code>max_attempts</code> 这条<strong>归下游映射格子，
+v2 不加可配重试旋钮</strong>（不立上游 WP）。
+- 事实校正：上条「v2 不管重试次数」字面为真、易误读成「不会重试」。现测 v2 <strong>有内部重试</strong>，只是
+  <strong>次数不可配</strong>＝<code>updater/src/download.cpp:24</code> 的 <code>kMaxAttempts = 2</code>、循环体 <code>:184</code>、
+  <strong>首轮即从盘上 partial 续传</strong>（<code>:188-189</code> 把 <code>use_range</code> 判为「第 0 次且盘上有可信前缀」，
+  <code>:220-221</code> 发 <code>Range: bytes=N-</code>），次数用尽后按分支出终态（<code>:291</code>／<code>:301</code>／<code>:315</code>／<code>:326</code>）。
+- 现成载格（不必新建）＝<code>docs/updater-electron-comparison.md</code> §6「重试上界」一行（现测 <code>:162</code>，
+  用例钉「一轮续传＋一轮全量」）与 <code>code-wiki/08-updater.md</code> §3「重试／Range／取消检查点／摘要校验
+  全部沿用 §4」。<code>docs/capability-matrix.md:253</code> 与 <code>docs/en/capability-matrix.md:315</code> 的
+  「<code>max_attempts</code> 无对应格」据此读＝<strong>可配维度取消，不是能力缺失</strong>；跨仓草稿第 6 格请照此措辞
+  （不吹牛不贬低）。
+- mote <code>shell/win/updater_win_fenestra_download.inc:46</code> 的净损失＝<strong>第 3 次尝试</strong>。两种写法都不需上游改动：
+  ① 删该字段按 2 次接受；② 宿主外层再调一次——因续传，重调成本＝差额而非整包。<strong>口径提醒</strong>：
+  v2 每次调用内部已含 2 个 attempt，宿主若照搬「外层 3 次」最多产生 6 个请求；迁移验收按
+  <strong>总请求数</strong>计，别按字段名对译。
+- 不做上游旋钮的理由：Q 系裁定「『不兼容』要落成『删代码』，不是『留后门』」＋ v2 公开面最小面原则；
+  且 WP-12 的 CI 定账与 Windows 弱网真机取证未收，此时往待关账的 v2 面插一个未验收旋钮＝违序。
+  若日后弱网真机账证明 2 次不够，再以那份证据立 WP。
+- 边界：本条＝文档面补裁，未动 <code>updater/</code> 任何源、未建跨仓 issue、未 push／tag／dispatch。</p>
+<h2 id="5">5. 断链复现配方（只读，<strong>本笔不实际执行</strong>，等迁移词）<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<h3 id="51-mdpad">5.1 mdpad 侧：指现顶端＝编译期红<a class="headerlink" href="#51-mdpad" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>cmake -S /Users/lin/Projects/mdpad -B /tmp/fns-wp8-mdpad -DFENESTRA_ROOT=/Users/lin/Projects/fenestra
+cmake --build /tmp/fns-wp8-mdpad 2&gt;&amp;1 | head -20
+</code></pre></div>
+<p>预期：<strong>configure 过</strong>（<code>add_subdirectory</code> 与 <code>fns_updater</code> target 名在 v2 保留，
+fenestra <code>CMakeLists.txt:380/:382/:410</code>；mdpad <code>CMakeLists.txt:20-21/:31</code> 一字不改也能配上）；
+首条错误落在编译阶段——</p>
+<div class="highlight"><pre><span></span><code>/Users/lin/Projects/mdpad/src/commands.cpp:37: error: no type named 'Updater' in namespace 'fns::updater'
+</code></pre></div>
+<p>（只断言行号＝<code>commands.cpp:37</code>；列号与措辞随编译器版本变，不作判据。）</p>
+<p>依据：mdpad <code>commands.cpp:21</code> 的 <code>#include "fns/updater/updater.h"</code> 解析到 v2 头，v2 只声明
+<code>AutoUpdater</code>（<code>updater.h:22</code>）；<code>Updater</code>／<code>UpdateConfig</code>／<code>check_now</code> 在 <code>updater/**</code> 0 命中（第 0 节）。
+后续同一 TU 会继续报 <code>:137</code>（<code>UpdateConfig</code>）与 <code>:195/:373</code>（<code>check_now</code>）＝级联，
+按 MSVC 级联判例先修 <code>:37</code> 再看剩余。测试目标同因（<code>tests/updater_verify_test.cpp:28-30</code>）。</p>
+<p>补充判据（不是错误但必须记账）：<code>mdpad/CMakeLists.txt:26 enable_testing()</code> ⇒ fenestra v2 的
+全套 ctest 会注册进 mdpad 构建树；狗粮机的用例账要从 v1 的 <code>_back</code>／旧名改按 v2 名重算，
+「mdpad 里 fenestra 用例数＝v1 时代的数」不再成立。</p>
+<h3 id="52-mote-pin-bump-configure">5.2 mote 侧：pin 一 bump 即撞，且 configure <strong>不会</strong>拦<a class="headerlink" href="#52-mote-pin-bump-configure" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code># 现状（不改任何东西）：pin 在 v1 树 ⇒ 全绿
+grep -n "" /Users/lin/Projects/mote/tools/release/FENESTRA_REF.txt | sed -n '1,4p'
+#   3:# native/CMakeLists.txt 的 API 符号探针在 configure 期拦截版本漂移，这里 pin 保证可复现。
+#   4:a2aec74f8357677b6a78bb508d7b59cb20440d70
+git merge-base --is-ancestor a2aec74f8357677b6a78bb508d7b59cb20440d70 4809c8e &amp;&amp; echo "pin 是 WP-1 改名笔的祖先＝v1 树"
+</code></pre></div>
+<p>把 <code>FENESTRA_REF.txt:4</code> 换成 <code>4809c8e</code>（或其后任意 sha）后的预期：</p>
+<ul>
+<li><strong>configure 阶段没有任何拦截</strong>（否定结论，命令＋输出）：</li>
+</ul>
+<div class="highlight"><pre><span></span><code>$ grep -n "check_c_source_compiles\|check_cxx_source_compiles\|try_compile\|符号探针\|API 符号" \
+        /Users/lin/Projects/mote/native/CMakeLists.txt
+（无输出，rc=1）
+$ grep -n "FATAL_ERROR" /Users/lin/Projects/mote/native/CMakeLists.txt
+110:  message(FATAL_ERROR "无法从 VERSION.txt 读取版本号")
+</code></pre></div>
+<p><code>native/CMakeLists.txt</code> 里唯一 <code>FATAL_ERROR</code> 在 <code>:110</code>（VERSION.txt 读取），<code>:21</code> 只是一句注释，
+  <code>:23-24</code> 是无条件 <code>FORCE</code> 开更新档⇒<strong>漂移要到编译才显形</strong>。⇒ <code>FENESTRA_REF.txt:3</code> 与
+  <code>.github/workflows/ci.yml:139</code>（及 <code>:143</code> 读 pin 的 step 的注释）宣称的「configure 期 API 符号探针」<strong>不存在</strong>；
+  <code>ci.yml:175/:185</code> 把 <code>MOTE_FENESTRA_SHELL=ON</code> 显式打开⇒CI 会编在 v2 头上。
+- 首条编译红落点（按 TU 顺序，任选先编译者）：
+  - <code>shell/mac/updater_mac_http.inc:115-117</code>——<code>get_stream(std::string_view, …) override</code>
+    在 v2 无对应虚函数（<code>http.h:76</code> 首参是 <code>StreamRequest</code>）＝<code>marked 'override' but does not override any member functions</code>；
+  - <code>shell/win/updater_win_fenestra_flow.inc:172</code>／<code>shell/mac/updater_fenestra_install.inc:188</code>——
+    <code>fns::updater::UpdateConfig</code> 未声明；
+  - <code>shell/win/updater_win_fenestra_flow.inc:176</code>／<code>shell/mac/updater_fenestra_install.inc:128-129</code>——
+    <code>AsyncDownload</code>／<code>download_async</code> 在钉住的 fenestra 树（HEAD <code>5f2a3e2</code>）里未声明（③档，等线 B；
+    若线 B 以同名异形入库，此格改判「编得过但形状错」，归因方式变，见语义差 11）⇒ 红。
+- <code>modules/update-fenestra/**</code> 与 <code>native/tests/update_fenestra_tests.cpp</code> 的 <code>Keyring</code>/<code>KeyPurpose</code>/<code>verify</code>
+  半边<strong>不红</strong>（v2 同形，第 3 节）⇒ mote 的红集中在「取清单＋下载＋注入 HTTP」半边，与 §19 结论一致。</p>
+<h3 id="53">5.3 回退姿势（两侧通用，非零改动）<a class="headerlink" href="#53" title="Permanent link">&para;</a></h3>
+<p><code>-DFENESTRA_ENABLE_UPDATER=OFF -DFENESTRA_ENABLE_UPDATER_BACK=ON</code>（fenestra <code>CMakeLists.txt:250-253</code>，
+BACK 默认 <code>OFF</code>）回到 v1 行为，但 include 路径与命名空间必须同步改回 <code>fns/updater_back/*</code>／
+<code>fns::updater_back</code>（<code>updater-back/include/fns/updater_back/updater.h:20</code>，头目录 <code>CMakeLists.txt:271</code>），
+且 mote <code>modules/update/CMakeLists.txt:39</code>、mdpad <code>CMakeLists.txt:31/:91</code> 链接的 target 名要改 <code>fns_updater_back</code>。
+⇒ <strong>回退不是开关一拨就好</strong>，两家各自的接入笔都要覆盖这条，否则回退档直接编不过。</p>
+<h2 id="6-tmp-issue">6. 迁移拆单（三档，正文已落 <code>/tmp</code> 等词，<strong>不落库、不建跨仓 issue</strong>）<a class="headerlink" href="#6-tmp-issue" title="Permanent link">&para;</a></h2>
+<p>档位定义：<strong>①</strong>＝改名可机械替换（旧名 0 命中即完成）；<strong>②</strong>＝需改调用姿势（判式／参数形态／契约覆写／夹具谱系）；
+<strong>③</strong>＝需等线 B（异步面裁定，本笔不推改法）。</p>
+<table>
+<thead>
+<tr>
+<th>单</th>
+<th>仓</th>
+<th>档</th>
+<th>范围（本文件锚）</th>
+<th>正文草稿</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WP8-M1</td>
+<td>mdpad</td>
+<td>①</td>
+<td>第 2 节全部 ① 格：<code>Updater</code>／<code>UpdateConfig</code>／<code>check_now</code>／<code>format</code>→<code>format_version</code>／<code>manifest_url</code>→<code>feed_url</code>／<code>state_file</code>→<code>state_path</code></td>
+<td><code>/tmp/fns-wp8-mdpad-rename.md</code></td>
+</tr>
+<tr>
+<td>WP8-M2</td>
+<td>mdpad</td>
+<td>②</td>
+<td>第 2 节 ② 格＋语义差 1/2/3/4/5/6：三层判式、<code>download_update</code> 与 platform/arch 自探、<code>package-&gt;path</code>、<code>Keyring</code> 登记、夹具换 v2 谱系、游标键 <code>format</code>、狗粮机 ctest 名账</td>
+<td><code>/tmp/fns-wp8-mdpad-callsite.md</code></td>
+</tr>
+<tr>
+<td>WP8-M3</td>
+<td>mdpad</td>
+<td>③</td>
+<td><strong>无 ③ 格</strong>（mdpad 只用同步 <code>download_now</code>）＝本单不需要；若将来要进度条／取消再并回线 B 结论</td>
+<td><code>/tmp/fns-wp8-mdpad-async.md</code>（只记「0 格」结论，避免后续误判为漏项）</td>
+</tr>
+<tr>
+<td>WP8-T1</td>
+<td>mote</td>
+<td>①</td>
+<td>第 3 节 ① 格：<code>Updater</code>／<code>UpdateConfig</code>、装链与 <code>Keyring</code> 半边确认零改动、<code>updater_adapters.inc:8-11</code> 的 <code>shared_ptr</code> 反而匹配</td>
+<td><code>/tmp/fns-wp8-mote-rename.md</code></td>
+</tr>
+<tr>
+<td>WP8-T2</td>
+<td>mote</td>
+<td>②</td>
+<td><code>updater_mac_http.inc:115-117</code> 的 <code>get_stream</code> 契约重写（最硬）、<code>flow.inc:174-175</code>／<code>net.inc:21</code> 的 <code>shared_ptr</code> 注入、<code>DownloadResult</code> 取 <code>.path</code>、两处 <code>UpdateError</code> switch 补 3 码文案（语义差 7）、platform/arch 自探</td>
+<td><code>/tmp/fns-wp8-mote-callsite.md</code></td>
+</tr>
+<tr>
+<td>WP8-T3</td>
+<td>mote</td>
+<td>③</td>
+<td><code>flow.inc:2/:41/:176/:181</code>、<code>mac:63/:107/:115/:122/:128-129/:131</code>、<code>win_download.inc:46/:48</code>＝<code>download_async</code>／<code>AsyncDownload</code>／<code>DownloadOptions</code> 全家；<strong>等线 B 裁定，不得先行改法</strong></td>
+<td><code>/tmp/fns-wp8-mote-async.md</code></td>
+</tr>
+<tr>
+<td>WP8-T0</td>
+<td>mote（缺陷记账，非迁移项）</td>
+<td>—</td>
+<td>§5.2 的否定结论：<code>native/CMakeLists.txt</code> 无 configure 期符号探针，而 <code>FENESTRA_REF.txt:3</code> 与 <code>ci.yml:139/:143</code> 宣称其存在⇒漂移要到编译才显形</td>
+<td><code>/tmp/fns-wp8-mote-probe-doc.md</code></td>
+</tr>
+<tr>
+<td>WP8-D1</td>
+<td>dev_card_cpp／devcard2</td>
+<td>①＋②</td>
+<td>两家 pin 均在 <code>4809c8e</code> 之前（现测 <code>3458fef</code>／<code>4d82027</code>）⇒只在抬 pin 时兑现；源件数 2／10（第 0 节命令）；逐格表按本文件 §2 同构套用</td>
+<td>本笔<strong>不出正文</strong>，§19 已盘；待抬 pin 词另笔</td>
+</tr>
+</tbody>
+</table>
+<p>拆单纪律：每单一笔＝该仓自有门禁全绿＋真机端到端一次＋<strong>回退姿势（§5.3）实测一次</strong>（§19 验收判据）；
+③ 档不与 ①／② 混笔——线 B 未裁就动异步格＝把裁定权让给下游。</p>
+<h3 id="61-dated-2026-12-07">6.1 dated 追加（2026-12-07 晚）<a class="headerlink" href="#61-dated-2026-12-07" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>/tmp</code> 正文已失</strong>：本笔原按任务口径把七份跨仓正文写在 <code>/tmp/fns-wp8-*.md</code>，稍后实测<strong>全不在场</strong>
+  （同轮的 <code>/tmp/wp8-audit</code> 审计脚本亦不在；线 D 的清理台账只列了它自己的 21 件，未含本车道件＝归属未明）。
+  ⇒ 正文真源改放 <strong><code>/Users/lin/fns-wp8-drafts/</code></strong>（不易被 <code>/tmp</code> 清扫波及），<code>/tmp</code> 下同名副本仅作便利，
+  <strong>不得当唯一存处</strong>。上表「正文草稿」列的 <code>/tmp/...</code> 路径按同名替换到该目录读。</li>
+<li>同目录另存 <code>check_anchors.py</code>＝本文件的锚点门（<code>python3 check_anchors.py HEAD</code>，现测
+  <code>checked=65 problems=0</code>；按 <code>5f2a3e2</code> 跑则 <code>async.h</code> 报 MISSING，正确反映该头在旧 pin 不存在）。</li>
+<li><strong>档位变动</strong>：线 B 已入库（§4.11.1）⇒ 上表 <strong>WP8-T3 由 ③ 改判 ②</strong>，「等线 B 裁定」不再成立；
+  WP8-M3 的「0 格」结论经复核仍成立（mdpad 只有同步 <code>download_now</code> 两处）。拆单纪律里「③ 档不混笔」
+  一句对 mote 已无适用对象，保留给未来（如 electron 兼容层再扩面）。</li>
+</ul>
+<h2 id="7">7. 结论边界（不得据本文件推断的事）<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<ul>
+<li>本文件<strong>只读</strong>：未执行 §5 任何配方（含 <code>cmake</code> 配置与构建），未改 mdpad／mote／xiaotu／relayup／devcard 任何工作树。</li>
+<li>「编译红」结论来自符号 0 命中与签名比对，<strong>不是</strong>实跑日志；首次实跑必须同轮落 per-file 差异（迁移词后）。</li>
+<li>「异步面不存在」钉的是<strong>已入库的 <code>5f2a3e2</code></strong>（第 0 节含正向对照），＝线 B 未入库的现况，非设计承诺；
+  本文件所有 ③ 格在线 B 裁定落地后需重写。</li>
+<li><strong>共享工作树并发</strong>：本笔写盘期间 <code>updater/**</code> 与 <code>updater/tests/**</code> 有线 B 的未提交改动与未跟踪新件
+  （清单见第 0 节 dated 观测）；本笔未碰它们、未 <code>git add</code> 它们，也<strong>不据其内容改任何锚</strong>。
+  若线 B 先入库，本文件 ③ 格与 §5.2 的「未声明」判式需按新 HEAD 重算。</li>
+<li>他仓 HEAD／pin 均为 2026-12-07 现测；引用前重跑第 0 节命令，勿凭本文件断言当前值。</li>
+<li>fenestra 侧 <code>5f2a3e2</code> 的 <strong>CI 定账未收</strong>（见 §22 与本仓记忆档），本文件不构成任何绿账主张。</li>
+</ul>
+<h2 id="8-dated-2026-12-07">8. dated 覆写（2026-12-07 晚 · 收笔后主干推进）<a class="headerlink" href="#8-dated-2026-12-07" title="Permanent link">&para;</a></h2>
+<ul>
+<li>上一条「<code>5f2a3e2</code> CI 定账未收」已被后续覆写：线 D 把链推进到 <code>bcb3418</code>，本笔<strong>自行复算</strong>三面＝
+  run <code>47834586279</code>(CI)／<code>47834586301</code>(Release)／<code>47834586328</code>(docs) 均 <code>completed/success</code> 且 <code>head_sha</code> 逐字为
+  <code>bcb3418…</code>，两侧 0 个 tag 指向该 sha（<code>git ls-remote --tags</code> 计数 0／0）。per-job 明细与 publish=skipped
+  的步级取证归线 D 台账，本文件不重复主张。<strong>本文件仍不构成任何绿账主张</strong>——它只主张符号与签名事实。</li>
+<li>§0 的「异步面现况」与 §4 第 11 条的「等线 B」两句，按 §1.1／§4.11.1 的 dated 追加读；
+  原文保留只为留取证时点，不作现况引用。</li>
+<li>§6 的 <code>/tmp</code> 正文路径按 §6.1 改读 <code>/Users/lin/fns-wp8-drafts/</code>（原 <code>/tmp</code> 件已被清扫，归属未明）。</li>
+<li>本笔全程未执行 §5 任何配方、未改任何他仓工作树、未建跨仓 issue、未 push、未 tag。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

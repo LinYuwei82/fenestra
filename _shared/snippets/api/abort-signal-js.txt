@@ -1,0 +1,5 @@
+```js
+const controller = new AbortController();
+const pending = window.__fns.invoke("report.export", { format: "pdf" }, { signal: controller.signal });
+controller.abort(); // Promise 以 AbortError 拒绝；内核标记 Cancelled
+```

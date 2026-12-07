@@ -1,0 +1,15 @@
+# 0934bcd 修法的 mac 隔离构建锚（修后件复编＋复跑）
+# 源＝git archive --format=tar 01bb273 解到 /tmp/fns-c4127，再用工作树里改后的 updater/tests/cancel_event_test.cpp 覆盖
+# 构建目录＝/tmp/fns-c4127-build（未碰主仓工作树；主仓 git status 只有该测试件一处改动）
+# 命令＝cmake -S /tmp/fns-c4127 -B /tmp/fns-c4127-build -DCMAKE_BUILD_TYPE=Release \
+#         -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_SIGN=ON ＋ cmake --build --target cancel_event_test ＋ 直跑
+# 边界＝C4127 是 MSVC 专属诊断，clang/gcc 不报⇒本件只证「改后仍可编、测试仍 ALL PASS、无新警告」，不证 Windows 转绿（交 CI）
+
+CFG_RC=0
+-- Configuring done (0.6s)
+-- Generating done (0.2s)
+-- Build files have been written to: /tmp/fns-c4127-build
+BUILD_RC=0
+RUN /tmp/fns-c4127-build/cancel_event_test
+cancel_event_test: ALL PASS
+RUN_RC=0

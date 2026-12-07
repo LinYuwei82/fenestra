@@ -1,0 +1,33 @@
+# H255 (192.168.2.125) · Windows 11 10.0.26300.9974 · MSVC 19.44.35230 · Windows SDK 10.0.22621.0（唯一在场）
+# H255 树 C:\fns-lineD-20261207（源＝同一快照 e0ec3aba… 钉 5f2a3e2，certutil 在机上复算同值）
+# 本日志的 probe.cpp 为**隔离副本插桩件**（:141 前多打一行 DIAG），非仓内原文；仓内 probe.cpp 未改
+# 目的＝把「Simple 档 Windows 拒未签包」从推断升格为实测错误码
+
+Test project C:/fns-lineD-20261207/build-plain
+    Start 30: release_chain_v2
+1/1 Test #30: release_chain_v2 .................***Failed    0.17 sec
+CMake Error at C:/fns-lineD-20261207/scripts/test_release_chain_v2.cmake:77 (message):
+  [probe] 未通过（exit 1）
+
+  release_chain_v2_probe: FAIL
+
+
+
+  DIAG download_update err=package untrusted |
+  asset=C:/fns-lineD-20261207/build-plain/release-chain-v2-work/assets/Fenestra-1.4.2-windows-x64-unsigned.exe
+  | trust=0
+
+  FAIL C:\fns-lineD-20261207\updater\tests\release_chain_v2_probe.cpp:146:
+  taken.has_value()
+
+
+
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   0.18 sec
+
+The following tests FAILED:
+	 30 - release_chain_v2 (Failed)
+Errors while running CTest

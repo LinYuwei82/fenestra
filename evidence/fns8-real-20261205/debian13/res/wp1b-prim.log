@@ -1,0 +1,8 @@
+SHOWCASE PARSE combo="Ctrl+Alt+F12" ok=1 norm="Ctrl+Alt+F12"
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOWCASE SUPPORTED hotkey=1
+{"level":"info","message":"hotkey.registered","fields":{"id":"showcase-1","combo":"Ctrl+Alt+F12"}}
+SHOWCASE REGISTER id="showcase-1" status=ok
+SHOWCASE LIST count=1
+{"level":"info","message":"app.session_end","fields":{{"phase":"end","reason":"sigterm","source":"sigterm","cancelable":false,"critical":false,"proceeding":true}}}
+SHOWCASE SUMMARY hits=0 hold_ms=6000

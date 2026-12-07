@@ -1,0 +1,194 @@
+Test project /Users/lin/Projects/mdpad/build
+      Start  1: mdpad_updater_verify
+ 1/77 Test  #1: mdpad_updater_verify .............   Passed    0.02 sec
+      Start  2: frame_codec
+ 2/77 Test  #2: frame_codec ......................   Passed    0.24 sec
+      Start  3: cmdgen
+ 3/77 Test  #3: cmdgen ...........................   Passed    0.24 sec
+      Start  4: cmdgen_phase2
+ 4/77 Test  #4: cmdgen_phase2 ....................   Passed    0.25 sec
+      Start  5: updater
+ 5/77 Test  #5: updater ..........................   Passed    0.11 sec
+      Start  6: apply
+ 6/77 Test  #6: apply ............................   Passed    0.03 sec
+      Start  7: http
+ 7/77 Test  #7: http .............................   Passed    0.28 sec
+      Start  8: http_body
+ 8/77 Test  #8: http_body ........................   Passed    1.69 sec
+      Start  9: http_stream
+ 9/77 Test  #9: http_stream ......................   Passed    0.89 sec
+      Start 10: sign
+10/77 Test #10: sign .............................   Passed    0.33 sec
+      Start 11: channel
+11/77 Test #11: channel ..........................   Passed    0.28 sec
+      Start 12: keyring
+12/77 Test #12: keyring ..........................   Passed    0.26 sec
+      Start 13: kernel_headers
+13/77 Test #13: kernel_headers ...................   Passed    0.24 sec
+      Start 14: platform_stub
+14/77 Test #14: platform_stub ....................   Passed    0.32 sec
+      Start 15: runtime
+15/77 Test #15: runtime ..........................   Passed    0.36 sec
+      Start 16: runtime_close
+16/77 Test #16: runtime_close ....................   Passed    0.25 sec
+      Start 17: command_runtime
+17/77 Test #17: command_runtime ..................   Passed    0.24 sec
+      Start 18: ipc
+18/77 Test #18: ipc ..............................   Passed    0.25 sec
+      Start 19: async_ipc
+19/77 Test #19: async_ipc ........................   Passed    1.17 sec
+      Start 20: async_ipc_contract
+20/77 Test #20: async_ipc_contract ...............   Passed    1.03 sec
+      Start 21: events_security
+21/77 Test #21: events_security ..................   Passed    0.25 sec
+      Start 22: asset
+22/77 Test #22: asset ............................   Passed    0.25 sec
+      Start 23: fs_commands
+23/77 Test #23: fs_commands ......................   Passed    0.27 sec
+      Start 24: about
+24/77 Test #24: about ............................   Passed    0.24 sec
+      Start 25: asset_bundle
+25/77 Test #25: asset_bundle .....................   Passed    0.25 sec
+      Start 26: dev_reload
+26/77 Test #26: dev_reload .......................   Passed    0.48 sec
+      Start 27: csp
+27/77 Test #27: csp ..............................   Passed    0.25 sec
+      Start 28: navigation
+28/77 Test #28: navigation .......................   Passed    0.24 sec
+      Start 29: single_instance
+29/77 Test #29: single_instance ..................   Passed    2.92 sec
+      Start 30: event_forwarding
+30/77 Test #30: event_forwarding .................   Passed    0.53 sec
+      Start 31: observability
+31/77 Test #31: observability ....................   Passed    0.25 sec
+      Start 32: log_file
+32/77 Test #32: log_file .........................   Passed    0.24 sec
+      Start 33: crash
+33/77 Test #33: crash ............................   Passed    0.25 sec
+      Start 34: config
+34/77 Test #34: config ...........................   Passed    0.24 sec
+      Start 35: webview_user_data
+35/77 Test #35: webview_user_data ................   Passed    0.24 sec
+      Start 36: state
+36/77 Test #36: state ............................   Passed    0.25 sec
+      Start 37: database
+37/77 Test #37: database .........................   Passed    0.25 sec
+      Start 38: cli_templates
+38/77 Test #38: cli_templates ....................   Passed    0.37 sec
+      Start 39: cli_gen
+39/77 Test #39: cli_gen ..........................   Passed    0.02 sec
+      Start 40: cli_build_errors
+40/77 Test #40: cli_build_errors .................   Passed    1.85 sec
+      Start 41: icon
+41/77 Test #41: icon .............................   Passed    0.42 sec
+      Start 42: i18n
+42/77 Test #42: i18n .............................   Passed    0.26 sec
+      Start 43: system
+43/77 Test #43: system ...........................***Failed    0.40 sec
+FAIL /Users/lin/Projects/fenestra/tests/system_test.cpp:100: !monitors.empty()
+system_test: FAIL
+
+      Start 44: accessibility
+44/77 Test #44: accessibility ....................   Passed    0.29 sec
+      Start 45: plugin
+45/77 Test #45: plugin ...........................   Passed    1.02 sec
+      Start 46: plugin_manifest
+46/77 Test #46: plugin_manifest ..................   Passed    0.23 sec
+      Start 47: plugin_install
+47/77 Test #47: plugin_install ...................   Passed    0.27 sec
+      Start 48: plugin_signature
+48/77 Test #48: plugin_signature .................   Passed    0.28 sec
+      Start 49: plugin_host
+49/77 Test #49: plugin_host ......................   Passed    1.58 sec
+      Start 50: plugin_host_restart
+50/77 Test #50: plugin_host_restart ..............   Passed    2.18 sec
+      Start 51: plugin_host_reload
+51/77 Test #51: plugin_host_reload ...............   Passed    1.50 sec
+      Start 52: system_ui
+52/77 Test #52: system_ui ........................   Passed    0.26 sec
+      Start 53: dialog
+53/77 Test #53: dialog ...........................   Passed    0.26 sec
+      Start 54: clipboard_rich
+54/77 Test #54: clipboard_rich ...................   Passed    0.25 sec
+      Start 55: webview_eval
+55/77 Test #55: webview_eval .....................   Passed    0.24 sec
+      Start 56: file_drop
+56/77 Test #56: file_drop ........................   Passed    0.25 sec
+      Start 57: pdf_export
+57/77 Test #57: pdf_export .......................   Passed    0.26 sec
+      Start 58: standard_edit_menu
+58/77 Test #58: standard_edit_menu ...............   Passed    0.26 sec
+      Start 59: quit_guard
+59/77 Test #59: quit_guard .......................   Passed    0.27 sec
+      Start 60: cocoa_quit_guard
+60/77 Test #60: cocoa_quit_guard .................   Passed    0.40 sec
+      Start 61: cocoa_window_lifetime
+61/77 Test #61: cocoa_window_lifetime ............***Failed   32.62 sec
+FAIL close-about-native-slot-detach: status=0 signal=0 completed=0 reuse_ok=1
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+SHOW_ABOUT
+{"level":"info","message":"about.window","fields":{"index":1}}
+CLOSE_WINDOW title=Window Lifetime Test releasedWhenClosed=0
+{"level":"info","message":"window.close_requested","fields":{{"index":0}}}
+SLOT_NOT_DETACHED index=1
+TERMINATE_BEGIN ownership_failed=0 slot_failed=1 mode=close-about-native-slot-detach
+SCENARIO_FAILED_SLOT
+{"level":"info","message":"window.closed","fields":{{"index":0}}}
+{"level":"info","message":"window.closed","fields":{{"index":1}}}
+
+cocoa_window_lifetime_test: 1 failure(s)
+PASS close-about-terminate: normal cleanup after window close
+PASS close-about-native-terminate: normal cleanup after window close
+PASS close-main-terminate: normal cleanup after window close
+PASS close-main-native-terminate: normal cleanup after window close
+PASS run-return-reset: normal cleanup after window close
+PASS close-main-slot-detach: normal cleanup after window close
+PASS close-about-slot-detach: normal cleanup after window close
+PASS close-main-native-suspend: normal cleanup after window close
+PASS about-reuse: normal cleanup after window close
+
+      Start 62: file_association
+62/77 Test #62: file_association .................   Passed    0.25 sec
+      Start 63: protocol_registration
+63/77 Test #63: protocol_registration ............   Passed    0.24 sec
+      Start 64: secret_store
+64/77 Test #64: secret_store .....................   Passed    0.25 sec
+      Start 65: dev_metrics_panel
+65/77 Test #65: dev_metrics_panel ................   Passed    0.38 sec
+      Start 66: generated_registry
+66/77 Test #66: generated_registry ...............   Passed    0.24 sec
+      Start 67: resource_leak
+67/77 Test #67: resource_leak ....................   Passed    0.56 sec
+      Start 68: e2e_webview
+68/77 Test #68: e2e_webview ......................   Passed    1.45 sec
+      Start 69: e2e_ipc
+69/77 Test #69: e2e_ipc ..........................   Passed    1.45 sec
+      Start 70: e2e_generated
+70/77 Test #70: e2e_generated ....................   Passed    1.45 sec
+      Start 71: e2e_asset
+71/77 Test #71: e2e_asset ........................   Passed    1.44 sec
+      Start 72: e2e_multi_window
+72/77 Test #72: e2e_multi_window .................   Passed    1.45 sec
+      Start 73: e2e_directory
+73/77 Test #73: e2e_directory ....................   Passed    1.45 sec
+      Start 74: e2e_directory_concurrent
+74/77 Test #74: e2e_directory_concurrent .........   Passed    1.48 sec
+      Start 75: e2e_not_found
+75/77 Test #75: e2e_not_found ....................   Passed    1.44 sec
+      Start 76: e2e_async_ipc
+76/77 Test #76: e2e_async_ipc ....................   Passed    1.45 sec
+      Start 77: e2e_update
+77/77 Test #77: e2e_update .......................   Passed    1.44 sec
+
+97% tests passed, 2 tests failed out of 77
+
+Label Time Summary:
+e2e    =  14.50 sec*proc (10 tests)
+gui    =  13.02 sec*proc (9 tests)
+
+Total Test time (real) =  78.03 sec
+
+The following tests FAILED:
+	 43 - system (Failed)
+	 61 - cocoa_window_lifetime (Failed)
+Errors while running CTest

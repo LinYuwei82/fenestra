@@ -1,0 +1,9 @@
+ee_harness[11607] artifact.deep_link_events ok
+ee_harness[11607] artifact.file_open_events ok
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+ee_harness[11607] artifact.instance_state primary
+ee_harness[11607] instance.forwarded ["fenestra-ee://fwd?b=2","/tmp/p3.fnsa"]
+ee_harness[11607] deep_link.opened fenestra-ee://fwd?b=2
+ee_harness[11607] file.opened ["/tmp/p3.fnsa"]
+{"level":"info","message":"instance.command","fields":{"args":2}}
+ee_harness[11607] artifact.quit page-timeout

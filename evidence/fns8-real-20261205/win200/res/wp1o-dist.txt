@@ -1,0 +1,5 @@
+SHOWCASE PARSE combo="Ctrl+Alt+F11" ok=1 norm="Ctrl+Alt+F11"
+SHOWCASE SUPPORTED hotkey=1
+SHOWCASE REGISTER id="showcase-1" status=ok
+SHOWCASE LIST count=1
+SHOWCASE SUMMARY hits=0 hold_ms=3000

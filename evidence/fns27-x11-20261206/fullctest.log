@@ -1,0 +1,181 @@
+Internal ctest changing into directory: /home/lin/fns-L2/build-fns
+Test project /home/lin/fns-L2/build-fns
+      Start  1: frame_codec
+ 1/85 Test  #1: frame_codec ......................   Passed    0.00 sec
+      Start  2: cmdgen
+ 2/85 Test  #2: cmdgen ...........................   Passed    0.00 sec
+      Start  3: cmdgen_phase2
+ 3/85 Test  #3: cmdgen_phase2 ....................   Passed    0.00 sec
+      Start  4: fuzz_seed_replay
+ 4/85 Test  #4: fuzz_seed_replay .................   Passed    0.00 sec
+      Start  5: kernel_headers
+ 5/85 Test  #5: kernel_headers ...................   Passed    0.00 sec
+      Start  6: platform_stub
+ 6/85 Test  #6: platform_stub ....................   Passed    0.09 sec
+      Start  7: runtime
+ 7/85 Test  #7: runtime ..........................   Passed    0.12 sec
+      Start  8: runtime_close
+ 8/85 Test  #8: runtime_close ....................   Passed    0.01 sec
+      Start  9: command_runtime
+ 9/85 Test  #9: command_runtime ..................   Passed    0.00 sec
+      Start 10: ipc
+10/85 Test #10: ipc ..............................   Passed    0.00 sec
+      Start 11: async_ipc
+11/85 Test #11: async_ipc ........................   Passed    1.07 sec
+      Start 12: async_ipc_contract
+12/85 Test #12: async_ipc_contract ...............   Passed    0.88 sec
+      Start 13: events_security
+13/85 Test #13: events_security ..................   Passed    0.00 sec
+      Start 14: asset
+14/85 Test #14: asset ............................   Passed    0.00 sec
+      Start 15: fs_commands
+15/85 Test #15: fs_commands ......................   Passed    0.01 sec
+      Start 16: fs_write_guard
+16/85 Test #16: fs_write_guard ...................   Passed    0.00 sec
+      Start 17: about
+17/85 Test #17: about ............................   Passed    0.00 sec
+      Start 18: main_thread_dispatch
+18/85 Test #18: main_thread_dispatch .............   Passed    0.08 sec
+      Start 19: hotkey_combo
+19/85 Test #19: hotkey_combo .....................   Passed    0.00 sec
+      Start 20: hotkey
+20/85 Test #20: hotkey ...........................   Passed    0.01 sec
+      Start 21: autostart
+21/85 Test #21: autostart ........................   Passed    0.01 sec
+      Start 22: window_state
+22/85 Test #22: window_state .....................   Passed    0.22 sec
+      Start 23: window_state_serialize
+23/85 Test #23: window_state_serialize ...........   Passed    0.00 sec
+      Start 24: window_frameless
+24/85 Test #24: window_frameless .................   Passed    0.01 sec
+      Start 25: shell_commands
+25/85 Test #25: shell_commands ...................   Passed    0.00 sec
+      Start 26: shell_exec
+26/85 Test #26: shell_exec .......................   Passed    1.90 sec
+      Start 27: http_commands
+27/85 Test #27: http_commands ....................   Passed    0.16 sec
+      Start 28: asset_bundle
+28/85 Test #28: asset_bundle .....................   Passed    0.00 sec
+      Start 29: dev_reload
+29/85 Test #29: dev_reload .......................   Passed    0.18 sec
+      Start 30: csp
+30/85 Test #30: csp ..............................   Passed    0.00 sec
+      Start 31: navigation
+31/85 Test #31: navigation .......................   Passed    0.00 sec
+      Start 32: single_instance
+32/85 Test #32: single_instance ..................   Passed    2.23 sec
+      Start 33: event_forwarding
+33/85 Test #33: event_forwarding .................   Passed    0.51 sec
+      Start 34: observability
+34/85 Test #34: observability ....................   Passed    0.00 sec
+      Start 35: log_file
+35/85 Test #35: log_file .........................   Passed    0.00 sec
+      Start 36: crash
+36/85 Test #36: crash ............................   Passed    0.01 sec
+      Start 37: config
+37/85 Test #37: config ...........................   Passed    0.00 sec
+      Start 38: webview_user_data
+38/85 Test #38: webview_user_data ................   Passed    0.00 sec
+      Start 39: state
+39/85 Test #39: state ............................   Passed    0.00 sec
+      Start 40: database
+40/85 Test #40: database .........................   Passed    0.00 sec
+      Start 41: cli_templates
+41/85 Test #41: cli_templates ....................   Passed    0.06 sec
+      Start 42: cli_gen
+42/85 Test #42: cli_gen ..........................   Passed    0.02 sec
+      Start 43: cli_build_errors
+43/85 Test #43: cli_build_errors .................   Passed    0.30 sec
+      Start 44: cli_package_resources
+44/85 Test #44: cli_package_resources ............   Passed    0.71 sec
+      Start 45: cli_release
+45/85 Test #45: cli_release ......................   Passed    0.08 sec
+      Start 46: cli_package
+46/85 Test #46: cli_package ......................   Passed    0.84 sec
+      Start 47: icon
+47/85 Test #47: icon .............................   Passed    0.32 sec
+      Start 48: i18n
+48/85 Test #48: i18n .............................   Passed    0.00 sec
+      Start 49: system
+49/85 Test #49: system ...........................   Passed    0.09 sec
+      Start 50: accessibility
+50/85 Test #50: accessibility ....................   Passed    0.05 sec
+      Start 51: plugin
+51/85 Test #51: plugin ...........................   Passed    0.25 sec
+      Start 52: plugin_manifest
+52/85 Test #52: plugin_manifest ..................   Passed    0.00 sec
+      Start 53: plugin_install
+53/85 Test #53: plugin_install ...................   Passed    0.01 sec
+      Start 54: plugin_signature
+54/85 Test #54: plugin_signature .................   Passed    0.01 sec
+      Start 55: plugin_host
+55/85 Test #55: plugin_host ......................   Passed    0.59 sec
+      Start 56: plugin_host_restart
+56/85 Test #56: plugin_host_restart ..............   Passed    1.65 sec
+      Start 57: plugin_host_reload
+57/85 Test #57: plugin_host_reload ...............   Passed    0.55 sec
+      Start 58: system_ui
+58/85 Test #58: system_ui ........................   Passed    0.01 sec
+      Start 59: dialog
+59/85 Test #59: dialog ...........................   Passed    0.01 sec
+      Start 60: clipboard_rich
+60/85 Test #60: clipboard_rich ...................   Passed    0.01 sec
+      Start 61: webview_eval
+61/85 Test #61: webview_eval .....................   Passed    0.01 sec
+      Start 62: file_drop
+62/85 Test #62: file_drop ........................   Passed    0.01 sec
+      Start 63: pdf_export
+63/85 Test #63: pdf_export .......................   Passed    0.01 sec
+      Start 64: standard_edit_menu
+64/85 Test #64: standard_edit_menu ...............   Passed    0.01 sec
+      Start 65: quit_guard
+65/85 Test #65: quit_guard .......................   Passed    0.01 sec
+      Start 66: linux_session_removed
+66/85 Test #66: linux_session_removed ............   Passed    0.02 sec
+      Start 67: gtk_window_lifetime
+67/85 Test #67: gtk_window_lifetime ..............   Passed    0.23 sec
+      Start 68: gtk_platform_lifetime
+68/85 Test #68: gtk_platform_lifetime ............   Passed    0.13 sec
+      Start 69: file_association
+69/85 Test #69: file_association .................   Passed    0.00 sec
+      Start 70: protocol_registration
+70/85 Test #70: protocol_registration ............   Passed    0.00 sec
+      Start 71: secret_store
+71/85 Test #71: secret_store .....................   Passed    0.01 sec
+      Start 72: dev_metrics_panel
+72/85 Test #72: dev_metrics_panel ................   Passed    0.11 sec
+      Start 73: generated_registry
+73/85 Test #73: generated_registry ...............   Passed    0.00 sec
+      Start 74: resource_leak
+74/85 Test #74: resource_leak ....................   Passed    0.31 sec
+      Start 75: e2e_webview
+75/85 Test #75: e2e_webview ......................   Passed    1.25 sec
+      Start 76: e2e_ipc
+76/85 Test #76: e2e_ipc ..........................   Passed    1.26 sec
+      Start 77: e2e_generated
+77/85 Test #77: e2e_generated ....................   Passed    1.25 sec
+      Start 78: e2e_asset
+78/85 Test #78: e2e_asset ........................   Passed    1.23 sec
+      Start 79: e2e_multi_window
+79/85 Test #79: e2e_multi_window .................   Passed    1.23 sec
+      Start 80: e2e_directory
+80/85 Test #80: e2e_directory ....................   Passed    1.26 sec
+      Start 81: e2e_directory_concurrent
+81/85 Test #81: e2e_directory_concurrent .........   Passed    3.30 sec
+      Start 82: e2e_not_found
+82/85 Test #82: e2e_not_found ....................   Passed    1.23 sec
+      Start 83: e2e_async_ipc
+83/85 Test #83: e2e_async_ipc ....................   Passed    1.28 sec
+      Start 84: e2e_showcase_clipboard
+84/85 Test #84: e2e_showcase_clipboard ...........   Passed    2.25 sec
+      Start 85: e2e_showcase_editor
+85/85 Test #85: e2e_showcase_editor ..............   Passed    1.24 sec
+
+100% tests passed, 0 tests failed out of 85
+
+Label Time Summary:
+e2e    =  16.79 sec*proc (11 tests)
+gui    =  13.49 sec*proc (10 tests)
+
+Total Test time (real) =  30.79 sec
+CTEST_RC=0

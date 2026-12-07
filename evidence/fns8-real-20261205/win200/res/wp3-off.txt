@@ -1,0 +1,3 @@
+SHOWCASE PREWRITE file="D:\fns8r\res\wp3.json" kind="offscreen"
+SHOWCASE RESTORED_GEOMETRY x=640 y=306 w=640 h=420 max=0
+SHOWCASE EXITED file="D:\fns8r\res\wp3.json"

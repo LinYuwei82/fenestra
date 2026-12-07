@@ -1,0 +1,35 @@
+TOP=2097155
+
+xwininfo: Window id: 0x200003 "小兔在线 · Fenestra 桌面外壳"
+
+  Absolute upper-left X:  0
+  Absolute upper-left Y:  0
+  Relative upper-left X:  0
+  Relative upper-left Y:  0
+  Width: 1280
+  Height: 800
+  Depth: 24
+  Visual: 0x1cf
+  Visual Class: TrueColor
+  Border width: 0
+  Class: InputOutput
+  Colormap: 0x200002 (not installed)
+  Bit Gravity State: NorthWestGravity
+  Window Gravity State: NorthWestGravity
+  Backing Store State: NotUseful
+  Save Under State: no
+  Map State: IsViewable
+  Override Redirect State: no
+  Corners:  +0+0  -160+0  -160-100  +0-100
+  -geometry 1280x800+0+0
+
+---CHILDREN---
+== 0x200004
+  Absolute upper-left X:  -1
+  Absolute upper-left Y:  -1
+  Width: 1
+  Height: 1
+  Map State: IsViewable
+  Visual Class: TrueColor
+  Class: InputOnly
+  Override Redirect State: no

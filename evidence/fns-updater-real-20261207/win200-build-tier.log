@@ -1,0 +1,71 @@
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  1>Checking Build System
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  validator.cpp
+  generator.cpp
+  parser.cpp
+  visitor.cpp
+  emitter.cpp
+  lexer.cpp
+  type_map.cpp
+  正在编译...
+  parser.cpp
+  emitter.cpp
+  type_map.cpp
+  generator.cpp
+  visitor.cpp
+  validator.cpp
+  lexer.cpp
+  fns_cmdgen.vcxproj -> D:\fns-lineD-20261207\build-tier\Release\fns_cmdgen.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  icon.cpp
+cl : 命令行  warning D9025: 正在重写“/W1”(用“/w”) [D:\fns-lineD-20261207\build-tier\fns_icon.vcxproj]
+  stb_impl.cpp
+  正在编译...
+cl : 命令行  warning D9025: 正在重写“/W1”(用“/w”) [D:\fns-lineD-20261207\build-tier\fns_icon.vcxproj]
+  stb_impl.cpp
+  icon.cpp
+  fns_icon.vcxproj -> D:\fns-lineD-20261207\build-tier\Release\fns_icon.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  embed.cpp
+  package_cmd.cpp
+  release_trust.cpp
+  release_config.cpp
+  package_resources.cpp
+  templates.cpp
+  templates_common.cpp
+  templates_extra.cpp
+  release_secret.cpp
+  main.cpp
+  templates_project.cpp
+  dev_server.cpp
+  release_pipeline.cpp
+  release.cpp
+  release_stages.cpp
+  release_remote.cpp
+  cli_common.cpp
+  proc.cpp
+  正在编译...
+  embed.cpp
+  templates_common.cpp
+  package_resources.cpp
+  release_trust.cpp
+  release_config.cpp
+  templates_extra.cpp
+  main.cpp
+  templates.cpp
+  release.cpp
+  release_remote.cpp
+  release_stages.cpp
+  templates_project.cpp
+  package_cmd.cpp
+  release_secret.cpp
+  dev_server.cpp
+  release_pipeline.cpp
+  proc.cpp
+  cli_common.cpp
+  fns_cli.vcxproj -> D:\fns-lineD-20261207\build-tier\Release\fns.exe

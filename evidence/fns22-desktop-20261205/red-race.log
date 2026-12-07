@@ -1,0 +1,13 @@
+F22-WP begin mode=race pid=337528
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+---- PHASE P0-initial window_count=1 ----
+{"level":"info","message":"about.window","fields":{"index":1}}
+INVOKE P1-thread1 ok
+INVOKE P1-thread2 ok
+---- PHASE P1-race-two-open window_count=2 ----
+DETAIL about-owned hwnd=00000000004102D4
+QUIT-BEGIN
+QUIT-CALLED
+ACTOR-DONE
+[1205/121344.543:ERROR:ui\gfx\win\window_impl.cc:172] Failed to unregister class Chrome_WidgetWin_0. Error = 1411
+^C

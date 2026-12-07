@@ -1,0 +1,1 @@
+fns: release.public_key 须为 64-hex（应用侧钉扎公钥，可入库）。确要零凭据发布＝release.trust_tier = "simple" 且不配 secret_key_ref

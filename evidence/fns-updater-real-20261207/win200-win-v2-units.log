@@ -1,0 +1,66 @@
+Test project D:/fns-lineD-20261207/build-upd
+      Start 17: error
+ 1/24 Test #17: error ............................   Passed    0.07 sec
+      Start 18: version
+ 2/24 Test #18: version ..........................   Passed    0.07 sec
+      Start 19: channel
+ 3/24 Test #19: channel ..........................   Passed    0.07 sec
+      Start 20: updater_options
+ 4/24 Test #20: updater_options ..................   Passed    0.08 sec
+      Start 21: http_iface
+ 5/24 Test #21: http_iface .......................   Passed    0.08 sec
+      Start 22: manifest
+Could not find executable D:/fns-lineD-20261207/build-upd/Release/manifest_test.exe
+Looked in the following places:
+D:/fns-lineD-20261207/build-upd/Release/manifest_test.exe
+D:/fns-lineD-20261207/build-upd/Release/manifest_test.exe.exe
+D:/fns-lineD-20261207/build-upd/Release/Release/manifest_test.exe
+D:/fns-lineD-20261207/build-upd/Release/Release/manifest_test.exe.exe
+Release/D:/fns-lineD-20261207/build-upd/Release/manifest_test.exe
+Release/D:/fns-lineD-20261207/build-upd/Release/manifest_test.exe.exe
+Unable to find executable: D:/fns-lineD-20261207/build-upd/Release/manifest_test.exe
+ 6/24 Test #22: manifest .........................***Not Run   0.00 sec
+      Start 23: keyring
+ 7/24 Test #23: keyring ..........................   Passed    0.27 sec
+      Start 24: release_state
+ 8/24 Test #24: release_state ....................   Passed    0.12 sec
+      Start 25: trust
+ 9/24 Test #25: trust ............................   Passed    0.27 sec
+      Start 26: download
+10/24 Test #26: download .........................   Passed    0.13 sec
+      Start 27: download_verify
+11/24 Test #27: download_verify ..................   Passed    0.09 sec
+      Start 28: feed
+12/24 Test #28: feed .............................   Passed    0.25 sec
+      Start 29: pe_probe
+13/24 Test #29: pe_probe .........................   Passed    0.18 sec
+      Start 30: nsis_verify
+14/24 Test #30: nsis_verify ......................   Passed    0.08 sec
+      Start 31: apply
+15/24 Test #31: apply ............................   Passed    0.11 sec
+      Start 32: events
+16/24 Test #32: events ...........................   Passed    0.07 sec
+      Start 33: install
+17/24 Test #33: install ..........................   Passed    0.14 sec
+      Start 34: service
+18/24 Test #34: service ..........................   Passed    0.40 sec
+      Start 35: service_policy
+19/24 Test #35: service_policy ...................   Passed    0.17 sec
+      Start 36: security_level
+20/24 Test #36: security_level ...................   Passed    0.12 sec
+      Start 37: pkg_sign
+21/24 Test #37: pkg_sign .........................   Passed    0.12 sec
+      Start 38: cancel_event
+22/24 Test #38: cancel_event .....................   Passed    0.16 sec
+      Start 39: electron_feed
+23/24 Test #39: electron_feed ....................   Passed    0.12 sec
+      Start 40: electron_chain
+24/24 Test #40: electron_chain ...................   Passed    0.12 sec
+
+96% tests passed, 1 tests failed out of 24
+
+Total Test time (real) =   4.65 sec
+
+The following tests FAILED:
+	 22 - manifest (Not Run)
+Errors while running CTest

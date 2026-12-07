@@ -1,0 +1,12 @@
+```cpp
+class FsTemporaryScope {  // 进程级、线程安全；不可复制，经 shared_ptr 共享
+   public:
+    static constexpr std::size_t kMaxPaths = 256;  // 超出按登记顺序淘汰最旧条目
+    void add(const std::filesystem::path& path);
+    void add(const std::vector<std::filesystem::path>& paths);
+    bool contains(const std::filesystem::path& path) const;
+    std::size_t size() const;
+    void clear();
+};
+// Runtime 侧：std::shared_ptr<FsTemporaryScope> fs_temporary_scope() const;
+```

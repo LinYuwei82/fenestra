@@ -1,0 +1,49 @@
+F18-REPRO begin mode=noclose+race pid=346564
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+---- SCREEN P0 ----
+PROC is_dpi_aware=1 awareness=PER_MONITOR
+SCREEN gdi_logpix=96 desktop_phys=1920x1080 monitor=1920x1080 monitor_dpi=96 work=1920x1032@(0,0)
+---- PHASE P0-initial window_count=1 ----
+ENUM hwnd=00000000001A09CE vis=1 class=FenestraWindow title=[F18 Main] rect=1296x839@(156,156) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000002A0A0E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002C064C vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+{"level":"info","message":"about.window","fields":{"index":1}}
+INVOKE P0.5-thread1 ok
+INVOKE P0.5-thread2 ok
+---- PHASE P0.5-race-first-open window_count=2 ----
+ENUM hwnd=00000000004400BE vis=1 class=FenestraWindow title=[关于 F18] rect=576x719@(234,234) thick=0 maxbox=0 minbox=1
+ENUM hwnd=00000000001A09CE vis=1 class=FenestraWindow title=[F18 Main] rect=1296x839@(156,156) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000002A0A0E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002C064C vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+DETAIL about-owned hwnd=00000000004400BE win=576x719@(234,234) dwm=ok 562x712@(241,234) client=560x680 dpi=96 awareness=PER_MONITOR
+INVOKE P1a ok
+INVOKE P1b ok
+---- PHASE P1-double-invoke window_count=2 ----
+ENUM hwnd=00000000004400BE vis=1 class=FenestraWindow title=[关于 F18] rect=576x719@(234,234) thick=0 maxbox=0 minbox=1
+ENUM hwnd=00000000001A09CE vis=1 class=FenestraWindow title=[F18 Main] rect=1296x839@(156,156) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000002A0A0E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002C064C vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+DETAIL about-owned hwnd=00000000004400BE win=576x719@(234,234) dwm=ok 562x712@(241,234) client=560x680 dpi=96 awareness=PER_MONITOR
+INVOKE P3-thread2 ok
+INVOKE P3-thread1 ok
+---- PHASE P3-race window_count=2 ----
+ENUM hwnd=00000000004400BE vis=1 class=FenestraWindow title=[关于 F18] rect=576x719@(234,234) thick=0 maxbox=0 minbox=1
+ENUM hwnd=00000000001A09CE vis=1 class=FenestraWindow title=[F18 Main] rect=1296x839@(156,156) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000002A0A0E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002C064C vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+DETAIL about-owned hwnd=00000000004400BE win=576x719@(234,234) dwm=ok 562x712@(241,234) client=560x680 dpi=96 awareness=PER_MONITOR
+INVOKE P4-open ok
+---- SCREEN P4 ----
+PROC is_dpi_aware=1 awareness=PER_MONITOR
+SCREEN gdi_logpix=96 desktop_phys=1920x1080 monitor=1920x1080 monitor_dpi=96 work=1920x1032@(0,0)
+---- PHASE P4-after-maximize window_count=2 ----
+ENUM hwnd=00000000001A09CE vis=1 class=FenestraWindow title=[F18 Main] rect=1936x1048@(-8,-8) thick=1 maxbox=1 minbox=1
+ENUM hwnd=00000000004400BE vis=1 class=FenestraWindow title=[关于 F18] rect=576x719@(234,234) thick=0 maxbox=0 minbox=1
+ENUM hwnd=00000000002A0A0E vis=0 class=IME title=[Default IME] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+ENUM hwnd=00000000002C064C vis=0 class=MSCTFIME UI title=[MSCTFIME UI] rect=0x0@(0,0) thick=0 maxbox=0 minbox=0
+DETAIL about-owned hwnd=00000000004400BE win=576x719@(234,234) dwm=ok 562x712@(241,234) client=560x680 dpi=96 awareness=PER_MONITOR
+CLAMP P5 requested=566x680@(1820,10)
+DETAIL clamp-probe hwnd=00000000004807E8 win=566x680@(1820,10) dwm=ok 552x673@(1827,10) client=550x641 dpi=96 awareness=PER_MONITOR
+WAITFILE begin
+WAITFILE end
+DONE8

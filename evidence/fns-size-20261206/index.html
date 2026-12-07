@@ -1,0 +1,1026 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/evidence/fns-size-20261206/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>fenestra vs Tauri 2 尺寸实测档（2026-12-06 凌晨） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fenestra-vs-tauri-2-2026-12-06" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href="../.." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              fenestra vs Tauri 2 尺寸实测档（2026-12-06 凌晨）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#macos-1583-arm64" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        结论表（macOS 15.8.3 / arm64，裸可执行）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        环境与源码锚
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#taurireprosh" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        对照工程三坑（原件 tauri/，repro.sh 已含）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#-oz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        -Oz 生效的后置证明（判据件）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dead_strip" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        dead_strip 风险与实测残项
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        未测面（勿据本表宣称）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tauri-2-github-release-2026-1011" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        外部参照：真实 Tauri 2 发布产物（GitHub Release 资产，2026-10/11）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        对外引用建议（只引这两条）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        目录清单
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        环境注（复现障碍）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fenestra-vs-tauri-2-2026-12-06">fenestra vs Tauri 2 尺寸实测档（2026-12-06 凌晨）<a class="headerlink" href="#fenestra-vs-tauri-2-2026-12-06" title="Permanent link">&para;</a></h1>
+<p>跨平台桌面框架体积口径的<strong>同机对照</strong>实测。此前对外/社区数字混着平台、profile 和产物形态引，
+本档把三者钉死，供 docs 与对外材料引用。原始读数见 <code>logs/size-results-20261206.txt</code>。</p>
+<h2 id="macos-1583-arm64">结论表（macOS 15.8.3 / arm64，裸可执行）<a class="headerlink" href="#macos-1583-arm64" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>档</th>
+<th>Tauri 2.13.0</th>
+<th>fenestra</th>
+<th>倍数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>默认 release，未 strip</td>
+<td>10,253,824 B</td>
+<td>1,094,440 B</td>
+<td>9.4×</td>
+</tr>
+<tr>
+<td>默认 release ＋ <code>strip -x</code></td>
+<td>7,038,544 B（6.71 MiB）</td>
+<td>777,656 B（759 KiB）</td>
+<td>9.1×</td>
+</tr>
+<tr>
+<td>体积优先（<code>opt-level="s"</code> ／ <code>-O3</code>+dead_strip）</td>
+<td>3,220,800 B</td>
+<td>705,008 B（688 KiB）</td>
+<td>4.6×</td>
+</tr>
+<tr>
+<td><strong>双方各自最省（<code>opt-level="z"</code> ／ <code>-Oz</code>+dead_strip）</strong></td>
+<td><strong>2,418,864 B（2.31 MiB）</strong></td>
+<td><strong>563,968 B（551 KiB）</strong></td>
+<td><strong>4.3×</strong></td>
+</tr>
+<tr>
+<td><code>__text</code> 段（最省档）</td>
+<td>1,605,168 B</td>
+<td>288,056 B</td>
+<td>5.6×</td>
+</tr>
+</tbody>
+</table>
+<p>两条可直接引用的判读：</p>
+<ol>
+<li><strong>「可小于 600KB」在 mac arm64 实测成立</strong>＝551 KiB，前提是完全走显式体积档
+   （<code>-Oz -DNDEBUG</code> 覆盖工程默认 <code>-O3</code> ＋ <code>-Wl,-dead_strip</code> ＋ <code>strip -x</code>）。
+   工程默认 Release 口径是 759 KiB。docs 现有目标值是
+   <a href="../../cpp-desktop-framework.html">cpp-desktop-framework.html</a> 的 <code>&lt; 3 MB</code>，本档远优于该目标。</li>
+<li><strong>Tauri 官方首页宣称的「最小 600KB」在本机不可复现</strong>：依赖树裁到只剩 <code>tauri</code> 一个 crate
+   （零插件、无 tray/dialog/spawn）、前端 423 B、图标 299 B，再叠 <code>opt-level="z"</code> +
+   <code>lto="fat"</code> + <code>codegen-units=1</code> + <code>panic="abort"</code> + <code>strip=true</code>，仍是 <strong>2.31 MiB</strong>。
+   社区流传的 2.8–3.9 MB 是 <strong>Windows x64 exe</strong> 口径，与 mac 不可互推。</li>
+</ol>
+<p>差距来源是代码段而非资源：Tauri 1.53 MiB <code>__text</code>（Rust std + tokio + serde_json +
+wry/tao/muda/keyboard-types 的单态化）vs fenestra 281 KiB。两侧前端体量相同时该比值不变。</p>
+<h2 id="_1">环境与源码锚<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fenestra 源</td>
+<td><code>HEAD = d11ab6c79b4a01dac50eb092e636d093651aa6ba</code>；<strong>测量当时</strong> dirty 5 项全在 <code>docs/evidence/</code>，<code>src/</code>＋<code>include/</code> 净 ⇒ 所编框架源即 HEAD（默认 Release 实编 flags＝<code>-O3 -DNDEBUG</code>，见 <code>logs/profile-proof.txt</code>）</td>
+</tr>
+<tr>
+<td>对照 crate</td>
+<td>tauri 2.13.0 ＋ tauri-build 2.8.0 ＋ serde/serde_json，依赖树 <strong>212 个 crate</strong>（三档日志各自 <code>Compiling</code> 唯一计数一致）</td>
+</tr>
+<tr>
+<td>工具链</td>
+<td>Apple clang 17.0.0（clang-1700.6.4.2）、cmake 4.4.2、rustc/cargo 1.100.1</td>
+</tr>
+<tr>
+<td>fenestra 样本</td>
+<td><code>asset_smoke</code> / <code>ipc_smoke</code>：只链 <code>fns_kernel + fns_platform</code>，无业务代码、无内嵌资产 ⇒ 框架地板值</td>
+</tr>
+<tr>
+<td>zstd</td>
+<td>动态链接（<code>libzstd.dylib</code>），<strong>不计入</strong>二进制，非可裁项</td>
+</tr>
+</tbody>
+</table>
+<h2 id="taurireprosh">对照工程三坑（原件 <code>tauri/</code>，<code>repro.sh</code> 已含）<a class="headerlink" href="#taurireprosh" title="Permanent link">&para;</a></h2>
+<ol>
+<li>扁平布局（<code>tauri.conf.json</code> 与 <code>src/</code> 同级，非模板的 <code>src-tauri/</code>）时 <code>frontendDist</code> 必须写
+   <code>"dist"</code>；写模板惯常的 <code>"../dist"</code> 会让 <code>generate_context!</code> 报 <em>path doesn't exist</em>。</li>
+<li>capabilities 查找路径是 conf 同级的 <code>../capabilities</code>，放错只影响权限嵌入，不影响尺寸。</li>
+<li>缺 <code>icons/icon.png</code> 时 <code>generate_context!</code> 直接 proc macro panic（报 <em>failed to open icon</em>）。
+   本档用 299 B 纯色 128×128 PNG——<strong>这一条对 Tauri 有利</strong>（模板真实图标集更大），比值只会被低估。</li>
+</ol>
+<p><code>tauri/Cargo.toml</code> 存的是最省档（<code>opt-level="z"</code>）终态；<code>"s"</code> 档改一个字即可，见 <code>repro.sh</code>。</p>
+<h2 id="-oz"><code>-Oz</code> 生效的后置证明（判据件）<a class="headerlink" href="#-oz" title="Permanent link">&para;</a></h2>
+<ul>
+<li>只给 <code>-DCMAKE_CXX_FLAGS="-Oz"</code> 时 <code>flags.make</code> 是 <strong><code>-Oz -O3 -DNDEBUG</code></strong>——工程 Release 的 <code>-O3</code>
+  在后面顶掉它，等于没生效。真生效需 <code>-DCMAKE_CXX_FLAGS_RELEASE="-Oz -DNDEBUG"</code>，
+  <code>flags.make</code> 显示 <strong><code>-Oz -Oz -DNDEBUG</code></strong>（见 <code>logs/profile-proof.txt</code>）。</li>
+<li><strong>未 strip 的数不可跨 profile 横比</strong>：<code>-Oz</code> 档未 strip 反而更大（1,034,568 &gt; 993,336），
+  符号表口径不同；本表一律以 strip 后与 <code>__text</code> 为准。</li>
+</ul>
+<h2 id="dead_strip">dead_strip 风险与实测残项<a class="headerlink" href="#dead_strip" title="Permanent link">&para;</a></h2>
+<p><code>-Wl,-dead_strip</code> 对静态自注册是真风险。本档在 <code>-Oz</code> 树内实跑：</p>
+<div class="highlight"><pre><span></span><code>generated_registry_test: ALL PASS
+command_runtime_test:    ALL PASS
+</code></pre></div>
+<p><strong>边界</strong>：这两个是 library 级用例，未覆盖 WebView 侧的 e2e 注册面。把该档做成发布预设之前，
+需补一次 e2e 反向锚（否则省下的 71 KiB 可能换静默功能缺失）；<code>-Oz</code> 的 IPC 吞吐代价也未测。</p>
+<h2 id="_2">未测面（勿据本表宣称）<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Windows / Debian 两平台未量</strong>——本表只对 mac arm64 成立。</li>
+<li><strong>交付产物面未量</strong>：<code>.app</code>/DMG/MSI/AppImage 一侧都没做，与"裸 exe"不同口径。</li>
+<li>含前端资产的真实 fenestra 应用（如 <code>showcase_editor</code>）未量。</li>
+<li><code>-Oz</code> 未进任何 CMake 预设，未做性能回归。</li>
+</ul>
+<h2 id="tauri-2-github-release-2026-1011">外部参照：真实 Tauri 2 发布产物（GitHub Release 资产，2026-10/11）<a class="headerlink" href="#tauri-2-github-release-2026-1011" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>应用</th>
+<th>macOS arm64</th>
+<th>Windows</th>
+<th>Linux</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pake V3.21.0（近空前端）</td>
+<td>12,637,572 B <code>.dmg</code></td>
+<td>3,870,720 B <code>.msi</code></td>
+<td>83,679,736 B AppImage</td>
+</tr>
+<tr>
+<td>BongoCat v2.4.1（Vue3＋canvas）</td>
+<td>11,432,656 B <code>.dmg</code></td>
+<td>11,018,656 B <code>.exe</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>pot-desktop 3.0.7（带额外资源）</td>
+<td>36,444,036 B <code>.dmg</code></td>
+<td>—</td>
+<td>116,344,000 B AppImage</td>
+</tr>
+</tbody>
+</table>
+<p>同一框架跨打包格式差一个数量级 ⇒ 任何体积引用必须写明"哪个产物、哪平台、什么 profile"。</p>
+<h2 id="_3">对外引用建议（只引这两条）<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<ol>
+<li>「同机 macOS/arm64、双方各自体积优先编译档、strip 后裸可执行：<strong>fenestra 551 KiB vs
+   Tauri 2 2.31 MiB</strong>（≈4.3×）」</li>
+<li>不写「600KB 跨平台成立」——目前只有 mac 实测，Windows/Debian 两档补齐前只说单平台。</li>
+</ol>
+<h2 id="_4">目录清单<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logs/size-results-20261206.txt</code></td>
+<td>10 个产物的字节数＋sha256 全值＋<code>__text</code>（原始读数）</td>
+</tr>
+<tr>
+<td><code>logs/profile-proof.txt</code></td>
+<td><code>flags.make</code> 的 <code>-Oz</code> 生效证明＋三档 profile 取值</td>
+</tr>
+<tr>
+<td><code>logs/tauri-{build,opt,z}.log</code></td>
+<td>Tauri 三档 cargo 构建日志（各 212 crate 依赖清单）</td>
+</tr>
+<tr>
+<td><code>logs/fns-*.log</code></td>
+<td>fenestra 侧 cmake configure/编译日志</td>
+</tr>
+<tr>
+<td><code>tauri/**</code></td>
+<td>最小对照工程原件（含 <code>.cargo/config.toml</code> 的 rsproxy 镜像配置）</td>
+</tr>
+<tr>
+<td><code>regtests/*.out</code></td>
+<td><code>-Oz</code> 树内注册面用例 stdout</td>
+</tr>
+<tr>
+<td><code>repro.sh</code></td>
+<td>整条 ladder 的一键复现</td>
+</tr>
+</tbody>
+</table>
+<p>提交注：<code>.gitignore:47</code> 的 <code>*.log</code> 会挡掉 <code>logs/*.log</code> 七件，入库需 <code>git add -f</code>；
+<code>size-results-20261206.txt</code> / <code>profile-proof.txt</code> / <code>regtests/*.out</code> 不在忽略面内。</p>
+<h2 id="_5">环境注（复现障碍）<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
+<ul>
+<li>cargo 直连 crates.io 会卡在 <code>Updating crates.io index</code>（同端点 curl 0.36 s 即通），本档改用
+  工程内 <code>.cargo/config.toml</code> 的 rsproxy sparse 镜像；系统无代理设置。</li>
+<li><code>raw.githubusercontent.com</code> 下载超时，取仓库内容走 <code>gh api</code>。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.footer"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

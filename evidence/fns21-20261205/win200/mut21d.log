@@ -1,0 +1,4 @@
+FAIL D:\fns21\tests\win32_window_lifetime_test.cpp:79: loop_alive_after_secondary
+FAIL D:\fns21\tests\win32_window_lifetime_test.cpp:81: !main_raw->is_open()
+FAIL D:\fns21\tests\win32_window_lifetime_test.cpp:111: alive_after_all_destroyed
+win32_window_lifetime: 3 failures

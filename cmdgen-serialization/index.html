@@ -1,0 +1,1470 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/cmdgen-serialization/">
+      
+      
+        <link rel="prev" href="../external-events/">
+      
+      
+        <link rel="next" href="../migration/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>命令序列化设计 - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cmdgen-struct-64-issue-4-phase-2" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              命令序列化设计
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 背景与现状
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 已拍板口径（决策记录）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 端到端口径表（新契约，文档同步的依据）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 设计明细
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 设计明细">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-valueincludefnscommand_runtimeh-srckernelcommand_runtimecpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 运行时 Value（include/fns/command_runtime.h + src/kernel/command_runtime.cpp）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-type_mapcpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 type_map.cpp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-validatorcpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 validator.cpp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-emittercpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 emitter.cpp（核心增量）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-client-packagesfenestra-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 client 包（packages/fenestra-client）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 测试矩阵
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 文档同步清单
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 风险与边界（逐条关闭清单）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 执行序与交账映射
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 背景与现状
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 已拍板口径（决策记录）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 端到端口径表（新契约，文档同步的依据）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 设计明细
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. 设计明细">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-valueincludefnscommand_runtimeh-srckernelcommand_runtimecpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 运行时 Value（include/fns/command_runtime.h + src/kernel/command_runtime.cpp）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#42-type_mapcpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.2 type_map.cpp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#43-validatorcpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.3 validator.cpp
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#44-emittercpp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.4 emitter.cpp（核心增量）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#45-client-packagesfenestra-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.5 client 包（packages/fenestra-client）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 测试矩阵
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 文档同步清单
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 风险与边界（逐条关闭清单）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 执行序与交账映射
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="cmdgen-struct-64-issue-4-phase-2">cmdgen 序列化方案：struct 返回值与 64 位整型（issue #4 · phase 2）<a class="headerlink" href="#cmdgen-struct-64-issue-4-phase-2" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>状态：<strong>已拍板，待实现</strong>。四项口径由维护者于 2026-12-04 确认；本文档是实现与审查的唯一依据，代码改动逐条对应本文。</p>
+<p>范围声明：本文只覆盖 fenestra 框架侧（runtime + cmdgen + 前端绑定生成 + 文档）。<strong>mdpad 4 个手写 JSON 绕行命令的转换后置</strong>，等 #6 Phase B session 对 <code>commands.cpp/h</code> 的改动落账后单独一笔执行（决策：框架先行，消费后置；关账评论分两段交账）。</p>
+</blockquote>
+<h2 id="1">1. 背景与现状<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p>phase 1（已双推，main=<code>3f82a0d</code>）只做诊断与封堵，不支持出码：</p>
+<ul>
+<li><code>tools/cmdgen/src/validator.cpp</code> 对 struct 返回值（:106-109）与 64 位整型参数/返回值（:32-38）一律报错退出，无产物落盘——"类型撒谎"被拒绝出码掩盖，未真正移除。</li>
+<li><code>include/fns/command_runtime.h</code> 的整型模板 <code>Value::from</code> 对所有整型输出<strong>裸 JSON number</strong>（:36-40）；而 <code>tools/cmdgen/src/type_map.cpp</code> 把 int64/uint64 映射为 TS <code>string</code>（:163-167，防 JS 2^53 精度丢失）——两侧口径相反。</li>
+<li><code>src/kernel/command_runtime.cpp</code> 的 <code>to_json()</code>（:103-120）会把"单个 JSON 字符串值"解码去引号回传（防 string 返回值双重编码）。<strong>陷阱</strong>：64 位若简单包成 <code>Value("\"123\"")</code>，引号会在这里被剥掉。</li>
+<li><code>tools/cmdgen/src/emitter.cpp</code>：struct 参数已走 <code>fns::Codec&lt;T&gt;::from</code>（:177）；返回值恒走 <code>Value::from</code>（:186-193），无 struct 分支；TS 绑定 <code>invoke&lt;ts_return&gt;(…)</code> 直接透传原始文本、不 parse（:146-152）。</li>
+<li><code>packages/fenestra-client</code>：<code>invoke</code> resolve 原始响应文本、不自动 JSON.parse（设计决策，index.js:24 与 index.d.ts:37-41 均有注释）。</li>
+<li><code>fns::Codec</code> 仅声明未实例化（command_runtime.h:109-113），全仓无任何特化用户。</li>
+<li><code>fns::Value</code> 目前<strong>没有任何单元测试</strong>（tests/ 下无引用）。</li>
+<li><code>fns::kernel::json_escape</code> 在 <code>include/fns/kernel/log.h:65</code> 公开，可直接被生成物复用。</li>
+</ul>
+<h2 id="2">2. 已拍板口径（决策记录）<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>决策点</th>
+<th>口径</th>
+<th>落选方案与原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D1</td>
+<td>struct 返回值 C++ 侧</td>
+<td><strong>生成端聚合序列化</strong>：cmdgen 按 <code>StructDecl</code> 字段表自动生成序列化函数，应用直接 <code>return struct</code></td>
+<td>手写 <code>Codec&lt;T&gt;::to</code> 特化：与参数对称但每个结构体两份样板，mdpad 绕行只是挪位置，收益有限</td>
+</tr>
+<tr>
+<td>D2</td>
+<td>前端 parse 语义</td>
+<td><strong>生成绑定内显式 parse</strong>：非 string 返回值的绑定出 <code>.then(t =&gt; JSON.parse(t) as T)</code></td>
+<td>帧 flag 自动 parse：要动 IPC 帧协议 + 内置客户端脚本 + 双端一致性测试，且推翻"invoke 不自动 parse"的既有决策；client 新增 <code>invokeJson</code>：牵动 npm 发布链与版本耦合</td>
+</tr>
+<tr>
+<td>D3</td>
+<td>int64/uint64</td>
+<td>C++ 出<strong>带引号 JSON 串</strong>，TS 维持 <code>string</code></td>
+<td>裸数字 + TS 改 number：推翻 phase 1 review"防 2^53 精度丢失"立场，超限值静默失真</td>
+</tr>
+<tr>
+<td>D4</td>
+<td>mdpad 收口</td>
+<td><strong>框架先行</strong>；4 命令转正式签名 + 真机回归等 #6 Phase B 落账后另笔</td>
+<td>现在并发改 commands.cpp/h：与 Phase B session 冲突/rebase 成本</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3">3. 端到端口径表（新契约，文档同步的依据）<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>C++ 返回类型</th>
+<th>Value 文本</th>
+<th>帧文本（to_json 后）</th>
+<th>生成绑定</th>
+<th>前端收到</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::string</code> / <code>std::string_view</code></td>
+<td><code>"…"</code></td>
+<td>解码去引号 → 原始文本</td>
+<td><code>invoke&lt;string&gt;(…)</code> 透传</td>
+<td><code>string</code>（现状不变）</td>
+</tr>
+<tr>
+<td><code>bool</code> / 32 位内整型 / <code>float</code> / <code>double</code></td>
+<td><code>true</code> / <code>42</code> / <code>3.5</code></td>
+<td>同左（JSON 文本）</td>
+<td><code>invoke&lt;string&gt;(…).then(t =&gt; JSON.parse(t) as number/boolean)</code></td>
+<td><code>number</code> / <code>boolean</code></td>
+</tr>
+<tr>
+<td><code>int64_t</code> / <code>uint64_t</code> / <code>long long</code> / <code>std::size_t</code></td>
+<td><code>"42"</code>（带引号，不被剥）</td>
+<td><code>"42"</code></td>
+<td>同上，cast <code>string</code></td>
+<td><code>string</code></td>
+</tr>
+<tr>
+<td>本文件已声明 struct</td>
+<td><code>{"…":…}</code></td>
+<td>原样</td>
+<td>同上，cast <code>Struct</code></td>
+<td>对象</td>
+</tr>
+</tbody>
+</table>
+<p>统一判据一句话：<strong>C++ 返回类型为 <code>std::string</code> / <code>std::string_view</code> → 绑定透传；其余一律绑定层自动 JSON.parse</strong>。注意判定基准是 C++ 返回类型而非 TS 类型——int64 组在 TS 侧同样是 <code>string</code>，但帧文本带引号，必须 parse 才能得到不带引号的字符串值。这条同时保住 mdpad 现行"命令返回 JSON 文本、前端自 parse"的用法（string 返回值零变化）。</p>
+<h2 id="4">4. 设计明细<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<h3 id="41-valueincludefnscommand_runtimeh-srckernelcommand_runtimecpp">4.1 运行时 <code>Value</code>（include/fns/command_runtime.h + src/kernel/command_runtime.cpp）<a class="headerlink" href="#41-valueincludefnscommand_runtimeh-srckernelcommand_runtimecpp" title="Permanent link">&para;</a></h3>
+<ol>
+<li>私有构造扩为 <code>Value(std::string text, bool is_error, bool json_text = false)</code>，新增成员 <code>bool json_text_ = false</code>。语义：text_ 已是最终 JSON 文本，<code>to_json()</code> 不得解码。</li>
+<li>整型模板按宽度拆两个约束：</li>
+<li><code>sizeof(T) &lt; 8</code>（非 bool）：现行为逐字不变（裸数字）；</li>
+<li><code>sizeof(T) == 8</code>（非 bool）：新分支 <code>Value("\"" + std::to_string(value) + "\"", false, true)</code>。</li>
+<li><code>to_json()</code> 首行改为 <code>if (error_ || json_text_) return text_;</code>，其余解码路径不动。</li>
+<li><strong>删除 <code>Codec&lt;T&gt;::to</code> 声明</strong>：聚合序列化路线下该扩展点是死 API（字段矩阵不支持时 validator 直接报错，不给 Codec::to 兜底口子）；留声明属半成品。<code>Codec&lt;T&gt;::from</code>（参数解码）保留。</li>
+<li>边界盘点：全仓 <code>Value::from(</code> 调用点（fs 命令、cmdgen 生成物、dialog 路径）中 <code>sizeof==8</code> 实参逐一列出供 diff 审查确认无隐性行为变化。</li>
+</ol>
+<h3 id="42-type_mapcpp">4.2 type_map.cpp<a class="headerlink" href="#42-type_mapcpp" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>现映射</th>
+<th>新映射</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>long</code> / <code>unsigned long</code></td>
+<td>number / 未映射</td>
+<td><strong>拒绝</strong>（<code>to_ts_type</code> 返回 nullopt，validator 定向报错）</td>
+<td>宽度平台相关（Win 32 / Unix 64），序列化口径无法统一；phase 1 拒绝在前，无既有生成物受影响</td>
+</tr>
+<tr>
+<td><code>std::size_t</code> / <code>size_t</code></td>
+<td>number</td>
+<td><strong>string</strong>（并入 64 位组）</td>
+<td>受支持平台上均 64 位，运行时 <code>sizeof==8</code> 会加引号，TS 必须跟改才不撒谎</td>
+</tr>
+<tr>
+<td><code>std::optional&lt;T&gt;</code></td>
+<td><code>T \| undefined</code></td>
+<td><strong><code>T \| null</code></strong></td>
+<td>序列化缺省出 <code>null</code>（JSON 惯例）；<code>undefined</code> 与 <code>JSON.parse</code> 结果不符即撒谎。全仓无 Codec 特化用户，口径变更无既有依赖</td>
+</tr>
+</tbody>
+</table>
+<p>其余映射不动。</p>
+<h3 id="43-validatorcpp">4.3 validator.cpp<a class="headerlink" href="#43-validatorcpp" title="Permanent link">&para;</a></h3>
+<ol>
+<li><code>is_supported_return_scalar</code>：</li>
+<li>64 位组（int64/uint64/long long/std:: 变体 + size_t）从拒绝改<strong>接受</strong>（口径已对齐 D3）；</li>
+<li><code>long</code> / <code>unsigned long</code> 定向拒绝，文案："宽度随平台变化（Windows 32 位 / Unix 64 位），序列化口径无法统一。修法：改用 int32_t / int64_t 显式宽度类型。"</li>
+<li>struct 返回值拒绝分支（:106-109）替换为：返回类型（expected 解包后）为本文件已声明 struct → 放行，并<strong>递归校验返回值可达闭包</strong>的字段支持矩阵（§4.4）；闭包内字段不在矩阵 → issue（定位到 <code>结构体 'X' 字段 'y'</code>，文案给可改类型清单）。</li>
+<li>顶层容器返回（<code>vector</code> / <code>optional</code> / <code>map</code> 直接作返回类型）仍拒绝，文案更新："phase 2 顶层返回仅支持标量与 struct。修法：包进 struct 返回。"</li>
+<li>参数侧维持现状（string/int/bool/double + Codec struct），仅文案微调："phase 2 仅打通返回值方向的 64 位与 struct；参数侧 64 位需 <code>Value::View::require</code> 扩展，另行排期。"</li>
+<li><strong>仅被用作返回值的 struct 闭包</strong>受字段矩阵严格校验；只作参数的 struct 维持现有宽松（Codec 用户自解码），避免打破参数路线。</li>
+</ol>
+<h3 id="44-emittercpp">4.4 emitter.cpp（核心增量）<a class="headerlink" href="#44-emittercpp" title="Permanent link">&para;</a></h3>
+<p><strong>字段支持矩阵</strong>（返回值可达 struct 的每个字段，类型名白名单匹配，不做表达式推理；<code>char</code>、枚举、<code>shared_ptr</code>、未声明标识符等一律 validator 报错，不静默出 <code>unknown</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>字段类型</th>
+<th>出码表达式</th>
+<th>JSON 结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::string</code> / <code>std::string_view</code></td>
+<td><code>detail::j_text(v.f)</code></td>
+<td>转义串</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>detail::j_bool(v.f)</code></td>
+<td><code>true</code>/<code>false</code></td>
+</tr>
+<tr>
+<td>≤32 位整型白名单</td>
+<td><code>detail::j_int(v.f)</code></td>
+<td>number</td>
+</tr>
+<tr>
+<td>64 位整型白名单</td>
+<td><code>detail::j_int(v.f)</code>（模板按 sizeof 分派）</td>
+<td>带引号串</td>
+</tr>
+<tr>
+<td><code>float</code> / <code>double</code></td>
+<td><code>detail::j_real(v.f)</code></td>
+<td>number（to_chars 最短往返）</td>
+</tr>
+<tr>
+<td>嵌套已声明 struct S</td>
+<td><code>detail::to_value(v.f).to_json()</code></td>
+<td>对象</td>
+</tr>
+<tr>
+<td><code>vector&lt;支持类型&gt;</code></td>
+<td><code>detail::j_array(v.f, [](const auto&amp; e){ return &lt;expr(e)&gt;; })</code></td>
+<td>数组</td>
+</tr>
+<tr>
+<td><code>optional&lt;支持类型&gt;</code></td>
+<td><code>(v.f ? std::string(&lt;expr(*v.f)&gt;) : std::string("null"))</code></td>
+<td>值或 <code>null</code></td>
+</tr>
+<tr>
+<td><code>map / unordered_map&lt;std::string, 支持类型&gt;</code></td>
+<td><code>detail::j_object(v.f, [](const auto&amp; k, const auto&amp; val){ return detail::j_text(k) + ":" + &lt;expr(val)&gt;; })</code></td>
+<td>对象</td>
+</tr>
+</tbody>
+</table>
+<p><strong>registry_cpp 生成物形状</strong>（有返回值可达 struct 时才注入 helper 段，并补 <code>#include &lt;charconv&gt;</code>、<code>#include "fns/kernel/log.h"</code>）：</p>
+<div class="highlight"><pre><span></span><code><span class="k">namespace</span><span class="w"> </span><span class="nn">fns</span><span class="o">::</span><span class="nn">gen</span><span class="o">::</span><span class="nn">detail</span><span class="w"> </span><span class="p">{</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">j_text</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"</span><span class="se">\"</span><span class="s">"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">::</span><span class="n">fns</span><span class="o">::</span><span class="n">kernel</span><span class="o">::</span><span class="n">json_escape</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"</span><span class="se">\"</span><span class="s">"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">j_bool</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">"true"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">"false"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">requires</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_integral_v</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">std</span><span class="o">::</span><span class="n">is_same_v</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">T</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">j_int</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"</span><span class="se">\"</span><span class="s">"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"</span><span class="se">\"</span><span class="s">"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">requires</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_integral_v</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">std</span><span class="o">::</span><span class="n">is_same_v</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">T</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">j_int</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">v</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">j_real</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_chars</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">),</span><span class="w"> </span><span class="n">v</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">ec</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">errc</span><span class="p">{}</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">ptr</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="s">"null"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">C</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">j_array</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">C</span><span class="o">&amp;</span><span class="w"> </span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="n">F</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* "[" ,拼接 "]" */</span><span class="w"> </span><span class="p">}</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">M</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">j_object</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">M</span><span class="o">&amp;</span><span class="w"> </span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="n">F</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* "{" ,拼接 "}" */</span><span class="w"> </span><span class="p">}</span>
+
+<span class="c1">// 按依赖拓扑序（被引用 struct 先出码；引用环在 C++ 层本就编不过，cmdgen 不诊断）</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">Value</span><span class="w"> </span><span class="n">to_value</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Meta</span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* … */</span><span class="w"> </span><span class="p">}</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">Value</span><span class="w"> </span><span class="n">to_value</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FileResult</span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"{"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">o</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">"</span><span class="se">\"</span><span class="s">name</span><span class="se">\"</span><span class="s">:"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j_text</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">name</span><span class="p">);</span>
+<span class="w">    </span><span class="n">o</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">",</span><span class="se">\"</span><span class="s">size</span><span class="se">\"</span><span class="s">:"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j_int</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">);</span><span class="w">        </span><span class="c1">// int64 → "123"</span>
+<span class="w">    </span><span class="n">o</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">",</span><span class="se">\"</span><span class="s">tags</span><span class="se">\"</span><span class="s">:"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j_array</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">tags</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">j_text</span><span class="p">(</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="n">o</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">",</span><span class="se">\"</span><span class="s">meta</span><span class="se">\"</span><span class="s">:"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">to_value</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">meta</span><span class="p">).</span><span class="n">to_json</span><span class="p">();</span>
+<span class="w">    </span><span class="n">o</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">",</span><span class="se">\"</span><span class="s">extra</span><span class="se">\"</span><span class="s">:"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">extra</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="n">j_text</span><span class="p">(</span><span class="o">*</span><span class="n">v</span><span class="p">.</span><span class="n">extra</span><span class="p">))</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="s">"null"</span><span class="p">));</span>
+<span class="w">    </span><span class="n">o</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">"}"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">Value</span><span class="o">::</span><span class="n">parse</span><span class="p">(</span><span class="n">o</span><span class="p">);</span><span class="w">          </span><span class="c1">// 防御：parse 失败回错误信封，不产非法帧</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">fns</span><span class="o">::</span><span class="n">Value</span><span class="o">::</span><span class="n">error</span><span class="p">({</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="s">"聚合序列化失败: FileResult"</span><span class="p">)});</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="p">}</span><span class="w">  </span><span class="c1">// namespace fns::gen::detail</span>
+</code></pre></div>
+<p>嵌套 <code>to_value(...).to_json()</code> 依赖既有事实：object 文本不以 <code>"</code> 开头，解码路径不触碰，原样透传。</p>
+<p><strong>adapter 返回值分支</strong>（emitter.cpp:186-193）：解包 expected 后为已声明 struct → <code>return fns::gen::detail::to_value(*result);</code>（非 expected 直接 <code>to_value(call)</code>）；标量维持 <code>fns::Value::from</code>。</p>
+<p><strong>TS 出码</strong>（emitter.cpp:146-152）：<code>ts_return == "string"</code> 现状逐字不动；否则函数体改为</p>
+<div class="highlight"><pre><span></span><code><span class="k">return</span><span class="w"> </span><span class="nx">invoke</span><span class="o">&lt;</span><span class="kt">string</span><span class="o">&gt;</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="err">…</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">signal</span><span class="w"> </span><span class="p">}).</span><span class="nx">then</span><span class="p">((</span><span class="nx">text</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">text</span><span class="p">)</span><span class="w"> </span><span class="kr">as</span><span class="w"> </span><span class="nx">T</span><span class="p">);</span>
+</code></pre></div>
+<p>接口生成不动：字段名原样（JSON key = 成员名，与参数侧 <code>args.at(name)</code> 口径一致；<code>to_camel</code> 仅作用于函数名）；<code>has_default</code> 字段保留 <code>?</code>——参数/返回共用同一 interface，<code>?</code> 表达参数侧可选性，返回值对象该键总存在，文档注明。</p>
+<h3 id="45-client-packagesfenestra-client">4.5 client 包（packages/fenestra-client）<a class="headerlink" href="#45-client-packagesfenestra-client" title="Permanent link">&para;</a></h3>
+<p><strong>运行时零改动，不发新版</strong>。仅 index.js <code>invoke</code> JSDoc 与 index.d.ts:34-45 注释补一句：生成绑定已对非 string 返回值自动 JSON.parse；绕过绑定直接 <code>window.__fns.invoke</code> 仍需自行转换。</p>
+<h2 id="5">5. 测试矩阵<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<p>新增 <code>tests/command_runtime_test.cpp</code>（CMake 链 fns_kernel，<code>add_test</code>）——补 Value 零单测的空洞：</p>
+<ul>
+<li>64 位 <code>from</code> → <code>to_json</code> <strong>保留引号</strong>（int64_t / uint64_t / long long / size_t）；</li>
+<li>string <code>from</code> → <code>to_json</code> 去引号（回归护栏，行为不得变）；</li>
+<li>≤32 位整型 / bool / double 裸文本；负值、0、<code>INT64_MAX</code>、<code>UINT64_MAX</code>；</li>
+<li>error 值 <code>to_json</code> / <code>error_message</code>；<code>parse</code> 合法/非法/带空白；<code>View::require_*</code> 与 <code>at</code> 缺省 "null"。</li>
+</ul>
+<p><code>tests/cmdgen_test.cpp</code>：</p>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kUnsupported</code> 中 <code>FileResult load()</code>、<code>std::int64_t big()</code></td>
+<td>负例<strong>转正</strong>（移入新正例源）</td>
+</tr>
+<tr>
+<td>struct 返回值正例</td>
+<td>validate 通过；registry 含 <code>detail::to_value</code>、拓扑序、helper 段与 include；TS 含 <code>.then((text) =&gt; JSON.parse(text) as FileResult)</code></td>
+</tr>
+<tr>
+<td>"厨房水槽" struct（string + bool + int32 + int64 + double + optional + vector + 嵌套 struct + map）</td>
+<td>字段级出码形状断言（含 <code>: null</code>、<code>j_array</code>、<code>j_object</code>）</td>
+</tr>
+<tr>
+<td>int64 返回值正例</td>
+<td>registry <code>Value::from</code> 调用不变 + TS <code>Promise&lt;string&gt;</code> parse 形状</td>
+</tr>
+<tr>
+<td>负例</td>
+<td><code>long</code> 返回拒绝（新文案）；返回值 struct 含矩阵外字段（如 <code>std::shared_ptr</code>）拒绝；顶层 <code>vector</code>/<code>optional</code> 返回仍拒绝（文案更新断言）；参数 64 位仍拒绝（文案更新断言）；<code>void</code> 拒绝不变</td>
+</tr>
+<tr>
+<td>既有断言</td>
+<td>:122 <code>invoke&lt;number&gt;(\"window_size\"…)</code> → 新 parse 形状；:280 issues 计数随转正重算；:118/:113 string 返回形状<strong>必须不变</strong>（回归护栏）</td>
+</tr>
+<tr>
+<td>无产物落盘 / <code>--check</code> 漂移</td>
+<td>既有机制覆盖新出码：转正后的 struct 源正常产出，<code>--check</code> 零漂移</td>
+</tr>
+</tbody>
+</table>
+<p>构建与运行：独立目录 <code>build-iss4p2</code> 全量构建 + 全量 ctest；<code>fns gen bindings --check</code> 对现有产物验证；vanilla-ts 模板四步 macOS 实测；Windows 真机（192.168.2.200，schtasks 桌面会话法见既有 remote-test 记录）随回归批次。</p>
+<h2 id="6">6. 文档同步清单<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>改动</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>docs/api.md</code></td>
+<td>命令层新增"返回值序列化口径"小节：§3 表 + §4.4 字段矩阵 + Codec 参数侧边界 + 绑定自动 parse 语义 + size_t/long/optional 口径</td>
+</tr>
+<tr>
+<td><code>README.md:24</code></td>
+<td>"复杂类型需补齐 Codec / Value::from，成功响应不自动 JSON 解析" → struct 返回值与 64 位序列化已由生成器支持；参数复杂类型仍需 <code>Codec::from</code>；生成绑定对非 string 返回值自动 JSON.parse</td>
+</tr>
+<tr>
+<td><code>docs/getting-started.md</code></td>
+<td>核查返回值类型口径段落，如提及"返回值需手工 parse"则同步</td>
+</tr>
+<tr>
+<td><code>mkdocs.yml</code></td>
+<td>nav 注册本文档（设计文档条目，与"外部事件设计"并列）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7">7. 风险与边界（逐条关闭清单）<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong><code>to_json</code> 回归面</strong>：仅 <code>sizeof==8</code> 整型的 <code>from</code> 走新分支；string/bool/≤32 位/double 全链路逐字不变。实现时在 diff 中附全仓 <code>Value::from(</code> 调用点盘点。</li>
+<li><strong>size_t / long / optional 的 TS 映射为收紧性变更</strong>：phase 1 拒绝出码在前，无既有生成物受影响；diff 时点名是否有手写 .d.ts 依赖旧映射。</li>
+<li><strong><code>Codec::to</code> 删除</strong>：若未来要开放"用户自定义返回值序列化"，恢复声明 + SFINAE 分派即可，不构成不可逆决定。</li>
+<li><strong>optional→<code>null</code> 同时作用于参数接口</strong>：参数解码由用户 Codec 自决，文档写明 <code>args.at(k)</code> 见 <code>"null"</code> 即缺省。</li>
+<li><strong>聚合序列化只认类型名白名单</strong>：矩阵外字段一律 validator 报错，不静默降级 <code>unknown</code>。</li>
+<li><strong>map 键仅接受 <code>std::string</code></strong>：其余键类型无 JSON object 口径，拒绝。</li>
+<li><strong>嵌套声明顺序</strong>：C++ 值成员后置引用本就编译失败，cmdgen 不承担诊断，生成物按拓扑序兜住合法输入。</li>
+<li><strong>float/double</strong>：<code>j_real</code> 与 <code>Value::from(double)</code> 同用 to_chars 最短往返，两条路径口径一致。</li>
+<li>mdpad 4 命令转换与真机回归判据<strong>后置</strong>，关账评论分两段交账（框架段 ✅ / 消费段 ⏳ 挂 #6 Phase B 之后）。</li>
+</ol>
+<h2 id="8">8. 执行序与交账映射<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<p>实现序：① runtime Value + 单测 → ② type_map / validator → ③ emitter → ④ cmdgen_test 全矩阵 → ⑤ build-iss4p2 全量 ctest + <code>--check</code> + vanilla-ts 四步（macOS）→ ⑥ 文档 → ⑦ 逐文件 diff + 风险分析交审 → ⑧ 提交/推送/关账<strong>均等明示</strong>；mdpad 段单列。</p>
+<p>issue #4 判据映射：</p>
+<table>
+<thead>
+<tr>
+<th>判据</th>
+<th>交账</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cmdgen_test 无产物落盘 + <code>--check</code> 漂移</td>
+<td>框架段（本方案 ⑤）</td>
+</tr>
+<tr>
+<td>vanilla-ts 四步一次通过（macOS + Windows 实测）</td>
+<td>框架段（Windows 随回归批次）</td>
+</tr>
+<tr>
+<td>struct 返回值支持落地</td>
+<td>框架段（本方案全部）</td>
+</tr>
+<tr>
+<td>mdpad 4 绕行命令改正式签名 + 真机回归</td>
+<td><strong>消费段，后置</strong>（D4）</td>
+</tr>
+<tr>
+<td>README「类型安全绑定」表述同步修正</td>
+<td>框架段（§6）</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>2026-12-06 勘误（翻根）</strong>：本稿写作时根 <code>README.md</code> 即中文全册手册；现根 <code>README.md</code> 为英文落地页（提交 <code>5a1cca3</code>），
+手册在 <code>README.zh-cn.md</code>。本稿内不带行号的 <code>README</code> 引用按此理解；带行号的锚按两段位移换算（684 行逐行实测）：原行号 ≤ 396 → 现文 = 原 − 10（手册头部英文摘要块删除所致）；原行号 ≥ 397 → 现文 = 原 − 8（#10 WP-F 在「发布与代码签名」章追加 2 行）。
+旧第 17 行起逐行对齐，684 行仅 3 处不符＝被改写的「文档」英文入口行、旧 447 行（#10 WP-F 重写）与旧 695 行（许可笔 Apache-2.0→MIT）。个别锚在翻根前已随手册正文增长而漂移，引用前回 <code>README.zh-cn.md</code> 现文核对。
+历史段落不改写，仅本条追加。
+本稿表格里 <code>README.md:24</code>（「复杂类型需补齐 <code>Codec</code> / <code>Value::from</code>」）的现位：<code>README.zh-cn.md:26</code>（特性·绑定生成）
+与 <code>:506</code>（「生成命令绑定」章）；原锚在翻根前已指向「工程 CLI」段落（实测），属既有漂移，非本次翻根引入。</p>
+</blockquote>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../external-events/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 外部事件设计">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                外部事件设计
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../migration/" class="md-footer__link md-footer__link--next" aria-label="下一页: 迁移指南">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                迁移指南
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

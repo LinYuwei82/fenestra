@@ -1,0 +1,3 @@
+webview allocation: 640x1
+FAIL ./tests/gtk_window_lifetime_test.cpp:99: height >= 400
+gtk_window_lifetime_test: FAIL

@@ -1,0 +1,15 @@
+Test project /Users/lin/Projects/mdpad/build
+    Start  1: mdpad_updater_verify
+1/5 Test  #1: mdpad_updater_verify .............   Passed    0.01 sec
+    Start  5: updater
+2/5 Test  #5: updater ..........................   Passed    0.07 sec
+    Start  6: apply
+3/5 Test  #6: apply ............................   Passed    0.03 sec
+    Start 29: single_instance
+4/5 Test #29: single_instance ..................   Passed    2.61 sec
+    Start 30: event_forwarding
+5/5 Test #30: event_forwarding .................   Passed    0.52 sec
+
+100% tests passed out of 5
+
+Total Test time (real) =   3.26 sec

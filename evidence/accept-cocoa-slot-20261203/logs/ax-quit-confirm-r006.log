@@ -1,0 +1,55 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+NATIVE loadpage gen=1 dir=
+NATIVE title=未命名 - Mote dirty=0
+MENU 
+MENU   [关于 Mote] key= mask=1048576 state=0 enabled=1
+MENU   [检查更新…] key= mask=1048576 state=0 enabled=1
+MENU   [Quit MoteFenestra] key=q mask=1048576 state=0 enabled=1
+MENU 文件
+MENU   [新建] key=n mask=1048576 state=0 enabled=1
+MENU   [新建窗口] key=n mask=1179648 state=0 enabled=1
+MENU   [打开] key=o mask=1048576 state=0 enabled=1
+MENU   [保存] key=s mask=1048576 state=0 enabled=1
+MENU   [另存为] key=s mask=1179648 state=0 enabled=1
+MENU   [导出 HTML…] key=e mask=1572864 state=0 enabled=1
+MENU   [导出 PDF…] key=p mask=1048576 state=0 enabled=1
+MENU 编辑
+MENU   [撤销] key=z mask=1048576 state=0 enabled=1
+MENU   [重做] key=z mask=1179648 state=0 enabled=1
+MENU   [剪切] key=x mask=1048576 state=0 enabled=1
+MENU   [复制] key=c mask=1048576 state=0 enabled=1
+MENU   [粘贴] key=v mask=1048576 state=0 enabled=1
+MENU   [全选] key=a mask=1048576 state=0 enabled=1
+MENU 格式
+MENU   [粗体] key=b mask=1048576 state=0 enabled=1
+MENU   [斜体] key=i mask=1048576 state=0 enabled=1
+MENU   [行内代码] key=k mask=1179648 state=0 enabled=1
+MENU   [链接] key=k mask=1048576 state=0 enabled=1
+MENU   [标题 1] key=1 mask=1048576 state=0 enabled=1
+MENU   [标题 2] key=2 mask=1048576 state=0 enabled=1
+MENU   [标题 3] key=3 mask=1048576 state=0 enabled=1
+MENU   [正文] key= mask=1048576 state=0 enabled=1
+MENU   [无序列表] key=8 mask=1179648 state=0 enabled=1
+MENU   [有序列表] key=7 mask=1179648 state=0 enabled=1
+MENU   [引用] key=b mask=1179648 state=0 enabled=1
+MENU   [代码块] key=c mask=1179648 state=0 enabled=1
+MENU   [表格] key=t mask=1179648 state=0 enabled=1
+MENU   [分隔线] key= mask=1048576 state=0 enabled=1
+MENU 视图
+MENU   [目录] key=l mask=1179648 state=0 enabled=1
+MENU   [源码模式] key=e mask=1048576 state=0 enabled=1
+MENU   [深色模式] key=d mask=1179648 state=0 enabled=1
+MENU   [跟随系统外观] key= mask=1048576 state=0 enabled=1
+MENU   [放大] key== mask=1048576 state=0 enabled=1
+MENU   [缩小] key=- mask=1048576 state=0 enabled=1
+MENU   [实际大小] key=0 mask=1048576 state=0 enabled=1
+NATIVE ready gen=1
+NATIVE title=未命名 - Mote dirty=0
+NATIVE stats cjk=0 words=0
+NATIVE title=未命名 - Mote dirty=0
+NATIVE view toc=0 source=0 zoom=1.00
+EVAL ok=1 value="true" error=
+NATIVE title=未命名 - Mote dirty=1
+NATIVE stats cjk=0 words=2
+NATIVE title=未命名 - Mote dirty=1
+NATIVE stats cjk=0 words=2

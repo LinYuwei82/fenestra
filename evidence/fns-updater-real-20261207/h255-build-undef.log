@@ -1,0 +1,11 @@
+# H255 (192.168.2.125) · 未加任何规避旗标的 Windows v2 构建面（缺陷 D1 复现，第二台机）
+# configure: -G 'Visual Studio 17 2022' -A x64 -DFENESTRA_ENABLE_UPDATER=ON -DFENESTRA_ENABLE_SIGN=ON -DFENESTRA_BUILD_TESTS=ON · CMAKE_CXX_FLAGS 未设
+# 采集 2026-12-07T12:18:13Z
+
+-- Selecting Windows SDK version 10.0.22621.0 to target Windows 10.0.26300.
+-- Configuring done (2.8s)
+-- Generating done (1.3s)
+  pkg_sign.cpp
+  pkg_sign.cpp
+C:\fns-lineD-20261207\updater\src\pkg_sign.cpp(57,10): error C2039: "pgKnownCertificate": 不是 "WINTRUST_FILE_INFO_" 的成员 [C:\fns-lineD-20261207\build-undef\fns_updater.vcxproj]
+      C:\Program Files (x86)\Windows Kits\10\Include\10.0.22621.0\um\wintrust.h(217,16):

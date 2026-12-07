@@ -1,0 +1,71 @@
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  signature_tweetnacl.cpp
+  tweetnacl_randombytes.cpp
+  sha512.cpp
+  正在编译...
+  signature_tweetnacl.cpp
+  tweetnacl_randombytes.cpp
+  sha512.cpp
+  tweetnacl.c
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  http_winhttp.cpp
+  http_range.cpp
+  正在编译...
+  http_range.cpp
+  http_winhttp.cpp
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  channel.cpp
+  version.cpp
+  updater.cpp
+  http.cpp
+  http_system.cpp
+  pe_probe.cpp
+  base64.cpp
+  keyring.cpp
+  manifest.cpp
+  json.cpp
+  apply_win.cpp
+  apply_verify.cpp
+  download.cpp
+  feed.cpp
+  apply.cpp
+  state.cpp
+  pkg_sign.cpp
+  install.cpp
+  electron_feed.cpp
+  events.cpp
+  service.cpp
+  正在编译...
+  version.cpp
+  http.cpp
+  updater.cpp
+  pe_probe.cpp
+  http_system.cpp
+  manifest.cpp
+  json.cpp
+  channel.cpp
+  apply_win.cpp
+  apply.cpp
+  state.cpp
+  apply_verify.cpp
+  base64.cpp
+  keyring.cpp
+  download.cpp
+  feed.cpp
+  install.cpp
+  pkg_sign.cpp
+  service.cpp
+  events.cpp
+  electron_feed.cpp
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  正在扫描源以查找模块依赖项...
+  manifest_test.cpp
+  正在编译...
+  manifest_test.cpp
+D:\fns-lineD-20261207\updater\tests\manifest_test.cpp(101,5): error C3850: “\uD83D”: 通用字符名称指定的字符无效 [D:\fns-lineD-20261207\build-upd\manifest_test.vcxproj]
+D:\fns-lineD-20261207\updater\tests\manifest_test.cpp(101,5): error C3850: “\uDE00”: 通用字符名称指定的字符无效 [D:\fns-lineD-20261207\build-upd\manifest_test.vcxproj]
+D:\fns-lineD-20261207\updater\tests\manifest_test.cpp(114,5): error C3850: “\uD83D”: 通用字符名称指定的字符无效 [D:\fns-lineD-20261207\build-upd\manifest_test.vcxproj]

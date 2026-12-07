@@ -1,0 +1,1857 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/stability/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>稳定性履历：模糊测试长跑与应用级长跑 - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#_1" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              稳定性履历：模糊测试长跑与应用级长跑
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        0. 状态口径
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-12-wp-a" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 模糊测试面（#12 WP-A）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. 模糊测试面（#12 WP-A）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.1 语料规模与构成
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.2 批次频率与门层
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.3 履历
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-12" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 应用级长跑面（#12 长跑半边）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. 应用级长跑面（#12 长跑半边）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 探针契约
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 阈值口径
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 平台 × 后端档位 可跑性矩阵
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 变异锚：判定不是恒绿的证据
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2.4 变异锚：判定不是恒绿的证据">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#241-dated-2026-12-08-macos-fd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4.1 dated 复核（2026-12-08 · macOS 的 fd 通道此前测的是容量档，不是在用描述符数）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-2h-macos-resident_size" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 ≥2h 长跑曲线账（macOS 宿主档，修前口径 resident_size，已收）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#251-phys_footprintmacos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5.1 修后口径（phys_footprint）重取账（macOS 宿主档，已收）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2.5.1 修后口径（phys_footprint）重取账（macOS 宿主档，已收）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#25" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        与 §2.5（修前口径）对照
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#26" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.6 履历（长跑侧）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2.6 履历（长跑侧）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#261-push-dated-2026-12-06t0752z0820zsha-4cc9f0b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.6.1 push 定账的日志判据（dated 2026-12-06T07:52Z–08:20Z，sha 4cc9f0b）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#27-dated-2026-12-06t074xz075xz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.7 挂链重放与读数归属（dated 2026-12-06T07:4xZ–07:5xZ）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#28-soak-nightly-dated-2026-12-08" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.8 soak-nightly 首跑账＋两处作业缺陷（dated 2026-12-08）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 已知缺口（保留，不回填为通过）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 复跑配方
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="_1">稳定性履历：模糊测试长跑与应用级长跑<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首版日期</td>
+<td>2026-12-06</td>
+</tr>
+<tr>
+<td>框架基线</td>
+<td><code>4c088bd</code>（本文全部实测读数的树根；soak 探针代码＝本车道 <code>6e91019</code>／<code>60c3880</code>，两条测设根修＝<code>edce7a8</code>（macOS RSS 通道口径）／<code>3c9811b</code>（趋势比较集剔除时长通道））</td>
+</tr>
+<tr>
+<td>覆盖议题</td>
+<td>#12 模糊测试半边（语料回放＋libFuzzer 长跑）＋ #12 长跑半边（<code>soak_probe</code> 曲线）</td>
+</tr>
+<tr>
+<td>判定真源</td>
+<td>模糊测试回放 <code>tests/fuzz/fuzz_harness.cpp</code>；长跑阈值 <code>examples/soak_probe/verdict.cpp</code>；归档与趋势 <code>scripts/soak_history.py</code></td>
+</tr>
+<tr>
+<td>取证方法</td>
+<td>本机 macOS（arm64）实跑原始 stdout（<code>docs/evidence/fns-soak-20261206/</code>）＋ GitHub Actions 运行账（<code>gh api</code>，2026-12-06T05:0xZ 实读）</td>
+</tr>
+<tr>
+<td>结论边界</td>
+<td><strong>本页不得被引用为「全绿」</strong>：<code>4c088bd</code> 的 <code>perf (windows-2022)</code> 比值门红账仍保持红（见 <code>docs/perf-gate-history-median.md</code> §6），且下表多行为「未验证／未能确认」。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="0">0. 状态口径<a class="headerlink" href="#0" title="Permanent link">&para;</a></h2>
+<p>沿用 <a href="../capability-matrix/">capability-matrix.md</a> §1 的词表（在用／部分用／未用／未验证／未能确认），
+本页另加两个履历级判据：</p>
+<ul>
+<li><strong>有履历</strong>：存在一次真实运行的产物（Actions run 工件、或入库的原始 stdout 曲线），
+  且能回答「哪条提交、什么时刻、用什么方法」。只凭 YAML 或脚本存在不算。</li>
+<li><strong>跳过 ≠ 通过</strong>：运行环境不具备条件而按退出码跳过（<code>77</code>）的格子，一律写「跳过」并注明原因。</li>
+</ul>
+<h2 id="1-12-wp-a">1. 模糊测试面（#12 WP-A）<a class="headerlink" href="#1-12-wp-a" title="Permanent link">&para;</a></h2>
+<h3 id="11">1.1 语料规模与构成<a class="headerlink" href="#11" title="Permanent link">&para;</a></h3>
+<p><code>tests/fuzz/seeds/</code>＝<strong>25 个种子、合计 100 KB</strong>（<code>ls | wc -l</code> 与 <code>du -sh</code> 实测，2026-12-06，
+基线 <code>4c088bd</code>）。按被 fuzz 的三条面分：</p>
+<table>
+<thead>
+<tr>
+<th>面</th>
+<th>种子前缀</th>
+<th>数量</th>
+<th>覆盖的缺陷形态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>帧编解码</td>
+<td><code>frame_*</code></td>
+<td>11</td>
+<td>魔数／版本／类型非法、声明长度越界、超长声明、截断头、尾部多余、标志位全置、空帧、合法帧</td>
+</tr>
+<tr>
+<td>base64 文本通道</td>
+<td><code>b64_*</code></td>
+<td>8</td>
+<td>非法字符集、长度非 4 倍数、各种填充位置、非规范编码、空输入、经 base64 的合法帧</td>
+</tr>
+<tr>
+<td>cmdgen 解析</td>
+<td><code>cmdgen_*</code></td>
+<td>6</td>
+<td>未闭合字符串、NUL 字节、嵌套模板、属性未闭合、行内拼接注入、合法模板</td>
+</tr>
+</tbody>
+</table>
+<p>判定语义（<code>tests/fuzz/fuzz_harness.cpp</code>）：解码成功即要求 <code>encode → decode</code> 闭环回到同一
+视图（字段逐项相等），文本通道另走 <code>base64 → decode → 规范化重编码 → 再解</code> 的同路径复核；
+cmdgen 面判据只有一条——任意输入不得崩溃／触发 UB（刻意不对 AST 内容加断言，避免与 parser
+真实契约不符造成假红）。</p>
+<p><strong>两个入口的检出面不同（覆盖边界，如实记）</strong>：</p>
+<ul>
+<li>回放入口 <code>fuzz_replay_main.cpp</code> 把返回值当<strong>硬失败</strong>（<code>mask != 0</code> → 记 <code>violated invariants
+  mask=0x..</code> 并以 1 退出），所以逻辑不一致类缺陷由常开门 <code>fuzz_seed_replay</code> 检出；</li>
+<li>libFuzzer 入口 <code>LLVMFuzzerTestOneInput</code> 对返回值做 <code>(void)</code> 丢弃 ⇒ 长跑面<strong>只</strong>能靠
+  <code>-fsanitize=fuzzer,address</code> 抓内存类缺陷（越界／UAF／泄漏），逻辑不一致在该面不会被视为
+  finding。要让它也红，需把返回值改成 <code>assert</code>/<code>__builtin_trap()</code>——属 #12 模糊测试半边的
+  残项，本车道不改（跨车道），只登记（见 §3.7 与交接件）。</li>
+</ul>
+<h3 id="12">1.2 批次频率与门层<a class="headerlink" href="#12" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>门层</th>
+<th>载体</th>
+<th>频率</th>
+<th>平台面</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>常开回归</td>
+<td>ctest <code>fuzz_seed_replay</code>（<code>CMakeLists.txt:161</code>，<code>FENESTRA_BUILD_TESTS</code> 内）</td>
+<td>每次 push／PR 的 ci 矩阵</td>
+<td>unix×2＋windows 双配置＋perf 等全矩阵，<strong>三平台</strong></td>
+</tr>
+<tr>
+<td>长跑</td>
+<td><code>.github/workflows/fuzz-nightly.yml</code></td>
+<td><code>schedule</code> cron <code>17 3 * * *</code>（UTC，每日一次）＋ <code>workflow_dispatch</code> 手填时长，默认每平台 3600 s</td>
+<td><code>ubuntu-26.04</code>、<code>macos-latest</code></td>
+</tr>
+<tr>
+<td>崩溃固化纪律</td>
+<td>同 YAML</td>
+<td>跑出 <code>fuzz-crash-*</code> 工件必须先固化成 <code>tests/fuzz/seeds/</code> 回归用例，才允许收账</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Windows 面<strong>没有</strong> libFuzzer 长跑：libFuzzer 只随 Clang 提供，Windows 回归由常开的
+<code>fuzz_seed_replay</code> 承担。这是覆盖边界，不是已验证项。</p>
+<p>Linux 长跑镜像固定在 <code>ubuntu-26.04</code>：<code>ubuntu-24.04</code> 的 apt clang 18 因
+<code>__cpp_concepts</code> 门把 libstdc++ 的 <code>&lt;expected&gt;</code> 整头藏掉，模糊测试目标在配置期就编不过
+（判例见 issue #12 的 dispatch 首跑红账）。YAML 里保留 <code>__cplusplus|__cpp_concepts</code> 探测行
+作为反向锚，只打印不拦截。</p>
+<h3 id="13">1.3 履历<a class="headerlink" href="#13" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>运行</th>
+<th>事件</th>
+<th>提交</th>
+<th>时刻（UTC）</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>47526931429</code></td>
+<td><code>workflow_dispatch</code></td>
+<td><code>0df330e</code></td>
+<td>2026-12-05T13:47Z–14:49Z</td>
+<td><strong>红（ ubuntu 单侧）</strong>：<code>fuzz (ubuntu-24.04)</code> 39 s 内即失败＝编译期 <code>&lt;expected&gt;</code> 门；<code>fuzz (macos-latest)</code> <code>success</code>（61 min 墙钟，含 3600 s 长跑）</td>
+</tr>
+<tr>
+<td><code>47528756651</code></td>
+<td><code>workflow_dispatch</code></td>
+<td><code>8b5b359</code></td>
+<td>2026-12-05T14:07Z–15:11Z</td>
+<td><strong>绿</strong>：<code>fuzz (ubuntu-26.04)</code> 与 <code>fuzz (macos-latest)</code> 双作业 <code>success</code>，各自约 60 min 墙钟（≈3600 s fuzz＋构建），无崩溃工件</td>
+</tr>
+<tr>
+<td>定时触发</td>
+<td><code>schedule</code></td>
+<td>—</td>
+<td>—</td>
+<td><strong>未跑</strong>：<code>actions/runs?event=schedule</code> 全仓 <code>total_count=0</code>（2026-12-06T05:0xZ 实测），虽然 workflow <code>state=active</code> 且 cron 已到点。低活跃仓库的 schedule 会被 GitHub 延迟或跳过，<strong>不得按「cron 已配＝有履历」引用</strong></td>
+</tr>
+</tbody>
+</table>
+<p>常开门一侧：<code>fuzz_seed_replay</code> 在 ci 矩阵的通过账由 issue #12 的 CI 定账覆盖，<strong>本页未独立
+复核该账</strong>（属另一车道的取证），引用前请按 issue #12 的定账评论核对当次 sha。</p>
+<h2 id="2-12">2. 应用级长跑面（#12 长跑半边）<a class="headerlink" href="#2-12" title="Permanent link">&para;</a></h2>
+<h3 id="21">2.1 探针契约<a class="headerlink" href="#21" title="Permanent link">&para;</a></h3>
+<p><code>soak_probe</code>（<code>examples/soak_probe/</code>，CMake 选项 <code>FENESTRA_ENABLE_SOAK</code>，<strong>默认 OFF</strong>）每轮
+跑五个平面，只走 <code>include/fns/**</code> 公开 API：</p>
+<table>
+<thead>
+<tr>
+<th>平面</th>
+<th>动作</th>
+<th>留下的「真跑过」计数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>invoke</td>
+<td>同步注册表直调＋内置 <code>window.set_dirty</code>；异步面经桥接层投真帧（含取消）</td>
+<td><code>invoke_ok</code>、<code>frames</code>、<code>pending</code></td>
+</tr>
+<tr>
+<td>event</td>
+<td>8 组订阅/退订成对＋桥接层 <code>emit_event</code> 下行</td>
+<td><code>events</code>、<code>subscribers</code></td>
+</tr>
+<tr>
+<td>窗口建销</td>
+<td>真建真开真关（可选真导航与主窗重载），全部经 post 回 UI 线程</td>
+<td><code>churned</code>、<code>live_windows</code>、<code>live_webviews</code>、<code>slots</code></td>
+</tr>
+<tr>
+<td>对话框守卫</td>
+<td>按 <code>src/kernel/runtime_dialog.cpp</code> 的分支顺序逐分支调用</td>
+<td><code>fns_soak_dialog</code> 判定表</td>
+</tr>
+<tr>
+<td>受控子进程</td>
+<td><code>shell.execute</code> 回声＋<code>shell.spawn</code> 后 <code>shell.kill</code></td>
+<td><code>subproc</code>、<code>children</code>、<code>zombies</code></td>
+</tr>
+</tbody>
+</table>
+<p>输出契约：stdout 只有 <code>fns_soak*</code> 机器可读行（内核日志留在 stderr）。<strong>读不出的通道写
+<code>NA</code>，绝不写 0</strong>——0 会把「无增长」判定变成假绿。退出码：
+<code>0</code> 通过／<code>2</code> 超阈值／<code>3</code> 不可判定／<code>4</code> 起不来／<code>5</code> 变异锚未抓住／<code>64</code> 用法错误／
+<code>77</code> 宿主后端无桌面会话（跳过≠通过）。</p>
+<h3 id="22">2.2 阈值口径<a class="headerlink" href="#22" title="Permanent link">&para;</a></h3>
+<p>数值门限对齐 <code>examples/leak_probe</code> 与 <code>scripts/bench_history.py</code> 的思路，不另发明一套
+（真源 <code>examples/soak_probe/verdict.h</code>）：</p>
+<table>
+<thead>
+<tr>
+<th>通道</th>
+<th>门限</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RSS</td>
+<td>尾段相对暖机后基线增量 ≤ <strong>24 MiB</strong></td>
+<td>基线与比较量都取<strong>中位数</strong>，不用末点毛刺。macOS 通道口径＝<code>task_vm_info.phys_footprint</code>（见判例 3）</td>
+</tr>
+<tr>
+<td>fd／线程／句柄</td>
+<td>增量 ≤ <strong>8／8／32</strong></td>
+<td>同上</td>
+</tr>
+<tr>
+<td>子进程／僵尸</td>
+<td><strong>0</strong> 残留</td>
+<td>双 fork 孙进程由 init 回收，本产品契约即「不留下归属我们的子进程」</td>
+</tr>
+<tr>
+<td><code>live_windows</code>／<code>live_webviews</code></td>
+<td>净增 <strong>0</strong></td>
+<td>长跑末态必须回到稳态</td>
+</tr>
+<tr>
+<td><code>pending</code>／<code>subscribers</code></td>
+<td><strong>0</strong></td>
+<td>有界等待排空后仍不回落即红</td>
+</tr>
+<tr>
+<td>单调段</td>
+<td>连续 <strong>8</strong> 点严格上升即红；每步容差 64 KiB <strong>只作用于 RSS</strong></td>
+<td>持平＝平台期（判据要的形状），必须断段</td>
+</tr>
+</tbody>
+</table>
+<p>两个判据级判例（首轮实跑撞出，非推演）：</p>
+<ol>
+<li><strong>单调判据用 <code>&gt;=</code> 会把完全平稳的曲线判红</strong>：null 短档实测 20 个样本 <code>fds</code> 全为 45，
+   却记 <code>fds_monotonic_run=14</code>——即暖机 6 点之后的全部剩余样本都被算成单调。原件
+   <code>docs/evidence/fns-soak-20261206/monotonic-defect-before-fix.log</code>（2026-12-06T04:16Z）。
+   改为严格上升＋计数型通道 eps 归 0 后，同档还原轮回绿（<code>gate-null-20s.log</code>）。</li>
+<li><strong>null 后端的 <code>live_webviews</code> 不可判定</strong>：空后端关窗不触发平台 <code>closed</code> 回调、槽位永不
+   拆除，<code>create 不关</code> 的缺陷形态在该档根本观测不到。因此该通道在 null 档写
+   <code>notes=live_webview_channel_undecidable:backend_without_close_event</code>，宿主档才参与判定。</li>
+<li><strong>macOS 的 <code>resident_size</code> 会被内存压缩打回去，用它当 RSS 门＝锚间歇漏抓</strong>：<code>rss</code> 锚每轮
+   真实驻留 4 MiB 写入内存，<code>soak_anchor_rss</code> 却在复跑时出现 <code>caught=false verdict=pass</code>，
+   曲线中后段从 <code>rss_kb=59328</code>（round 11）塌到 <code>17968</code>（round 19）——<code>task_basic_info.resident_size</code>
+   不含压缩页，系统把成块的零值页压缩掉之后，探针看到的现象是「驻留在下降」。
+   原件 <code>docs/evidence/fns-soak-20261206/anchor-rss-miss-before-phys-footprint.log</code>
+   （2026-12-06T07:1xZ 实跑，md5 <code>bf23a2c87be12a68d4a59d08d09f35e2</code>）。根修＝macOS 通道改取
+   <code>task_vm_info.phys_footprint</code>（dirty＋compressed＋swapped，与 Instruments／活动监视器同
+   口径），取不到时仍保持 <code>NA</code>。修后（挂链重放后 <code>--clean-first</code> 重编的最终二进制）连测：直接跑
+   锚 3 次全 <code>caught=true</code>／<code>rc=0</code>（<code>rss_growth=48032／48568／48392&gt;24576</code>、
+   <code>rss_monotonic_run=14</code>，原件 <code>anchor-rss-repeat-{1,2,3}.log</code>），经 ctest 注册面再跑 3 次全
+   <code>Passed</code>（19.46／19.47／19.47 s，原件 <code>ctest-anchor-rss-3x.log</code>）。</li>
+</ol>
+<h3 id="23">2.3 平台 × 后端档位 可跑性矩阵<a class="headerlink" href="#23" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>平台</th>
+<th>后端档</th>
+<th>可跑性</th>
+<th>证据／缺口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>macOS</td>
+<td><code>null</code></td>
+<td><strong>已验（短档）</strong></td>
+<td><code>gate-null</code>：<code>verdict=pass</code>，2026-12-06T04:17Z，<code>4c088bd</code>＋harness <code>6e91019</code>；<code>handles=NA</code>（无 Win32 句柄表）属预期 NA</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td><code>host</code>（真 WKWebView＋真窗口）</td>
+<td><strong>已验（短档＋≥2h 长跑）</strong></td>
+<td><code>host-check</code> 90 s：<code>verdict=pass</code>、退出码实测 <code>rc=0</code>，2026-12-06T04:19Z，<code>loop_exit=0 ui_pumped=true</code>、<code>live_windows=1 live_webviews=1</code>、轮次间线程 18–23 波动→拆除后补样 8；260 轮长跑账见 §2.5</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>null</code></td>
+<td><strong>未验证</strong></td>
+<td>本机不产 Linux 读数；<code>soak-nightly</code> 的 ubuntu 作业含 Xvfb 但<strong>未实跑</strong>（§2.6）</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>host</code>（X11/GTK）</td>
+<td><strong>未验证</strong></td>
+<td>本车道从未在 Linux 上编译过 <code>soak_probe</code>；且 X11 面另有 #27 的 1px webview 缺陷在跟踪。即便走 <code>xvfb-run</code>（合成 X display，窗口可建，<code>77</code> 不触发），Xvfb 截图恒白＝不给像素证据、也无真合成器 ⇒ 该档长跑结论最多到「不死、不滞留」级，不等于真桌面验收（取证手法见远程测试机档）</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>null</code></td>
+<td><strong>未验证</strong></td>
+<td>未在 windows runner 上跑过；<code>handles</code> 通道在 Win 侧才有取值面，本轮完全未采到数</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>host</code></td>
+<td><strong>未验证（预期落点＝跳过）</strong></td>
+<td>探针侧契约：宿主后端 <code>initialize()</code> 失败 ⇒ 记 <code>no_desktop</code> 并退 <code>77</code>（<code>examples/soak_probe/round.cpp:143</code>，归因按后端档位而非显式桌面会话探测）。GitHub hosted runner 无可交互桌面会话，预期走该分支；<strong>但 Windows 上一次都没真跑过</strong>，故该行是「契约＋预期」而非实测账，且真实落点也可能是别的错误形态。夜跑矩阵里此格无论哪种都<strong>不计入通过</strong></td>
+</tr>
+<tr>
+<td>真机三端（Win200／Debian13／macOS 物理机）</td>
+<td><code>host</code></td>
+<td><strong>未验证</strong></td>
+<td>长跑本体从未在真机跑过；<code>--dialog-native</code>（真弹模态面板）需人工值守，属真机面而非 CI 面</td>
+</tr>
+</tbody>
+</table>
+<h3 id="24">2.4 变异锚：判定不是恒绿的证据<a class="headerlink" href="#24" title="Permanent link">&para;</a></h3>
+<p>仓库纪律＝「必红」须变异实测。五枚锚（<code>--anchor &lt;形态&gt;</code>，null 后端 20 s 档）在
+2026-12-06T07:49Z–07:53Z 对<strong>挂链重放（<code>rebase --onto github/main</code>，新顶 <code>d44ec0a</code>）之后
+<code>--clean-first</code> 重编的最终二进制</strong>重跑一遍（首轮 04:18Z–04:19Z 的读数是
+<code>resident_size</code> 口径，<code>rss</code> 锚当时也抓住但存在 §2.2 判例 3 的间歇漏抓），全部 <code>caught=true</code>
+且退出码实测 <code>rc=0</code>，<strong>红因落在点名通道</strong>（别处变红不算抓住）：</p>
+<table>
+<thead>
+<tr>
+<th>锚</th>
+<th>注入的缺陷形态</th>
+<th>重测 <code>reasons</code>（本轮入库原件）</th>
+<th><code>fns_soak_anchor</code> 行</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rss</code></td>
+<td>每轮驻留一块已写入内存</td>
+<td><code>rss_growth=48064&gt;24576;rss_monotonic_run=14</code></td>
+<td><code>caught=true expected=red verdict=fail</code></td>
+</tr>
+<tr>
+<td><code>slot</code></td>
+<td>每轮建窗不关</td>
+<td><code>live_window_growth=19</code></td>
+<td><code>caught=true expected=red verdict=fail</code></td>
+</tr>
+<tr>
+<td><code>handle</code></td>
+<td>Windows 内核事件句柄驻留；POSIX 无该面 ⇒ 同形状改挂线程</td>
+<td><code>threads_growth=12&gt;8;threads_monotonic_run=14</code></td>
+<td><code>caught=true expected=red verdict=fail</code></td>
+</tr>
+<tr>
+<td><code>fd</code></td>
+<td>每轮保留一个 <code>dup</code> 描述符（POSIX-only）</td>
+<td><code>fds_growth=25&gt;8</code></td>
+<td><code>caught=true expected=red verdict=fail</code></td>
+</tr>
+<tr>
+<td><code>zombie</code></td>
+<td>子进程退出不回收（POSIX-only，需 <code>FNS_SOAK_DEBUG_ZOMBIE</code>）</td>
+<td><code>children_residue=20;zombie_residue=19</code></td>
+<td><code>caught=true expected=red verdict=fail</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>rss</code> 锚另有两个独立通道的复算：直接跑 3 次全 <code>caught=true</code>／<code>rc=0</code>
+（<code>rss_growth=48032／48568／48392</code>，原件 <code>anchor-rss-repeat-{1,2,3}.log</code>）、经 ctest 注册面再跑
+3 次全 <code>Passed</code>（19.46／19.47／19.47 s，原件 <code>ctest-anchor-rss-3x.log</code>）。
+<code>zombie_residue=19</code>（首轮 20）＝末轮子进程在采样瞬间尚未转为 <code>Z</code> 的时序抖动，<code>children_residue=20</code>
+才是该锚的门因。</p>
+<p><code>caught=true</code> 即探针按契约退 <code>0</code>（<code>fns_soak_anchor:</code> 行的判定值本身入库，退出码不再单列，
+避免留下无法回读的主张）。</p>
+<p>平台造不出某缺陷形态时，锚输出 <code>caught=NA</code> 并退 <code>3</code>（不可判定），<strong>绝不写「锚通过」</strong>。
+四判据齐：刀落上／无新编译警告／红因命中点名通道／还原后同档回绿。</p>
+<p>归档侧另有三枚同规变异探针（<code>scripts/soak_history.py</code>）：把「NA 折算成 0」会让
+<code>test_na_channel_never_becomes_zero</code> 变红；把 <code>harness_fail</code> 判式改掉会让
+<code>test_harness_fail_is_hard_red</code> 变红；把 <code>MIN_TREND_SAMPLES</code> 从 5 改成 1 会让
+<code>test_few_history_samples_warn_only</code> 变红——三次变异后还原均 13/13 通过（含本轮新增的
+<code>test_run_length_metrics_do_not_trend</code>）。三次变异的原文（命令／红用例名／还原复算）见
+<code>docs/evidence/fns-soak-20261206/python-mutants.md</code>。</p>
+<h4 id="241-dated-2026-12-08-macos-fd">2.4.1 dated 复核（2026-12-08 · macOS 的 <code>fd</code> 通道此前测的是<strong>容量档</strong>，不是在用描述符数）<a class="headerlink" href="#241-dated-2026-12-08-macos-fd" title="Permanent link">&para;</a></h4>
+<p><code>soak-nightly</code> 首跑（run <code>47723320424</code>，@<code>b14dac3</code>，2026-12-07T00:34:42Z）在 macOS 上给出
+<code>fns_soak_anchor: mutate=fd caught=false expected=red verdict=pass</code>（<code>anchor_fd exit=5</code>）
+＝§2.4 那行 <code>caught=true</code> <strong>在同档下不可复现</strong>。回源到取样实现：<code>proc_pidinfo(pid, PROC_PIDLISTFDS,
+0, nullptr, 0)</code> 在 macOS 上不返回真实需求量，返回的是<strong>按 fd 表容量分档</strong>的字节数，换算值只在跨档
+瞬间跳变。本机（arm64／Release）独立探针，20 次 <code>dup(STDERR_FILENO)</code>：</p>
+<table>
+<thead>
+<tr>
+<th>轮次</th>
+<th>0</th>
+<th>1</th>
+<th>2</th>
+<th>4</th>
+<th>9</th>
+<th>14</th>
+<th>19</th>
+<th>20</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>空缓冲探测（旧码口径）</td>
+<td>45</td>
+<td>45</td>
+<td>45</td>
+<td>45</td>
+<td>45</td>
+<td>45</td>
+<td>45</td>
+<td>45</td>
+</tr>
+<tr>
+<td>传真缓冲探测（新码口径）</td>
+<td>3</td>
+<td>4</td>
+<td>5</td>
+<td>7</td>
+<td>12</td>
+<td>17</td>
+<td>22</td>
+<td>23</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>§2.4 的归档原件 <code>anchor-null-fd.log</code> 逐行正是这一形状：round 0–18 恒 <code>fds=45</code>，<strong>round 19 跳到
+  70</strong>（容量升档）⇒ <code>fds_growth=25&gt;8</code> 属<strong>撞档运气</strong>而非在用数增长；nightly 那本基线在 <code>170</code> 档、
+  20 轮未跨档，同一枚锚就 <code>caught=false</code>。两处读数同源于同一失真，不是环境差异。</li>
+<li>修法＝<code>examples/soak_probe/sample.cpp</code> 新增 <code>count_fds_mac()</code>：传真实缓冲，只有返回量填满缓冲才
+  扩容重试；读不出仍记 NA（绝不按 0 参与门限）。<code>sample.h</code> 的口径注释同步（并顺带订正那句残留的
+  <code>TASK_BASIC_INFO.resident_size</code>——RSS 早在 <code>2cfbba8</code> 已改 <code>phys_footprint</code>）。</li>
+<li>修后复测（同档 <code>--platform null --duration 20 --interval 1</code>）＝五枚锚<strong>全部</strong> <code>caught=true</code>／
+  <code>rc=0</code>，<code>fd</code> 锚红因点名通道＝<code>fds_growth=12&gt;8;fds_monotonic_run=14</code>；常规 <code>null</code> 档 40 s
+  <code>rc=0 verdict=pass</code>＝真读数不造成假红；<code>host</code> 档 60 s 退 <code>3</code>＝<code>insufficient_samples=6</code>，属样本
+  不足而非红。</li>
+<li><strong>履历口径影响（历史件一字不改）</strong>：<code>bench/history/soak.jsonl</code> 四条 mac 记录的
+  <code>fds</code>／<code>fds_last</code>／<code>fds_peak</code> 全是 <code>45.0</code>＝容量档常量。故 §2.5／§2.5.1 两条 ≥2h 长跑里的
+  「fd 稳定」只能读成<strong>260 轮内未跨容量档</strong>，不等于无 fd 泄漏；同两轮的 RSS／线程／子进程／槽位
+  通道为真读数，其结论不受该格影响。修后口径的 mac fd 曲线自下一轮长跑起重开。</li>
+</ul>
+<h3 id="25-2h-macos-resident_size">2.5 ≥2h 长跑曲线账（macOS 宿主档，<strong>修前口径 <code>resident_size</code></strong>，已收）<a class="headerlink" href="#25-2h-macos-resident_size" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>./build-soak/soak_probe --platform host --duration 7800 --interval 30 \
+    --label mac-host-20261206 --churn-windows 2 --reload-main --log-level warn
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>时刻</td>
+<td>2026-12-06T04:57Z 起，07:06Z 终（UTC，<code>fns_soak_meta: started=</code> 与文件 mtime 对齐）</td>
+</tr>
+<tr>
+<td>轮次</td>
+<td><strong>260／260 跑满</strong>（30 s 节拍，无掉样）</td>
+</tr>
+<tr>
+<td>判定</td>
+<td><code>fns_soak_summary: verdict=pass decidable=true rounds=260 reasons=</code>（<strong>零红因</strong>）、<code>notes=channel_na_expected:handles=no-win32-handle-table</code></td>
+</tr>
+<tr>
+<td>宿主循环</td>
+<td><code>loop_exit=0</code>、<code>ui_pumped=true</code>；<code>fns_soak_probe: runtime_up=true ui_thread_identity=true windows=521</code></td>
+</tr>
+<tr>
+<td>RSS</td>
+<td>暖机后（round ≥ 6，254 样）首样 77024 → 末样 52304 KiB；该窗口 min 49968／中值 53368／峰 81088，含暖机段全程 max 84240；最长严格上升段（步差 &gt; 64 KiB）＝<strong>6 个样本</strong>＜门限 8 ⇒ 24 MiB 增量门与单调段门均未触发。<strong>注意口径</strong>：本轮 RSS 仍为 <code>resident_size</code>（phys_footprint 根修在其后，见 §2.2 判例 3），故该曲线与后续轮次不可直接比大小</td>
+</tr>
+<tr>
+<td>fd</td>
+<td>260 个样本<strong>全为 45</strong>（严格上升段 0）</td>
+</tr>
+<tr>
+<td>线程</td>
+<td>18–25 振荡，中值 20，最长上升段 <strong>4</strong>；拆除后补样回落到 <strong>5</strong></td>
+</tr>
+<tr>
+<td>残留</td>
+<td><code>children=0</code>／<code>zombies=0</code>／<code>pending=0</code>／<code>subscribers=0</code>／<code>dialog_bad=0</code>：<strong>260 个样本无一例外</strong></td>
+</tr>
+<tr>
+<td>对象图</td>
+<td><code>live_windows=1</code>、<code>live_webviews=1</code> 全程恒定（净增门限 0 成立）；<code>slots</code> 3→521＝轮次×2，属后端设计语义（槽位向量只增不减），<strong>不作泄漏判据</strong></td>
+</tr>
+<tr>
+<td>工作量证据</td>
+<td><code>invoke_ok=520</code>、<code>events=2080</code>、<code>churned=520</code>、<code>subproc=260</code>、<code>frames=1040</code>；对话框判定表 <code>wrong_thread=260 invalid_rejected=260 not_found=260 unexpected_accept=0 native=false</code></td>
+</tr>
+<tr>
+<td>原件</td>
+<td><code>docs/evidence/fns-soak-20261206/soak-mac-host-2h.log</code>（stdout 267 行）＋同名 <code>.stderr.log</code>＋归档摘要 <code>soak-mac-host-2h-summary.md</code></td>
+</tr>
+<tr>
+<td>退出码</td>
+<td>长跑本体由后台 shell 启动，<code>$?</code> 未落盘 ⇒ <strong>退出码未留实测档</strong>；终态正证据取 <code>fns_soak_summary</code> 行本身（契约：<code>pass ∧ decidable ⇒ 0</code>）。<strong>同源文件的 ctest 门 7 例全 <code>Passed</code></strong>（长跑后重建的二进制，见下）补上了「探针按契约退 0」这一环</td>
+</tr>
+<tr>
+<td>ctest 门</td>
+<td><code>build-soak-t</code>（<code>FENESTRA_BUILD_TESTS=ON</code>＋<code>FENESTRA_ENABLE_SOAK=ON</code>，全量重编 <strong>0 警告</strong>，见 <code>build-after-fix.log</code>）：<code>ctest -R '^soak_'</code> ＝<strong>7/7 Passed</strong>（<code>soak_gate_null</code> 19.77 s／<code>soak_gate_host</code> 94.48 s／五枚锚 19.46–19.51 s），原件 <code>ctest-soak-gates.log</code>。此前该注册从未被执行过（夜跑未跑、主流水线默认 OFF），故补跑＝注册有效性的正证据。<strong>该原件出自挂链重放后的最终二进制</strong>：首次补跑（修前口径）时 <code>#89 soak_anchor_rss</code> 间歇 <code>Failed</code>（<code>caught=false</code>），由此挖出 §2.2 判例 3；失败原样另存 <code>anchor-rss-miss-before-phys-footprint.log</code> 未删</td>
+</tr>
+</tbody>
+</table>
+<p>本轮长跑另撞出一条<strong>归档门自身的测设缺陷</strong>（已根修）：<code>slots</code> 原在趋势比较集里，
+260 轮档对 18 轮基线报 <code>+1885% ⚠️</code>。该通道＝轮次数 × <code>churn_windows</code>，与时长成正比而与
+资源滞留无关，用它做趋势会让「跑得更久」恒定判成劣化。修法＝把 <code>slots</code> 退出
+<code>TREND_METRICS</code>（仍归档），并加一条端到端反向锚 <code>test_run_length_metrics_do_not_trend</code>
+（轮次 ×10、<code>slots</code> 同步放大，其余通道逐字相同的长跑在 <code>--block-regression</code> 下必须不红
+也不告警）。</p>
+<p>同轮补跑 ctest 还挖出<strong>第二条测设缺陷（探针侧）</strong>：macOS 的 RSS 通道原取
+<code>task_basic_info.resident_size</code>，该口径不含压缩页，<code>rss</code> 锚在真驻留 4 MiB/轮的情况下被内存
+压缩反向打回（59328→17968 KiB）⇒ 门件间歇漏抓、注册面间歇红。根修＝改取
+<code>task_vm_info.phys_footprint</code>（§2.2 判例 3），修后 §2.4 五枚锚与 7 例注册面全部重跑归档。
+<strong>因此本行 260 轮曲线的 RSS 数字与后续轮次跨口径</strong>：历史件的 <code>rss_kb</code> 分界已写进
+<code>bench/soak/README.md</code> 字段表，跨分界比较只会走换代告警，不会被当作拦截依据。</p>
+<p><strong>结论边界</strong>：这是<strong>单平台单档一次</strong>的曲线账，不构成平台矩阵结论；Windows／Linux 宿主面
+仍为「跳过／未验证」（§2.3），趋势门的历史样本数也未达标（§2.6）。<strong>dated 2026-12-06</strong>：本节
+RSS 属修前口径，重取账已同日走完 ⇒ 新口径引用一律以 §2.5.1 为准，本节数字只作历史留存。</p>
+<h3 id="251-phys_footprintmacos">2.5.1 修后口径（<code>phys_footprint</code>）重取账（macOS 宿主档，已收）<a class="headerlink" href="#251-phys_footprintmacos" title="Permanent link">&para;</a></h3>
+<p>2026-12-06T08:36:03Z–10:45:43Z 在本机绝对空闲窗口独占重跑（与 ctest／perf／体积读数串行），
+参数与 §2.5 逐字相同，仅 label 换为 <code>mac-host-rerun-20261206</code>：</p>
+<div class="highlight"><pre><span></span><code>./build-soak/soak_probe --platform host --duration 7800 --interval 30 \
+    --label mac-host-rerun-20261206 --churn-windows 2 --reload-main --log-level warn
+</code></pre></div>
+<p><strong>本轮起用 wrapper 落退出码</strong>（起跑前写 <code>fns_soak_runner: start=… exit_code_pending</code>，命令返回后
+写 <code>fns_soak_runner: end=… exit_code=$?</code>），并把二进制 sha256 与 <code>tree_commit</code> 同批写入日志首段
+——补上 §2.5「<code>$?</code> 未落盘」那条残项。</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>被测二进制</td>
+<td><code>build-soak/soak_probe</code>，sha256 <code>2570e2e0e9cd23326aed80bc6415cb7bc0ceeaa3452b7cb631c6805a2380fff7</code>，<code>tree_commit=4cc9f0b</code>；构建复核＝<code>build-rerun-verify.log</code> 单行 <code>ninja: no work to do.</code> ⇒ 与 §2.4 锚／§2.5 ctest 那批「重放后 clean 重编」的产物同源同物</td>
+</tr>
+<tr>
+<td><strong>归档 <code>commit</code> 归属</strong></td>
+<td><code>--commit 4cc9f0b</code>＝<strong>被测码所在树</strong>（长跑证据的第一性原理＝测什么写什么）。与本页记账基准 <code>758ac8b</code> 的差笔＝后者那一笔纯 docs i18n，<strong>被测码同源</strong>，故该读数对 <code>758ac8b</code> 树同样成立</td>
+</tr>
+<tr>
+<td>轮次</td>
+<td><strong>260／260 跑满</strong>（30 s 节拍无掉样：<code>round_lines=260</code>、<code>last_round=259</code>、暖机后 254 样）</td>
+</tr>
+<tr>
+<td>判定</td>
+<td><code>fns_soak_summary: verdict=pass decidable=true rounds=260 reasons=</code>（<strong>零红因</strong>）、<code>notes=channel_na_expected:handles=no-win32-handle-table</code></td>
+</tr>
+<tr>
+<td><strong>退出码</strong></td>
+<td><strong><code>exit_code=0</code> 原文在档</strong>（<code>fns_soak_runner: end=2026-12-06T10:45:43Z exit_code=0</code>），另有同轮 <code>meta</code> 行 <code>loop_exit=0 ui_pumped=true</code> ⇒ 契约退 0 由「推断」转为<strong>实测</strong></td>
+</tr>
+<tr>
+<td>RSS（<strong>新口径全程首档</strong>）</td>
+<td>暖机后 254 样：首样 22833 → 末样 28609 KiB；min 22833／中值 28849／max 31617，<code>distinct=177</code>（含暖机段全程 min 20545＝round 0，max 仍 31617＝round 213）。<strong>最长严格上升段＝6 步 / 7 个样本</strong>（round 135→141，28241→30001），＜门限 8 样 ⇒ 单调段门未触发。增量门同样未触发：末样−暖机后首样 <strong>5776</strong>、峰−暖机后首样 <strong>8784</strong>，均 ≤ 24576 KiB。带内振荡而非缓升的三证：线性拟合斜率 <strong>6.99 KiB/轮</strong>（254 窗外推 +1767 KiB）、分段均值 27704→29377→28994（前升后平）、round 213 见峰后 5 样回落至 27281</td>
+</tr>
+<tr>
+<td>fd</td>
+<td>260 样<strong>全为 45</strong>（<code>distinct=1</code>，严格上升 0 步）</td>
+</tr>
+<tr>
+<td>线程</td>
+<td>暖机后 17–23 振荡，中值 20，最长上升段 <strong>2 步 / 3 样</strong>；拆除后补样回落到 <strong>5</strong></td>
+</tr>
+<tr>
+<td>残留</td>
+<td><code>children=0</code>／<code>zombies=0</code>／<code>pending=0</code>／<code>subscribers=0</code>／<code>dialog_bad=0</code>：<strong>260 样取值集合只有 <code>{0}</code></strong></td>
+</tr>
+<tr>
+<td>对象图</td>
+<td><code>live_windows=1</code>、<code>live_webviews=1</code> 全程恒定（净增门限 0）；<code>slots=521</code>＝轮次×2，后端语义只增不减，<strong>不作泄漏判据</strong>；<code>fns_soak_probe: runtime_up=true ui_thread_identity=true windows=521</code></td>
+</tr>
+<tr>
+<td>工作量证据</td>
+<td><code>invoke_ok=520</code>、<code>events=2080</code>、<code>churned=520</code>、<code>subproc=260</code>、<code>frames=1040</code>、<code>dialog_bad=0</code>（与 §2.5 逐项相同＝两轮做的事一样多）</td>
+</tr>
+<tr>
+<td>复算件</td>
+<td><code>soak-curve-rerun.txt</code>／<code>soak-curve-prev.txt</code>＝同一脚本（<code>WARMUP=6</code>、RSS 步差 eps 64 KiB）分别对两档原件的输出。<strong>口径提示</strong>：该脚本 <code>longest_rise</code> 单位为<strong>步</strong>，§2.5 表内写的是<strong>样本数</strong>＝步＋1；两档均已按此换算写明</td>
+</tr>
+<tr>
+<td>原件</td>
+<td><code>soak-mac-host-rerun-2h.log</code>（270 行，sha256 <code>06aaeb13f1a7bc62f17e22e238e73e3d431cb9f7e44726ca26e1832ec0e80b14</code>）＋同名 <code>.stderr.log</code>（260 行）＋归档摘要 <code>soak-mac-host-rerun-2h-summary.md</code>＋<code>build-rerun-verify.log</code></td>
+</tr>
+</tbody>
+</table>
+<h4 id="25">与 §2.5（修前口径）对照<a class="headerlink" href="#25" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>通道</th>
+<th>§2.5 修前（<code>resident_size</code>，<code>@60c3880</code> 树）</th>
+<th>§2.5.1 修后（<code>phys_footprint</code>，<code>@4cc9f0b</code> 树）</th>
+<th>可比性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RSS 暖机后带位</td>
+<td>49968–81088 KiB（中值 53368；含暖机 max 84240）</td>
+<td>22833–31617 KiB（中值 28849）</td>
+<td><strong>不可比大小</strong>（成因见下）</td>
+</tr>
+<tr>
+<td>RSS 走势</td>
+<td>末样比暖机后首样低 24720 KiB（缓降）</td>
+<td>末样高 5776 KiB（前升后平）</td>
+<td>跨口径不作趋势</td>
+</tr>
+<tr>
+<td>最长严格上升段</td>
+<td>5 步／6 样（round 56→61）</td>
+<td>6 步／7 样（round 135→141）</td>
+<td>判据可比：<strong>均未达 8 样门</strong>（修后更逼近门限但仍不触发）</td>
+</tr>
+<tr>
+<td><code>fds</code></td>
+<td>恒 45</td>
+<td>恒 45</td>
+<td>可比：同常值</td>
+</tr>
+<tr>
+<td>线程</td>
+<td>18–25，中值 20，3 步／4 样</td>
+<td>17–23，中值 20，2 步／3 样</td>
+<td>可比（与内存口径无关）</td>
+</tr>
+<tr>
+<td>残留五通道</td>
+<td>全 0</td>
+<td>全 0</td>
+<td>可比</td>
+</tr>
+<tr>
+<td><code>live_windows</code>／<code>live_webviews</code></td>
+<td>恒 1</td>
+<td>恒 1</td>
+<td>可比</td>
+</tr>
+<tr>
+<td>判定／轮次</td>
+<td><code>pass</code> 零红因，260/260</td>
+<td><code>pass</code> 零红因，260/260</td>
+<td>可比</td>
+</tr>
+<tr>
+<td><strong>退出码档</strong></td>
+<td><strong>缺</strong>（后台 shell 起，<code>$?</code> 未落盘）</td>
+<td><strong><code>exit_code=0</code> 在档</strong></td>
+<td>本轮补上（§2.5 残项已闭合）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>量级差异的口径归因（同机实测，非推断）</strong>：<code>phys_footprint</code> 常被读成「<code>≥ resident_size</code>」，
+两通道真正的分离面不是压缩页而是<strong>干净 file-backed 页</strong>——<code>resident_size</code> 计入、
+<code>phys_footprint</code> 不计入。最小编程实测（原件 <code>rss-caliber-probe.md</code>）：只读映射并逐页触发
+64 MiB 文件页 ⇒ <code>resident_size</code> 992→66544 KiB（+65552），<code>phys_footprint</code> 752→784 KiB（+32）；
+再写脏 64 MiB 匿名页 ⇒ <code>phys_footprint</code> 才 784→66368 KiB。宿主档含大量 dylib／WebContent
+映射页，旧口径把这块算进读数、新口径不算 ⇒ <strong>修后带位更低与该口径一致</strong>，既不代表内存行为
+改善，也不代表上轮读数失真。该实验只证成因与方向，不做带位定量换算。</p>
+<p><strong>据此，本轮归档趋势表的 <code>rss_kb 28849 vs 基线 69836 → -58.7%</code> 一行无物理含义</strong>：<code>69836</code> ＝
+修前 macos/host 两行（短档 86304／首轮长跑 53368）的中值合成，与本轮新口径属<strong>不同基线族</strong>。
+修后口径的同桶样本目前仅本轮 1 条，<code>MIN_TREND_SAMPLES=5</code> 未达 ⇒ 趋势门仍只告警；跨分界比较
+一律走换代告警，不作为拦截依据（分界说明已写进 <code>bench/soak/README.md</code> 字段表）。</p>
+<p><strong>结论边界</strong>：本档＝修后口径的<strong>首条且唯一一条</strong> ≥2h 曲线账，单平台单档一次，不构成平台矩阵
+结论，也不得被读成「RSS 相对上轮下降」。Windows／Linux 宿主面仍为「跳过／未验证」（§2.3），
+<code>perf (windows-2022)</code> 红账保持红（§2.6.1）。</p>
+<h3 id="26">2.6 履历（长跑侧）<a class="headerlink" href="#26" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本机短档（null 20 s／host 90 s）</td>
+<td><strong>有履历</strong>：两条真账已入 <code>bench/history/soak.jsonl</code>（<code>@4c088bd</code>，均 <code>pass</code>）</td>
+</tr>
+<tr>
+<td>本机 ≥2h 长跑（<strong>修前口径</strong>）</td>
+<td><strong>有履历</strong>：mac-host 260 轮 <code>pass</code>，已归档为 <code>soak.jsonl</code> 第 3 行（<code>@60c3880</code>），曲线原件＋摘要入库（§2.5）。其 RSS 为 <code>resident_size</code>，<strong>只作历史读数留存，不作新口径基线</strong></td>
+</tr>
+<tr>
+<td>修后口径的 ≥2h 长跑账</td>
+<td><strong>有履历</strong>（2026-12-06 重取已走完）：<code>mac-host-rerun-20261206</code>，<code>phys_footprint</code> 口径，260/260 轮 <code>pass</code> 零红因、<strong><code>exit_code=0</code> 原文在档</strong>，归档为 <code>soak.jsonl</code> 第 4 行（<code>--commit 4cc9f0b</code>＝被测树；与记账基准 <code>758ac8b</code> 差一笔纯 docs，被测码同源）。曲线账＋与修前档的对照见 §2.5.1。<strong>该桶新口径样本仅 1 条</strong>，趋势门未达标，跨口径的 <code>-58.7%</code> 不作数</td>
+</tr>
+<tr>
+<td>ctest 注册面</td>
+<td><strong>有履历</strong>：<code>build-soak-t</code>（<code>TESTS=ON</code>＋<code>SOAK=ON</code>，重放后 clean 重编 0 警告）<code>ctest -R '^soak_'</code> 7/7 <code>Passed</code>，原件 <code>ctest-soak-gates.log</code>；首次补跑（修前口径）的 <code>#89</code> 间歇红另存 <code>anchor-rss-miss-before-phys-footprint.log</code></td>
+</tr>
+<tr>
+<td>五枚锚（探针侧非恒绿）</td>
+<td><strong>有履历</strong>：挂链重放后最终二进制重跑，5/5 <code>caught=true</code>／<code>rc=0</code>，原件 <code>anchor-null-{rss,slot,handle,fd,zombie}.log</code>（§2.4）</td>
+</tr>
+<tr>
+<td>归档门三枚变异探针（门侧非恒绿）</td>
+<td><strong>有履历</strong>：<code>python-mutants.md</code>——各枚只让点名用例 <code>FAILED (failures=1)</code>，还原后 <code>Ran 13 tests</code>/<code>OK</code>，收尾 md5 与原始一致</td>
+</tr>
+<tr>
+<td><code>soak-nightly</code> dispatch／schedule</td>
+<td><strong>仍未跑</strong>（push 前该 YAML 只存在于本车道分支，故原记「未 push」）。<strong>dated 2026-12-06 推送后复核</strong>：workflow 已在主干登记（api id <code>205224183</code>，<code>name=soak-nightly</code>，<code>state=active</code>，<strong><code>total_count=0</code></strong> 条运行记录），但 cron <code>30 5 * * *</code> 的当日时点早于本次 push（07:52Z），故首个自然触发要等次日；dispatch 未手跑 ⇒ 履历<strong>仍写「未跑」</strong>，不得凭登记状态称有账</td>
+</tr>
+<tr>
+<td>趋势门累计</td>
+<td><strong>未达门</strong>：同桶（macos/host）历史 3 条（短档＋修前长跑＋修后重取），且其中只有 1 条属修后口径＝有效基线族更薄；<code>null</code> 桶 1 条。<code>MIN_TREND_SAMPLES=5</code> 以下一律降级为告警，故该门本轮只产出告警行，不构成拦截依据</td>
+</tr>
+<tr>
+<td>主流水线</td>
+<td>未拦截：<code>FENESTRA_ENABLE_SOAK</code> 默认 <code>OFF</code>，ci 矩阵不编译也不注册 soak 用例；quality job 只新增 <code>test_soak_history.py</code> 这一步纯 Python 契约回归。<strong>已获 CI 实测补强</strong>（见下条 push 定账）：<code>windows</code> job 的 ctest 注册 <strong>88 例中无 <code>soak_</code></strong>、该 job 日志全文 grep <code>soak</code> <strong>0 命中</strong> ⇒ 「默认 OFF ⇒ 主流水线零影响」由主张转为实测；<code>quality</code> 作业含新步仍 <code>success</code></td>
+</tr>
+<tr>
+<td>本链上主干后的首本 CI 定账（<code>@4cc9f0b</code>）</td>
+<td><strong>五绿一红</strong>：<code>quality</code>／<code>windows</code>／<code>unix (macos-latest)</code>／<code>unix (ubuntu-24.04)</code>／<code>perf (ubuntu-24.04)</code> ＝ <code>success</code>，<code>perf (windows-2022)</code> ＝ <code>failure</code>（<strong>§6 那条测设缺陷的又一枚自然样本，非本链引入</strong>，判据见 §2.6.1）；<code>docs</code> run <code>deploy</code> ＝ <code>success</code>；<code>Release</code> run ＝ <code>meta</code>／<code>macos</code>／<code>linux</code>／<code>windows</code> 全 <code>success</code> 且 <strong><code>publish =&gt; skipped</code></strong>、两侧 0 tag 指向该 sha</td>
+</tr>
+<tr>
+<td>同链第二本定账（<code>@758ac8b</code>，dated 2026-12-06T10:5xZ 实读）</td>
+<td><strong>CI 七面全 <code>success</code></strong>（<code>quality</code>／<code>windows</code>／<code>unix ×2</code>／<code>perf ×2</code>／<code>bench-history</code>，run <code>47626129392</code>）＝§2.6.1 那条「第 5 本自然样本」的 per-job 收口；<code>docs</code> run <code>47626129395</code> ＝ <code>completed/success</code>（<strong>run 级</strong>，本轮未逐 job 展开）；<code>Release</code> run <code>47626129409</code> ＝ <code>meta</code>／<code>windows</code>／<code>linux</code>／<code>macos</code> 全 <code>success</code> 且 <strong><code>publish =&gt; skipped</code></strong>；tag 面 api 列 72 枚解引用后 <strong>0 枚指向该 sha</strong>，gitee 侧 <code>ls-remote --tags</code> 亦 0。另：<code>bench-history</code> 本轮真跑（非连坐 skip）＝§2.6.1 的窗口序列断点已接上——该分支提交 <code>80495e3</code>（08:10Z）追加两行、<code>commit</code> 字段均为 <code>758ac8b</code>（慢窗行 <code>asset 22182.8／ctrl 22143 → 1.00</code>，快窗行 <code>700.7／498.1 → 1.41</code>）。<strong>但这不是「全绿」</strong>：<code>perf (windows-2022)</code> 在 <code>4c088bd</code>／<code>4cc9f0b</code> 的两本红账<strong>不被后续绿本覆写</strong>，红账仍挂 §2.6.1</td>
+</tr>
+<tr>
+<td>本链修后口径档上主干后的定账（<code>@7bced33</code>，dated 2026-12-06T11:09Z 直读）</td>
+<td><strong>CI per-job 七面全 <code>success</code></strong>（run <code>47641285938</code>，11:09:18Z 落定）：<code>quality</code>／<code>windows</code>／<code>unix (macos-latest)</code>／<code>unix (ubuntu-24.04)</code>／<code>perf (ubuntu-24.04)</code>／<code>perf (windows-2022)</code>／<code>bench-history</code>。本车道那一步 <code>Run soak gate script tests</code> ＝ <code>completed/success</code>（11:02:2xZ step 级实读，同 job 内 <code>Check 500-line limit</code>／<code>Check formatting</code> 亦 success）；<code>docs</code> run <code>47641285919</code> ＝ <code>completed/success</code>；<code>Release</code> run <code>47641285772</code> ＝ <code>meta</code>／<code>macos</code>／<code>linux</code>／<code>windows</code> 全 <code>success</code> 且 <strong><code>publish =&gt; completed/skipped</code></strong>；tag 面轻量＋annotated 解引用后 <strong>0 枚指向该 sha</strong>，gitee <code>ls-remote --tags</code> 亦 0。<code>perf (windows-2022)</code> 这本绿＝§2.6.1 序列的<strong>第 6 本</strong>（<code>4c088bd</code> 红→<code>f103434</code> 绿→<code>d44ec0a</code> 绿→<code>4cc9f0b</code> 红→<code>758ac8b</code> 绿→<code>7bced33</code> 绿），按同一口径<strong>不覆写</strong>两本红账。windows job 的「ctest 88 例无 <code>soak_</code>＋日志 grep <code>soak</code> 0 命中」本轮<strong>未重新取日志</strong>，口径沿用 <code>@4cc9f0b</code> 的实测条</td>
+</tr>
+</tbody>
+</table>
+<h4 id="261-push-dated-2026-12-06t0752z0820zsha-4cc9f0b">2.6.1 push 定账的日志判据（dated 2026-12-06T07:52Z–08:20Z，sha <code>4cc9f0b</code>）<a class="headerlink" href="#261-push-dated-2026-12-06t0752z0820zsha-4cc9f0b" title="Permanent link">&para;</a></h4>
+<p>红面原文（run <code>47625334520</code>，job <code>perf (windows-2022)</code>，步 6 <code>Benchmark and size budget</code>）：</p>
+<div class="highlight"><pre><span></span><code>bench_history: 检测到性能回归：asset_ns / asset_over_ctrl / metrics_ns / startup_us
+bench_history: BLOCKED——asset/ctrl 比值超历史中值容忍（真回归形态，非池级慢窗）
+| asset_over_ctrl | 3.17 | 1.17 | +170.8% ⚠️ |   | asset_ns | 4523.70 | 1304.65 | +246.7% ⚠️ |
+| startup_us | 546.72 | 345.96 | +58.0% ⚠️ |     | ctrl_memcpy_ns | 1425.50 | 1139.30 | +25.1% |
+build-perf/Release/fns_bench.exe: 805888 bytes (limit 3145728) → OK: binary within size budget
+</code></pre></div>
+<p>同 job 三轮原值：<code>asset_ns</code> ＝ <strong>1849.0／4523.7／4567.8</strong>（极差 2.47×），<code>ctrl_memcpy_ns</code> ＝
+<strong>1464.2／1425.5／1410.9</strong>（极差 3.6%）⇒ 逐行配对比值 1.26／3.17／3.24，<strong>中值落慢侧 3.17</strong> &gt;
+窗口中值 1.17 × 1.30 ＝ 1.52 ⇒ <code>exit 1</code>。</p>
+<p><strong>归属＝<code>docs/perf-gate-history-median.md</code> §6 的测设缺陷，非本链引入</strong>，三证：</p>
+<ol>
+<li><strong>被测码路径 diff 为空</strong>：<code>git diff --name-only d44ec0a..4cc9f0b</code> 过滤 <code>^src/|^include/|^bench/|^tools/|bench_history.py</code>
+   ＝ 0 命中（本链新增的 <code>bench/history/soak.jsonl</code>／<code>bench/soak/README.md</code> 不在 perf 门读取面——该步只读
+   <code>bench/history/history.jsonl</code>）；且 <code>fns_bench.exe</code> 与父顶<strong>同尺寸 805888 字节</strong>。</li>
+<li><strong>形状命中 §6 两条定位</strong>：本 job 的 ctrl 相对父顶 468→1425（≈3×）＝池级慢窗，asset 在其上再 2.5×，
+   且轮 1 的 1849 落回历史正常带＝§6 第 1 条（分配器／页压力型慢窗只放大 asset，比值不豁免）＋第 2 条
+   （3 样本双峰时「逐行配对取中值」失稳）。§6 修法候选 a／b／c 仍按裁定<strong>挂起另笔</strong>，本页不据此放宽断言。</li>
+<li><strong>父顶对照面同 workflow 全绿</strong>：<code>d44ec0a</code>（run <code>47623564469</code>，07:38Z）per-job <strong>7/7 success</strong>，其三轮
+   <code>asset_ns</code> 736.2／580.3／584.7 对 <code>ctrl</code> 621.4／468.5／474.0 → 比值 1.19／1.24／1.23，中值 <strong>1.23</strong>
+   对窗口中值 1.15（+7.2%）＝绿。父顶绿不被本行覆写，本行红也不被父顶绿否证。</li>
+</ol>
+<p><strong>样本计数（以 sha 为准，避免编号歧义）</strong>：该门 §6 以来的自然样本序列＝<code>4c088bd</code> 红 → <code>f103434</code> 绿 →
+<code>d44ec0a</code> 绿 → <code>4cc9f0b</code> 红，故本轮＝<strong>第 4 本 push 样本／「同 job 单通道双峰误拦」形态的第 2 枚红</strong>
+（首枚＝<code>4c088bd</code>）。<strong><code>perf (windows-2022)</code> 红账保持红</strong>，§3 缺口第 6 条口径不变，本页任何段落不得被
+读成「稳定面全绿」。</p>
+<p>两条同轮补账（08:0xZ–08:2xZ 实测）：</p>
+<ul>
+<li><strong><code>bench-history</code> 作业的 <code>skipped</code> ＝ 连坐，非独立红</strong>：该作业 <code>needs: perf</code> 且无 <code>always()</code>
+  （<code>.github/workflows/ci.yml</code> 内 <code>bench-history: needs: perf</code> 块），故 <code>perf (windows-2022)</code> 一红它整作业
+  不启动（API 侧 <code>started_at 08:02:41Z &gt; completed_at 08:02:40Z</code> ＝从未真跑）。父顶 <code>d44ec0a</code> 该作业
+  <code>success</code>。附带影响：<strong>本轮没有新 bench 样本回写 <code>bench-history</code> 分支</strong>，窗口中值不因这红而位移。</li>
+<li><strong>第 5 本自然样本＝同树转绿</strong>：本链上主干后另一会话在其上又推 <code>758ac8b</code>（纯 docs i18n，<code>4cc9f0b</code> 是其
+  祖先），其 run <code>47626129392</code> 的 <code>perf (windows-2022)</code> ＝ <strong>success</strong>（08:06Z 起，晚本红 4 分钟、同 runner
+  池）。同码不同窗 ⇒ 间歇型补强；但按 §6.1 口径，「后一本绿」<strong>不反驳</strong>「同 job 单通道双峰」这一缺陷形态，
+  也<strong>不覆写</strong> <code>4cc9f0b</code> 这本红账——它只是序列里的第 5 本（绿）。</li>
+</ul>
+<h3 id="27-dated-2026-12-06t074xz075xz">2.7 挂链重放与读数归属（dated 2026-12-06T07:4xZ–07:5xZ）<a class="headerlink" href="#27-dated-2026-12-06t074xz075xz" title="Permanent link">&para;</a></h3>
+<p>本车道原五笔基线为 <code>4c088bd</code>，为并入两侧主干现顶（实测 <code>github</code>／<code>origin</code> 的 <code>main</code> 同为
+<code>d44ec0a</code>，领先旧基线 29 笔）整体重放：<code>git rebase --onto github/main 4c088bd</code>，<strong>无冲突</strong>
+（新顶在 <code>CMakeLists.txt</code> 上只有 <code>de61fd4</code> 的 2 行，与本车道 93 行纯新增块不相邻）。</p>
+<ul>
+<li>等价性判据＝逐笔 <code>git patch-id --stable</code> 与重放前<strong>全同</strong>：<code>6e91019→ab6f122</code>／
+  <code>60c3880→9a6eab6</code>／<code>edce7a8→2cfbba8</code>／<code>3c9811b→e14a670</code>／<code>464f2d9→718376d</code>（旧 sha 只留在本地
+  备份分支 <code>backup-soak-pre-rebase</code>，不进任何远端历史）。</li>
+<li><strong>原件里的 sha 字段不改写</strong>：<code>bench/history/soak.jsonl</code> 各行的 <code>commit</code>、以及长跑／短档日志的
+  运行时刻，记录的是读数实际发生的树（重放前）；等价性由本节 patch-id 承担，不做追溯替换。</li>
+<li>新顶对本探针的<strong>源影响面为 0</strong>（<code>4c088bd..d44ec0a</code> 在 <code>src/</code>＋<code>include/</code> 内只动了
+  <code>src/platform/linux/x11_{webview.cpp,h}</code>，mac 不编译该 TU），故修前修后的 mac 读数不因重放而变。</li>
+<li>尽管如此，探针侧全部原件仍按重放后 <code>--clean-first</code> 重编的最终二进制<strong>整批重跑替换</strong>
+  （五枚锚＋<code>anchor-rss-repeat-*</code>＋<code>ctest-soak-gates.log</code>＋<code>ctest-anchor-rss-3x.log</code>＋
+  <code>build-after-fix.log</code>），读数以 §2.4／§2.5 为准；纯 Python 侧不受影响（
+  <code>scripts/soak_history.py</code> 重放前后 md5 同为 <code>9ebd0a9ac4772fc770508285f076ead5</code>，三枚变异探针
+  结论照旧成立）。</li>
+</ul>
+<h3 id="28-soak-nightly-dated-2026-12-08">2.8 <code>soak-nightly</code> 首跑账＋两处作业缺陷（dated 2026-12-08）<a class="headerlink" href="#28-soak-nightly-dated-2026-12-08" title="Permanent link">&para;</a></h3>
+<p><strong>§2.6 那行「<code>soak-nightly</code> 仍未跑」的读数自此被覆写</strong>（原行不删，按追加纪律留档）：该流水线
+<strong>已真实触发过一次</strong>，只是两行元数据失真＋首跑本身把作业侧两处缺陷显形，故不能读成「有长跑账」。</p>
+<ul>
+<li><strong>触发事实</strong>：run <code>47723320424</code>，<code>event=schedule</code>，<code>head_sha=b14dac3</code>，起于
+  2026-12-07T00:34:42Z，三平台 job 各自落账（<code>fail-fast: false</code>）。<strong>本轮无一条 ≥2h 长跑曲线成立</strong>。</li>
+<li><strong>元数据订正（回源实测，非推断）</strong>：§2.6 原记 workflow api id <code>205224183</code>＝现测 <strong>404 不存在</strong>，
+  <code>Soak nightly</code> 的真 id＝<strong><code>442785621</code></strong>；原记 cron <code>30 5 * * *</code>＝与仓内原文不符，自创建笔
+  <code>9a6eab6</code> 起至现顶一直是 <strong><code>37 18 * * *</code></strong>（<code>git show</code> 复核，从未改过）。实际首跑时刻比 18:37Z
+  晚约 6 h＝GitHub schedule 触发延迟，属平台侧现象，<strong>不据此改 cron</strong>。</li>
+</ul>
+<p>三平台逐面（jobs 端点实读）：</p>
+<table>
+<thead>
+<tr>
+<th>job</th>
+<th>结果</th>
+<th>首因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>soak (ubuntu-24.04)</code></td>
+<td><strong>success</strong></td>
+<td>短档门＋四枚锚全 <code>exit=0</code>，<code>Long run (&gt;=2h curve)</code> 真起跑并落账</td>
+</tr>
+<tr>
+<td><code>soak (windows-2022)</code></td>
+<td><strong>failure</strong></td>
+<td><code>Fail on broken anchors</code>：<code>gate_null</code>／<code>anchor_rss</code>／<code>anchor_slot</code>／<code>anchor_handle</code> <strong>全 <code>exit=127</code></strong>，原文 <code>No such file or directory</code>；<code>Long run</code> 步＝<code>skipped</code></td>
+</tr>
+<tr>
+<td><code>soak (macos-latest)</code></td>
+<td><strong>failure</strong></td>
+<td><code>anchor_fd exit=5</code>（<code>caught=false</code>）；<code>Long run</code> 步＝<code>skipped</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>缺陷一（Windows）＝产物路径硬编＋<code>--config</code> 缺失</strong>。作业里 <code>cmake --build ... --target soak_probe</code>
+未带 <code>--config</code>，而 windows runner 默认 Visual Studio <strong>多配置生成器</strong>会忽略
+<code>-DCMAKE_BUILD_TYPE</code>，日志实证落点是 <code>build-soak\Debug\soak_probe.exe</code>；调用侧硬编
+<code>./build-soak/soak_probe</code> ⇒ 四个用例从未起跑（127），却被记成「一轮长跑门账」。修法＝
+<code>.github/workflows/soak-nightly.yml</code> 的 Build 步加 <code>--config Release</code>，按 <code>RUNNER_OS</code> 分层解析
+产物路径（Win＝<code>build-soak/Release/soak_probe.exe</code>），<strong>文件不存在即 <code>exit 1</code> 并列目录</strong>，路径经
+<code>$GITHUB_ENV</code> 的 <code>PROBE</code> 传给后续四个步（七处调用点全替换）。反向锚＝路径判式若与生成器分层不符，
+作业在 Build 步就红，不再伪装成一轮长跑。</p>
+<p><strong>缺陷二（macOS）＝<code>fd</code> 通道失真</strong>，机理、探针对照表、修后复测与履历口径影响全部钉在
+§2.4.1（该节即为本缺陷而开）。</p>
+<p><strong>本轮未收的账（勿读成已收）</strong>：</p>
+<ol>
+<li>修后两处缺陷<strong>尚未推主干</strong>，故 <code>soak-nightly</code> 三平台首本「有效账」仍＝<strong>未跑</strong>；需推送后由
+   dispatch 或次个自然 cron 重开。</li>
+<li>Windows <code>handles</code> 通道历史仍 0 条（§3 缺口第 1 条口径不变）。</li>
+<li>同桶（macos/host）≥5 条修后口径历史仍远未达 <code>MIN_TREND_SAMPLES=5</code>，趋势门仍只产告警行。</li>
+<li><strong><code>perf (windows-2022)</code> 两本红账（<code>4c088bd</code>／<code>4cc9f0b</code>）不被本节任何读数覆写</strong>，本页仍不得
+   被读成「稳定面全绿」。</li>
+</ol>
+<h2 id="3">3. 已知缺口（保留，不回填为通过）<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Windows 全平面未验</strong>：<code>handles</code> 通道（本次唯一没有取值面的资源通道）在 Win 侧才可读，
+   且真机句柄泄漏面此前只在 <code>leak_probe</code> 上归因过（见 <code>docs/perf-gate-history-median.md</code> 与
+   issue #9/#10 的账）。soak 的 Win 长跑账为 0。</li>
+<li><strong>Linux／X11 宿主面未编译</strong>：本车道 mac 本机不编译 x11 工具链文件，<code>soak_probe</code> 的
+   Linux 编译面需一次 CI 或 Debian13 真机才能定性。</li>
+<li><strong><code>--dialog-native</code> 未跑</strong>：模态面板阻塞 UI 线程，只允许人工值守档启用，未纳入任何自动账。</li>
+<li><strong>null 档长跑无意义</strong>：空后端槽位只增不减，RSS 每轮稳定上浮（实测 20 轮 8432→12368 KiB
+   ＝≈200 KiB/轮，<code>gate-null-20s.log</code>），长跑判据只认宿主档曲线；null 档定位为「短门＋变异锚」。</li>
+<li><strong>7 日连续履历尚未形成</strong>：夜跑一次 dispatch 产物才算一轮履历，且需先确认 schedule 触发在
+   本仓库是否真的会跑（§1.3 已给 <code>total_count=0</code> 的反例）。</li>
+<li><strong><code>perf (windows-2022)</code> 比值门仍红</strong>：属另一条测设缺陷账，本页不得被读成「稳定面全绿」。</li>
+<li><strong>libFuzzer 入口不检出逻辑缺陷</strong>：<code>LLVMFuzzerTestOneInput</code> 丢弃 <code>run_once</code> 返回值（§1.1），
+   长跑面实际只覆盖 sanitizer 可见的内存类缺陷。修法（返回值转 <code>trap</code>）属 #12 模糊测试半边，
+   本车道未改；在该修改落地前，勿把「fuzz 长跑绿」读成「编解码闭环不变量在长跑面也绿」。</li>
+</ol>
+<h2 id="4">4. 复跑配方<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><span class="c1"># 独立构建目录，避免与其他车道互踩</span>
+cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build-soak<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Release<span class="w"> </span><span class="se">\</span>
+<span class="w">      </span>-DFENESTRA_BUILD_TESTS<span class="o">=</span>OFF<span class="w"> </span>-DFENESTRA_ENABLE_SOAK<span class="o">=</span>ON
+cmake<span class="w"> </span>--build<span class="w"> </span>build-soak<span class="w"> </span>--target<span class="w"> </span>soak_probe<span class="w"> </span>--parallel
+
+<span class="c1"># 短门（数秒级，可与其他任务并行）</span>
+./build-soak/soak_probe<span class="w"> </span>--platform<span class="w"> </span>null<span class="w"> </span>--duration<span class="w"> </span><span class="m">20</span><span class="w"> </span>--interval<span class="w"> </span><span class="m">1</span><span class="w"> </span>--label<span class="w"> </span>gate-null
+<span class="k">for</span><span class="w"> </span>m<span class="w"> </span><span class="k">in</span><span class="w"> </span>rss<span class="w"> </span>slot<span class="w"> </span>handle<span class="w"> </span>fd<span class="w"> </span>zombie<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>./build-soak/soak_probe<span class="w"> </span>--platform<span class="w"> </span>null<span class="w"> </span>--duration<span class="w"> </span><span class="m">20</span><span class="w"> </span>--interval<span class="w"> </span><span class="m">1</span><span class="w"> </span>--anchor<span class="w"> </span><span class="s2">"</span><span class="nv">$m</span><span class="s2">"</span>
+<span class="k">done</span>
+
+<span class="c1"># 长跑（&gt;=2h，独占机器窗口；Windows 无桌面 ⇒ 退 77＝跳过）</span>
+./build-soak/soak_probe<span class="w"> </span>--platform<span class="w"> </span>host<span class="w"> </span>--duration<span class="w"> </span><span class="m">7800</span><span class="w"> </span>--interval<span class="w"> </span><span class="m">30</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--label<span class="w"> </span><span class="k">$(</span>uname<span class="w"> </span>-s<span class="k">)</span>-host-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d<span class="k">)</span><span class="w"> </span>--churn-windows<span class="w"> </span><span class="m">2</span><span class="w"> </span>--reload-main<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>&gt;<span class="w"> </span>soak.log<span class="w"> </span><span class="m">2</span>&gt;<span class="w"> </span>soak.stderr.log
+
+<span class="c1"># 归档＋趋势对比</span>
+python3<span class="w"> </span>scripts/soak_history.py<span class="w"> </span>--log<span class="w"> </span>soak.log<span class="w"> </span>--history<span class="w"> </span>bench/history/soak.jsonl<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--platform<span class="w"> </span>macos<span class="w"> </span>--profile<span class="w"> </span>host<span class="w"> </span>--commit<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--summary<span class="w"> </span>soak-summary.md
+</code></pre></div>
+<p>长跑必须与任何 ctest／perf／体积读数串行：多会话超订会污染计时与资源曲线
+（#25 计时尖峰判例）。归档原始 <code>.log</code> 原件入库需 <code>git add -f</code>（仓库全局忽略 <code>*.log</code>）。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

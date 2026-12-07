@@ -1,0 +1,138 @@
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  1>Checking Build System
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  type_map.cpp
+  parser.cpp
+  generator.cpp
+  emitter.cpp
+  lexer.cpp
+  visitor.cpp
+  validator.cpp
+  正在编译...
+  emitter.cpp
+  visitor.cpp
+  parser.cpp
+  validator.cpp
+  lexer.cpp
+  generator.cpp
+  type_map.cpp
+  fns_cmdgen.vcxproj -> D:\fns-lineD-20261207\build-keyless\Release\fns_cmdgen.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  icon.cpp
+cl : 命令行  warning D9025: 正在重写“/W1”(用“/w”) [D:\fns-lineD-20261207\build-keyless\fns_icon.vcxproj]
+  stb_impl.cpp
+  正在编译...
+cl : 命令行  warning D9025: 正在重写“/W1”(用“/w”) [D:\fns-lineD-20261207\build-keyless\fns_icon.vcxproj]
+  stb_impl.cpp
+  icon.cpp
+  fns_icon.vcxproj -> D:\fns-lineD-20261207\build-keyless\Release\fns_icon.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  embed.cpp
+  main.cpp
+  release_secret.cpp
+  templates_common.cpp
+  templates_extra.cpp
+  templates_project.cpp
+  dev_server.cpp
+  package_cmd.cpp
+  package_resources.cpp
+  templates.cpp
+  release_stages.cpp
+  release_pipeline.cpp
+  release_config.cpp
+  release_remote.cpp
+  release.cpp
+  release_trust.cpp
+  cli_common.cpp
+  proc.cpp
+  正在编译...
+  main.cpp
+  embed.cpp
+  release_remote.cpp
+  release_trust.cpp
+  dev_server.cpp
+  templates_project.cpp
+  templates.cpp
+  package_resources.cpp
+  release_secret.cpp
+  templates_common.cpp
+  release.cpp
+  release_stages.cpp
+  templates_extra.cpp
+  package_cmd.cpp
+  release_pipeline.cpp
+  release_config.cpp
+  proc.cpp
+  cli_common.cpp
+  fns_cli.vcxproj -> D:\fns-lineD-20261207\build-keyless\Release\fns.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  signature_tweetnacl.cpp
+  sha512.cpp
+  tweetnacl_randombytes.cpp
+  正在编译...
+  tweetnacl_randombytes.cpp
+  signature_tweetnacl.cpp
+  sha512.cpp
+  tweetnacl.c
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-keyless\Release\fns_crypto.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  http_winhttp.cpp
+  http_range.cpp
+  正在编译...
+  http_winhttp.cpp
+  http_range.cpp
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-keyless\Release\fns_http.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  http.cpp
+  apply_verify.cpp
+  channel.cpp
+  version.cpp
+  http_system.cpp
+  state.cpp
+  apply.cpp
+  json.cpp
+  updater.cpp
+  keyring.cpp
+  pe_probe.cpp
+  apply_win.cpp
+  base64.cpp
+  feed.cpp
+  download.cpp
+  manifest.cpp
+  pkg_sign.cpp
+  install.cpp
+  events.cpp
+  service.cpp
+  electron_feed.cpp
+  正在编译...
+  version.cpp
+  base64.cpp
+  http.cpp
+  http_system.cpp
+  apply_win.cpp
+  apply.cpp
+  state.cpp
+  feed.cpp
+  channel.cpp
+  pe_probe.cpp
+  manifest.cpp
+  download.cpp
+  updater.cpp
+  apply_verify.cpp
+  json.cpp
+  keyring.cpp
+  pkg_sign.cpp
+  events.cpp
+D:\fns-lineD-20261207\updater\src\pkg_sign.cpp(57,10): error C2039: "pgKnownCertificate": 不是 "WINTRUST_FILE_INFO_" 的成员 [D:\fns-lineD-20261207\build-keyless\fns_updater.vcxproj]
+      C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\um\wintrust.h(220,16):
+      参见“WINTRUST_FILE_INFO_”的声明
+  

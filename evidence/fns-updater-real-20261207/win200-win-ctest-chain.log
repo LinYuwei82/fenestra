@@ -1,0 +1,24 @@
+Test project D:/fns-lineD-20261207/build-upd
+    Start 41: release_chain_v2
+1/1 Test #41: release_chain_v2 .................***Failed    0.30 sec
+CMake Error at D:/fns-lineD-20261207/scripts/test_release_chain_v2.cmake:77 (message):
+  [probe] 未通过（exit 1）
+
+  release_chain_v2_probe: FAIL
+
+
+
+  FAIL D:\fns-lineD-20261207\updater\tests\release_chain_v2_probe.cpp:141:
+  taken.has_value()
+
+
+
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   0.31 sec
+
+The following tests FAILED:
+	 41 - release_chain_v2 (Failed)
+Errors while running CTest

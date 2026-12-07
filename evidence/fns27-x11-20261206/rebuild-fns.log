@@ -1,0 +1,117 @@
+[  1%] Built target fns_crypto
+[  2%] Built target fns_ipc
+[  2%] Built target fns_icon
+[  5%] Built target fns_cmdgen
+[  6%] Built target frame_codec_test
+[  7%] Built target fns_http
+[  7%] Built target plugin_sample
+[  7%] Built target icon_test
+[  8%] Built target plugin_bad_capability
+[  8%] Built target plugin_crash
+[ 10%] Built target plugin_crash_once
+[ 10%] Built target plugin_reload
+[ 11%] Built target fns-gen
+[ 11%] Built target directory_smoke_concurrent
+[ 12%] Built target cmdgen_test
+[ 17%] Built target fns_cli
+[ 17%] Built target cmdgen_phase2_test
+[ 18%] Built target fns_frame_fuzz_replay
+[ 42%] Built target fns_kernel
+[ 43%] Built target fns_generated_demo
+[ 44%] Built target fns_plugin_host
+[ 45%] Built target fns_platform_null
+[ 45%] Built target kernel_headers_test
+[ 45%] Building CXX object CMakeFiles/fns_platform_x11.dir/src/platform/linux/x11_webview.cpp.o
+[ 46%] Built target runtime_test
+[ 47%] Built target runtime_close_test
+[ 48%] Built target command_runtime_test
+[ 49%] Built target ipc_test
+[ 50%] Built target async_ipc_test
+[ 50%] Built target async_ipc_contract_test
+[ 51%] Built target events_security_test
+[ 52%] Built target asset_test
+[ 53%] Built target fs_commands_test
+[ 53%] Built target fs_write_guard_test
+[ 53%] Built target about_test
+[ 54%] Built target main_thread_dispatch_test
+[ 54%] Built target hotkey_combo_test
+[ 55%] Built target hotkey_test
+[ 55%] Built target autostart_test
+[ 56%] Built target window_state_test
+[ 57%] Built target window_state_serialize_test
+[ 57%] Built target window_frameless_test
+[ 57%] Built target shell_commands_test
+[ 58%] Built target shell_exec_test
+[ 59%] Built target http_commands_test
+[ 59%] Built target asset_bundle_test
+[ 59%] Built target dev_reload_test
+[ 60%] Built target csp_test
+[ 60%] Built target navigation_test
+[ 61%] Built target single_instance_test
+[ 62%] Built target event_forwarding_test
+[ 63%] Built target observability_test
+[ 63%] Built target log_file_test
+[ 64%] Built target crash_test
+[ 64%] Built target config_test
+[ 65%] Built target webview_user_data_test
+[ 66%] Built target state_test
+[ 66%] Built target database_test
+[ 67%] Built target i18n_test
+[ 68%] Built target system_test
+[ 69%] Built target accessibility_test
+[ 69%] Built target plugin_test
+[ 70%] Built target plugin_manifest_test
+[ 70%] Built target plugin_install_test
+[ 71%] Built target plugin_signature_test
+[ 72%] Built target plugin_host_test
+[ 73%] Built target plugin_host_restart_test
+[ 73%] Built target plugin_host_reload_test
+[ 74%] Built target system_ui_test
+[ 75%] Built target dialog_test
+[ 76%] Built target clipboard_rich_test
+[ 76%] Built target webview_eval_test
+[ 77%] Built target file_drop_test
+[ 77%] Built target pdf_export_test
+[ 77%] Built target standard_edit_menu_test
+[ 78%] Built target quit_guard_test
+[ 78%] Built target file_association_test
+[ 79%] Built target protocol_registration_test
+[ 79%] Built target secret_store_test
+[ 80%] Built target dev_metrics_panel_test
+[ 81%] Built target generated_registry_test
+[ 81%] Linking CXX static library libfns_platform_x11.a
+[ 85%] Built target fns_platform_x11
+[ 85%] Linking CXX executable platform_stub_test
+[ 86%] Linking CXX executable linux_session_removed_test
+[ 86%] Built target linux_session_removed_test
+[ 87%] Linking CXX executable gtk_window_lifetime_test
+[ 88%] Built target platform_stub_test
+[ 88%] Linking CXX executable gtk_platform_lifetime_test
+[ 88%] Built target gtk_window_lifetime_test
+[ 88%] Linking CXX executable resource_leak_test
+[ 88%] Built target gtk_platform_lifetime_test
+[ 88%] Linking CXX executable webview_smoke
+[ 88%] Built target resource_leak_test
+[ 88%] Linking CXX executable ipc_smoke
+[ 89%] Built target webview_smoke
+[ 90%] Linking CXX executable generated_smoke
+[ 91%] Built target ipc_smoke
+[ 91%] Linking CXX executable asset_smoke
+[ 91%] Built target generated_smoke
+[ 91%] Linking CXX executable session_end_smoke
+[ 92%] Built target asset_smoke
+[ 93%] Linking CXX executable multi_window_smoke
+[ 94%] Built target session_end_smoke
+[ 95%] Linking CXX executable directory_smoke
+[ 95%] Built target multi_window_smoke
+[ 95%] Linking CXX executable not_found_smoke
+[ 95%] Built target directory_smoke
+[ 95%] Linking CXX executable async_ipc_smoke
+[ 96%] Built target not_found_smoke
+[ 96%] Linking CXX executable system_showcase
+[ 97%] Built target async_ipc_smoke
+[ 97%] Linking CXX executable showcase_clipboard
+[ 98%] Built target system_showcase
+[ 98%] Linking CXX executable showcase_editor
+[ 99%] Built target showcase_clipboard
+[100%] Built target showcase_editor

@@ -1,0 +1,53 @@
+Test project /home/lin/fns-lineD-20261207/build-v2
+      Start 16: error
+ 1/24 Test #16: error ............................   Passed    0.00 sec
+      Start 17: version
+ 2/24 Test #17: version ..........................   Passed    0.00 sec
+      Start 18: channel
+ 3/24 Test #18: channel ..........................   Passed    0.00 sec
+      Start 19: updater_options
+ 4/24 Test #19: updater_options ..................   Passed    0.01 sec
+      Start 20: http_iface
+ 5/24 Test #20: http_iface .......................   Passed    0.01 sec
+      Start 21: manifest
+ 6/24 Test #21: manifest .........................   Passed    0.00 sec
+      Start 22: keyring
+ 7/24 Test #22: keyring ..........................   Passed    0.02 sec
+      Start 23: release_state
+ 8/24 Test #23: release_state ....................   Passed    0.00 sec
+      Start 24: trust
+ 9/24 Test #24: trust ............................   Passed    0.06 sec
+      Start 25: download
+10/24 Test #25: download .........................   Passed    0.01 sec
+      Start 26: download_verify
+11/24 Test #26: download_verify ..................   Passed    0.01 sec
+      Start 27: feed
+12/24 Test #27: feed .............................   Passed    0.03 sec
+      Start 28: pe_probe
+13/24 Test #28: pe_probe .........................   Passed    0.00 sec
+      Start 29: nsis_verify
+14/24 Test #29: nsis_verify ......................   Passed    0.00 sec
+      Start 30: apply
+15/24 Test #30: apply ............................   Passed    0.00 sec
+      Start 31: events
+16/24 Test #31: events ...........................   Passed    0.00 sec
+      Start 32: install
+17/24 Test #32: install ..........................   Passed    0.00 sec
+      Start 33: service
+18/24 Test #33: service ..........................   Passed    0.26 sec
+      Start 34: service_policy
+19/24 Test #34: service_policy ...................   Passed    0.02 sec
+      Start 35: security_level
+20/24 Test #35: security_level ...................   Passed    0.02 sec
+      Start 36: pkg_sign
+21/24 Test #36: pkg_sign .........................   Passed    0.01 sec
+      Start 37: cancel_event
+22/24 Test #37: cancel_event .....................   Passed    0.02 sec
+      Start 38: electron_feed
+23/24 Test #38: electron_feed ....................   Passed    0.00 sec
+      Start 39: electron_chain
+24/24 Test #39: electron_chain ...................   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 24
+
+Total Test time (real) =   0.50 sec

@@ -1,0 +1,64 @@
+# 线 D 制品指纹锚（每笔均在采集机上现测，非转录）
+# 用途：把「跑过的二进制」与「证据日志」绑死——日后重跑若 sha 不同＝不同制品，不可移花接木。
+
+## Win200 · 192.168.2.200 · 树 D:\fns-lineD-20261207 · 源＝tar 快照 e0ec3aba…（钉 5f2a3e2）
+# 采集法：certutil -hashfile <path> SHA256
+
+ba86a2ecb85f62ae46743aebae88fdbce578813691919f433d370f2a05a2035d  build-upd/Release/fns.exe
+ba86a2ecb85f62ae46743aebae88fdbce578813691919f433d370f2a05a2035d  build-tier/Release/fns.exe
+ba86a2ecb85f62ae46743aebae88fdbce578813691919f433d370f2a05a2035d  build-keyless/Release/fns.exe
+2a0c596ec9b1980841dd89014c8c20b73746e96d9dd13ddced13dad6fdefaf45  build-upd/Release/fns-sign.exe
+ab93144002c89edd9dc2e400ff828ce0d99578b4d414ffb51714c0a43f4fbfb2  build-upd/Release/service_policy_test.exe
+500d0a6ea645aa43fb7b4606641e447bb0dd381c238add2ef4d329584233aa90  build-upd/Release/install_test.exe
+4561777930fff221743f6a2cdc57d010eaa63931225b049c9062cc8fed3324e6  build-upd/Release/options_test.exe
+cab1d053bfbd3444e8bc61865a129733dea2292b3bb6fd903e892cc52afe4c6a  build-upd/Release/apply_test.exe
+6392a271ece6037184e2d6c1037199e127ef632d7c902eecef35769d42a40bfe  build-upd/Release/events_test.exe
+29884ef62940be9922c4d9eeb6a50c341c9246bdc48f7691f7bed39b1399d154  build-upd/Release/cancel_event_test.exe
+3012a71762d3ca0cbf529e8c581a0e02c6814578623041dfe6765dee2d54425f  build-upd/Release/release_chain_v2_probe.exe
+b6f3380e81e1990b034cc44315aa974ec7e295a3e02d5146d6c095f85ef8fc1b  build-upd/Release/electron_chain_test.exe
+08a9c8c499dff992f20bbe9c384d5cbe67c91a69688897929b3a473691643d8e  build-upd/Release/update_smoke.exe
+
+# 三棵 binaryDir 的 fns.exe 逐字节同值＝该 sha 可唯一定位「本轮 Windows 发布链跑的到底是哪份 CLI」；
+# 构建旗标（含 /DpgKnownCertificate=pgKnownSubject 规避位）见 win200-cfg-*.log 与 win200-build-*.log。
+
+## Debian13 · 192.168.50.130 · 树 /home/lin/fns-lineD-20261207 · 单配置 Makefile（制品在 build 根，非 Release/）
+# 采集法：sha256sum
+
+62665f2252eb78a1ed46f9d280504306270ef71e7d48754490fe29afdebe73f3  build-v2/fns-sign
+45c8043f87632c4c5d6b8c92f1756434f8062fad75f2924a8af6ca15c5c81ae7  build-v2/update_smoke
+9a5f4f48c5fb1f9404e19b57c91879100963ab03b7441e0d827e4a6c88868db2  build-v2/release_chain_v2_probe
+c2e8e246ac988c9b894a0d31541b859bad049b12450ba8b3778788dac8a2bd30  build-v2/service_policy_test
+fecdc4d09aea4ee82b57c9def0ea25ba66c16d98849196a53879aeb67f25b455  build-v2/install_test
+6435b1a9965b03ecfd243461a33db1cd646600c4170a7fdcc350994895338eb6  build-v2/options_test
+d9458b543ff3655e3ca8e6c9a974c7c4115dff0f8ba5e8e4c5bbce40119d6f01  build-v2/apply_test
+06c5ffe4eaa051ba80b240c206ca24cba93cad10d49a4ca3d89ea5a37b0ee0b8  build-v2/events_test
+f06c8fda3388d995293e65c4b71f26274d172d50c103262b2607f06d44ee8bfa  build-v2/cancel_event_test
+01440a6c77cba49e4262d10100d1be16993ab62e4923949479577e2b4e9fc8f3  build-v2/electron_chain_test
+705d6571c2400facc4057d3a55ae1772b97c47794efd0e302c1617efa3fce3d6  build-v2/manifest_test
+
+## H255 · 192.168.2.125 · Windows 11 10.0.26300.9974 · 树 C:\fns-lineD-20261207 · 同一快照 5f2a3e2
+# 采集法：certutil -hashfile <path> SHA256
+
+b8236def82c65a271b33fc369f69111ab4f149bf997af960505ddb1bc974e5b4  build-plain/Release/fns.exe
+36bd4d6a8a5e5dc6617f817bd9c837ce6d2c74db09ac9776f46267ab6651cc13  build-plain/Release/fns-sign.exe
+88c45bd9682cd03fc76fb64695cd080f0b056232262c2acc85404714c315e488  build-plain/Release/release_chain_v2_probe.exe  ← **插桩件**（:141 前多一行 DIAG），非仓内原文编译产物
+
+# 跨机不可横比判据：H255 的 fns.exe（b8236def…）与 Win200 的（ba86a2ec…）**不同值**，
+# 而两机源同一（tar 复算 e0ec3aba…）＝差异出自 SDK 版本（22621 vs 26100）与链接期输入，
+# 不是制品错配。此条与既有「跨 sha 比 digest 无效」同族，报二进制指纹时必须带机名＋SDK。
+
+## macOS 真机（本机）· 隔离树 /tmp/fns-lineD-mac/build · 源＝同一快照 5f2a3e2（无规避旗标即编过）
+# 采集法：shasum -a 256
+
+28a8ba2e22f5bcd03c57e9e4e82fc3e841a7d0f63fec391c9e7be663de9ccd7b  fns-sign
+58487a1fd6bc4efafdcaf0f93e632383d1617307c7a1bcce856d228620fa626c  release_chain_v2_probe
+95d803493bae742df08ee2ece5c55caa6f32375d262f62ee72f0d300b88d4ef6  service_policy_test
+b746e7b942ad9d9538bdfa4ead61d6740d3359dca1474ba01edeec455d97ddca  install_test
+63c0b62837d357d3063a0fa83f80fa695912e132491c9cc8174ce091c384bbf5  options_test
+bf42e61e63b8dcc234615eae655a67285bc2227a2ff04b56b2a1e352c71c47d4  apply_test
+58c3ee3b2e08e0cd7268f5f7cb4f0c943cfbc89e44d2a2b31060ed0f9090277a  events_test
+310cf942f5f994e8cb617a453bdd52abb5263d438bf4757877ec5827ef247662  cancel_event_test
+
+## 源快照
+e0ec3aba5a8a0db0e0b18c87d445438ac5bc1a3675d6e07fbc0c81c9e495b068  /tmp/fns-lineD-src.tar.gz（6188287 B）
+# 内容＝git ls-tree -r 5f2a3e2 全 1308 个跟踪文件；COPYFILE_DISABLE=1 打（mac bsdtar 的 AppleDouble 坑）。

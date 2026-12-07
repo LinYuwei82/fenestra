@@ -1,0 +1,9 @@
+ee_harness[11776] artifact.deep_link_events ok
+ee_harness[11776] artifact.file_open_events ok
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+ee_harness[11776] artifact.instance_state primary
+ee_harness[11776] instance.forwarded ["/tmp/none.fnsa"]
+ee_harness[11776] file.opened ["/tmp/none.fnsa"]
+{"level":"info","message":"instance.command","fields":{"args":1}}
+ee_harness[11776] file.opened ["/private/tmp/m4.fnsa"]
+ee_harness[11776] artifact.quit page-timeout

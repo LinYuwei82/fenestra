@@ -1,0 +1,7 @@
+```powershell
+cd frontend
+npm run build
+cd ..
+
+fns build
+```

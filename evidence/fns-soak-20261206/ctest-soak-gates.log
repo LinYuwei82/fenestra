@@ -1,0 +1,24 @@
+Test project /Users/lin/Projects/fns-soak/build-soak-t
+    Start 87: soak_gate_null
+1/7 Test #87: soak_gate_null ...................   Passed   19.77 sec
+    Start 88: soak_gate_host
+2/7 Test #88: soak_gate_host ...................   Passed   94.48 sec
+    Start 89: soak_anchor_rss
+3/7 Test #89: soak_anchor_rss ..................   Passed   19.46 sec
+    Start 90: soak_anchor_slot
+4/7 Test #90: soak_anchor_slot .................   Passed   19.46 sec
+    Start 91: soak_anchor_handle
+5/7 Test #91: soak_anchor_handle ...............   Passed   19.51 sec
+    Start 92: soak_anchor_fd
+6/7 Test #92: soak_anchor_fd ...................   Passed   19.46 sec
+    Start 93: soak_anchor_zombie
+7/7 Test #93: soak_anchor_zombie ...............   Passed   19.46 sec
+
+100% tests passed out of 7
+
+Label Time Summary:
+e2e     = 114.25 sec*proc (2 tests)
+gui     =  94.48 sec*proc (1 test)
+soak    = 211.61 sec*proc (7 tests)
+
+Total Test time (real) = 211.62 sec

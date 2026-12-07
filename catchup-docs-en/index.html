@@ -1,0 +1,1185 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/catchup-docs-en/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>英文文档集设计（fenestra#11 追赶项 D · 文档半边） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#fenestra11-d" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              英文文档集设计（fenestra#11 追赶项 D · 文档半边）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 目标与边界
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-main-57cb855" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 现状盘点（证据，对 main 57cb855 复核）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 方案（四个裁决点）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 方案（四个裁决点）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-a" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 裁决点 A · 反漂移载体
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 裁决点 B · 双语站点形态
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-c" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 裁决点 C · 第一批范围与次序
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34-d-30" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.4 裁决点 D · 「30 分钟跑通」判据的验收替身
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 工作包拆分与交付判据
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 边界（不做）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 风险
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-wp-a-wp-b-2026-12-05-macos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. WP-A / WP-B 交付实测（2026-12-05 夜，本机 macOS）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-2026-12-06-31-a3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 翻根裁决（2026-12-06 追评 · 澄清 §3.1 A③ 的适用范围）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="8. 翻根裁决（2026-12-06 追评 · 澄清 §3.1 A③ 的适用范围）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#81" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.1 触发与现场实测
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#82" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.2 裁决
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#83" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.3 分批与各自判据
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#84" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.4 时机、触发面与边界
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#85-wp-h-2026-12-06-8184" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.5 WP-H 落地记录（2026-12-06 追评，仅追加，不改写 §8.1–§8.4）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#86-2026-12-06-8185" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.6 重放记账（2026-12-06 追评，仅追加，不改写 §8.1–§8.5）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="fenestra11-d">英文文档集设计（fenestra#11 追赶项 D · 文档半边）<a class="headerlink" href="#fenestra11-d" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>状态：<strong>已采纳（2026-12-05 夜，四裁决点全按本稿建议案落定＝A② 片段抽取＋一致性校验入 CI／B① <code>docs/en/</code> 平铺＋nav 加 English 分组／C① 教程 → matrix → README → api 的次序／D③ 自测计时先落账、外部测试者有则加）</strong>。原「草案（未批准）」口径保留作历史。本稿只覆盖 #11 的「英文文档」半边；「2~3 个真实 showcase 应用」另立 WP（见 §5 边界），其中系统集成型 showcase 仍依赖 #8 的点击穿透残口（全仓检索 <code>ignore_cursor</code> / <code>WS_EX_TRANSPARENT</code> 零命中）。
+证据锚点对本会话读到的 main <code>57cb855</code> 逐条复核；<code>4e062b9</code>（release 链笔）未触碰 <code>docs/**</code> 与 <code>mkdocs.yml</code>，锚点仍有效。体例对齐 <code>docs/catchup-window-system.md</code> / <code>docs/catchup-release-chain.md</code>。</p>
+</blockquote>
+<h2 id="1">1. 目标与边界<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p><strong>目标一句话</strong>：让零上下文的英文读者在不读任何中文的前提下跑通 <code>fns init → dev → build → 接命令 → 打包</code>，并且这套英文<strong>不会</strong>在下一次接口变更时和中文真源分叉。</p>
+<p><strong>设计口径一句话</strong>：可执行内容（CLI 命令行、<code>Fenestra.toml</code> 片段、C++ 声明、生成的 TS 片段）单源化，散文允许双份；站点形态改动最小化，先把「有英文」做出来再谈语言切换器。</p>
+<p><strong>裁决点四个</strong>（详见 §3）：A 反漂移载体、B 双语站点形态、C 第一批范围与次序、D「30 分钟跑通」判据的验收替身。批准前不动 <code>docs/</code> 内容、不动 <code>mkdocs.yml</code>。</p>
+<h2 id="2-main-57cb855">2. 现状盘点（证据，对 main <code>57cb855</code> 复核）<a class="headerlink" href="#2-main-57cb855" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>事实</th>
+<th>锚点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>零英文文档</strong>：<code>docs/</code> 无 <code>en/</code> 目录；全库检索 <code>Quickstart</code> / <code>Getting Started</code> 零命中；含 CJK 的行数＝getting-started 178/571、api 480/900、capability-matrix 545/701、README 316</td>
+<td><code>docs/getting-started.md:1</code>（<code># Fenestra 上手教程</code>）、<code>docs/api.md</code>、<code>docs/capability-matrix.md</code>、<code>README.md:5</code></td>
+</tr>
+<tr>
+<td>文档站＝mkdocs-material 单语：<code>theme.language: zh</code>、<strong>无 <code>plugins</code> 键</strong>、<code>nav</code> 八项全中文标题；<code>markdown_extensions</code> 只有 admonition / superfences / highlight / tables / toc——<strong>未启用 <code>pymdownx.snippets</code></strong>（方案 A② 的前置）</td>
+<td><code>mkdocs.yml:9-11</code>、<code>:25-33</code>、<code>:35-38</code>、<code>:40-47</code></td>
+</tr>
+<tr>
+<td>部署面只有一条 docs 流水线：<code>paths</code> 触发 <code>docs/**</code> + <code>mkdocs.yml</code>，步骤＝<code>pip install mkdocs-material</code> → <code>mkdocs gh-deploy --force</code>；内部验收报告靠 <code>exclude_docs</code> 不入站</td>
+<td><code>.github/workflows/docs.yml:5</code>、<code>:16-17</code>、<code>mkdocs.yml:35-38</code></td>
+</tr>
+<tr>
+<td>漂移义务已制度化：「公开接口变更：同步 <code>docs/api.md</code>；面向新用户的流程变更：同步 <code>docs/getting-started.md</code> 与 README」——英文副本一旦存在，这条纪律自动变成双份改动</td>
+<td><code>CONTRIBUTING.md:58</code></td>
+</tr>
+<tr>
+<td><strong>无任何中英一致性门禁</strong>：<code>scripts/</code> 与 <code>tests/</code> 内检索 <code>capability-matrix</code> / <code>getting-started</code> 仅命中 <code>tests/hotkey_cocoa_tap_test.mm</code> 的注释引用，无校验脚本</td>
+<td>本会话 grep（main <code>57cb855</code>）</td>
+</tr>
+<tr>
+<td>500 行质量闸门只管 C/C++ 扩展名（<code>.h/.hpp/.c/.cc/.cpp/.mm</code>），<strong>markdown 豁免</strong>——英文长文档不受该闸门约束，但也因此无行数纪律</td>
+<td><code>scripts/check_line_limit.py:11-13</code></td>
+</tr>
+<tr>
+<td><code>docs/_shared/</code> 现为纯静态资源（fonts + js），无既有 include/片段机制可复用</td>
+<td><code>docs/_shared/fonts</code>、<code>docs/_shared/js</code></td>
+</tr>
+<tr>
+<td>examples 17 项中 12 个是 <code>*_smoke</code>，另有 <code>hello_window</code> / <code>leak_probe</code> / <code>acceptance</code> / <code>system_showcase</code>；后两者是真机验收驱动而非教程式范例</td>
+<td><code>examples/</code> 目录清单</td>
+</tr>
+<tr>
+<td>上手教程九节结构（环境准备→拿 CLI→建应用→写命令→接线→前端调用→热更新→构建打包→单实例/深链接）——英文版的节结构基线</td>
+<td><code>docs/getting-started.md:1,7,31,40,70,98,219,303,333,360,404</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="3">3. 方案（四个裁决点）<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<h3 id="31-a">3.1 裁决点 A · 反漂移载体<a class="headerlink" href="#31-a" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A① 整篇复制翻译</strong>：成本最低，但 issue 判据第 3 条明文不欢迎（「翻译不产生双份事实源」），且与 <code>CONTRIBUTING.md:58</code> 的同步义务叠加后，每次接口变更＝两处改、必漏一处。</li>
+<li><strong>A② 建议：可执行内容抽片段 + 散文双份 + 校验脚本入 CI</strong>。把命令块与代码片段抽到 <code>docs/_shared/snippets/*.txt</code>（如 <code>cli-commands.txt</code>、<code>fns-toml-shell.txt</code>），中英两版一律用 <code>--8&lt;-- "_shared/snippets/&lt;name&gt;.txt"</code> 引用；<code>mkdocs.yml</code> 启用 <code>pymdownx.snippets</code> 并配 <code>base_path</code>。新增 <code>scripts/check_docs_i18n_parity.py</code>：①中英同名篇的 H2 节标题数与锚点集合对齐；②中英两篇均不得内联 fenced 代码块（可执行内容必须走 include）；③include 目标存在。挂进 <code>docs.yml</code> 作为红门，并把部署命令改开 <code>--strict</code>。</li>
+<li><strong>A③ 英文为真源、中文改 include</strong>：方向正确但要把 571+900+701 行存量中文全量改写，且违反「中文真源 + dated 回写」的既有史料惯例。</li>
+</ul>
+<p><strong>倾向 A②</strong>：腐烂风险集中在可执行内容，散文双份的漂移只影响措辞不影响正确性。代价＝首次要做一次片段抽取（中文版同步改为 include，属可控的批量文本手术，需按「批量文本改写先分类＋快照后 diff」纪律做）。</p>
+<h3 id="32-b">3.2 裁决点 B · 双语站点形态<a class="headerlink" href="#32-b" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>B① 建议：<code>docs/en/*.md</code> 平铺 + <code>nav</code> 增「English」分组</strong>。零主题插件风险，<code>gh-deploy</code> 产物同站同结构，<code>docs.yml</code> 触发面不变（已在 <code>docs/**</code>）。页内顶部放中英互链。</li>
+<li><strong>B② material <code>i18n</code> 插件</strong>：原生语言切换器，但要把 nav 拆成每语言一份并声明 <code>languages</code>，<code>mkdocs.yml</code> 结构性改动较大；收益在长期采用者体验。</li>
+<li><strong>B③ 独立英文子站/仓库</strong>：排除——两个部署面＝两份事实源，比 A① 更糟。</li>
+</ul>
+<p><strong>倾向 B①，B② 留作后续 WP</strong>：先解决「有没有」，切换器等反馈到位再上。</p>
+<h3 id="33-c">3.3 裁决点 C · 第一批范围与次序<a class="headerlink" href="#33-c" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>C① 建议：getting-started → capability-matrix → README（短版） → api.md</strong>。理由：getting-started 直接对应「30 分钟跑通」判据；capability-matrix 是 issue 点名的「采用者第一份要读的文件」；api.md 900 行且按 <code>CONTRIBUTING.md:58</code> 随每次接口变更同步＝先译则漂移窗口最长，应在 A② 的片段机制跑顺后再做。</li>
+<li><strong>C② api.md 先行</strong>：对外检索价值最高，但 480 行 CJK 内容＋大量签名代码块，未先建片段机制必成第二份真源。</li>
+</ul>
+<h3 id="34-d-30">3.4 裁决点 D · 「30 分钟跑通」判据的验收替身<a class="headerlink" href="#34-d-30" title="Permanent link">&para;</a></h3>
+<p>issue 原文要求「可找一个外部测试者」。当前无外部测试者，需裁定替代口径：</p>
+<ul>
+<li><strong>D① 建议：隔离目录计时自测 + 三平台真机复跑</strong>。本机干净目录（如 <code>~/fns-docs-en</code>）按英文文档逐条敲命令并计时，卡点按狗粮格式回填文档；Debian13（<code>192.168.50.130</code>）与 macOS（<code>192.168.2.219</code>）各复跑一遍，形成三平台证据落 <code>docs/evidence/</code>。诚实口径＝自我验收，不冒充外部视角。</li>
+<li><strong>D② 外部测试者</strong>：需用户物色人选与渠道，时间不可控。</li>
+<li><strong>D③ D① 先落账，D② 有则加</strong>：不阻塞第一批交付。</li>
+</ul>
+<p><strong>倾向 D③</strong>，并在交账评论里显式写明「外部测试者判据未满足，以自我验收＋真机复跑替代」——不写全绿措辞。</p>
+<h2 id="4">4. 工作包拆分与交付判据<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>WP</th>
+<th>内容</th>
+<th>判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WP-A</td>
+<td>片段抽取机制（<code>docs/_shared/snippets/</code> + <code>pymdownx.snippets</code> + <code>mkdocs.yml</code> include 改造 + <code>check_docs_i18n_parity.py</code> 入 <code>docs.yml</code>）</td>
+<td>本地 <code>mkdocs build --strict</code> 无断链；校验脚本对故意错位的副本必红（变异实测，非推理）；中文版内容逐字不变（仅代码块替换为 include）</td>
+</tr>
+<tr>
+<td>WP-B</td>
+<td><code>docs/en/getting-started.md</code></td>
+<td>九节与中文版锚点对齐；D① 计时跑通并落证据；术语与 capability-matrix 命令名逐字一致</td>
+</tr>
+<tr>
+<td>WP-C</td>
+<td><code>docs/en/capability-matrix.md</code>（双语导航互链）</td>
+<td>平台×能力矩阵行数与中文版逐项互证；缺口行（含长跑 soak）如实保留不粉饰</td>
+</tr>
+<tr>
+<td>WP-D</td>
+<td><code>README.md</code> 英文短版（仓库首页双链） + <code>docs/en/api.md</code></td>
+<td>api 英文版的签名/错误码块全部走 include，零内联可执行内容</td>
+</tr>
+<tr>
+<td>WP-E</td>
+<td><code>mkdocs.yml</code> 语言分组收尾（是否升 B② 视反馈）</td>
+<td>站点导航双语可达、<code>docs</code> 流水线绿</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5">5. 边界（不做）<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<p>不做机器翻译批量铺页；不做 zh-Hant；不翻 <code>docs/catchup-*.md</code>、<code>docs/acceptance-*</code>、<code>docs/verification/</code>（内部史料与验收件，后者本就不入站）；不在本稿内动 <code>examples/</code>（showcase 另立 WP，且系统集成型受 #8 点击穿透缺口阻塞）；不为英文文档新增任何能力声明——所有平台/验证层级标注一律回指 capability-matrix 与既有证据档。</p>
+<h2 id="6">6. 风险<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>快照漂移窗口</strong>：本会话期间 main 仍在推进（本地 <code>9b63422</code>/<code>aec93a5</code>/<code>9a73658</code> 未推，另有会话在改 <code>release.yml</code> / <code>sign_windows.ps1</code> / <code>system_showcase</code>）。WP-A 的中文 include 改造若与并行 docs 笔同改 <code>docs/getting-started.md</code>，会撞车——动笔前必查该文件 mtime。</li>
+<li><strong><code>--strict</code> 未启用</strong>：现流水线为裸 <code>mkdocs gh-deploy --force</code>（<code>docs.yml:17</code>），断链不红。WP-A 若引入 include 而不开 strict，等于无门禁；开 strict 可能暴露既有告警，需先量一次。</li>
+<li><strong>批量文本手术风险</strong>：中文版把代码块换成 include 属全仓文本批改，须按「先分类命中项、占位保护、快照变换后 diff 当后置判据」执行，不得顺手改术语。</li>
+</ol>
+<h2 id="7-wp-a-wp-b-2026-12-05-macos">7. WP-A / WP-B 交付实测（2026-12-05 夜，本机 macOS）<a class="headerlink" href="#7-wp-a-wp-b-2026-12-05-macos" title="Permanent link">&para;</a></h2>
+<p>判据全部实测，不靠推理：</p>
+<table>
+<thead>
+<tr>
+<th>判据</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>抽取无损</td>
+<td>脚本逆向展开 include == 原件逐字节相同（首轮 FAIL 抓到缩进块双重缩进，修正为「片段存原文、include 落 col 0」后 PASS）</td>
+</tr>
+<tr>
+<td>渲染中性</td>
+<td>抽取前后各自 <code>mkdocs build</code>，正文 <code>&lt;article&gt;</code> 逐字节相同；两页各渲染出 34 个 <code>class="highlight"</code> 代码块</td>
+</tr>
+<tr>
+<td>片段语法</td>
+<td><strong><code>--8&lt;-- "path"</code> 才生效</strong>——<code>{!include path!}</code> 在 site-packages 装的 pymdownx 13.1.2 里按字面量渲染（34 处原样出现在 HTML 中），由本地 build + <code>grep -- '--8&lt;--'</code> 归零确认</td>
+</tr>
+<tr>
+<td>门禁必红</td>
+<td>五项变异实测全红：ZH 退回内联块（同时命中「include 序列不等」与「残留内联代码块」）／EN 片段名拼错／EN 少一节 H2／EN 散文夹中文／EN 丢锚点；还原后 <code>sha256</code> 两侧相同并复跑绿</td>
+</tr>
+<tr>
+<td>断链</td>
+<td><code>mkdocs build --strict</code> 全站 0 warning、0 error（仅 CLI 的 mkdocs 2.0 预告横幅）</td>
+</tr>
+<tr>
+<td>CI</td>
+<td><code>docs.yml</code> 现为「parity 脚本 → <code>gh-deploy --force --strict</code>」；<code>mkdocs.yml</code> 启用 <code>pymdownx.snippets</code>（<code>base_path: [docs]</code> + <code>check_paths: true</code>）并加 <code>English</code> nav 分组</td>
+</tr>
+</tbody>
+</table>
+<p>顺带记录一处既有渲染事实（非本轮引入，抽取前后 HTML 相同）：中文教程「平台额外依赖」列表里 <code>- **Linux（Debian/Ubuntu）**：</code> 之下的缩进围栏，被 superfences 提到列表外渲染成独立代码块。英文版同位置同形态，读者观感一致，暂不改结构。</p>
+<h2 id="8-2026-12-06-31-a3">8. 翻根裁决（2026-12-06 追评 · 澄清 §3.1 A③ 的适用范围）<a class="headerlink" href="#8-2026-12-06-31-a3" title="Permanent link">&para;</a></h2>
+<h3 id="81">8.1 触发与现场实测<a class="headerlink" href="#81" title="Permanent link">&para;</a></h3>
+<ul>
+<li>渲染事实：GitHub / Gitee 仓库首页渲染<strong>默认分支的 <code>README.md</code></strong>。官方 About READMEs 现行文本只写多份 README 按目录优先级取一份（<code>.github</code> → 根 → <code>docs</code>），页内 <code>language</code> / <code>locale</code> 零命中，<strong>没有 README 语言版本或按访客语言自动切换的机制</strong> ⇒ 英文访客除非主动点开关行，首页拿不到任何英文。</li>
+<li>盘量（对 <code>f99a0be</code> 实测）：<code>README.md</code> ＝ 700 行 / 7,412 个汉字 / 52,884 字节 / 34 个 fenced 代码块；<code>特性</code> 一节 24 条要点含单条 1,100 字级长句。全仓引用 <code>README.md</code> 共 <strong>37 处 / 22 文件</strong>，其中活文档 26 处、史料 11 处（<code>docs/verification/session-end-2026-12-03.md</code> 与四篇 <code>catchup-*.md</code>）。</li>
+</ul>
+<h3 id="82">8.2 裁决<a class="headerlink" href="#82" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>采纳「搬运式翻根」</strong>：根 <code>README.md</code> ＝ 英文瘦落地页（现 <code>README.en.md</code> 的 75 行内容提升为根），中文 700 行整篇 <code>git mv</code> 为 <code>README.zh-cn.md</code>，两文件顶部双向开关。英文侧零新增声明（沿用 §7.1 的逐句溯源表）。</li>
+<li><strong>否决「根 README 全量对译」</strong>：<code>--8&lt;--</code> 片段只在 mkdocs 构建期展开，GitHub 渲染原样输出，故 34 个代码块要么复制成<strong>无门禁的第二真源</strong>（正与本设计稿 A② 的初衷相反），要么额外做「构建期从中文版生成英文代码块」的工具＋闸门；叠加 200–300 处能力声明的逐条回核，成本与风险均高于收益。</li>
+<li>与 §3.1 A③ 的关系：A③ 当年被否的是「把存量中文正文改成 include」，<strong>本裁决不动中文正文语义</strong>，<code>docs/en/</code> 仍按 A② 共用片段真源；变的只是根 README 的语言分工与首页可见性。据此 A③ 的否决结论继续有效，仅在此标明适用边界。</li>
+</ul>
+<h3 id="83">8.3 分批与各自判据<a class="headerlink" href="#83" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>批</th>
+<th>内容</th>
+<th>判据（全部实测）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WP-G</td>
+<td>本节设计稿（裁决＋边界＋分批）</td>
+<td>无代码改动；数字与引用面均给出实测命令</td>
+</tr>
+<tr>
+<td>WP-H</td>
+<td>文件互换＋顶部开关</td>
+<td><code>git diff --stat</code> 只出现 rename 与新建；英文页 10 个短语逐个回指中文原文（脚本 FOUND）；<code>all green</code> / <code>fully verified</code> / <code>passed</code> 0 命中；链接与反引号路径逐个存在性核</td>
+</tr>
+<tr>
+<td>WP-I</td>
+<td>26 处活引用改指</td>
+<td>先分类（指「手册内容」→ <code>README.zh-cn.md</code>；指「项目入口」→ 留 <code>README.md</code>），占位保护，变换前后各存快照并以 diff 作后置判据；<code>docs/api.md</code> 那 1 处须<strong>先声明新基线锚</strong>（原锚＝反展开逐字节等于 <code>4c088bd</code>，改后改钉「等于 <code>4c088bd</code> ＋声明的该处 hunk」）；改完复跑 parity 与 <code>--strict</code></td>
+</tr>
+<tr>
+<td>WP-J</td>
+<td>11 处史料不动正文</td>
+<td>只在涉事文件末尾追加一行 dated 勘误（写作时根 README 为中文手册，此后根 README 为英文、手册移 <code>README.zh-cn.md</code>），不改写历史段落</td>
+</tr>
+<tr>
+<td>WP-K</td>
+<td>英文深内容按章铺 <code>docs/en/</code></td>
+<td>每章一批，一律走 A② 机制：中文原块抽 <code>docs/_shared/snippets/&lt;page&gt;/</code>、中英同序 include、四例变异必红（缺 H2／片段名拼错／散文夹中文／内联代码块）、<code>mkdocs build --strict</code> 0 警告、H2 与锚点集合对齐、未验项照写未验</td>
+</tr>
+</tbody>
+</table>
+<p>章节次序建议（按对外检索价值）：<code>发布与代码签名</code>（122 行）→ <code>自动更新</code>（151 行）→ <code>工程 CLI（fns）</code>（43 行）→ <code>性能基准</code>（24 行）→ <code>帧协议摘要</code>（14 行）。</p>
+<p>待裁单列：<code>packages/fenestra-client/README.md</code>（npm 发布件内含的中文说明）是否同批双语——它跨打包面，建议单独立项，不在 WP-H 顺路改。</p>
+<h3 id="84">8.4 时机、触发面与边界<a class="headerlink" href="#84" title="Permanent link">&para;</a></h3>
+<ul>
+<li>每批等上一批 CI 收账后再推（本轮 <code>f99a0be</code> 的 <code>CI</code> 尚在途）。</li>
+<li>触发面实测：<code>docs/**</code> 与 <code>mkdocs.yml</code> 改动点 <code>docs.yml</code>（parity 红门 → <code>gh-deploy --force --strict</code>）；只改根 README 点 <code>ci.yml</code> ＋ <code>release.yml</code>（<code>docs.yml</code> 的 paths 过滤会跳过）。<code>release.yml</code> 的 <code>publish</code> 门默认 <code>false</code>，<code>5d6caf5</code> 与 <code>f99a0be</code> 两本均实测 <code>publish = skipped</code> ＋两侧 0 tag。</li>
+<li>边界（不做）：不改 <code>theme.language</code>、不上 material 语言切换器（B② 仍留后续 WP）、不动 <code>docs/evidence/**</code>、不把根 README 变成第二份命令真源（命令一律链回中文页或走 <code>docs/en/</code> 片段）。</li>
+</ul>
+<h3 id="85-wp-h-2026-12-06-8184">8.5 WP-H 落地记录（2026-12-06 追评，仅追加，不改写 §8.1–§8.4）<a class="headerlink" href="#85-wp-h-2026-12-06-8184" title="Permanent link">&para;</a></h3>
+<p>§8.2 的裁决已按 WP-H 执行，实测结果与当时的盘量口径有两处出入，照此记账：</p>
+<ul>
+<li>落地形态＝<code>git mv README.md README.zh-cn.md</code> ＋ <code>git mv README.en.md README.md</code>（两条 rename，无新建内容），随后只做路径重指与开关行调整。行数变化＝根 <code>README.md</code> 75→<strong>78</strong>（新增中文开关行＋口径段改写），<code>README.zh-cn.md</code> 700→<strong>690</strong>（删去 §「双语首屏」的 9 行英文摘要块＋空行，该摘要已被根页面整体承担）。</li>
+<li><strong><code>README.en.md</code> 的引用面实测</strong>：翻根前全仓对该路径的引用共 <strong>4</strong> 处（<code>CONTRIBUTING.md:60</code>、<code>README.md</code> 内 2 处＝开关行与文档段、<code>code-wiki/en/README.md:94</code>），WP-H 全部改指新路径，改后 <code>grep -rn 'README\.en\.md'</code> 只剩 <strong>1</strong> 处＝本稿 §8.2 的裁决原文（史料表述，按 §8.4 不改写历史段落）。§8.1 盘量的「<code>README.md</code> 37 处 / 22 文件（活文档 26＋史料 11）」是<strong>另一条线</strong>：根 README 变英文后，那 26 处活引用的语义目标已是 <code>README.zh-cn.md</code>，改指仍归 WP-I，未随本笔动。</li>
+<li>WP-H 判据实测：英文侧逐短语回指中文原文，溯源脚本 <strong>28 项全 FOUND、0 MISS</strong>（<code>/tmp/fns-wph-trace.sh</code>，条目数＝脚本内 <code>^trace</code> 计数实测；初记 29 系误计，勘正见 §8.6）；<code>all green</code>／<code>fully verified</code>／<code>passed</code> 在根 README 共 2 处命中，<strong>均出现在「不把未验写成已验」的否定句内</strong>（<code>:54</code>、<code>:55</code>），无肯定式全绿措辞；根 README 的 14 个链接目标与 15 个反引号路径/命令存在性逐个核，MISS 为空；<code>scripts/check_docs_i18n_parity.py</code> → <code>OK: 3 篇…</code>（exit 0）；<code>mkdocs build --strict</code> → exit 0，构建告警/错误 <strong>0 行</strong>（日志里唯一含 "warning" 的行＝mkdocs CLI 的 2.0 预告横幅，非构建告警）。</li>
+<li>WP-I 清单补充（本轮实测新见）：<code>docs/en/</code> 三页含 "README" 表述共 <strong>3</strong> 处——<code>docs/en/api.md:476</code> 指的是<strong>他仓</strong> <code>desktop/README.md</code>（不是本仓根 README，勿改）；<code>docs/en/capability-matrix.md:216</code>「README auto-update chapter」与 <code>docs/en/getting-started.md:222</code>「release and code signing chapter of the README」在翻根后语义目标已是 <code>README.zh-cn.md</code>，属 WP-I 的活引用改指，且这两页受 parity 闸约束 ⇒ 须中英两侧同批改。</li>
+<li>触发面复核：本批改到 <code>docs/catchup-docs-en.md</code> ⇒ <code>docs.yml</code> 会点着（paths 含 <code>docs/**</code>），与 §8.4「只改根 README 才跳过 docs 流水线」的分支判断一致。</li>
+</ul>
+<h3 id="86-2026-12-06-8185">8.6 重放记账（2026-12-06 追评，仅追加，不改写 §8.1–§8.5）<a class="headerlink" href="#86-2026-12-06-8185" title="Permanent link">&para;</a></h3>
+<p>本批五笔落定后，远端 main 已被另一车道推进三笔（<code>0c04af9</code> / <code>de61fd4</code> / <code>6730580</code>＝#10 WP-F 发布链单一真源），
+两支同源 sha 因此变更，并把 §8.5 的两个数字口径覆写：</p>
+<ul>
+<li><strong>sha 映射</strong>（本批在推前被重放两轮，中间代 sha 已全部作废；现枝钉在 <code>bd124ff</code> 之上）：
+  <code>d185d54</code>／<code>cde894b</code>→<strong><code>390d894</code></strong>（设计稿 §8）、<code>43df90a</code>／<code>ed1bc9f</code>→<strong><code>5a1cca3</code></strong>（WP-H 翻根）、
+  <code>d0ef32b</code>／<code>01f17c8</code>→<strong><code>0f07d98</code></strong>（WP-I）、<code>71b8906</code>／<code>fd33754</code>→<strong><code>222a24e</code></strong>（英文 matrix #29 行）、
+  <code>307bef5</code>／<code>c28d4ed</code>→<strong><code>dcb7374</code></strong>（史料勘误）、<code>255bc27</code>／<code>4909079</code>（锚点重钉）、<code>e3aae27</code>／<code>cad2af8</code>（计数勘正）。
+  ⇒ 教训入账：<strong>未推批次里的「提交 sha」引用经不起第二次 rebase</strong>——本批两轮都需回改指针，
+  下轮起勘误段只指文件与章节，不钉提交号（钉号仅在推送定稿那笔之后写）。</li>
+<li><strong>唯一冲突＝根 <code>README.md</code> 整篇</strong>（对方在 700→702 行版本上改了「发布与代码签名」章）。确定性解法＝
+  根 <code>README.md</code> 取本批的英文落地页（78 行），<code>README.zh-cn.md</code> 取对方版本重放 WP-H 整形补丁。三项后置判据全中：
+  手册 <strong>692</strong> 行；与 §8.5 那版手册比只多对方 3 行（<code>:387-388</code> 新增＋<code>:439</code> 改写，零丢失）；
+  与对方根 README 比只剩翻根整形 3 处（开关行、摘要块删除、「文档」入口行）。</li>
+<li><strong>第二轮重放的撞面＝对方 MIT 许可笔（<code>bd124ff</code>）</strong>：该笔同时改 <code>README.md</code>（根中文手册，行 4 徽章／行 697 正文）
+  与 <code>README.en.md</code>（行 4／行 70），而本批的翻根笔把 <code>README.en.md</code> 删除、把 <code>README.md</code> 改名 ⇒
+  冲突形状＝<code>README.md</code> 内容冲突＋<code>README.en.md</code> 我方删／对方改。解法＝根英文页取本批 78 行版并就地
+  MIT 化两行、手册按 <code>bd124ff:README.md</code> 逐行重建（索引切片，非 <code>git apply</code>——整形补丁的上下文含行 4 徽章，
+  被许可笔改掉后 <code>git apply</code> 直接拒收），<code>README.en.md</code> 保持删除。三项判据复核：手册 <strong>692</strong> 行；
+  与对方根 README 只差翻根整形 3 处（<code>6c6</code>／<code>8,17d7</code>／<code>64c54</code>）；与上一版手册只差许可 2 行；根英文页只差许可 2 行
+  ⇒ 对方许可笔零丢失、我方翻根零丢失。全树 <code>Apache</code> 残留经这轮之后为 0（<code>docs/</code> 侧本批未涉）。</li>
+<li><strong>§8.5 的行数口径按此覆写</strong>：<code>README.zh-cn.md</code> 不是 700→690，重放后是 <strong>702→692</strong>。</li>
+<li><strong>锚位移由单段变两段</strong>（684 行逐行实测，仅 3 处不符＝被改写的「文档」英文入口行、旧 447 行＝#10 重写、旧 695 行＝MIT 许可笔）：
+  原行号 ≤ 396 → 现文 = 原 − 10；原行号 ≥ 397 → 现文 = 原 − 8（对方那 2 行落在发布章）。
+  ⇒ 六篇史料勘误的位移段已改写为两段式，翻根笔引用随第二轮改指 <code>5a1cca3</code>；受影响的现位数字重钉为
+  <code>docs/capability-matrix.md</code>「自动更新」章 <code>:534-684</code>、<code>docs/updater-win-apply.md</code> NSIS 口径 <code>:649</code>／<code>:667</code>、
+  <code>docs/cmdgen-serialization.md</code> 绑定生成段 <code>:506</code>（<code>:26</code> 在位移点之前，不变）。每个重钉值都按现文取过一次正向锚，非推理。</li>
+<li><strong>§8.5 两处数字/口径勘正</strong>：溯源脚本条目实测 <strong>28</strong>（<code>grep -c '^trace ' /tmp/fns-wph-trace.sh</code>），§8.5 记作 29 系误计，已就地改正；重放后重跑仍为 28 FOUND／0 MISS。</li>
+<li><strong>§8.5 的 parity 表述需勘正</strong>（本轮变异实测）：<code>check_docs_i18n_parity.py</code> 只比片段序列、显式锚集合、H2 计数、
+  以及「英文正文反引号外无中文」，<strong>不比正文语义</strong>。⇒ 「这两页受 parity 闸约束，须中英两侧同批改」不成立：
+  只改英文那行、中文不动，闸门仍 exit 0；往英文散文里塞中文才会 FAIL（实测后已按字节还原）。
+  「中英同批」因此是<strong>人为纪律而非门禁</strong>，本批照旧同批执行，但记账不再把它写成闸能保证的事。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

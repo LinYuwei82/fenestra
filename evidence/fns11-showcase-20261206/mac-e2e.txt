@@ -1,0 +1,31 @@
+# fns11 showcase WP-B 本机证据（macOS, 2026-12-06 00:3x）
+
+- 树基线＝本地 `d693a58 d693a58e3fbf68c73fb9ee171689a1ae4233be1a"`（含并行会话未推件；本档件归 #11 WP-B）。
+- 构建：`cmake -S . -B build-showcase` + `--target showcase_clipboard / fns_cli`（Apple clang, Debug）。
+
+## e2e（ctest）
+```
+Test project /Users/lin/Projects/fenestra/build-showcase
+    Start 85: e2e_showcase_clipboard
+1/1 Test #85: e2e_showcase_clipboard ...........   Passed    2.13 sec
+
+100% tests passed out of 1
+
+Label Time Summary:
+e2e    =   2.13 sec*proc (1 test)
+gui    =   2.13 sec*proc (1 test)
+
+Total Test time (real) =   2.14 sec
+```
+
+## 直跑判定行 + 落盘回读
+```
+showcase_clipboard e2e: OK (captures=4)
+binary-exit=0
+{"history_last":"fns-clip-e2e-1796488315688-3"}
+```
+```
+direct-run exit=0
+showcase_clipboard e2e: OK (captures=4)
+state.json: {"history_last":"fns-clip-e2e-1796488322735-3"}
+```

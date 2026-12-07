@@ -1,0 +1,24 @@
+UpdateCTestConfiguration  from :/home/lin/fns21/build21/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/home/lin/fns21/build21/DartConfiguration.tcl
+Test project /home/lin/fns21/build21
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 55
+    Start 55: gtk_platform_lifetime
+
+55: Test command: /home/lin/fns21/build21/gtk_platform_lifetime_test
+55: Working Directory: /home/lin/fns21/build21
+55: Test timeout computed to be: 60
+55: gtk_platform_lifetime_test: ALL PASS
+1/1 Test #55: gtk_platform_lifetime ............   Passed    0.12 sec
+
+The following tests passed:
+	gtk_platform_lifetime
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.13 sec

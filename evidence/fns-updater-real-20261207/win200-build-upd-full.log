@@ -1,0 +1,1090 @@
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  base64.cpp
+  frame_codec.cpp
+  正在编译...
+  base64.cpp
+  frame_codec.cpp
+  fns_ipc.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_ipc.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  runtime.cpp
+  runtime_http.cpp
+  window_state.cpp
+  app.cpp
+  runtime_autostart.cpp
+  runtime_window_state.cpp
+  runtime_commands.cpp
+  runtime_hotkey.cpp
+  runtime_about.cpp
+  runtime_capabilities.cpp
+  runtime_window.cpp
+  runtime_shell.cpp
+  runtime_webview.cpp
+  runtime_menu.cpp
+  window_frameless.cpp
+  runtime_frameless.cpp
+  instance_runtime.cpp
+  runtime_accessibility.cpp
+  accessibility.cpp
+  external_event.cpp
+  hotkey.cpp
+  asset.cpp
+  about_page.cpp
+  asset_bundle.cpp
+  about.cpp
+  command_executor.cpp
+  command.cpp
+  config_lexical.cpp
+  command_runtime.cpp
+  config.cpp
+  config_binding.cpp
+  clipboard.cpp
+  crash.cpp
+  csp.cpp
+  url_policy.cpp
+  dialog.cpp
+  database.cpp
+  diagnostic.cpp
+  runtime_dialog.cpp
+  dev_reload.cpp
+  dev_metrics_panel.cpp
+  i18n.cpp
+  ipc_bridge.cpp
+  log.cpp
+  log_file.cpp
+  plugin.cpp
+  metrics.cpp
+  plugin_install.cpp
+  plugin_signature.cpp
+  plugin_protocol.cpp
+  plugin_manifest.cpp
+  plugin_host_io.cpp
+  plugin_host.cpp
+  plugin_host_path.cpp
+  single_instance_win32.cpp
+  single_instance.cpp
+  state.cpp
+  system.cpp
+  plugin_host_transport_win32.cpp
+  event.cpp
+  file_association.cpp
+  fs_commands_guard.cpp
+  fs_scope.cpp
+  shell_commands.cpp
+  fs_commands_io.cpp
+  shell_commands_exec_win32.cpp
+  fs_commands.cpp
+  http_commands.cpp
+  menu.cpp
+  http_commands_url.cpp
+  protocol_registration.cpp
+  tray.cpp
+  notification.cpp
+  secret_store.cpp
+  security.cpp
+  正在编译...
+  runtime.cpp
+  window_frameless.cpp
+  runtime_menu.cpp
+  app.cpp
+  runtime_about.cpp
+  runtime_http.cpp
+  runtime_window_state.cpp
+  runtime_capabilities.cpp
+  runtime_webview.cpp
+  window_state.cpp
+  runtime_frameless.cpp
+  runtime_hotkey.cpp
+  runtime_shell.cpp
+  runtime_autostart.cpp
+  runtime_commands.cpp
+  runtime_window.cpp
+  runtime_accessibility.cpp
+  instance_runtime.cpp
+  hotkey.cpp
+  accessibility.cpp
+  external_event.cpp
+  asset_bundle.cpp
+  command.cpp
+  asset.cpp
+  about_page.cpp
+  about.cpp
+  command_executor.cpp
+  config_lexical.cpp
+  config.cpp
+  config_binding.cpp
+  command_runtime.cpp
+  clipboard.cpp
+  crash.cpp
+  database.cpp
+  csp.cpp
+  url_policy.cpp
+  dialog.cpp
+  runtime_dialog.cpp
+  diagnostic.cpp
+  dev_metrics_panel.cpp
+  i18n.cpp
+  ipc_bridge.cpp
+  log.cpp
+  dev_reload.cpp
+  plugin.cpp
+  plugin_install.cpp
+  plugin_manifest.cpp
+  log_file.cpp
+  metrics.cpp
+  plugin_protocol.cpp
+  plugin_signature.cpp
+  plugin_host.cpp
+  plugin_host_io.cpp
+  plugin_host_transport_win32.cpp
+  plugin_host_path.cpp
+  single_instance.cpp
+  single_instance_win32.cpp
+  state.cpp
+  system.cpp
+  event.cpp
+  file_association.cpp
+  fs_commands.cpp
+  fs_commands_io.cpp
+  fs_commands_guard.cpp
+  fs_scope.cpp
+  shell_commands_exec_win32.cpp
+  http_commands.cpp
+  menu.cpp
+  shell_commands.cpp
+  http_commands_url.cpp
+  protocol_registration.cpp
+  notification.cpp
+  secret_store.cpp
+  tray.cpp
+  security.cpp
+  fns_kernel.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_kernel.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  about_test.cpp
+  正在编译...
+  about_test.cpp
+  about_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\about_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  null_platform.cpp
+  正在编译...
+  null_platform.cpp
+  fns_platform_null.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_platform_null.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  accessibility_test.cpp
+  正在编译...
+  accessibility_test.cpp
+  accessibility_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\accessibility_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  json.cpp
+  version.cpp
+  manifest.cpp
+  apply_win.cpp
+  sha256.cpp
+  base64.cpp
+  updater.cpp
+  apply_verify.cpp
+  channel.cpp
+  keyring.cpp
+  pe_detect.cpp
+  http_system.cpp
+  state.cpp
+  apply.cpp
+  正在编译...
+  channel.cpp
+  json.cpp
+  apply.cpp
+  updater.cpp
+  pe_detect.cpp
+  http_system.cpp
+  version.cpp
+  apply_win.cpp
+  manifest.cpp
+  state.cpp
+  sha256.cpp
+  base64.cpp
+  keyring.cpp
+  apply_verify.cpp
+  fns_updater_back.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater_back.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  apply_test.cpp
+  正在编译...
+  apply_test.cpp
+  apply_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\apply_back_test.exe
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  正在扫描源以查找模块依赖项...
+  apply_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\apply_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  asset_bundle_test.cpp
+  正在编译...
+  asset_bundle_test.cpp
+  asset_bundle_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\asset_bundle_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_platform.cpp
+  win32_webview.cpp
+  win32_accessibility.cpp
+  win32_webview_pdf.cpp
+  win32_webview_eval.cpp
+  win32_webview_drop.cpp
+  win32_frameless.cpp
+  webview2_asset.cpp
+  win32_webview_edit.cpp
+  win32_dialog.cpp
+  win32_autostart.cpp
+  win32_system_clipboard.cpp
+  win32_hotkey.cpp
+  win32_system.cpp
+  正在编译...
+  win32_webview.cpp
+  win32_platform.cpp
+  win32_dialog.cpp
+  win32_webview_drop.cpp
+  win32_webview_pdf.cpp
+  win32_webview_edit.cpp
+  win32_accessibility.cpp
+  win32_system.cpp
+  win32_webview_eval.cpp
+  win32_autostart.cpp
+  win32_frameless.cpp
+  win32_hotkey.cpp
+  webview2_asset.cpp
+  win32_system_clipboard.cpp
+  fns_platform_win32.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_platform_win32.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  asset_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\asset_smoke.exe
+  Copying WebView2Loader.dll next to asset_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  asset_test.cpp
+  正在编译...
+  asset_test.cpp
+  asset_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\asset_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  async_ipc_contract_test.cpp
+  正在编译...
+  async_ipc_contract_test.cpp
+  async_ipc_contract_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\async_ipc_contract_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  async_ipc_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\async_ipc_smoke.exe
+  Copying WebView2Loader.dll next to async_ipc_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  async_ipc_test.cpp
+  正在编译...
+  async_ipc_test.cpp
+  async_ipc_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\async_ipc_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  autostart_test.cpp
+  正在编译...
+  autostart_test.cpp
+  autostart_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\autostart_test.exe
+  正在扫描源以查找模块依赖项...
+  cancel_event_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\cancel_event_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  channel_test.cpp
+  正在编译...
+  channel_test.cpp
+  channel_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\channel_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  channel_test.cpp
+  正在编译...
+  channel_test.cpp
+  channel_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\channel_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  clipboard_rich_test.cpp
+  正在编译...
+  clipboard_rich_test.cpp
+  clipboard_rich_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\clipboard_rich_test.exe
+  正在扫描源以查找模块依赖项...
+  fns_cmdgen.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_cmdgen.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  cmdgen_phase2_test.cpp
+  正在编译...
+  cmdgen_phase2_test.cpp
+  cmdgen_phase2_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\cmdgen_phase2_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  cmdgen_test.cpp
+  正在编译...
+  cmdgen_test.cpp
+  cmdgen_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\cmdgen_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  command_runtime_test.cpp
+  正在编译...
+  command_runtime_test.cpp
+  command_runtime_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\command_runtime_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  config_test.cpp
+  正在编译...
+  config_test.cpp
+  config_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\config_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  crash_test.cpp
+  正在编译...
+  crash_test.cpp
+  crash_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\crash_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  csp_test.cpp
+  正在编译...
+  csp_test.cpp
+  csp_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\csp_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  database_test.cpp
+  正在编译...
+  database_test.cpp
+  database_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\database_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  dev_metrics_panel_test.cpp
+  正在编译...
+  dev_metrics_panel_test.cpp
+  dev_metrics_panel_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\dev_metrics_panel_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  dev_reload_test.cpp
+  正在编译...
+  dev_reload_test.cpp
+  dev_reload_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\dev_reload_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  dialog_test.cpp
+  正在编译...
+  dialog_test.cpp
+  dialog_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\dialog_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  directory_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\directory_smoke.exe
+  Copying WebView2Loader.dll next to directory_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  concurrent_main.cpp
+  正在编译...
+  concurrent_main.cpp
+  directory_smoke_concurrent.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\directory_smoke_concurrent.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  download_test.cpp
+  正在编译...
+  download_test.cpp
+  download_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\download_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  download_verify_test.cpp
+  正在编译...
+  download_verify_test.cpp
+  download_verify_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\download_verify_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  e2e_guard.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\e2e_guard.exe
+  正在扫描源以查找模块依赖项...
+  electron_chain_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\electron_chain_test.exe
+  正在扫描源以查找模块依赖项...
+  electron_feed_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\electron_feed_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  error_test.cpp
+  正在编译...
+  error_test.cpp
+  error_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\error_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  event_forwarding_test.cpp
+  正在编译...
+  event_forwarding_test.cpp
+  event_forwarding_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\event_forwarding_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  events_security_test.cpp
+  正在编译...
+  events_security_test.cpp
+  events_security_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\events_security_test.exe
+  正在扫描源以查找模块依赖项...
+  events_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\events_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  feed_test.cpp
+  正在编译...
+  feed_test.cpp
+  feed_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\feed_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  support.cpp
+  main.cpp
+  uia_probe_win32.cpp
+  正在编译...
+  support.cpp
+  uia_probe_win32.cpp
+  main.cpp
+  fenestra_acceptance.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fenestra_acceptance.exe
+  Copying WebView2Loader.dll next to fenestra_acceptance
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  file_association_test.cpp
+  正在编译...
+  file_association_test.cpp
+  file_association_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\file_association_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  file_drop_test.cpp
+  正在编译...
+  file_drop_test.cpp
+  file_drop_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\file_drop_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  fns-gen.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns-gen.exe
+  正在扫描源以查找模块依赖项...
+  fns-sign.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns-sign.exe
+  正在扫描源以查找模块依赖项...
+  fns_icon.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_icon.lib
+  正在扫描源以查找模块依赖项...
+  fns_cli.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  fuzz_replay_main.cpp
+  fuzz_harness.cpp
+  http_range.cpp
+  正在编译...
+  http_range.cpp
+  fuzz_replay_main.cpp
+  fuzz_harness.cpp
+  fns_frame_fuzz_replay.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_frame_fuzz_replay.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  demo_commands.cpp
+  command_registry.gen.cpp
+  正在编译...
+  demo_commands.cpp
+  command_registry.gen.cpp
+  fns_generated_demo.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_generated_demo.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_host_main.cpp
+  plugin_host_server.cpp
+  plugin_host_slot.cpp
+  正在编译...
+  plugin_host_server.cpp
+  plugin_host_main.cpp
+  plugin_host_slot.cpp
+  fns_plugin_host.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_plugin_host.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  frame_codec_test.cpp
+  正在编译...
+  frame_codec_test.cpp
+  frame_codec_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\frame_codec_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  fs_commands_test.cpp
+  正在编译...
+  fs_commands_test.cpp
+  fs_commands_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fs_commands_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  fs_write_guard_test.cpp
+  正在编译...
+  fs_write_guard_test.cpp
+  fs_write_guard_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fs_write_guard_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  generated_registry_test.cpp
+  正在编译...
+  generated_registry_test.cpp
+  generated_registry_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\generated_registry_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  generated_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\generated_smoke.exe
+  Copying WebView2Loader.dll next to generated_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  hello_window.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\hello_window.exe
+  Copying WebView2Loader.dll next to hello_window
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  hotkey_combo_test.cpp
+  正在编译...
+  hotkey_combo_test.cpp
+  hotkey_combo_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\hotkey_combo_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  hotkey_test.cpp
+  正在编译...
+  hotkey_test.cpp
+  hotkey_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\hotkey_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  http_test.cpp
+  正在编译...
+  http_test.cpp
+  http_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\http_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  local_http_server.cpp
+  http_body_test.cpp
+  正在编译...
+  local_http_server.cpp
+  http_body_test.cpp
+  http_body_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\http_body_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  local_http_server.cpp
+  http_commands_test.cpp
+  正在编译...
+  http_commands_test.cpp
+  local_http_server.cpp
+  http_commands_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\http_commands_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  http_iface_test.cpp
+  正在编译...
+  http_iface_test.cpp
+  http_iface_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\http_iface_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  http_range_test.cpp
+  正在编译...
+  http_range_test.cpp
+  http_range_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\http_range_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  local_http_server.cpp
+  http_stream_test.cpp
+  正在编译...
+  http_stream_test.cpp
+  local_http_server.cpp
+  http_stream_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\http_stream_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  i18n_test.cpp
+  正在编译...
+  i18n_test.cpp
+  i18n_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\i18n_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  icon_test.cpp
+  正在编译...
+  icon_test.cpp
+  icon_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\icon_test.exe
+  正在扫描源以查找模块依赖项...
+  install_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\install_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  ipc_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\ipc_smoke.exe
+  Copying WebView2Loader.dll next to ipc_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  ipc_test.cpp
+  正在编译...
+  ipc_test.cpp
+  ipc_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\ipc_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  kernel_headers_test.cpp
+  正在编译...
+  kernel_headers_test.cpp
+  kernel_headers_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\kernel_headers_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  keyring_test.cpp
+  正在编译...
+  keyring_test.cpp
+  keyring_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\keyring_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  keyring_test.cpp
+  正在编译...
+  keyring_test.cpp
+  keyring_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\keyring_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  local_http_server.cpp
+  main.cpp
+  正在编译...
+  main.cpp
+  local_http_server.cpp
+  leak_probe.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\leak_probe.exe
+  Copying WebView2Loader.dll next to leak_probe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  log_file_test.cpp
+  正在编译...
+  log_file_test.cpp
+  log_file_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\log_file_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main_thread_dispatch_test.cpp
+  正在编译...
+  main_thread_dispatch_test.cpp
+  main_thread_dispatch_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\main_thread_dispatch_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  manifest_test.cpp
+  正在编译...
+  manifest_test.cpp
+D:\fns-lineD-20261207\updater\tests\manifest_test.cpp(101,5): error C3850: “\uD83D”: 通用字符名称指定的字符无效 [D:\fns-lineD-20261207\build-upd\manifest_test.vcxproj]
+D:\fns-lineD-20261207\updater\tests\manifest_test.cpp(101,5): error C3850: “\uDE00”: 通用字符名称指定的字符无效 [D:\fns-lineD-20261207\build-upd\manifest_test.vcxproj]
+D:\fns-lineD-20261207\updater\tests\manifest_test.cpp(114,5): error C3850: “\uD83D”: 通用字符名称指定的字符无效 [D:\fns-lineD-20261207\build-upd\manifest_test.vcxproj]
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  multi_window_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\multi_window_smoke.exe
+  Copying WebView2Loader.dll next to multi_window_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  navigation_test.cpp
+  正在编译...
+  navigation_test.cpp
+  navigation_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\navigation_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  not_found_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\not_found_smoke.exe
+  Copying WebView2Loader.dll next to not_found_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  nsis_verify_test.cpp
+  正在编译...
+  nsis_verify_test.cpp
+  nsis_verify_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\nsis_verify_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  nsis_verify_test.cpp
+  正在编译...
+  nsis_verify_test.cpp
+  nsis_verify_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\nsis_verify_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  observability_test.cpp
+  正在编译...
+  observability_test.cpp
+  observability_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\observability_test.exe
+  正在扫描源以查找模块依赖项...
+  options_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\options_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  pdf_export_test.cpp
+  正在编译...
+  pdf_export_test.cpp
+  pdf_export_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\pdf_export_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  pe_detect_test.cpp
+  正在编译...
+  pe_detect_test.cpp
+  pe_detect_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\pe_detect_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  pe_probe_test.cpp
+  正在编译...
+  pe_probe_test.cpp
+  pe_probe_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\pe_probe_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  pkg_sign_test.cpp
+  正在编译...
+  pkg_sign_test.cpp
+  pkg_sign_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\pkg_sign_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  platform_stub_test.cpp
+  正在编译...
+  platform_stub_test.cpp
+  platform_stub_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\platform_stub_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_bad_capability.cpp
+  正在编译...
+  plugin_bad_capability.cpp
+    正在创建库 D:/fns-lineD-20261207/build-upd/Release/plugin_bad_capability.lib 和对象 D:/fns-lineD-20261207/build-upd/Release/plugin_bad_capability.exp
+  plugin_bad_capability.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_bad_capability.dll
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_crash.cpp
+  正在编译...
+  plugin_crash.cpp
+    正在创建库 D:/fns-lineD-20261207/build-upd/Release/plugin_crash.lib 和对象 D:/fns-lineD-20261207/build-upd/Release/plugin_crash.exp
+  plugin_crash.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_crash.dll
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_crash_once.cpp
+  正在编译...
+  plugin_crash_once.cpp
+    正在创建库 D:/fns-lineD-20261207/build-upd/Release/plugin_crash_once.lib 和对象 D:/fns-lineD-20261207/build-upd/Release/plugin_crash_once.exp
+  plugin_crash_once.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_crash_once.dll
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_reload.cpp
+  正在编译...
+  plugin_reload.cpp
+    正在创建库 D:/fns-lineD-20261207/build-upd/Release/plugin_reload.lib 和对象 D:/fns-lineD-20261207/build-upd/Release/plugin_reload.exp
+  plugin_reload.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_reload.dll
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_sample.cpp
+  正在编译...
+  plugin_sample.cpp
+    正在创建库 D:/fns-lineD-20261207/build-upd/Release/plugin_sample.lib 和对象 D:/fns-lineD-20261207/build-upd/Release/plugin_sample.exp
+  plugin_sample.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_sample.dll
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_host_reload_test.cpp
+  正在编译...
+  plugin_host_reload_test.cpp
+  plugin_host_reload_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_host_reload_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_host_restart_test.cpp
+  正在编译...
+  plugin_host_restart_test.cpp
+  plugin_host_restart_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_host_restart_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_host_test.cpp
+  正在编译...
+  plugin_host_test.cpp
+  plugin_host_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_host_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_install_test.cpp
+  正在编译...
+  plugin_install_test.cpp
+  plugin_install_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_install_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_manifest_test.cpp
+  正在编译...
+  plugin_manifest_test.cpp
+  plugin_manifest_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_manifest_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_signature_test.cpp
+  正在编译...
+  plugin_signature_test.cpp
+  plugin_signature_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_signature_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  plugin_test.cpp
+  正在编译...
+  plugin_test.cpp
+  plugin_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\plugin_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  protocol_registration_test.cpp
+  正在编译...
+  protocol_registration_test.cpp
+  protocol_registration_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\protocol_registration_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  quit_guard_test.cpp
+  正在编译...
+  quit_guard_test.cpp
+  quit_guard_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\quit_guard_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  relaunch_win_test.cpp
+  正在编译...
+  relaunch_win_test.cpp
+  relaunch_win_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\relaunch_win_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  release_chain_v2_probe.cpp
+  正在编译...
+  release_chain_v2_probe.cpp
+  release_chain_v2_probe.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\release_chain_v2_probe.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  release_state_test.cpp
+  正在编译...
+  release_state_test.cpp
+  release_state_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\release_state_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  resource_leak_test.cpp
+  正在编译...
+  resource_leak_test.cpp
+  resource_leak_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\resource_leak_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  runtime_close_test.cpp
+  正在编译...
+  runtime_close_test.cpp
+  runtime_close_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\runtime_close_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  runtime_test.cpp
+  正在编译...
+  runtime_test.cpp
+  runtime_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\runtime_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  secret_store_test.cpp
+  正在编译...
+  secret_store_test.cpp
+  secret_store_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\secret_store_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  security_level_test.cpp
+  正在编译...
+  security_level_test.cpp
+  security_level_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\security_level_test.exe
+  正在扫描源以查找模块依赖项...
+  service_policy_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\service_policy_test.exe
+  正在扫描源以查找模块依赖项...
+  service_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\service_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  session_end_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\session_end_smoke.exe
+  Copying WebView2Loader.dll next to session_end_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  sha512_test.cpp
+  正在编译...
+  sha512_test.cpp
+  sha512_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\sha512_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  shell_commands_test.cpp
+  正在编译...
+  shell_commands_test.cpp
+  shell_commands_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\shell_commands_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  shell_exec_test.cpp
+  正在编译...
+  shell_exec_test.cpp
+  shell_exec_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\shell_exec_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  commands.cpp
+  main.cpp
+  正在编译...
+  main.cpp
+  commands.cpp
+  showcase_clipboard.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\showcase_clipboard.exe
+  Copying WebView2Loader.dll next to showcase_clipboard
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  commands.cpp
+  main.cpp
+  正在编译...
+  commands.cpp
+  main.cpp
+  showcase_editor.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\showcase_editor.exe
+  Copying WebView2Loader.dll next to showcase_editor
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  sign_test.cpp
+  正在编译...
+  sign_test.cpp
+  sign_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\sign_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  single_instance_test.cpp
+  正在编译...
+  single_instance_test.cpp
+  single_instance_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\single_instance_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  standard_edit_menu_test.cpp
+  正在编译...
+  standard_edit_menu_test.cpp
+  standard_edit_menu_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\standard_edit_menu_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  state_test.cpp
+  正在编译...
+  state_test.cpp
+  state_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\state_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  modes_system.cpp
+  modes_forward.cpp
+  main.cpp
+  modes_window.cpp
+  正在编译...
+  main.cpp
+  modes_system.cpp
+  modes_window.cpp
+  modes_forward.cpp
+  system_showcase.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\system_showcase.exe
+  Copying WebView2Loader.dll next to system_showcase
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  system_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\system_smoke.exe
+  Copying WebView2Loader.dll next to system_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  system_test.cpp
+  正在编译...
+  system_test.cpp
+  system_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\system_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  system_ui_test.cpp
+  正在编译...
+  system_ui_test.cpp
+  system_ui_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\system_ui_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  trust_test.cpp
+  正在编译...
+  trust_test.cpp
+  trust_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\trust_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  update_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\update_smoke.exe
+  Copying WebView2Loader.dll next to update_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  updater_test_support.cpp
+  updater_test_check.cpp
+  updater_test_codec.cpp
+  updater_test_profile.cpp
+  updater_test.cpp
+  updater_test_state.cpp
+  updater_test_download.cpp
+  正在编译...
+  updater_test_codec.cpp
+  updater_test_check.cpp
+  updater_test_download.cpp
+  updater_test.cpp
+  updater_test_support.cpp
+  updater_test_state.cpp
+  updater_test_profile.cpp
+  updater_back_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\updater_back_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  version_test.cpp
+  正在编译...
+  version_test.cpp
+  version_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\version_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  webview_eval_test.cpp
+  正在编译...
+  webview_eval_test.cpp
+  webview_eval_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\webview_eval_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  webview_smoke.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\webview_smoke.exe
+  Copying WebView2Loader.dll next to webview_smoke
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  webview_user_data_test.cpp
+  正在编译...
+  webview_user_data_test.cpp
+  webview_user_data_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\webview_user_data_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_close_guard_test.cpp
+  正在编译...
+  win32_close_guard_test.cpp
+  win32_close_guard_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\win32_close_guard_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_file_drop_integration_test.cpp
+  正在编译...
+  win32_file_drop_integration_test.cpp
+  win32_file_drop_integration_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\win32_file_drop_integration_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_file_drop_test.cpp
+  正在编译...
+  win32_file_drop_test.cpp
+  win32_file_drop_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\win32_file_drop_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_quit_threading_test.cpp
+  正在编译...
+  win32_quit_threading_test.cpp
+  win32_quit_threading_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\win32_quit_threading_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  win32_window_lifetime_test.cpp
+  正在编译...
+  win32_window_lifetime_test.cpp
+  win32_window_lifetime_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\win32_window_lifetime_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  window_frameless_test.cpp
+  正在编译...
+  window_frameless_test.cpp
+  window_frameless_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\window_frameless_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  window_state_serialize_test.cpp
+  正在编译...
+  window_state_serialize_test.cpp
+  window_state_serialize_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\window_state_serialize_test.exe
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  window_state_test.cpp
+  正在编译...
+  window_state_test.cpp
+  window_state_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\window_state_test.exe

@@ -1,0 +1,30 @@
+# CI 面复核 @ 01bb273be58dc70933751e9e397d0515c2223208（push 触发的三面 per-job 原件）
+# 采集方式：gh api repos/LinYuwei82/fenestra/actions/runs/<id>/jobs（现测，非缓存）；sha 由 git rev-parse 现算
+# 判据口径：publish 作业必须为 completed/skipped 才算门挡住；tag 零指向另由 git ls-remote 核
+
+===== run 47826472586  (CI)
+run: CI push completed/failure attempt=1
+  perf (windows-2022)	completed/success	steps_red=
+  windows	completed/failure	steps_red=Package build (updater, signing tools)
+  perf (ubuntu-24.04)	completed/success	steps_red=
+  quality	completed/success	steps_red=
+  unix (macos-latest)	completed/success	steps_red=
+  unix (ubuntu-24.04)	completed/success	steps_red=
+  bench-history	completed/success	steps_red=
+
+===== run 47826472565  (Release)
+run: Release push completed/failure attempt=1
+  meta	completed/success	steps_red=
+  windows	completed/failure	steps_red=Build
+  macos	completed/success	steps_red=
+  linux	completed/success	steps_red=
+  publish	completed/skipped	steps_red=
+
+===== run 47826472525  (docs)
+run: docs push completed/success attempt=1
+  deploy	completed/success	steps_red=
+
+===== 远端写入面复核
+指向该 sha 的 tag 条数: 0
+采集时刻 github/main: 0934bcdc70c57dae5dc2f39399447ffd13d4272e（非必等本 sha）
+采集时刻 gitee/main:  0934bcdc70c57dae5dc2f39399447ffd13d4272e（非必等本 sha）

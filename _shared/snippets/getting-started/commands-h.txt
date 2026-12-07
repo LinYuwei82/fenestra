@@ -1,0 +1,11 @@
+```cpp
+#pragma once
+#include <string>
+
+#ifndef FNS_COMMAND
+#define FNS_COMMAND
+#endif
+
+FNS_COMMAND
+std::string greet(const std::string& name);
+```

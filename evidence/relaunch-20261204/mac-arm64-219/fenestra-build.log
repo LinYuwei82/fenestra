@@ -1,0 +1,316 @@
+[1/289] Building CXX object CMakeFiles/fns_crypto.dir/updater/src/tweetnacl_randombytes.cpp.o
+[2/289] Building CXX object CMakeFiles/fns_ipc.dir/src/ipc/frame_codec.cpp.o
+[3/289] Building CXX object CMakeFiles/fns_ipc.dir/src/ipc/base64.cpp.o
+[4/289] Building C object CMakeFiles/fns_crypto.dir/updater/third_party/tweetnacl/tweetnacl.c.o
+[5/289] Building CXX object CMakeFiles/fns_crypto.dir/updater/src/signature_tweetnacl.cpp.o
+[6/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/app.cpp.o
+[7/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_webview.cpp.o
+[8/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/accessibility.cpp.o
+[9/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_menu.cpp.o
+[10/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_capabilities.cpp.o
+[11/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_about.cpp.o
+[12/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_window.cpp.o
+[13/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_accessibility.cpp.o
+[14/289] Linking CXX static library libfns_crypto.a
+[15/289] Linking CXX static library libfns_ipc.a
+[16/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/asset_bundle.cpp.o
+[17/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/asset.cpp.o
+[18/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/external_event.cpp.o
+[19/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/about.cpp.o
+[20/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime.cpp.o
+[21/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/about_page.cpp.o
+[22/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/config_lexical.cpp.o
+[23/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/clipboard.cpp.o
+[24/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command.cpp.o
+[25/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command_runtime.cpp.o
+[26/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/instance_runtime.cpp.o
+[27/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/database.cpp.o
+[28/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/config.cpp.o
+[29/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/config_binding.cpp.o
+[30/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/diagnostic.cpp.o
+[31/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dialog.cpp.o
+[32/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/csp.cpp.o
+[33/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/url_policy.cpp.o
+[34/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/log.cpp.o
+[35/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/crash.cpp.o
+[36/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dev_metrics_panel.cpp.o
+[37/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/runtime_dialog.cpp.o
+[38/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/i18n.cpp.o
+[39/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/command_executor.cpp.o
+[40/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/log_file.cpp.o
+[41/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/metrics.cpp.o
+[42/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_io.cpp.o
+[43/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/dev_reload.cpp.o
+[44/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin.cpp.o
+[45/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_signature.cpp.o
+[46/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_manifest.cpp.o
+[47/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_path.cpp.o
+[48/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_protocol.cpp.o
+[49/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/ipc_bridge.cpp.o
+[50/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/single_instance.cpp.o
+[51/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_install.cpp.o
+[52/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/event.cpp.o
+[53/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/state.cpp.o
+[54/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host_transport_posix.cpp.o
+[55/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/notification.cpp.o
+[56/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/single_instance_posix.cpp.o
+[57/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/secret_store.cpp.o
+[58/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/menu.cpp.o
+[59/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/file_association.cpp.o
+[60/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/plugin_host.cpp.o
+[61/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/system.cpp.o
+[62/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/fs_scope.cpp.o
+[63/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/security.cpp.o
+[64/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/tray.cpp.o
+[65/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/protocol_registration.cpp.o
+[66/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/fs_commands_io.cpp.o
+[67/289] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/lexer.cpp.o
+[68/289] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/visitor.cpp.o
+[69/289] Building CXX object CMakeFiles/fns_kernel.dir/src/kernel/fs_commands.cpp.o
+[70/289] Building CXX object CMakeFiles/fns_plugin_host.dir/src/host/plugin_host_slot.cpp.o
+[71/289] Linking CXX static library libfns_kernel.a
+[72/289] Building CXX object CMakeFiles/fns_plugin_host.dir/src/host/plugin_host_main.cpp.o
+[73/289] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/type_map.cpp.o
+[74/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/channel.cpp.o
+[75/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/version.cpp.o
+[76/289] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/parser.cpp.o
+[77/289] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/validator.cpp.o
+[78/289] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/generator.cpp.o
+[79/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/base64.cpp.o
+[80/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/sha256.cpp.o
+[81/289] Building CXX object CMakeFiles/fns_plugin_host.dir/src/host/plugin_host_server.cpp.o
+[82/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/json.cpp.o
+[83/289] Linking CXX executable fns_plugin_host
+[84/289] Building CXX object CMakeFiles/fns_cmdgen.dir/tools/cmdgen/src/emitter.cpp.o
+[85/289] Building CXX object CMakeFiles/fns_icon.dir/tools/cli/src/icon.cpp.o
+[86/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/keyring.cpp.o
+[87/289] Building CXX object CMakeFiles/fns_generated_demo.dir/examples/demo_commands.cpp.o
+[88/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/manifest.cpp.o
+[89/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/state.cpp.o
+[90/289] Building CXX object CMakeFiles/fns_platform_null.dir/src/platform/null/null_platform.cpp.o
+[91/289] Building OBJCXX object CMakeFiles/fns_updater.dir/updater/src/http_apple.mm.o
+[92/289] Building CXX object CMakeFiles/fns_generated_demo.dir/generated/demo/command_registry.gen.cpp.o
+[93/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/apply.cpp.o
+[94/289] Building CXX object CMakeFiles/fns_updater.dir/updater/src/updater.cpp.o
+[95/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_window.mm.o
+[96/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_platform.mm.o
+[97/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview.mm.o
+[98/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_system.mm.o
+[99/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview_eval.mm.o
+[100/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview_drop.mm.o
+[101/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview_pdf.mm.o
+[102/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_webview_edit.mm.o
+[103/289] Linking CXX static library libfns_cmdgen.a
+[104/289] Building CXX object CMakeFiles/fns_icon.dir/third_party/stb/stb_impl.cpp.o
+[105/289] Building CXX object CMakeFiles/plugin_sample.dir/tests/plugin_sample.cpp.o
+[106/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_deeplink.mm.o
+[107/289] Building CXX object CMakeFiles/plugin_reload.dir/tests/plugin_reload.cpp.o
+[108/289] Building CXX object CMakeFiles/fns-gen.dir/tools/cmdgen/src/main.cpp.o
+[109/289] Building CXX object CMakeFiles/plugin_crash.dir/tests/plugin_crash.cpp.o
+[110/289] Building CXX object CMakeFiles/plugin_bad_capability.dir/tests/plugin_bad_capability.cpp.o
+[111/289] Building CXX object CMakeFiles/plugin_crash_once.dir/tests/plugin_crash_once.cpp.o
+[112/289] Linking CXX static library libfns_icon.a
+[113/289] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/templates.cpp.o
+[114/289] Building CXX object CMakeFiles/frame_codec_test.dir/tests/frame_codec_test.cpp.o
+[115/289] Linking CXX static library libfns_updater.a
+[116/289] Building OBJCXX object CMakeFiles/fns_platform_cocoa.dir/src/platform/macos/cocoa_dialog.mm.o
+[117/289] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/templates_project.cpp.o
+[118/289] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/templates_extra.cpp.o
+[119/289] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/templates_common.cpp.o
+[120/289] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/main.cpp.o
+[121/289] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/dev_server.cpp.o
+[122/289] Building CXX object CMakeFiles/cmdgen_test.dir/tests/cmdgen_test.cpp.o
+[123/289] Building CXX object CMakeFiles/fns_cli.dir/tools/cli/src/embed.cpp.o
+[124/289] Building CXX object CMakeFiles/cmdgen_phase2_test.dir/tests/cmdgen_phase2_test.cpp.o
+[125/289] Building CXX object CMakeFiles/http_test.dir/updater/tests/http_test.cpp.o
+[126/289] Building CXX object CMakeFiles/updater_test.dir/updater/tests/updater_test.cpp.o
+[127/289] Building CXX object CMakeFiles/updater_test.dir/updater/tests/updater_test_check.cpp.o
+[128/289] Building CXX object CMakeFiles/updater_test.dir/updater/tests/updater_test_support.cpp.o
+[129/289] Building CXX object CMakeFiles/updater_test.dir/updater/tests/updater_test_codec.cpp.o
+[130/289] Building CXX object CMakeFiles/sign_test.dir/updater/tests/sign_test.cpp.o
+[131/289] Building CXX object CMakeFiles/http_body_test.dir/updater/tests/http_body_test.cpp.o
+[132/289] Building CXX object CMakeFiles/updater_test.dir/updater/tests/updater_test_profile.cpp.o
+[133/289] Linking CXX static library libfns_generated_demo.a
+[134/289] Linking CXX static library libfns_platform_null.a
+[135/289] Building CXX object CMakeFiles/updater_test.dir/updater/tests/updater_test_state.cpp.o
+[136/289] Linking CXX static library libfns_platform_cocoa.a
+[137/289] Building CXX object CMakeFiles/http_body_test.dir/updater/tests/local_http_server.cpp.o
+[138/289] Building CXX object CMakeFiles/keyring_test.dir/updater/tests/keyring_test.cpp.o
+[139/289] Building CXX object CMakeFiles/http_stream_test.dir/updater/tests/local_http_server.cpp.o
+[140/289] Building CXX object CMakeFiles/apply_test.dir/updater/tests/apply_test.cpp.o
+[141/289] Building CXX object CMakeFiles/updater_test.dir/updater/tests/updater_test_download.cpp.o
+[142/289] Building CXX object CMakeFiles/http_stream_test.dir/updater/tests/http_stream_test.cpp.o
+[143/289] Building CXX object CMakeFiles/channel_test.dir/updater/tests/channel_test.cpp.o
+[144/289] Building CXX object CMakeFiles/fns-sign.dir/tools/sign/src/main.cpp.o
+[145/289] Building CXX object CMakeFiles/platform_stub_test.dir/tests/platform_stub_test.cpp.o
+[146/289] Building CXX object CMakeFiles/kernel_headers_test.dir/tests/kernel_headers_test.cpp.o
+[147/289] Building CXX object CMakeFiles/command_runtime_test.dir/tests/command_runtime_test.cpp.o
+[148/289] Building CXX object CMakeFiles/ipc_test.dir/tests/ipc_test.cpp.o
+[149/289] Building CXX object CMakeFiles/runtime_close_test.dir/tests/runtime_close_test.cpp.o
+[150/289] Building CXX object CMakeFiles/asset_test.dir/tests/asset_test.cpp.o
+[151/289] Building CXX object CMakeFiles/asset_bundle_test.dir/tests/asset_bundle_test.cpp.o
+[152/289] Building CXX object CMakeFiles/runtime_test.dir/tests/runtime_test.cpp.o
+[153/289] Building CXX object CMakeFiles/navigation_test.dir/tests/navigation_test.cpp.o
+[154/289] Building CXX object CMakeFiles/events_security_test.dir/tests/events_security_test.cpp.o
+[155/289] Building CXX object CMakeFiles/async_ipc_test.dir/tests/async_ipc_test.cpp.o
+[156/289] Building CXX object CMakeFiles/dev_reload_test.dir/tests/dev_reload_test.cpp.o
+[157/289] Building CXX object CMakeFiles/about_test.dir/tests/about_test.cpp.o
+[158/289] Building CXX object CMakeFiles/csp_test.dir/tests/csp_test.cpp.o
+[159/289] Building CXX object CMakeFiles/observability_test.dir/tests/observability_test.cpp.o
+[160/289] Building CXX object CMakeFiles/fs_commands_test.dir/tests/fs_commands_test.cpp.o
+[161/289] Building CXX object CMakeFiles/async_ipc_contract_test.dir/tests/async_ipc_contract_test.cpp.o
+[162/289] Building CXX object CMakeFiles/log_file_test.dir/tests/log_file_test.cpp.o
+[163/289] Building CXX object CMakeFiles/single_instance_test.dir/tests/single_instance_test.cpp.o
+[164/289] Building CXX object CMakeFiles/webview_user_data_test.dir/tests/webview_user_data_test.cpp.o
+[165/289] Linking CXX shared library libplugin_sample.dylib
+[166/289] Building CXX object CMakeFiles/crash_test.dir/tests/crash_test.cpp.o
+[167/289] Linking CXX shared library libplugin_bad_capability.dylib
+[168/289] Building CXX object CMakeFiles/database_test.dir/tests/database_test.cpp.o
+[169/289] Building CXX object CMakeFiles/icon_test.dir/tests/icon_test.cpp.o
+[170/289] Building CXX object CMakeFiles/state_test.dir/tests/state_test.cpp.o
+[171/289] Linking CXX shared library libplugin_crash.dylib
+[172/289] Building CXX object CMakeFiles/config_test.dir/tests/config_test.cpp.o
+[173/289] Building CXX object CMakeFiles/i18n_test.dir/tests/i18n_test.cpp.o
+[174/289] Linking CXX shared library libplugin_crash_once.dylib
+[175/289] Linking CXX shared library libplugin_reload.dylib
+[176/289] Building CXX object CMakeFiles/system_test.dir/tests/system_test.cpp.o
+[177/289] Building CXX object CMakeFiles/event_forwarding_test.dir/tests/event_forwarding_test.cpp.o
+[178/289] Building CXX object CMakeFiles/plugin_manifest_test.dir/tests/plugin_manifest_test.cpp.o
+[179/289] Building CXX object CMakeFiles/plugin_signature_test.dir/tests/plugin_signature_test.cpp.o
+[180/289] Building CXX object CMakeFiles/plugin_test.dir/tests/plugin_test.cpp.o
+[181/289] Building CXX object CMakeFiles/plugin_install_test.dir/tests/plugin_install_test.cpp.o
+[182/289] Building CXX object CMakeFiles/accessibility_test.dir/tests/accessibility_test.cpp.o
+[183/289] Building CXX object CMakeFiles/plugin_host_restart_test.dir/tests/plugin_host_restart_test.cpp.o
+[184/289] Building CXX object CMakeFiles/plugin_host_test.dir/tests/plugin_host_test.cpp.o
+[185/289] Building CXX object CMakeFiles/plugin_host_reload_test.dir/tests/plugin_host_reload_test.cpp.o
+[186/289] Building CXX object CMakeFiles/system_ui_test.dir/tests/system_ui_test.cpp.o
+[187/289] Building CXX object CMakeFiles/clipboard_rich_test.dir/tests/clipboard_rich_test.cpp.o
+[188/289] Building CXX object CMakeFiles/webview_eval_test.dir/tests/webview_eval_test.cpp.o
+[189/289] Building CXX object CMakeFiles/pdf_export_test.dir/tests/pdf_export_test.cpp.o
+[190/289] Building CXX object CMakeFiles/file_drop_test.dir/tests/file_drop_test.cpp.o
+[191/289] Building CXX object CMakeFiles/file_association_test.dir/tests/file_association_test.cpp.o
+[192/289] Building CXX object CMakeFiles/dialog_test.dir/tests/dialog_test.cpp.o
+[193/289] Building CXX object CMakeFiles/standard_edit_menu_test.dir/tests/standard_edit_menu_test.cpp.o
+[194/289] Building CXX object CMakeFiles/generated_registry_test.dir/tests/generated_registry_test.cpp.o
+[195/289] Building CXX object CMakeFiles/protocol_registration_test.dir/tests/protocol_registration_test.cpp.o
+[196/289] Building OBJCXX object CMakeFiles/cocoa_quit_guard_test.dir/tests/cocoa_quit_guard_test.mm.o
+[197/289] Building CXX object CMakeFiles/dev_metrics_panel_test.dir/tests/dev_metrics_panel_test.cpp.o
+[198/289] Building CXX object CMakeFiles/secret_store_test.dir/tests/secret_store_test.cpp.o
+[199/289] Building CXX object CMakeFiles/quit_guard_test.dir/tests/quit_guard_test.cpp.o
+[200/289] Building CXX object CMakeFiles/directory_smoke_concurrent.dir/examples/directory_smoke/concurrent_main.cpp.o
+[201/289] Building CXX object CMakeFiles/resource_leak_test.dir/tests/resource_leak_test.cpp.o
+[202/289] Building CXX object CMakeFiles/webview_smoke.dir/examples/webview_smoke/main.cpp.o
+[203/289] Building OBJCXX object CMakeFiles/cocoa_window_lifetime_test.dir/tests/cocoa_window_lifetime_test.mm.o
+[204/289] Building CXX object CMakeFiles/generated_smoke.dir/examples/generated_smoke/main.cpp.o
+[205/289] Linking CXX executable fns-gen
+[206/289] Building CXX object CMakeFiles/ipc_smoke.dir/examples/ipc_smoke/main.cpp.o
+[207/289] Linking CXX executable fns
+[208/289] Linking CXX executable frame_codec_test
+[209/289] Linking CXX executable cmdgen_phase2_test
+[210/289] Linking CXX executable cmdgen_test
+[211/289] Building CXX object CMakeFiles/asset_smoke.dir/examples/asset_smoke/main.cpp.o
+[212/289] Linking CXX executable updater_test
+[213/289] Linking CXX executable apply_test
+[214/289] Linking CXX executable http_test
+[215/289] Linking CXX executable http_stream_test
+[216/289] Linking CXX executable sign_test
+[217/289] Linking CXX executable http_body_test
+[218/289] Linking CXX executable channel_test
+[219/289] Linking CXX executable kernel_headers_test
+[220/289] Linking CXX executable keyring_test
+[221/289] Linking CXX executable runtime_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[222/289] Linking CXX executable fns-sign
+[223/289] Linking CXX executable platform_stub_test
+[224/289] Linking CXX executable runtime_close_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[225/289] Building CXX object CMakeFiles/multi_window_smoke.dir/examples/multi_window_smoke/main.cpp.o
+[226/289] Linking CXX executable command_runtime_test
+[227/289] Linking CXX executable ipc_test
+[228/289] Linking CXX executable async_ipc_test
+[229/289] Linking CXX executable asset_test
+[230/289] Linking CXX executable async_ipc_contract_test
+[231/289] Building CXX object CMakeFiles/session_end_smoke.dir/examples/session_end_smoke/main.cpp.o
+[232/289] Linking CXX executable events_security_test
+[233/289] Linking CXX executable fs_commands_test
+[234/289] Linking CXX executable about_test
+[235/289] Linking CXX executable dev_reload_test
+[236/289] Linking CXX executable asset_bundle_test
+[237/289] Linking CXX executable csp_test
+[238/289] Linking CXX executable navigation_test
+[239/289] Linking CXX executable single_instance_test
+[240/289] Linking CXX executable event_forwarding_test
+[241/289] Linking CXX executable observability_test
+[242/289] Linking CXX executable log_file_test
+[243/289] Linking CXX executable crash_test
+[244/289] Linking CXX executable webview_user_data_test
+[245/289] Linking CXX executable config_test
+[246/289] Linking CXX executable state_test
+[247/289] Linking CXX executable database_test
+[248/289] Linking CXX executable system_test
+[249/289] Linking CXX executable icon_test
+[250/289] Linking CXX executable i18n_test
+[251/289] Linking CXX executable accessibility_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[252/289] Linking CXX executable plugin_manifest_test
+[253/289] Linking CXX executable plugin_test
+[254/289] Linking CXX executable plugin_host_test
+[255/289] Linking CXX executable plugin_install_test
+[256/289] Linking CXX executable plugin_signature_test
+[257/289] Linking CXX executable plugin_host_restart_test
+[258/289] Linking CXX executable plugin_host_reload_test
+[259/289] Linking CXX executable system_ui_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[260/289] Linking CXX executable webview_eval_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[261/289] Linking CXX executable clipboard_rich_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[262/289] Linking CXX executable dialog_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[263/289] Linking CXX executable file_drop_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[264/289] Linking CXX executable pdf_export_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[265/289] Linking CXX executable standard_edit_menu_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[266/289] Linking CXX executable quit_guard_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[267/289] Linking CXX executable file_association_test
+[268/289] Linking CXX executable secret_store_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[269/289] Linking CXX executable protocol_registration_test
+[270/289] Linking CXX executable dev_metrics_panel_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[271/289] Linking CXX executable generated_registry_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[272/289] Linking CXX executable cocoa_quit_guard_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[273/289] Linking CXX executable cocoa_window_lifetime_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[274/289] Linking CXX executable resource_leak_test
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[275/289] Linking CXX executable webview_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[276/289] Linking CXX executable ipc_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[277/289] Linking CXX executable asset_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[278/289] Building CXX object CMakeFiles/directory_smoke.dir/examples/directory_smoke/main.cpp.o
+[279/289] Linking CXX executable session_end_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[280/289] Linking CXX executable generated_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[281/289] Linking CXX executable directory_smoke_concurrent
+[282/289] Linking CXX executable multi_window_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[283/289] Linking CXX executable directory_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[284/289] Building CXX object CMakeFiles/not_found_smoke.dir/examples/not_found_smoke/main.cpp.o
+[285/289] Building CXX object CMakeFiles/async_ipc_smoke.dir/examples/async_ipc_smoke/main.cpp.o
+[286/289] Linking CXX executable not_found_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[287/289] Linking CXX executable async_ipc_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'
+[288/289] Building CXX object CMakeFiles/update_smoke.dir/examples/update_smoke/main.cpp.o
+[289/289] Linking CXX executable update_smoke
+ld: warning: ignoring duplicate libraries: 'libfns_kernel.a'

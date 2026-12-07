@@ -1,0 +1,18 @@
+```cpp
+#include "fns/kernel/app.h"
+
+fns::kernel::RuntimeConfig config;
+config.start_url = "app://localhost/index.html";
+config.window.title = "My App";
+
+fns::kernel::App app(config, fns::kernel::make_win32_platform()); // 或 make_cocoa_platform / make_x11_platform / make_null_platform
+if (!app.initialize()) {
+    return 1;
+}
+app.security().allow("greet");          // 默认拒绝，需显式放行
+app.commands().add({"greet", "greet", fns::kernel::ExecOn::Worker, 30000, false, false, false,
+                    [](std::string_view) -> fns::kernel::CommandResult {
+                        return std::string("hello");
+                    }});
+return app.run();
+```

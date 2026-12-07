@@ -1,0 +1,12 @@
+```cpp
+// 文 → 路径：UTF-8 显式转宽字符
+const std::wstring wide = utf8_to_utf16(utf8_path);
+fs::path p(wide);
+
+// 路径 → 文本：原生宽字符显式转回 UTF-8
+const std::string utf8 = utf16_to_utf8(p.native());
+
+// 对话框预填直接用 native()
+dialog->SetFileName(options.default_path.filename().native().c_str());
+SHCreateItemFromParsingName(options.default_path.parent_path().native().c_str(), ...);
+```

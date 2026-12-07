@@ -1,0 +1,18 @@
+=== install_test ===
+install_test: ALL PASS
+RC=0
+=== service_policy_test ===
+service_policy_test: ALL PASS
+RC=0
+=== options_test ===
+options_test: ALL PASS
+RC=0
+=== apply_test ===
+apply_test: ALL PASS
+RC=0
+=== events_test ===
+events_test: ALL PASS
+RC=0
+=== cancel_event_test ===
+cancel_event_test: ALL PASS
+RC=0

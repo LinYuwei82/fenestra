@@ -1,0 +1,19 @@
+Test project D:/fns10f/build
+    Start 51: cli_templates
+1/7 Test #51: cli_templates ....................   Passed    0.22 sec
+    Start 52: cli_gen
+2/7 Test #52: cli_gen ..........................   Passed    0.04 sec
+    Start 53: cli_build_errors
+3/7 Test #53: cli_build_errors .................   Passed    1.99 sec
+    Start 54: cli_package_resources
+4/7 Test #54: cli_package_resources ............   Passed    4.10 sec
+    Start 55: cli_release
+5/7 Test #55: cli_release ......................   Passed    1.03 sec
+    Start 56: cli_release_exec
+6/7 Test #56: cli_release_exec .................   Passed   25.87 sec
+    Start 57: cli_package
+7/7 Test #57: cli_package ......................   Passed    0.29 sec
+
+100% tests passed out of 7
+
+Total Test time (real) =  33.56 sec

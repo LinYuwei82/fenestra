@@ -1,0 +1,1897 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/updater-electron-comparison/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>自动更新模块对比：electron-updater × fns_updater v2 - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#electron-updater-fns_updater-v2" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              自动更新模块对比：electron-updater × fns_updater v2
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 一屏结论
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. API 形态
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 事件流映射
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-feed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. feed 与清单格式
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 信任根：两栏的对称差
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 下载与续传
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 安装落点与退出时机
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 默认值对照（最能说明取向的一栏）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-v2-01e8245" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. v2 当前明确缺口（照 01e8245 代码实况，非照设计稿）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-electron" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 为什么故意不像 electron
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 未核项（勿据本稿断言）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-dated-2026-12-07" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. dated 勘误与在途（2026-12-07）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="electron-updater-fns_updater-v2">自动更新模块对比：electron-updater × fns_updater v2<a class="headerlink" href="#electron-updater-fns_updater-v2" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>入库处置（dated 2026-12-07 · 文档面收口轮）</strong>：本稿自本笔起<strong>入库</strong>（此前状态＝未跟踪、是否入库待裁）。
+入库口径＝<code>docs/updater-v2-rebuild-plan.md</code> §21「仍开的面」原文所列三项<strong>照旧开着</strong>：第二阶②「傻瓜发布工具」未动、
+本稿「README 已宣称吃 electron 链」的口径自 WP-10 起才是字面真话、<strong>WP-8 下游迁移与 v2 的 CI 定账不变</strong>。
+本笔只补文首处置说明与 §12.8 的 dated 锚点重测，<strong>正文与 §12 各条一律不改写</strong>（含 §12.6 那句「若入库须先按本节把
+正文一次性对齐」——该条件本轮<strong>未执行</strong>，理由与待裁清单见 §12.8 末段）。</p>
+<p><strong>对齐处置（dated 2026-12-07 · 线 A 裁定轮，本笔）</strong>：§12.8 末段那条待裁项已裁定＝<strong>补做对齐</strong>。理由＝文首所述
+入库条件是本稿自设的，而该稿已随 <code>4ab6b16</code> 入库；§1 这类「一屏结论」表会被当作<strong>现况</strong>读，留着「v2 只有 sha512
+复算／清单侧无请求头」这种对自家代码的失实断言，比留着旧措辞代价更大。
+本笔只改<strong>被 WP-9／WP-10 覆写的结论格</strong>（§1 四行＋净差句、§2 一处锚、§3 取消事件行、§4 两行、§5 两条、
+§7／§8 的 <code>config.h</code> 锚、§9.2／§9.4／§9.6／§9.7、§10 一条边界），每格在原位标 <code>（原口径见 §12.9）</code>；
+<strong>§12.1–§12.8 一字不删</strong>＝原口径、在途登记、撤回记录全部留在台账里。
+<strong>行号口径自此分两面</strong>：本笔改写过的格子按现测树 <strong><code>4ab6b16</code></strong>（WP-11 之后的文档面顶端）逐格 <code>grep -n</code> 复核，
+结果与替换前原文一并列在 §12.9；未被本笔触及的格子仍按文首声明的 <code>01e8245</code> 读（其漂移由 §12.8 登记，未在本笔重测）。</p>
+<p><strong>dated 2026-12-07（主线定账轮）· 行号口径再加一面</strong>：上句的 <code>4ab6b16</code> 之后，<code>CMakeLists.txt</code> 与 <code>feed.h</code>
+又被两笔代码改动推移过——WP-12（<code>ce63e02</code>）在 <code>CMakeLists.txt</code> 插 9 行（规则＝<strong>≤408 不变／409–578 +2／≥579 +9</strong>，
+总行 2020→2029），线 A（<code>aaa1f12</code>）给 <code>feed.h</code> 加 <code>#include &lt;vector&gt;</code> 后<strong>同文件内位移不统一</strong>
+（<code>class FeedSource</code> 15→16、<code>make_http_feed_source</code> 23-24→28-31、<code>make_static_feed_source</code> 27→34）。
+凡本稿引用的 <code>CMakeLists.txt:409</code> 及其后行号、以及上述 <code>feed.h</code> 三格，按这两条换算；
+权威逐格表＝<code>docs/updater-v2-rebuild-plan.md</code> §24／§24.1，并已收进同文件 <strong>§27</strong>＝四张面＋逐格真值（原
+<code>/tmp/fns-cmake-shift-20261207.md</code> 随授权清扫轮消失，不再作为引用目标）。
+<strong>dated 2026-12-07 晚（主线）· 面三</strong>：上句「总行 2020→2029」之后，<code>CMakeLists.txt</code> 又被 #33 的 <code>795d0c5</code> 净 +3
+（原 <code>:2001</code> 的 <code>set(CPACK_PACKAGE_VERSION "0.1.0")</code> 改成 4 行）⇒ 规则＝≤2000 不变／≥2002 各 +3，<strong>现测总行 2032</strong>
+（<code>b1f25a7</code>／<code>384479e</code>／<code>ad94641</code> 对该文件 0 变化）。线 B 报的 2029＝WP-12 后、#33 前的正确现值；早前出现的
+2031 系量法误差＝<code>C=$(git show rev:path)</code> 会吞掉末尾空行，树行数须 <code>git show rev:path | wc -l</code>。
+<strong>五态势计数已随之改</strong>：24 项 v2 单测 → <strong>25 项</strong>；<code>ctest -N</code> 五档实测 <strong>88／113／115／99／126</strong>（§24.1）。</p>
+<p>状态：<strong>对比稿（2026-12-07 盘上实测，含 §12 勘误与锚点重算）</strong>。本稿不做实现动作；v2 的残项队列以
+<code>docs/updater-v2-rebuild-plan.md</code> §17 为准，本稿只回答「与 electron-updater 差在哪儿、差得有道理吗」。
+对比对象＝<strong>重建中的 v2</strong>（<code>updater/</code>，门 <code>FENESTRA_ENABLE_UPDATER</code> 默认 OFF，WP-0～WP-7 已落但
+<strong>未推／未 tag／远端 CI 账未收</strong>），与旧档 <code>updater-back/</code>（v1）无关。
+<strong>dated 2026-12-07 晚（主线）· 上句状态部分作废</strong>：WP-0～WP-12 及同期 docs 已随链双侧上主干（现测 HEAD <code>ad94641</code>，
+github／origin 同值），且 <code>bcb3418</code> 三面账已 per-job 收口＝CI 7/7＋Release 四腿 success 且步级 <code>publish=completed/skipped</code>
+＋docs success，两侧指向该 sha 的 tag＝0/0（<code>scripts/check_release_meta.py</code> 本地同判）。<strong>「未 tag」仍成立</strong>＝发布/tagging
+全程等明示词；0.3.1-beta 演练 run <code>47847706868</code> 停在 publish step5 的 <strong>Gate 0</strong>（<code>vars.FNS_PUBLISH_APPROVE</code> 未设＝拦），
+step6–17 全 skipped＝远端零写，五处判据已回读。原句保留以存当时口径。
+electron 侧证据＝electron-builder <code>master@86ffee83e270</code>（2026-12-06）内
+<code>packages/electron-updater</code>，包版本 <strong>7.0.0-alpha.16</strong>；凡未回源码逐字核的条目一律进 §11「未核项」，
+不在正文当结论。
+与 <code>docs/updater-electron-direction.md</code> 的分工：那份是 v1 时代的<strong>便利层设计稿</strong>（含已失效的行号锚），
+本稿是 v2 落成后的<strong>横向对比</strong>；两者体例相同（裁决＋工包），结论冲突时以本稿与 §17 落账为准。
+<strong>行号口径</strong>：本稿 v2 侧全部锚点按本地 main <strong><code>01e8245</code></strong>（WP-7 文档收口笔）树逐条 <code>git show</code> 命中打印复核。
+落笔同轮另有会话在工作树里改 12 个文件并新增 4 件（含 <code>pkg_sign.*</code>／<code>http.cpp</code>／<strong>两档信任根</strong>
+<code>SecurityLevel</code>／<code>electron_compat.h</code>，<strong>全部未提交</strong>）——该批一旦落地会覆写本稿 §1/§3/§5/§9.2/§10
+的多条结论，逐条处置见 §12.4；本稿正文仍只描述 <code>01e8245</code> 的实况。</p>
+</blockquote>
+<h2 id="1">1. 一屏结论<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>electron-updater（v7.0.0-alpha.16）</th>
+<th>fns_updater v2（<code>01e8245</code>）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>形态</td>
+<td>Node/Electron 主进程内的 <code>autoUpdater</code> 单例（EventEmitter）</td>
+<td>C++23 静态库；对象由宿主自建，无全局态</td>
+</tr>
+<tr>
+<td>开箱即用度</td>
+<td><strong>高</strong>：默认自动查、自动下、退出时装</td>
+<td><strong>低</strong>：默认不轮询、不自动下载（§11.1 Q2 裁决）</td>
+</tr>
+<tr>
+<td>清单可信</td>
+<td>裸 YAML，元数据<strong>无 detached signature</strong>；靠 TLS ＋仓库权限</td>
+<td><strong>两档</strong>：默认 <code>Simple</code> 接受裸清单体，显式 <code>High</code> 才要求 <strong>Ed25519 签名信封</strong>＋<code>key_id</code>＋用途隔离（<code>updater/include/fns/updater/manifest.h:20</code>、<code>config.h:41-44</code> 与默认档 <code>:64</code>）。两档共有、且不降级的硬规则＝<strong>带签名必先验签</strong>，Simple 只多接受「完全不带签名」这一种形态（<code>config.h:39-40</code>；原口径见 §12.9）</td>
+</tr>
+<tr>
+<td>回滚防护</td>
+<td>只挡版本序（<code>allowDowngrade=false</code>）</td>
+<td>版本序<strong>＋</strong><code>release_seq</code> 单调游标，回退＝<code>ReplayDetected</code>（<code>updater/include/fns/updater/state.h:58</code> 的 <code>commit</code> 拒绝游标回退）</td>
+</tr>
+<tr>
+<td>包可信</td>
+<td><strong>OS 级签名校验</strong>（Windows Authenticode／macOS Squirrel）</td>
+<td><strong>Simple 档同样过操作系统签名核验</strong>＝Windows <code>WinVerifyTrust</code>／macOS <code>SecStaticCode</code>（<code>updater/include/fns/updater/pkg_sign.h:18</code> 判定表＋<code>:59</code> 入口，证据三条见 <code>config.h:34-38</code>）；<code>.zip</code>／<code>.tar.gz</code>／<code>.AppImage</code>／<code>.dmg</code> 等非代码对象判 <code>Unsupported</code> 放行＝<strong>与 electron 同水位而非更严</strong>；<code>High</code> 档沿用清单摘要复算（<code>updater/include/fns/updater/install.h:40</code>）（原口径见 §12.9）</td>
+</tr>
+<tr>
+<td>传输省量</td>
+<td>blockmap 字节差量（默认开）</td>
+<td>无差量；<strong>断点续传四类回退</strong>（默认开）</td>
+</tr>
+<tr>
+<td>下发面</td>
+<td>6 家 provider ＋鉴权头＋跨跳头策略</td>
+<td><code>FeedSource</code> 抽象＋HTTP 一种实现，<strong>带请求头</strong>＝静态头 <code>config.h:66</code> ＋ 逐次回调 <code>:68</code>，由 <code>compose_request_headers</code>（<code>updater/include/fns/updater/http.h:50-51</code>）统一组装；无 provider 生态（§10）（原口径见 §12.9）</td>
+</tr>
+<tr>
+<td>灰度</td>
+<td><code>stagingPercentage</code>（按用户 ID 数值比对）</td>
+<td>无此格（吃 electron 清单时该字段被忽略＝渐进发布在 fns 侧不生效，<code>docs/api.md</code> §11）</td>
+</tr>
+<tr>
+<td>验证账</td>
+<td>生态级久经使用</td>
+<td>本机五态势（全新 binaryDir，<code>ctest -N</code>）<strong>88／112／114／99／125</strong>＋ASan 更新器子集 <strong>24/24</strong>；变异锚按 WP 分批有名（重建方案 §20 六把／§21 七把／§22 七把）；<strong>CI 与三平台真机账未收</strong>（原口径见 §12.9）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>净差一句话</strong>：electron 赢在分发便利与生态（provider、差量、灰度、通知、开箱自动装），v2 赢在
+<strong>清单这一格可选的可验证性</strong>（<code>High</code> 档的签名＋序号＋用途隔离，且顺序纪律有变异锚钉住）。
+「v2 缺安装包 OS 签名校验」这一格<strong>已不再成立</strong>＝WP-9 的 <code>pkg_sign</code> 把 Simple 档拉到与 electron 同一水位
+（§5.1、§12.6）；剩下的差额是<strong>单向的</strong>：electron 没有「元数据签名」这个格子，v2 没有 provider 生态／
+字节差量／灰度／内建通知（§9、§10）（原口径见 §12.9）。</p>
+<h2 id="2-api">2. API 形态<a class="headerlink" href="#2-api" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>语义</th>
+<th>electron（源码位点）</th>
+<th>v2（头文件位点）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>配置注入</td>
+<td>单例上的可变属性：<code>autoDownload</code>／<code>allowDowngrade</code>／<code>autoInstallEvent</code>（<code>AppUpdater.ts:168/193/293</code>）</td>
+<td>构造期聚合：<code>updater/include/fns/updater/config.h:47</code> <code>UpdaterOptions</code>（原锚 <code>:23</code> 已漂移，WP-9 加了 <code>SecurityLevel</code> 注释块）；调度参数另在 <code>updater/include/fns/updater/service.h:29</code> <code>ServiceOptions</code></td>
+</tr>
+<tr>
+<td>检查</td>
+<td><code>checkForUpdates()</code> → Promise</td>
+<td><code>updater/include/fns/updater/updater.h:36</code> <code>check_for_updates()</code> → <code>expected&lt;optional&lt;UpdateInfo&gt;, UpdateError&gt;</code>；<code>nullopt</code>＝无更新，<strong>错误不返回部分结果</strong></td>
+</tr>
+<tr>
+<td>一站式带通知</td>
+<td><code>checkForUpdatesAndNotify(downloadNotification?)</code>（<code>AppUpdater.ts:806</code>）</td>
+<td><strong>无对应物</strong>（框架不内建通知与系统对话框）</td>
+</tr>
+<tr>
+<td>下载</td>
+<td><code>downloadUpdate()</code> → Promise<boolean>（异步、可取消）</td>
+<td><code>updater/include/fns/updater/updater.h:40</code> <code>download_update()</code>＝<strong>同步</strong>＋<code>std::stop_token</code>；下载器本体 <code>updater/include/fns/updater/download.h:47</code>（原锚 <code>:35</code>）</td>
+</tr>
+<tr>
+<td>装并重启</td>
+<td><code>quitAndInstall(options \| boolean, legacyIsForceRunAfter?)</code>（<code>BaseUpdater.ts:262</code>）</td>
+<td><code>updater/include/fns/updater/service.h:86</code> <code>quit_and_install()</code> 按 <code>InstallPolicy</code> 三档分派</td>
+</tr>
+<tr>
+<td>启动补装</td>
+<td><code>installPendingUpdateIfAvailable()</code>（<code>AppUpdater.ts:257</code>）＋ <code>"onNextLaunch"</code> 自动装</td>
+<td><code>updater/include/fns/updater/service.h:90</code> <code>install_pending_at_startup()</code>（宿主启动早期显式调；<code>updater/include/fns/updater/install.h:52</code>）</td>
+</tr>
+<tr>
+<td>事件订阅</td>
+<td><code>on(event, handler)</code>（Node EventEmitter）</td>
+<td><code>updater/include/fns/updater/events.h:71</code> <code>UpdateEventBus::subscribe()</code> → <code>shared_ptr&lt;Subscription&gt;</code>，<strong>析构即退订</strong>；<code>unsubscribe()</code> 幂等</td>
+</tr>
+<tr>
+<td>后台调度</td>
+<td>隐式（内部节流）</td>
+<td>显式：<code>updater/include/fns/updater/service.h:69</code> <code>tick()</code> 同步入口＋<code>start()/stop()</code>（<code>:75</code>）定时器线程，<code>poll_interval==0</code> ⇒ <code>start()</code> 返回 false</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3">3. 事件流映射<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<p><code>types.ts:159</code> 的事件集：<code>checking-for-update</code>／<code>update-available</code>／<code>update-not-available</code>／
+<code>update-cancelled</code>／<code>download-progress</code>／<code>update-downloaded</code>／<code>error</code>／<code>login</code>。</p>
+<table>
+<thead>
+<tr>
+<th>electron</th>
+<th>v2（<code>updater/include/fns/updater/events.h:22</code>）</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>checking-for-update</code></td>
+<td><code>checking</code></td>
+<td>都在网络动作之前</td>
+</tr>
+<tr>
+<td><code>update-not-available</code></td>
+<td><code>up-to-date</code></td>
+<td>同义</td>
+</tr>
+<tr>
+<td><code>update-available</code></td>
+<td><code>available</code></td>
+<td>v2 的 <code>available</code> 语义更强：<strong>已过信任根</strong>的候选</td>
+</tr>
+<tr>
+<td><code>download-progress</code></td>
+<td><code>download-progress</code></td>
+<td>v2 载荷只有 <code>received</code>/<code>total</code>（<code>updater/include/fns/updater/events.h:65-66</code>，原锚 <code>:56-58</code>）；electron 是 <code>ProgressInfo</code>（含百分比与速率，字段名见 §11.3）</td>
+</tr>
+<tr>
+<td><code>update-downloaded</code></td>
+<td><code>downloaded</code></td>
+<td>v2 钉「末次进度上报与 <code>downloaded</code> 都只在校验通过之后」（<code>updater/include/fns/updater/download.h:24</code> 的终态语义注释；原锚 <code>:25</code>／<code>:22-24</code>）</td>
+</tr>
+<tr>
+<td><code>update-cancelled</code></td>
+<td><code>update-cancelled</code>＝<code>UpdateEventKind::Cancelled</code>（<code>updater/include/fns/updater/events.h:30</code>）</td>
+<td>WP-9 已补（原记「缺」＝§12.9）。错误码 <code>UpdateError::Cancelled</code>（<code>updater/include/fns/updater/error.h:34</code>）与事件格并存。<strong>方向差异</strong>＝v2 明确把「取消」与「失败」分开：<code>Cancelled</code> 与 <code>Error</code> 互斥、游标与待装标记都不动、<strong>不计入连续失败数</strong>（<code>events.h:61</code>，<code>docs/api.md</code> §11 事件流段）＝宿主不会因一次中止被推高退避</td>
+</tr>
+<tr>
+<td><code>login</code></td>
+<td><strong>无此格</strong></td>
+<td>v2 不走「发事件等宿主补凭据」的姿势，改由配置期回调承担＝<code>AuthChallenge</code>（<code>updater/include/fns/updater/config.h:68</code>、<code>http.h:41</code>）：请求发出前同步问一次，返回 <code>false</code>＝<code>AuthFailed</code> 且<strong>连接不发</strong>（<code>error.h:40</code>）。原记「无交互式鉴权缝」仍成立＝没有会话式重登，但鉴权入口本身已有（§12.9）</td>
+</tr>
+<tr>
+<td>—</td>
+<td><code>applying</code>／<code>applied</code></td>
+<td>electron 无此两格；v2 因 <code>DeferredAtStartup</code> 需要「补装发生了什么」的可观测量</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-feed">4. feed 与清单格式<a class="headerlink" href="#4-feed" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>点</th>
+<th>electron</th>
+<th>v2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>取几个文件</td>
+<td><code>getChannelFilename</code> ＝ <code>`${channel}.yml`</code>（<code>util.ts:34</code>），Generic provider 只取该渠道文件；平台后缀规则见 §11.2</td>
+<td><strong>单份</strong> <code>manifest-feed.json</code> 覆盖三平台×多形态，渠道内嵌在 payload 里</td>
+</tr>
+<tr>
+<td>外层结构</td>
+<td>裸 YAML/JSON，无签名层</td>
+<td><strong>按档位分</strong>：<code>High</code> 只认 <code>{"payload","signature","key_id?"}</code>（<code>updater/include/fns/updater/manifest.h:20</code>），验签<strong>只对 payload 原始字节</strong>（<code>updater/include/fns/updater/keyring.h:57</code>）；<code>Simple</code> 额外接受「外层连签名都没有」的裸清单体，代价是作者性证据改由 HTTPS＋摘要＋包体签名三条共同提供（<code>config.h:34-38</code>；<code>updater/src/updater.cpp:60-67</code>）。两档共有的规则＝带签名而验不过绝不降级放行（<code>updater.cpp:78-95</code>）</td>
+</tr>
+<tr>
+<td>摘要</td>
+<td><code>sha512</code>（base64）＋ <code>blockMapSize</code></td>
+<td>同形 <code>sha512_b64</code>（<code>updater/include/fns/updater/manifest.h:62</code>，原锚 <code>:60</code>）；无 blockmap 格</td>
+</tr>
+<tr>
+<td>多产物</td>
+<td><code>files[]</code>（url/sha512/size）</td>
+<td><code>files[]</code>（url/sha512/size/<strong>platform/arch</strong>）——平台/架构进清单，由宿主显式给探测值（<code>updater/include/fns/updater/download.h:55-58</code>，原锚 <code>:43</code>）</td>
+</tr>
+<tr>
+<td>选择规则</td>
+<td>provider/updater 各自匹配 target</td>
+<td><code>updater/include/fns/updater/manifest.h:95</code> <code>select_artifact</code> 取<strong>第一个</strong>匹配项＝顺序契约；发布链按「同平台可安装形态在前」定序（<code>scripts/gen_release_manifest.py:14</code>）</td>
+</tr>
+<tr>
+<td>身份/谱系</td>
+<td>无「认领」概念</td>
+<td><code>schema==2</code> ＋ <code>format=="fns-v2"</code> 才认领（<code>updater/include/fns/updater/manifest.h:55</code>，身份判定 <code>:45</code>）；v1 清单＝<code>UnsupportedSchema</code>，绝不按 v2 语义解释</td>
+</tr>
+<tr>
+<td>版本语义</td>
+<td>semver 全套（预发布、<code>allowPrerelease</code>）</td>
+<td><strong>恰好三段纯数字</strong>，不 trim、不带 <code>v</code>、无预发布位（<code>updater/include/fns/updater/version.h:13</code>）</td>
+</tr>
+<tr>
+<td>灰度</td>
+<td><code>stagingPercentage</code>（<code>AppUpdater.ts:843</code>，默认逻辑见 :666）</td>
+<td>无</td>
+</tr>
+<tr>
+<td>迁移入口</td>
+<td>—</td>
+<td><strong>两侧都有入口</strong>：发布链 <code>gen_release_manifest.py --from-latest-yml</code> 读现成 electron feed；客户端自 WP-10 起可<strong>直接吃 <code>latest.yml</code></strong>＝<code>make_electron_feed_source</code>（<code>updater/include/fns/updater/electron_feed.h</code>＋<code>updater/src/electron_feed.cpp:320-333</code>），是接在既有 <code>FeedSource</code> 缝上的适配层，<code>updater.cpp</code>／<code>manifest.cpp</code>／<code>download.cpp</code> 0 行改动。原记「客户端零 YAML 解析器」已失效＝现况是「<strong>一个只读 electron 子集的严格解析器</strong>」（19 格非法形态逐个 <code>InvalidManifest</code>，见 §12.7 与 <code>docs/updater-v2-rebuild-plan.md</code> §21）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5">5. 信任根：两栏的对称差<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<p><strong>v2 强（且都有用例＋变异锚，不是文档声明）</strong>：</p>
+<ol>
+<li><strong>顺序纪律</strong>：取信封 → 解 base64 → 验签 → 读身份 → profile 解析 → 渠道 → 游标判定 → 推进游标
+   （<code>updater/include/fns/updater/updater.h:20</code>）。篡改 payload 时 profile 的 <code>supports</code>/<code>parse</code> 计数为 0（<code>trust</code> 用例①／①b／①c）。</li>
+<li><strong>防重放</strong>：序号回退或同序号换包＝<code>ReplayDetected</code>；游标 store 自身也拒绝回退（<code>updater/include/fns/updater/state.h:56</code>）＝第二道门。
+   键含 <code>format</code>（<code>updater/include/fns/updater/state.h:28</code>），v1/v2 谱系互不污染。</li>
+<li><strong>幂等放行</strong>：同序号同版本＝照常返回 <code>UpdateInfo</code>（<code>updater/include/fns/updater/state.h:37</code>），否则一次下载失败后再也拿不到同一版本。</li>
+<li><strong>多密钥轮换</strong>：<code>KeyPurpose</code>（Manifest/Appcast）＋<code>key_id</code> 选钥（<code>updater/include/fns/updater/keyring.h:16</code>／<code>:44</code>）；用途不通用；
+   空 keyring＝<code>KeyNotFound</code>，<strong>没有裸公钥兜底</strong>（<code>updater/include/fns/updater/keyring.h:32</code>）。</li>
+<li><strong>成品二次复核</strong>：<code>DeferredAtStartup</code> 补装前复算摘要，坏包连包带标记一起摘掉且不进入 apply
+   （<code>updater/src/install.cpp:162-177</code>，<code>install</code> 用例 <code>apply_calls == 0</code> 反向锚）。</li>
+</ol>
+<p><strong>electron 侧仍需注意的差（WP-9 对齐后重述，原两条结论见 §12.9）</strong>：</p>
+<ol>
+<li><strong>OS 包签名那一格已同轨，覆盖面不同</strong>：electron 在 Windows 侧有 <code>windowsExecutableCodeSignatureVerifier.ts</code>
+   并对 pending NSIS 包做 Authenticode 复核（<code>types.ts:201</code>），macOS 走 Squirrel/ShipIt 的签名链。v2 的 Simple 档
+   现在也在成品落地后、进度终态发出前过 <code>verify_package_trust()</code>（<code>updater/include/fns/updater/pkg_sign.h:59-66</code>，
+   判定表 <code>:18</code>；不过＝删成品按 <code>PackageUntrusted</code> 返回，<code>error.h:41</code>）。<strong>残余差在两处</strong>：① 归档类形态
+   （<code>.zip</code>／<code>.tar.gz</code>／<code>.AppImage</code>／<code>.dmg</code>）本身不是代码对象，判 <code>Unsupported</code> <strong>放行</strong>＝Simple 对这几格实际是
+   「TLS＋摘要」，与 electron 同水位而非更严（<code>docs/api.md</code> §11「Simple 档的证据与已知边界」）；② macOS 的
+   公证（notarization）链 v2 不复算，只看签名状态（<code>SecStaticCode</code> 层）。</li>
+<li><strong>携带凭据这一格已补，但姿势不同</strong>：electron 是 <code>headers</code> ＋ <code>crossOriginHeaders</code> 逐跳决定带哪些头
+   （<code>types.ts:11-18</code>）；v2 是<strong>静态头 ＋ 同步回调</strong>（<code>config.h:66</code>／<code>:68</code> → <code>compose_request_headers</code>，
+   <code>http.h:50-51</code>），清单 GET 与产物下载／续传走同一次组装（<code>updater/src/updater.cpp:64-67</code>、
+   <code>updater/src/download.cpp:217</code>、<code>updater/src/electron_feed.cpp:324</code>），回调返回 <code>false</code>＝<code>AuthFailed</code> 且请求不发。
+   差异＝v2 没有「按 host 自动剥离凭据」的内置逐跳策略，要做只能在回调里按 URL 自己判（<code>README.zh-cn.md:718</code> 的口径）。
+   <strong>本笔新测得一条边界（未修，登记在 §12.9）</strong>：这套组装只覆盖<strong>内置</strong>取数路径；宿主若注入自定义
+   <code>FeedSource</code>——含公开的 <code>make_http_feed_source</code>（<code>updater/src/feed.cpp:18</code> 调的是<strong>不带请求头</strong>的
+   <code>get(url)</code>，<code>http.h:58</code>）——清单侧的 <code>headers</code>／<code>auth</code> 与 Simple 的 HTTPS 门<strong>都不生效</strong>（该文件本轮 0 改动，
+   注入源的传输由宿主自负）。</li>
+<li><strong>装失败不硬退</strong>：<code>cancelQuitOnInstallFailure</code> 在装不上时取消那次「等安装的退出」并补发 <code>error</code>
+   （<code>BaseUpdater.ts:455</code>）——v2 对应物是 <code>install_pending_at_startup</code> 失败保留标记，但<strong>不会</strong>拦住宿主已经走到的退出流程。</li>
+</ol>
+<p><strong>结论</strong>：不是谁全面占优，且「谁更严」按档位分开说才成立（原句只对了 <code>High</code>，见 §12.9）。
+v2 的 <code>High</code> 档把作者性押在<strong>清单可验证</strong>上——清单被替换必然炸在验签或序号上，而 electron 下只需拿到 CDN
+或仓库写权限；v2 的默认 <code>Simple</code> 档则与 electron <strong>同轨</strong>——作者性来自 TLS＋摘要＋包体 OS 签名三条，
+比 electron 多的只有一格＝序号防重放（<code>release_seq</code>，electron 无对应格），少的则是归档类包体的包签名证据
+（判 <code>Unsupported</code> 放行）。两档共享的顺序纪律与游标键隔离不因档位而放松（§5 前段 1–3 条）。</p>
+<h2 id="6">6. 下载与续传<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>点</th>
+<th>electron</th>
+<th>v2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>省量手段</td>
+<td>blockmap／bsdiff 字节差量，<code>disableDifferentialDownload</code> 默认 false（<code>AppUpdater.ts:377</code>）＝<strong>默认开</strong></td>
+<td>无差量（§1 边界）；省量来自续传</td>
+</tr>
+<tr>
+<td>半截件</td>
+<td>pending 缓存目录 <code>pending/</code> ＋ <code>update-info.json</code>（<code>DownloadedUpdateHelper.ts:112/413</code>），再校验时按新元数据的 checksum 复核（:226）</td>
+<td><code>&lt;目标摘要前缀&gt;.partial</code>（<code>updater/include/fns/updater/download.h:64</code>，原锚 <code>:50</code>）——<strong>按摘要键控</strong>，跨版本拼接无法发生</td>
+</tr>
+<tr>
+<td>续传回退</td>
+<td>差量失败回全量 ⚠️（细节未逐字读）</td>
+<td>四类全有用例＋变异锚：①服务端忽略 <code>Range</code> 回 200 → 就地转全量（<code>updater/src/download.cpp:229</code>）；②<code>206</code> 回显 <code>start</code>≠盘上偏移或 <code>total</code>≠清单 <code>size</code> → 本段作废（<code>:247</code>）；③<code>416</code> 且盘长≠声明 → 删前缀重下（<code>:298</code>）；④<strong>校验类</strong>失败必删 partial（<code>:311</code> 体积／<code>:330</code> 摘要，删除点 <code>:312</code>／<code>:323</code>）。只有传输类失败与取消保留（原锚 <code>:208/:233/:277/:290/:302</code> 属更早树）</td>
+</tr>
+<tr>
+<td>重试上界</td>
+<td>内部重试 ⚠️ 未核次数语义</td>
+<td><code>kMaxAttempts = 2</code> 有硬断言（<code>updater/src/download.cpp:24</code>，原锚 <code>:23</code>；<code>download_verify</code> 用例钉「一轮续传＋一轮全量」）</td>
+</tr>
+<tr>
+<td>缓存清理</td>
+<td>装完/换代时清 pending 目录（<code>DownloadedUpdateHelper.ts:313/331</code>）</td>
+<td><strong>无 TTL/LRU 清扫</strong>＝残项（§9.3）</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7">7. 安装落点与退出时机<a class="headerlink" href="#7" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>档</th>
+<th>electron</th>
+<th>v2</th>
+<th>平台可承诺范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>退出不装，下次启动补装</td>
+<td><code>autoInstallEvent = "onNextLaunch"</code> ＋ <code>quitAndInstall({ waitUntilNextLaunch: true })</code> 同族（<code>AppUpdater.ts:241-247</code>）</td>
+<td><strong><code>DeferredAtStartup</code>＝默认</strong>（<code>updater/include/fns/updater/config.h:25</code> 枚举、<code>:57</code> 实值；原锚 <code>:17</code>）</td>
+<td>三平台都可</td>
+</tr>
+<tr>
+<td>退出前装完再退出</td>
+<td>默认 <code>"onQuit"</code>（<code>AppUpdater.ts:193</code>）</td>
+<td><code>ImmediateOnQuit</code>（可选）</td>
+<td>macOS／Windows 可；<strong>Linux 不可承诺</strong>（会话结束／SIGTERM 只收得到最终通知）</td>
+</tr>
+<tr>
+<td>装完直接重启</td>
+<td><code>"onQuit"</code> ＋ <code>autoRunAppAfterInstall = true</code>（<code>:268</code>） ⚠️ 组合语义未逐字核</td>
+<td><code>RelaunchNow</code>（可选，需宿主先让出单实例锁，<code>updater/include/fns/updater/apply.h:80</code>）</td>
+<td>三平台都可，但须宿主配合</td>
+</tr>
+<tr>
+<td>只下不装</td>
+<td><code>"manual"</code>（<code>AppUpdater.ts:188</code>）</td>
+<td>策略为空的服务实例＝只查只下，<code>quit_and_install</code> 报 <code>ApplyUnsupported</code>（<code>updater/include/fns/updater/service.h:54</code>）</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>值得记的发现</strong>：v2 选 <code>DeferredAtStartup</code> 为默认的理由是「Linux 退出路径来不及装」（<code>updater/include/fns/updater/config.h:16-18</code> 与
+<code>docs/updater-v2-rebuild-plan.md</code> §11.1），而 electron 在 v7 里新增的 <code>"onNextLaunch"</code> ＋ 启动期
+<code>installPendingUpdateIfAvailable()</code> 是同一姿势。也就是说，本模块「与 electron 不同」的默认档，如今是
+<strong>与 electron 最新形态同构</strong>，只比它早了三档平台硬约束的显式声明。</p>
+<h2 id="8">8. 默认值对照（最能说明取向的一栏）<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>开关</th>
+<th>electron 默认</th>
+<th>v2 默认</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>自动下载</td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+<td><code>AppUpdater.ts:168</code> ／ <code>updater/include/fns/updater/config.h:58</code>（原锚 <code>:32</code>）</td>
+</tr>
+<tr>
+<td>轮询</td>
+<td>由宿主自己 <code>checkForUpdates()</code>，但装/下全自动</td>
+<td><code>poll_interval = 0</code>＝不轮询，<code>start()</code> 不起线程</td>
+<td><code>updater/include/fns/updater/config.h:59</code> ＋ <code>updater/include/fns/updater/service.h:75</code></td>
+</tr>
+<tr>
+<td>退出时安装</td>
+<td><code>"onQuit"</code></td>
+<td><code>DeferredAtStartup</code></td>
+<td><code>AppUpdater.ts:193</code> ／ <code>updater/include/fns/updater/config.h:57</code>（原锚 <code>:31</code>）</td>
+</tr>
+<tr>
+<td>信任档位</td>
+<td>无档位概念（裸清单＋TLS＋包签名）</td>
+<td><code>security_level = Simple</code>＝<strong>默认零凭据</strong>；<code>High</code> 才要求清单签名</td>
+<td><code>updater/include/fns/updater/config.h:64</code>（枚举与口径注释 <code>:41-44</code>）</td>
+</tr>
+<tr>
+<td>降级</td>
+<td><code>allowDowngrade = false</code></td>
+<td>版本低于当前＝<code>DowngradeRejected</code>，<strong>且</strong>序号回退＝<code>ReplayDetected</code></td>
+<td><code>AppUpdater.ts:293</code> ／ <code>updater/include/fns/updater/error.h:22-23</code>（原锚 <code>:21-22</code>）</td>
+</tr>
+<tr>
+<td>字节差量</td>
+<td>开</td>
+<td>无此功能</td>
+<td><code>AppUpdater.ts:377</code></td>
+</tr>
+<tr>
+<td>重复错误上报</td>
+<td>⚠️ 未核</td>
+<td><code>suppress_repeat_errors = true</code>（同错误码只发一次）</td>
+<td><code>updater/include/fns/updater/service.h:37</code></td>
+</tr>
+<tr>
+<td>失败退避</td>
+<td>⚠️ 未核</td>
+<td><code>retry_backoff_base=60s</code>、<code>max_backoff=3600s</code>、抖动 <code>[0, 退避/8]</code> 且<strong>纯函数</strong></td>
+<td><code>updater/include/fns/updater/service.h:31-35</code></td>
+</tr>
+</tbody>
+</table>
+<p>v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓内既有纪律：<strong>发布链/后台行为开关默认走旧（静默）行为，
+翻默认必另笔且晚于真机账</strong>（<code>docs/updater-v2-rebuild-plan.md</code> §11.1 Q2）。真机跑通后要翻，也只翻代码默认，
+不改本表的「未验证」起账口径。</p>
+<h2 id="9-v2-01e8245">9. v2 当前明确缺口（照 <code>01e8245</code> 代码实况，非照设计稿）<a class="headerlink" href="#9-v2-01e8245" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>无异步下载面</strong>：v1 的 <code>AsyncDownload</code>／<code>download_async</code>（<code>updater-back/include/fns/updater_back/updater.h:61/97</code>）
+   在 v2 <strong>不存在</strong>；<code>download()</code> 与 <code>tick()</code> 都是同步。mote 迁移会直接撞这一格（下游映射表进 WP-8）。</li>
+<li>dated 处置（2026-12-07 · WP-12 异步取包面落地轮，本笔）：<strong>上面这格已补上</strong>＝<code>async.h</code>／<code>async.cpp</code> 提供
+     <code>download_update_async(updater, info, options)</code> ＋ move-only 句柄 <code>AsyncDownload</code>（<code>valid</code> / <code>done</code> / <code>cancel</code> / 可重复 <code>get</code>）。
+     形态＝<strong>薄封装</strong>：线程＋<code>std::stop_source</code> 转发＋终态交付，取包走的仍是 <code>AutoUpdater::downloader()</code> 上那同一个
+     <code>UpdateDownloader::download</code>——<code>download.cpp</code>／<code>updater.cpp</code> 现测 <strong>0 行改动</strong>（只有既有声明头补了不动语义的跨引用注释），
+     信任顺序／游标推进点／默认档一格未动。<strong>四条语义硬闸各有用例钉住</strong>：取消只出 <code>update-cancelled</code> 且不发 <code>error</code>、
+     异步与同参同步逐格同值、句柄与 <code>AutoUpdater</code> 析构不悬挂（句柄析构＝<code>request_stop</code>＋<code>join</code>）、接 bus 时终态事件先于
+     结果置位再于完成回调；跨平台取证脚本＝<code>updater/tests/async_download_test.cpp</code>（ctest 用例 <code>async_download</code>）。
+     <strong>名字与形状仍与 v1 不同</strong>（<code>AsyncDownload::task</code>＋<code>task.wait()</code>＋<code>DownloadOptions</code> ↔ v2 <code>AsyncDownloadOptions</code>），迁移改的是
+     调用点不是语义＝WP-8 的 mote 下游映射表里"缺异步"那一行（③ 类断链）不再需要先补缝，按名映射即可。
+     台账（含计数、ASan、三把变异锚与边界）在 <code>docs/updater-v2-rebuild-plan.md</code> §24；证据为 macOS 本机面，Windows／Debian
+     真机与 CI 面本轮<strong>未跑</strong>（本笔禁区＝不推送／不 dispatch／不发版）＝交入库轮。</li>
+<li><strong>清单侧有请求头，但只覆盖内置取数路径</strong>：<code>UpdaterOptions::headers</code>／<code>auth</code>（<code>config.h:66</code>／<code>:68</code>）经
+   <code>compose_request_headers</code>（<code>http.h:50-51</code>）同时作用于清单 GET（<code>updater.cpp:64-67</code>）、electron 源
+   （<code>electron_feed.cpp:324</code>）与产物下载／续传（<code>download.cpp:217</code>）⇒ 原「私有仓库走不通」这条已不成立（§12.9）。
+   <strong>残余缺口换了位置</strong>＝宿主若注入自定义 <code>FeedSource</code>（含公开的 <code>make_http_feed_source</code>），
+   它调的是不带请求头的 <code>get(url)</code>（<code>feed.cpp:18</code>／<code>http.h:58</code>），配置里的头与 Simple 的 HTTPS 门都在该路径外生效与否
+   由宿主自定；这条边界已在 §12.9 登记为<strong>待裁残项</strong>（本笔只记不修）。</li>
+<li>dated 处置（2026-12-07 · 线 A 落地轮，本笔）：<strong>上面这条的凭据半边已修掉</strong>＝<code>make_http_feed_source</code> 现接受可选
+     静态头与 <code>AuthChallenge</code>（<code>feed.h:28-31</code>），给了凭据便在源内走同一次 <code>compose_request_headers</code>（<code>feed.cpp:41</code>）
+     并命中带请求头的 <code>get(url, headers)</code>（<code>feed.cpp:44</code>／<code>http.h:62</code>），回调否决＝<code>AuthFailed</code> 且请求根本不发起
+     （<code>feed.cpp:42</code>）；<strong>不给凭据＝逐字旧行为</strong>，仍调无头 <code>get(url)</code>（<code>feed.cpp:38</code>）＝默认档行为面一字未动。
+     <strong>残余只剩档位那半，且是按裁定保留</strong>：Simple 的清单 HTTPS 前缀门仍只在内置路径上判（<code>updater.cpp:60</code>），
+     注入任何源（含 <code>make_http_feed_source</code>）都不经那道门＝不把 <code>SecurityLevel</code> 语义搬进源里，宿主自写源时自负传输层。
+     原文不删；本行的 <code>feed.cpp:18</code> 是<strong>改动前</strong>位置，现测该 <code>client_-&gt;get(feed_url_)</code> 在 <strong><code>:38</code></strong>。</li>
+<li><strong>partial 无 TTL/LRU 清扫</strong>：只在失败路径删自己那一份（<code>updater/src/download.cpp</code> 的 <code>remove_quietly</code>
+   八个调用点 <code>:156/:180/:196/:284/:289/:299/:312/:323</code>，本笔现测；原记「六处」），全模块 <code>ttl</code>／<code>lru</code>／<code>prune</code> 0 命中，
+   跨版本残留会长期堆积。</li>
+<li><strong>无 v2 侧 e2e</strong>：<code>update_smoke</code> 仍链 <code>fns_updater_back</code>（<code>CMakeLists.txt:1648-1649</code>，门在 <code>:1647</code>，
+   e2e 注册 <code>fns_add_e2e_test(update_back update_smoke)</code> 在 <code>:1741</code>；原锚 <code>:1597/:1596/:1690</code> 属 <code>01e8245</code> 树。
+   <strong>本格 dated 2026-12-07 按 <code>ce63e02</code> 重算＝该线之后整体 +9</strong>，换算表见 <code>docs/updater-v2-rebuild-plan.md</code> §24）；
+   v2 最接近端到端的是 <code>release_chain_v2</code> 契约探针（<code>CMakeLists.txt:621</code>）与 <strong>25 项</strong> v2 单测
+   （<code>add_test</code> 区间 <code>:430-580</code>，WP-12 新增的 <code>async_download</code> 登记在 <code>:587</code>）。</li>
+<li><strong>能力矩阵归零</strong>：v1 攒的 mdpad 真机 0.1.0→0.2.0 PASS <strong>不能移接到 v2 名下</strong>；三平台退出安装真机各一条未跑。</li>
+<li><strong>文档面已收口</strong>：<code>README.zh-cn.md:393</code>／<code>:399</code> 写 v2 单份清单、<code>:539</code> 起「自动更新（可选模块）」章、
+   <code>:552-556</code> Simple 档三处已知收窄、<code>:565</code> 起「5 分钟接入（Simple 档，默认）」、<code>:648</code> <code>files[]</code> 保持数组
+   （以上为现测 <code>4ab6b16</code> 树，本笔逐格 <code>grep -n</code> 复算）。旧句「不包含自动轮询」在活文档面 0 命中（仅存于 v1 冻结原件
+   <code>updater-back/include/fns/updater_back/updater.h:76</code>，属历史正文不改写）。
+   <strong>残项只剩一处</strong>：<code>docs/catchup-release-chain.md:16</code> 仍写 <code>manifest-&lt;platform&gt;.json</code> 旧形态（本笔现测仍在＝待裁，见 §12.9）。</li>
+<li><strong>远端账未收</strong>：本机五态势（三门全关 <strong>88</strong>／仅 v2 <strong>112</strong>／v2+SIGN <strong>114</strong>／仅 BACK <strong>99</strong>／三档全开 <strong>125</strong>，
+   全新 binaryDir＋<code>ctest -N</code>）＋ ASan 更新器子集 <strong>24/24</strong> 不代称 CI 绿——无推送授权，
+   <code>docs/updater-v2-rebuild-plan.md</code> §21／§22 明记此点（原记四态势 109/120/99/88＋ASan 19/19 已作废＝§12.6、§12.7）。</li>
+</ol>
+<h2 id="10-electron">10. 为什么故意不像 electron<a class="headerlink" href="#10-electron" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>不做 provider 生态</strong>：只留 <code>FeedSource</code> 可插拔缝（<code>updater/include/fns/updater/feed.h:15</code>），不内置 GitHub/GitLab/Bitbucket/Keygen。
+  首轮真源只有一个自家 URL；provider 多一个就多一条「清单从哪来」的信任路径。</li>
+<li><strong>不做 blockmap</strong>：包体几百 KB～几 MB，省带宽≈0，换来全模块最大的一处解码器攻击面。
+  重开条件＝某狗粮应用交付包实测 ≥ 50 MB，或带宽受限下发成为一等需求。</li>
+<li><strong><code>latest.yml</code> 的边界（本笔按 WP-9／WP-10 现况改写，原口径见 §12.9）</strong>：<strong>Simple 档接受</strong> electron 的
+  <code>latest.yml</code> 作真源，且客户端直接读它（§4 末行）；<strong>High 档照旧只认签名信封</strong>，登记过公钥的宿主收到无签名清单
+  仍拒＝<code>InvalidEnvelope</code>／<code>KeyNotFound</code>，适配器不是绕过签名档的降级后门（<code>docs/api.md</code> §11 四条边界、
+  重建方案 §21）。这条边界从「不接受」改为「按档位接受」由用户「降维兼容」定调明示裁定，不是本稿的推断。
+  仍成立的一条＝<strong>这不是「直连第三方 electron CDN」</strong>：读谁的 <code>latest.yml</code> 由宿主自己填 <code>feed_url</code>，
+  且清单通道无条件要求 HTTPS（<code>electron_feed.cpp:320</code>，不看档位）。</li>
+<li><strong>纯函数调度与同步 <code>tick()</code></strong>：为把轮询/退避灌进用例（不必真等 24h），也让同一次失败在任何进程里
+  得到同一档位。</li>
+<li><strong>不内建通知与 UI</strong>：<code>checkForUpdatesAndNotify</code> 那一格留给宿主；框架只提供事件流。</li>
+</ul>
+<h2 id="11">11. 未核项（勿据本稿断言）<a class="headerlink" href="#11" title="Permanent link">&para;</a></h2>
+<ol>
+<li>S3／Spaces provider 的现状（不在 <code>src/providers/</code> 目录内，疑已独立成包）。</li>
+<li><code>latest-mac.yml</code> 一类<strong>平台后缀</strong>文件的产生规则（只核到 <code>`${channel}.yml`</code> 这一层）。</li>
+<li><code>ProgressInfo</code> 的确切字段名（定义在 <code>builder-util-runtime</code>，未读）。</li>
+<li>差量失败回全量的具体分支与重试上界。</li>
+<li>macOS 公证／ShipIt 校验链的细节；v6（electron-builder 26）时代 <code>autoInstallOnAppQuit</code> 的完整语义。</li>
+</ol>
+<h2 id="12-dated-2026-12-07">12. dated 勘误与在途（2026-12-07）<a class="headerlink" href="#12-dated-2026-12-07" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>「v1 与 v2 的包都只有 sha512，OS 级签名两栏都缺」＝失实</strong>。Windows 侧 electron-updater 有
+   Authenticode 校验件并对 pending 包复核（<code>types.ts:201</code>）。本稿 §5 按「清单签名 × 包签名」对称差重写。</li>
+<li><strong>「electron 默认 <code>autoInstallOnAppQuit = true</code>」＝版本口径过时</strong>。v7.0.0-alpha.16 已移除该属性，
+   改为 <code>autoInstallEvent: "manual" | "onQuit" | "onNextLaunch"</code>（默认 <code>"onQuit"</code>），旧属性只是兼容垫片
+   （<code>AppUpdater.ts:217-237</code>）。本稿 §7/§8 按新枚举写，并据此把「v2 默认档故意不同」改写为
+   「与 electron 最新形态同构」。</li>
+<li>撤回一处过程性说法：对比稿首次给出时把 provider 写成「generic/GitHub/S3/Spaces/Keygen」，
+   现按包内实际目录订正为 Generic/GitHub/PrivateGitHub/GitLab/Bitbucket/Keygen（§11.1 留残项）。</li>
+<li><strong>在途改造（dated 2026-12-07 本稿落笔同轮，未提交）</strong>：另一会话在工作树里铺了一档更大的改动
+   （<code>git diff --stat</code>＝12 文件 +251/−51，另 4 个未跟踪新件），把「信任根」拆成<strong>两档</strong>：
+   <code>config.h</code> 新增 <code>enum class SecurityLevel { Simple, High }</code>；<code>error.h</code> 三枚新码
+   （<code>InsecureTransport</code>／<code>AuthFailed</code>／<code>PackageUntrusted</code>）；<code>http.h</code> 加 <code>AuthChallenge</code> 回调＋
+   <code>compose_request_headers</code>＋TLS 前缀判定＋带请求头的 <code>get(url, headers)</code>；<code>events.h</code> 新增
+   <code>UpdateEventKind::Cancelled</code>（＝electron 的 <code>update-cancelled</code>）；另新增 <code>pkg_sign.*</code>
+   （OS 包签名核验）、<code>http.cpp</code>，以及 <strong><code>electron_compat.h</code></strong>——一层保留 camelCase 的 electron
+   迁移别名（<code>setFeedURL</code>／<code>quitAndInstall</code>／<code>installPendingUpdateIfAvailable</code>）。Simple 档自陈口径
+   ＝「HTTPS ＋包体摘要 ＋OS 签名，安全水位与 electron-updater 持平」。
+   <strong>本稿正文不改写</strong>（它们描述 <code>01e8245</code> 的实况）；该笔一旦落地会覆写本稿五处：§1「清单可信／
+   包可信／下发面」三行、§3 的 <code>update-cancelled</code> 行、§5「electron 强」第 1/2 条、§9.2 鉴权头缺口、
+   §10「不接受裸清单体作真源」那条边界（Simple 档明确允许无签名清单体）。升档以该笔自身的落地账＋
+   用例＋变异锚为准，勿据本稿或据未提交工作树断言其已存在。
+   顺带记下两处<strong>在途件内部自相矛盾</strong>（本稿不代裁，留给该笔的作者会话）：
+   ① <code>SecurityLevel</code> 注释写「Simple＝默认」，但同批 <code>UpdaterOptions</code> 字段实值仍是
+   <code>security_level = SecurityLevel::High</code>——注释与代码不一致；
+   ② 若真按注释把 Simple 定为默认，方向与本仓「新增开关默认走旧行为」的既有纪律相反
+   （<code>01e8245</code> 的唯一行为就是 High＝签名信封），需单独裁定。</li>
+<li><strong>锚点重算（本稿落笔后）</strong>：首版按 <code>3e3bc6b</code> 记行号，期间主干前进三笔（<code>19a0bbf</code> 链 <code>version.lib</code>／
+   <code>70f506a</code> 诊断串／<code>01e8245</code> WP-7 文档）⇒ 本稿 v2 侧锚点全部按 <code>01e8245</code> 重测（<code>error.h</code> 因注释增行
+   实际未移位，<code>CMakeLists.txt</code> 的 smoke/release_chain_v2 分别后移到 <code>:1597</code>／<code>:570</code>），
+   §9.6「文档面未收口」被 WP-7 覆写为「已收口，残项只剩 <code>catchup-release-chain.md:16</code>」。
+   <strong>判据沿用本仓纪律</strong>：结论级「已收口/未收口」必须按现测 tip 复算，不能沿用落笔当时的祖先树。</li>
+<li><strong>WP-9 已落地（dated 2026-12-07 本轮收口，覆写本稿的在途口径）</strong>：第 4 条那档「未提交在途」现为两笔
+   本地提交＝<code>14c9d8e</code>（能力面：双档／<code>headers</code>＋<code>AuthChallenge</code>／<code>update-cancelled</code>／<code>pkg_sign</code> 三平台／
+   <code>electron_compat.h</code> 别名／三枚新错误码）＋<code>982cc05</code>（<strong>只翻默认</strong>＝<code>config.h:64</code> <code>SecurityLevel::Simple</code>）。
+   ⇒ 第 4 条自记的两处矛盾均已消：① 注释与实值一致（默认就是 <code>Simple</code>，且用例
+   <code>security_level_test.cpp:309-333</code> 把这条钉成非空断言）；② 「与既有纪律相反」由用户明示裁定解决
+   ＝「默认必须是 Simple」，翻默认仍单独成笔（<strong>「晚于实机验收」这一半只到本机面</strong>：五态势
+   88／110／112／99／123 ＋ ASan 22/22，CI 与三平台真机账仍开）。
+   本稿被覆写的格子＝§1 的「清单可信／包可信／下发面」三行、§3 的 <code>update-cancelled</code> 行、
+   §5「electron 强」第 1/2 条、§9.2 鉴权头缺口、§10「不接受裸清单体作真源」那条边界，
+   以及 <strong>§9.7 的四态势数（109/120/99/88 与 ASan 19/19 已作废＝按上面五态势＋ASan 22/22 读）</strong>。
+   另一处<strong>本稿引用已失效</strong>＝§9.6 的 <code>README.zh-cn.md:391/:553/:560</code>：WP-9 重排首页后 v2 单份清单在
+   <code>:393/:399</code>、Simple 档边界在 <code>:553</code> 附近、5 分钟接入小节为 <code>:564</code>。<strong>本稿仍未跟踪、是否入库待裁</strong>；
+   若入库，须先按本节把正文一次性对齐（不在本稿里同时留两套口径）。</li>
+<li>
+<p><strong>WP-10 已落地（dated 2026-12-07 · 本轮收口，覆写本稿两处口径＋第 6 条的本机数）</strong>：客户端自本轮起
+   <strong>可直接吃 electron-builder 的 <code>latest.yml</code></strong>＝<code>make_electron_feed_source</code>（真源
+   <code>updater/include/fns/updater/electron_feed.h</code> ＋ <code>updater/src/electron_feed.cpp</code>），它是接在既有
+   <code>FeedSource</code> 缝上的适配层，<code>updater.cpp</code>／<code>manifest.cpp</code>／<code>download.cpp</code> <strong>0 行改动</strong>（<code>git diff
+   --name-only</code> 可证）。⇒ 本稿两处被覆写：第 76 行「<strong>客户端零 YAML 解析器</strong>」失效（现为「客户端有一个
+   只读 electron 子集的严格解析器」）；第 171 行「<strong>不接受裸 <code>latest.yml</code> 作真源</strong>」的裁定由用户
+   「降维兼容」定调改为＝<strong>Simple 档接受</strong>（High 仍只认签名信封，登记过公钥的宿主收到无签名清单照样拒）。
+   通道固有代价如实记：清单地址<strong>无条件要求 HTTPS</strong>（不看档位）、<code>release_seq</code> 由三段版本打包⇒
+   <strong>同号重发无法表达</strong>、<code>stagingPercentage</code>／<code>blockmap</code> 不读、预发布版本拒读、<code>ElectronFeedOptions::product</code>
+   必须与 <code>UpdaterOptions::product</code> 同值。第 6 条的本机数按本轮重测覆写＝五态势 <strong>88／112／114／99／125</strong>
+   ＋ ASan 更新器子集 <strong>24/24</strong>（旧 88／110／112／99／123 ＋ 22/22 作废，原件仍在重建方案 §20）；
+   七把变异锚与四条语义差台账＝<code>docs/updater-v2-rebuild-plan.md</code> §21。<strong>真机面与 CI 定账照旧未收</strong>，
+   本稿也照旧<strong>未跟踪、是否入库待裁</strong>。</p>
+</li>
+<li>
+<p><strong>入库轮的锚点重测与待裁清单（dated 2026-12-07 · 文档面收口轮，正文照旧不改写）</strong>：</p>
+</li>
+<li><strong><code>CMakeLists.txt</code> 侧（现测树＝main <code>d03e1fb</code> ＋ 在途 WP-11 工作树）</strong>：本稿 §9.4 的四个锚全部前移，现测＝
+     （<strong>dated 二次复测</strong>：本轮收笔前 WP-11 已由另一笔落库＝码 <code>3fd4b73</code> ＋ docs <code>24c1990</code>，下列每格对该
+     HEAD 再 <code>grep -n</code> 复测过，值不变）
+     <code>update_smoke</code> 门 <code>if(FENESTRA_ENABLE_UPDATER_BACK)</code> <strong>:1638</strong>、注册 <strong>:1639-1640</strong>、
+     <code>fns_add_e2e_test(update_back update_smoke)</code> <strong>:1732</strong>、契约 <code>release_chain_v2</code> <strong>:612</strong>
+     （原记 <code>:1597/:1596/:1690/:570</code> 属 <code>01e8245</code> 与更旧树；<code>:1690</code> 现落在 <code>fns_add_e2e_test</code> 宏体的
+     <code>add_test(NAME e2e_${name} …)</code> 那一行，与「注册」不是同一处）。v2 模块门 <strong>:380</strong>、源列表尾
+     <code>electron_feed.cpp</code> <strong>:408</strong>、v2 单测 24 项 <strong>:428-578</strong>、<code>fns-sign</code> 独立门 <strong>:586-597</strong>。逐格换算表：
+     <code>code-wiki/08-updater.md</code> §11.5。</li>
+<li><strong>代码锚抽样（只抽了本稿被引用最多的一批，其余未逐条重测＝待裁残项）</strong>：仍命中＝
+     <code>manifest.h:20</code>（<code>SignedEnvelope</code>）／<code>:55</code>（<code>kManifestFormat</code>）／<code>:95</code>（<code>select_artifact</code>）、
+     <code>updater.h:20</code>（顺序注释）／<code>:36</code>／<code>:40</code>、<code>service.h:29</code>、<code>feed.h:15</code>、<code>feed.cpp:17</code>、
+     <code>keyring.h:16</code>、<code>version.h:13</code>、<code>install.h:40</code>／<code>:52</code>、<code>events.h:22</code>、<code>apply.h:39</code>／<code>:64</code>／<code>:74</code>、
+     <code>download.h</code> 的 <code>DownloadPolicy</code>；<strong>已漂移</strong>＝<code>config.h:23</code>→<strong><code>:47</code></strong>（<code>UpdaterOptions</code>，且
+     <code>:13-15</code>／<code>:17</code>／<code>:31-33</code> 三组随 WP-9 的重排整体后移，<code>InstallPolicy</code> 现 <code>:24-28</code>）、
+     <code>http.h:43</code>→<strong><code>:58</code></strong>（<code>get(url)</code>）与 <code>:62</code>（带请求头的重载）、<code>http.h:27</code>→<strong><code>:28</code></strong>
+     （<code>StreamRequest</code>）、<code>manifest.h:60</code>→<strong><code>:62</code></strong>（<code>sha512_b64</code>）、<code>events.h:71</code>→<strong><code>:97</code></strong>
+     （<code>subscribe</code>）、<code>state.h:56</code>→<strong><code>:58</code></strong>（<code>commit</code>）与 <code>:37</code>→<strong><code>:35</code></strong>（<code>ReplayVerdict</code>）、
+     <code>download.h:35</code>→<strong><code>:47</code></strong>（<code>UpdateDownloader</code>）／<code>:50</code>→<strong><code>:64</code></strong>（<code>partial_path</code>；<code>DownloadResult::path</code> 现 <code>:40</code>）、
+     <code>manifest.h:45</code>（<code>ManifestIdentity</code>）与 <code>:95</code> 仍命中。
+     README 侧 §12.6 记的 <code>:393/:399/:553/:564</code> 现测＝<strong><code>:393</code>／<code>:399</code>／<code>:552</code>／<code>:565</code></strong>（两处差 1 行）。</li>
+<li><strong>本稿正文与 <code>docs/api.md</code> §11 的口径冲突（列清单交裁定，本笔不自行改写结论）</strong>：
+     ① §1「包可信」行与 §5「electron 强」第 1 条说 v2 只有 sha512 复算、无 OS 包签名——api.md 现记 Simple 档
+     已含 <code>WinVerifyTrust</code>／<code>SecStaticCode</code> 三条证据（<code>pkg_sign.h</code> 判定表）；② §1「下发面」行与 §5 第 2 条、
+     §9.2 说清单侧<strong>无请求头入口</strong>——api.md 现记 <code>UpdaterOptions::headers</code>／<code>auth</code> ＋ <code>compose_request_headers</code>
+     已实装且清单与取包同一套；③ §3 的 <code>update-cancelled</code> 行说 v2 <strong>缺</strong>该事件——api.md 现记 9 种 kind 含
+     <code>update-cancelled</code>（且不计连续失败数）；④ §1「净差一句话」末句「最后一格正在被 §12.4 的在途改造补上」
+     与 §12.4 整段的「未提交在途」定性——该批已以 <code>14c9d8e</code>／<code>982cc05</code> 落地（§12.6 已记，但 §1/§5/§9.2 正文未动）；
+     ⑤ §4 末行「客户端零 YAML 解析器」——§12.7 已覆写，正文行未动。
+     以上五条<strong>是否合并进正文</strong>（§12.6 自设的「入库前先对齐」条件）交裁定：本笔只入库＋加 dated 层，
+     两套口径并存的状态<strong>由本笔显式承认并留档</strong>。</li>
+<li><strong>正文对齐执行记录（dated 2026-12-07 · 线 A 裁定轮，本笔）</strong>：裁定＝<strong>补做</strong> §12.6 自设的「入库前先对齐」条件。
+   判据不是体例偏好，是这本册子的读者画像——§1 那张「一屏结论」会被当成现况引用（首页、issue、跨仓迁移表都引它），
+   而其中三格在 <code>14c9d8e</code>／<code>982cc05</code>／<code>84ff572</code> 之后已是对自家代码的<strong>失实断言</strong>，不是历史。历史留在 §12：
+   §12.1–§12.8 <strong>一字未删</strong>，本笔只在被改的格子加 <code>（原口径见 §12.9）</code> 指针。</li>
+</ol>
+<p>逐格处置（现测树＝<strong><code>4ab6b16</code></strong>，即 WP-11 之后的文档面顶端；每格本笔自行 <code>grep -n</code>／<code>sed</code> 复核，未沿用 §12.8 的数）：</p>
+<table>
+<thead>
+<tr>
+<th>格子</th>
+<th>原口径</th>
+<th>现口径</th>
+<th>本笔现测锚</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>§1 清单可信</td>
+<td>只有 Ed25519 签名信封</td>
+<td>两档；默认 <code>Simple</code> 接受裸清单体，<code>High</code> 才要信封</td>
+<td><code>manifest.h:20</code>、<code>config.h:41-44</code>／<code>:64</code>／<code>:39-40</code>、<code>updater.cpp:78-95</code></td>
+</tr>
+<tr>
+<td>§1 包可信</td>
+<td>只有 <code>sha512</code> 复算</td>
+<td>Simple 过 <code>WinVerifyTrust</code>／<code>SecStaticCode</code>；归档类 <code>Unsupported</code> 放行＝同水位</td>
+<td><code>pkg_sign.h:18</code>／<code>:59-66</code>、<code>config.h:34-38</code>、<code>error.h:41</code>、<code>install.h:40</code>（High 沿用）</td>
+</tr>
+<tr>
+<td>§1 下发面</td>
+<td><strong>无请求头入口</strong></td>
+<td>静态头＋逐次回调，清单与取包同一次组装</td>
+<td><code>config.h:66</code>／<code>:68</code>、<code>http.h:50-51</code>、<code>updater.cpp:64-67</code>、<code>download.cpp:217</code>、<code>electron_feed.cpp:324</code></td>
+</tr>
+<tr>
+<td>§1 验证账</td>
+<td>120/120＋ASan 19/19＋13 把变异锚</td>
+<td>五态势 88／112／114／99／125＋ASan 24/24；变异锚 §20 六／§21 七／§22 七</td>
+<td>重建方案 §21 末段（<code>:689-691</code> 的五态命名）、§22「门禁与回归账」</td>
+</tr>
+<tr>
+<td>§1 净差句末</td>
+<td>「v2 缺包 OS 签名＝在途」</td>
+<td>该格已对齐，差额变为单向</td>
+<td>同上＋§5.1</td>
+</tr>
+<tr>
+<td>§2 配置注入</td>
+<td><code>config.h:23</code></td>
+<td><code>:47</code></td>
+<td><code>grep -n 'struct UpdaterOptions' config.h</code> → 47</td>
+</tr>
+<tr>
+<td>§2 下载器本体</td>
+<td><code>download.h:35</code></td>
+<td><code>:47</code></td>
+<td><code>grep -n 'class UpdateDownloader'</code> → 47</td>
+</tr>
+<tr>
+<td>§3 <code>update-cancelled</code></td>
+<td><strong>缺</strong></td>
+<td>有＝<code>UpdateEventKind::Cancelled</code></td>
+<td><code>events.h:22</code>（枚举）／<code>:30</code>（格）／<code>:61</code>（与 Error 互斥、不动游标）、<code>error.h:34</code></td>
+</tr>
+<tr>
+<td>§3 <code>login</code></td>
+<td>缺（无鉴权缝）</td>
+<td>无事件格，改由配置期回调</td>
+<td><code>config.h:68</code>、<code>http.h:41</code>、<code>error.h:40</code></td>
+</tr>
+<tr>
+<td>§3 载荷／终态</td>
+<td><code>events.h:56-58</code>／<code>download.h:25</code>、<code>:22-24</code></td>
+<td><code>events.h:65-66</code>／<code>download.h:24</code></td>
+<td>同左</td>
+</tr>
+<tr>
+<td>§4 外层结构／摘要／多产物</td>
+<td>单档口径；<code>:60</code>；<code>:43</code></td>
+<td>按档位分；<code>:62</code>；<code>:55-58</code></td>
+<td><code>manifest.h:62</code>、<code>download.h:55-58</code>、<code>keyring.h:57</code>（原 <code>:56-57</code>）</td>
+</tr>
+<tr>
+<td>§4 迁移入口</td>
+<td>客户端零 YAML 解析器</td>
+<td>有一个只读 electron 子集的严格解析器</td>
+<td><code>electron_feed.h</code>＋<code>electron_feed.cpp:320-333</code>、重建方案 §21（19 格非法形态）</td>
+</tr>
+<tr>
+<td>§5 electron 强 1／2</td>
+<td>OS 包签名／携带凭据＝v2 缺</td>
+<td>两格已同轨，差额改写为「覆盖面」与「姿势」</td>
+<td>同上＋§9.2</td>
+</tr>
+<tr>
+<td>§5 结论</td>
+<td>「v2 元数据可验证优先」</td>
+<td>按档位分开说才成立</td>
+<td><code>config.h:30-40</code></td>
+</tr>
+<tr>
+<td>§6 续传四类／重试上界／partial 键</td>
+<td><code>:208/:233/:277/:290/:302</code>、<code>:23</code>、<code>download.h:50</code></td>
+<td><code>:229/:247/:298/:311(＋312)/:330(＋323)</code>、<code>:24</code>、<code>:64</code></td>
+<td><code>grep -n '裁决 B①..④\|kMaxAttempts' download.cpp</code> → 229／247／298／311／24</td>
+</tr>
+<tr>
+<td>§7／§8 默认档锚</td>
+<td><code>config.h:17</code>／<code>:31-33</code>／<code>:13-15</code>；<code>error.h:21-22</code></td>
+<td><code>:25</code>＋<code>:57</code>／<code>:57-59</code>／<code>:16-18</code>；<code>:22-23</code></td>
+<td>并新增一行「信任档位默认＝<code>Simple</code>」＝<code>config.h:64</code></td>
+</tr>
+<tr>
+<td>§9.2／§9.3／§9.4／§9.6／§9.7</td>
+<td>无头／六处／旧 CMake 锚／旧 README 锚／四态势</td>
+<td>见正文各行</td>
+<td><code>feed.cpp:18</code>、<code>remove_quietly</code> 八个调用点、<code>CMakeLists.txt:1638/:1639-1640/:1732/:612/:428-578</code>、<code>README.zh-cn.md:393/:399/:539/:552-556/:565/:648</code></td>
+</tr>
+<tr>
+<td>§10 <code>latest.yml</code> 那条</td>
+<td>不接受作真源</td>
+<td>按档位接受（用户裁定，非本稿推断）</td>
+<td><code>electron_feed.cpp:320</code>（恒 HTTPS，不看档位）、<code>docs/api.md</code> §11 四条边界</td>
+</tr>
+</tbody>
+</table>
+<p><strong>对 §12.8 两处重测数的订正（本笔现测）</strong>：① <code>feed.cpp:17</code> 并非「仍命中」＝<code>client_-&gt;get(feed_url_)</code> 现第 <strong>18</strong> 行；
+   ② <code>state.h:37</code> 未漂移＝该行仍是 <code>AlreadySeen</code>（幂等放行），<code>:35</code> 是 <code>ReplayVerdict</code> 枚举本身——两个数都对，
+   只是 §12.8 把它们当成同一格。其余 §12.8 列的漂移值（<code>config.h:47</code>／<code>http.h:58</code>／<code>:62</code>／<code>:28</code>／<code>manifest.h:62</code>／
+   <code>events.h:97</code>／<code>state.h:58</code>／<code>download.h:47</code>／<code>:64</code>／<code>:40</code>／<code>apply.h:39/:64/:74</code>／README <code>:393/:399/:552/:565</code>／
+   CMake <code>:380/:408/:428-578/:586-597/:612/:1638/:1732</code>）本笔<strong>逐格复核后全部成立</strong>。</p>
+<p><strong>本笔新测得的一条边界（只记不修，交裁）</strong>：Simple 档的两条清单门（HTTPS 前缀、鉴权否决）与 <code>headers</code>／<code>auth</code>
+   只覆盖<strong>内置</strong>取数路径；宿主注入 <code>FeedSource</code>（含公开的 <code>make_http_feed_source</code>，其 <code>fetch()</code> 走不带请求头的
+   <code>get(url)</code>）时由注入方自负。已如实写进 <code>docs/api.md:600</code> 与 <code>docs/en/api.md:1404</code>（原 :599 那句「清单与取包
+   同一套」现加了「只对内置路径成立」的限定）。<strong>待裁选项</strong>＝是否让 <code>make_http_feed_source</code> 在构造期接一份
+   请求头（＝把内置路径的门搬进源里），或反过来把它降为「仅供用例」的内部件、公开面只留带配置的入口。
+   两者都要新增用例＋变异锚，属独立一笔，不在本对齐笔里动代码。</p>
+<p><strong>dated 处置（2026-12-07 · 线 A 落地轮，本笔）</strong>：上面「待裁选项」裁定＝<strong>取第一项</strong>（构造期接凭据），但按
+   「只带凭据、不搬档位语义」落地。判据不是省事：<code>make_http_feed_source</code> 是 <code>feed.h</code> 里的<strong>公开工厂</strong>，而全仓命中只有
+   <code>feed.h:28</code> 声明＋<code>feed.cpp:66</code> 定义＋<code>feed_test.cpp</code> 的 11 处构造（<strong>dated 勘正 2026-12-07 晚（主线）＝现测 10 处</strong>：
+   <code>grep -c 'make_http_feed_source(' updater/tests/feed_test.cpp</code> → 10；<strong>线 A 自身提交 <code>aaa1f12</code> 的树同为 10</strong>，
+   且 <code>aaa1f12..HEAD</code> 对该文件 0 变更 ⇒ 「11」是当时的计数失实，非后续改码所致。
+   「生产侧 0 调用点」的结论不受影响＝排除 <code>updater/tests/</code> 与 <code>feed.{h,cpp}</code> 自身后全仓 <code>make_http_feed_source</code> 命中 0）＝<strong>生产侧 0 调用点</strong>（本笔现测，含并行会话新写的
+   <code>async.*</code> 三件 0 命中）；把它降为「仅供用例」的内部件要动公开面，且逼每个私有分发宿主自写一份源。加<strong>默认空</strong>的
+   两个参数则旧行为可逐字保留并由反向锚钉住。落地＝<code>feed.h:28-31</code>（静态头＋<code>AuthChallenge</code>）→ 给了凭据即在源内走同一次
+   <code>compose_request_headers</code>（<code>feed.cpp:41</code>）并命中带头重载（<code>feed.cpp:44</code>／<code>http.h:62</code>），回调否决＝<code>AuthFailed</code> 且
+   请求根本不发起（<code>feed.cpp:42</code>）；不给＝无头 <code>get(url)</code>（<code>feed.cpp:38</code>／<code>http.h:58</code>）。<strong>HTTPS 前缀门按裁定没有搬进源</strong>
+   （源不知道 <code>SecurityLevel</code>）＝注入路径仍不经那道门（<code>updater.cpp:53-59</code> 分岔，门在 <code>:60</code>），这条已在
+   <code>docs/api.md</code> 与 <code>docs/en/api.md</code> 同段按现况改写，本稿 §9.2 的 dated 行同步覆写读法。
+   实测账＝macOS／Release／全新 binaryDir，<strong>基线＝<code>5f2a3e2</code>＋本笔三件、在隔离 worktree 跑</strong>（主树当时有并行会话在途的
+   <code>async.*</code> 与未提交的 <code>CMakeLists.txt</code> 改动，ninja 会自动重跑 cmake 把半截件编进本笔验证链＝假红，故验证迁出主树）：
+   <code>ctest -N</code> <strong>112</strong>（与 §12.8 登记值逐字相同＝未增删用例，新用例全落在既有 <code>feed_test.cpp</code> 的 ⑨⑩⑪⑫ 四块）；
+   全量 <strong>111/112</strong>＝唯一红 <code>cocoa_window_lifetime</code>（归因见下「未测面」；<strong>首样本曾记作「ctest 退出码 0」不采信</strong>＝
+   那条命令是 <code>ctest | tail -5</code>，管道把退出码换成了 <code>tail</code> 的，同「watch 包装要 <code>exit $s</code>」判例）；ASan 更新域 <strong>24/24</strong>，instrumentation 先证后信＝<code>nm</code> 命中
+   <strong>1803</strong> 个 <code>asan</code> 符号＋<code>libclang_rt.asan_osx_dynamic.dylib</code> 已在链接面；变异锚<strong>两把</strong>＝①削掉源内 compose
+   后 <code>feed_test</code> 红在点名断言（<code>:249-258</code> 组装头未到／<code>:270-271</code> 与 <code>:281</code> 单边凭据／<code>:311-314</code> 否决未生效）；
+   ②把分流条件 <code>!auth_</code> 翻成 <code>auth_</code> 后红在 <code>:291-292</code> 与 <code>:298-299</code>（不给凭据必须走无头 <code>get</code>）＋<code>:280-281</code>
+   （只给回调也要走组装），而 ⑨⑫ 不动＝两把刀各揭穿自己那一半，反向锚「非空断言」由 ②证成。
+   还原必 <code>cmp</code> 逐字节一致＋强制重编才采信回绿（判例＝重建方案 §22 的 K4 假绿；本笔另踩中两次同款＝变异体编译失败时
+   <strong>旧二进制仍报 ALL PASS</strong>、<code>touch -t</code> 误写过去日期使 ninja 判「no work to do」）。三门禁现测＝<code>check_line_limit.py</code> OK（<code>feed.h</code> 36／
+   <code>feed.cpp</code> 78／<code>feed_test.cpp</code> 319 行，未加任何豁免）、<code>format.sh --check</code> OK（clang-format 21.1.8）、
+   <code>check_docs_i18n_parity.py</code> OK。<strong>未测面如实记</strong>＝Windows／Linux 编译面与真机未跑、CI 账未收（本笔无推送授权）；
+   <code>cocoa_window_lifetime</code> 在隔离树（本笔三件已落）全量里同样唯一红，且<strong>单跑 <code>--repeat until-pass:2</code>＝一次红一次绿</strong>
+   （31.66s Failed／31.74s Passed）＝计时性 flake，非本笔引入；结构侧再钉一条＝该目标只链
+   <code>fns_kernel fns_platform_cocoa</code>（<code>CMakeLists.txt:1492</code>，现测于 <code>5f2a3e2</code> 与 <code>10a166f</code> 两版同值；<strong>脏工作树里现是
+   <code>:1501</code></strong>＝并行会话未提交的 <code>CMakeLists.txt</code> 改动把其后行号前移，勿据此改锚）＝与本笔改的 <code>fns_updater</code> 无链接关系；§1「下发面」行与 §5 那条（现测 <code>:124</code>）里「注入源不带请求头」的旧表述
+   按本笔指令<strong>未改写</strong>，其现况只由 §9.2 与本段的 dated 行覆读。README 侧的接入写法（<code>opt.headers</code>／<code>opt.auth</code> 只演示
+   内置路径）本笔未动＝仍待另笔补注入源的凭据写法。
+   <strong>本笔自记的一处锚点漂移</strong>＝<code>feed.h</code> 按项目惯例补 <code>#include &lt;vector&gt;</code>（对齐 <code>config.h:7</code> 的显式包含风格），使
+   <code>class FeedSource</code> 由 <code>:15</code> → 现测 <strong><code>:16</code></strong>，其后声明整体后移（<code>make_http_feed_source</code> 现 <code>:28-31</code>、
+   <code>make_static_feed_source</code> 现 <code>:34</code>）。本稿 §10（现测 <code>:212</code>）与 §12 重测表（<code>:306</code>）里的 <code>feed.h:15</code> 属改动前锚，
+   按本笔指令<strong>未改写</strong>＝读时按 <code>:16</code> 换算；code-wiki 两侧的 feed 段（<code>:11</code>）已按新值改好。</p>
+<p><strong>本笔未触及、照旧有效的部分</strong>＝§2 其余行（<code>updater.h:36/:40</code>、<code>service.h:29/:69/:75/:86/:90</code>、
+   <code>install.h:52</code>、<code>manifest.h:20</code> 本笔已复核仍命中）、§5「v2 强」1–5 条（<code>updater.h:19-20</code>、<code>state.h:30/:35/:37/:58</code>、
+   <code>keyring.h:16/:39</code>、<code>install.cpp:162-177</code> 未复核＝沿用 §12.8）、§7「默认档与 electron 同构」这条发现、
+   §10 其余四条、§11 未核项五条（仍未核）、以及 electron 侧全部行号（本笔无 electron 源树，一律未重测）。</p>
+<p><strong>dated 复核（2026-12-07 · 线 A 收口后轮，本笔只追加）</strong>：三段状态与一段锚点漂移。</p>
+<p>① <strong>上文的「CI 账未收（本笔无推送授权）」读作「提交当时成立」</strong>：<code>aaa1f12</code> 随后被后续链<strong>顺带带走</strong>入主干＝现测
+   <code>git ls-remote</code> 两侧（github／gitee）main 同顶 <code>bcb3418e83d1243b65df61ca4483e487dcbce707</code>，祖先性由
+   <code>merge-base --is-ancestor aaa1f12 bcb3418</code> 实证（区间 <code>5f2a3e2..bcb3418</code> 共 25 笔）。带走过程未改写本车道代码＝
+   bcb3418 树里三件哈希逐字等于隔离实测件（<code>feed.h 232415c1…</code>／<code>feed.cpp b2af3c48…</code>／<code>feed_test.cpp 66c8ae2d…</code>）。
+   线 A 自身仍没有 push／dispatch／tag；bcb3418 的三面 CI 账属线 D 收账范围，本笔未自核。</p>
+<p>② <strong>用例数口径</strong>：本稿与 §12.9 记的 <code>ctest -N</code>＝112 是 <strong><code>5f2a3e2</code> 基线</strong>上的值（当时不含线 B 未提交的
+   <code>CMakeLists.txt</code> +9 与 <code>async.*</code>）。主干现已含这些新件，<strong>勿把 112 当作 <code>bcb3418</code> 的用例数</strong>引用。</p>
+<p>③ <strong><code>config.h</code> 新漂移＝<code>5165508</code> 造成，与本车道改动无关</strong>：该笔往 <code>config.h:62-63</code> 插了两行 Windows
+   Authenticode 注释，使 <code>≥62</code> 的行整体后移 2＝默认档 <code>security_level</code> 由 <code>:62</code>→现测 <strong><code>:64</code></strong>、静态头 <code>headers</code>
+   由 <code>:64</code>→现测 <strong><code>:66</code></strong>、回调 <code>auth</code> 由 <code>:66</code>→现测 <strong><code>:68</code></strong>；<code>:61</code> 及以上不动（现测 <code>InstallPolicy</code>
+   <code>:24-28</code>、<code>SecurityLevel</code> 枚举 <code>:41-44</code>、<code>install_policy</code> 默认 <code>:57</code> 仍逐格命中）。</p>
+<p>④ <strong>本笔已就地改好的</strong>（中英成对，共 12 处）＝<code>docs/api.md:600/:602</code>、<code>docs/en/api.md:1404/:1406</code>、
+   <code>code-wiki/08-updater.md:81/:89/:111/:112</code>、<code>code-wiki/en/08-updater.md:83/:91/:113/:114</code>。</p>
+<p>⑤ <strong>按「本稿只追加不删」未改写、留给锚点口径收口一遍的清单</strong>：本稿现测 <code>:51</code>／<code>:87</code>／<code>:128</code>／<code>:176</code>／<code>:201</code>／
+   <code>:359</code>／<code>:365</code>／<code>:372</code> 八处（<code>git blame</code> 逐行归 <code>5f2a3e2</code>＝本车道早前写入）与 <code>:291</code> 一处（归 <code>4ab6b16</code>）里的
+   <code>config.h:62</code>／<code>:64</code>／<code>:66</code>，一律按 ③ 的映射读，现值＝<code>:64</code>／<code>:66</code>／<code>:68</code>；仓内另有
+   <code>docs/updater-v2-rebuild-plan.md:602/:912</code> 两处 <code>config.h:62</code> 与 <code>docs/evidence/fns-updater-real-20261207/README.md</code>
+   一处（线 D 件）＝同映射换算，无需回读源码。<strong>反向锚</strong>＝今后谁再往 <code>config.h</code> 前段加行，本映射一并失效，引用前现测。</p>
+<p>⑥ <strong>上文那条「README 侧接入写法……仍待另笔」已兑现</strong>：<code>README.zh-cn.md</code>「私有源：请求头与鉴权回调」段现含注入源的
+   凭据写法（两参示例＝<code>feed.h:28-31</code>／档位门不随凭据来＝<code>updater.cpp:60</code> 只管内置路径／自写源仍先验签再解析），
+   code-wiki 两侧那句待办措辞已按现况改写。英文 <code>README.md</code> 只讲档位不讲接入，本笔不在它里面新开段。</p>
+<p><strong>dated 换算落笔（2026-12-07 23:3x · 主线）</strong>：上文 ⑤ 那份「留给锚点口径收口」的清单由主线改写完毕。</p>
+<ul>
+<li><strong>本稿 11 格＋重建方案 2 格已改成现值</strong>（<code>:64</code>／<code>:66</code>／<code>:68</code>）＝本稿现测 <code>:57</code>／<code>:61</code>／<code>:97</code>／<code>:138</code>／<code>:186</code>／
+     <code>:211</code>／<code>:301</code>／<code>:367</code>／<code>:369</code>／<code>:375</code>／<code>:382</code> 与 <code>docs/updater-v2-rebuild-plan.md:602/:912</code>。其中 <strong><code>:57</code> 与 <code>:367</code>
+     不在 ⑤ 的九格里</strong>（⑤ 按 <code>config.h:NN</code> 字面串枚举，漏了「<code>config.h:41-44</code>／<code>:62</code>」这类<strong>裸写法</strong>＝本稿
+     <code>:57</code>／<code>:367</code>，bcb3418 版坐标 <code>:47</code>／<code>:357</code>）。<strong>判例</strong>＝同类换算扫描必须同时吃「裸反引号冒号」形态，
+     只 grep <code>config.h:</code> 会少两格。</li>
+<li><strong>两处不改写</strong>＝<code>docs/evidence/fns-updater-real-20261207/README.md:122</code> 与
+     <code>docs/evidence/updater-downstream-20261207/inventory.md:25</code>＝证据目录原件按「归档件不回填」处理，换算靠 ③ 现读。</li>
+<li><strong>③ 的归属勘正</strong>：<code>docs/updater-v2-downstream-migration.md</code> 漂移表原把成因写成「线 A 在 <code>:60-63</code> 插入」＝车道与
+     落点都不实。现测该笔是 <code>5165508</code>（12-07 20:55，标题「立 Windows 可移植性清单（D1–D6＋CPack 版本类）」，正文自陈
+     「<code>config.h</code> 只在 <code>security_level</code> 注释里补 D3／D4 的后果」）＝<strong>线 D 清单笔</strong>，hunk <code>@@ -59,6 +59,8 @@</code> ⇒ 两行落在<strong>新
+     <code>:62-63</code></strong>；线 A 在该头只有 <code>982cc05</code>（17:54，改值不改行 ⇒ 零位移）。映射值本身两边一致，已就地把「成因」列改成现读。</li>
+<li><strong>反向锚</strong>＝本稿 §12.9 ③⑤ 段（现测 <code>:451-453</code>／<code>:461-462</code>）里的 <code>:62</code>／<code>:64</code>／<code>:66</code> 是<strong>故意留下的旧锚叙述</strong>（它们
+     记录的正是「旧→新」映射），今后任何换算笔都不该顺手改那几行；本轮 diff 逐行只落上面 11＋2 格，可当作用域判据。</li>
+</ul>
+<p><strong>dated 计数覆写（2026-12-07 23:3x · 主线）</strong>：上文 ② 与本稿 <code>:63</code>／<code>:238</code>／<code>:321</code> 那串五态势 <strong>88／112／114／99／125</strong>
+   经顶面重测已不是现值。现测＝五棵全新 configure（<code>build-cnt20-*</code> @ 顶 <code>5de7b1b</code>）<strong>88／113／115／99／126</strong>；与旧树
+   <code>build-cnt10-*</code> 的用例名逐字差集<strong>只有 <code>async_download</code> 一条</strong>（WP-12 注册，随 <code>FENESTRA_ENABLE_UPDATER=ON</code> 生效，故
+   off／仅 BACK 两档仍 88／99）。<strong>活面已就地改写</strong>＝<code>code-wiki/08-updater.md</code> §11 新第 7 项与 <code>code-wiki/11-testing-quality.md</code>
+   的顶面轮 dated 行（中英各一份，含 CMake 逐格换算）；<strong>保留为存档</strong>＝本稿那三格历史值、<code>docs/capability-matrix.md</code> ②′
+   （自钉 <code>build-cnt10-*</code> 树名）与 <code>docs/catchup-release-chain.md</code> 的 WP-11 行（自钉 <code>build-wp11</code>）。另注：本稿引用的
+   <strong>ASan 更新器子集 24/24</strong> 是 WP-10 时代的运行账，WP-12 后未重跑，勿当现值。</p>
+<p><strong>dated 搬家／拆分锚点映射（2026-12-08 00:05 · 主线）</strong>：本轮把全量跟踪 markdown（68 份，除 <code>docs/evidence/</code>）的 <code>path:line</code> 锚点逐格现读，抓到一类系统性残面＝<strong>v1 整棵树改名为 <code>updater-back/</code>（<code>fns/updater</code> → <code>fns/updater_back</code>）＋ <code>7c14921</code> 超 500 行拆分</strong>之后，若干文档仍写<strong>搬家前的路径</strong>去引 v1 论述。特征是<strong>号对、树错</strong>：行号在 v1 原件上逐字命中，但按字面读会落到 v2 同名件（其中三格已越界可被行长判据抓到，其余落在界内＝静默错树）。逐格真源（每格本笔自行 <code>sed</code>/<code>grep</code> 复核，非沿用旧表）：</p>
+<table>
+<thead>
+<tr>
+<th>旧锚（文中现写）</th>
+<th>出处</th>
+<th>现读真源</th>
+<th>判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>updater/include/fns/updater/updater.h@654efc2:76-78</code></td>
+<td>本稿外的 <code>docs/updater-electron-direction.md:40</code>／<code>docs/updater-v2-rebuild-plan.md:106</code></td>
+<td><code>updater-back/include/fns/updater_back/updater.h:76-78</code></td>
+<td>:76＝「手动触发的更新检查与下载；不包含自动轮询，也不执行安装器。」；v2 同名头仅 <strong>56</strong> 行 ⇒ 越界</td>
+</tr>
+<tr>
+<td>裸 <code>updater.h:77-78</code>／<code>:89-98</code></td>
+<td><code>docs/updater-electron-direction.md:41</code></td>
+<td>同上头 :77-78／:87-90</td>
+<td>:87＝<code>check_now()</code> 声明、:90＝「大小与 SHA-256 校验是内部步骤，不提供可单独调用的公共 API。」；<strong>裸名现同名两棵＝歧义写法，今后须带目录</strong></td>
+</tr>
+<tr>
+<td><code>updater/include/fns/updater/updater.h@654efc2:87</code></td>
+<td><code>docs/catchup-window-system.md:4</code> 注记</td>
+<td><code>updater-back/include/fns/updater_back/updater.h:87</code></td>
+<td>行号同值＝纯搬家，无位移</td>
+</tr>
+<tr>
+<td><code>updater/src/updater.cpp@654efc2:104-121</code>／<code>:154-166</code></td>
+<td><code>docs/updater-electron-direction.md:24</code>／<code>:42</code></td>
+<td><code>updater-back/src/updater.cpp:104-121</code>／<code>:154-166</code></td>
+<td>:104-107＝<code>temp += ".tmp"</code> ＋ <code>ios::trunc</code>；:156／:160／:164＝连续 <code>discard()</code>。v2 同名件 <strong>166</strong> 行，同区间是「第四步：验签之后才允许」⇒ 界内错树</td>
+</tr>
+<tr>
+<td><code>updater/src/updater.cpp@654efc2:311-320</code></td>
+<td><code>docs/updater-win-apply.md:29</code></td>
+<td><code>updater-back/src/updater.cpp:311-320</code></td>
+<td>:311-312＝<code>release_seq == cursor-&gt;seq</code> 且版本不符 ⇒ <code>ReplayDetected</code></td>
+</tr>
+<tr>
+<td><code>src/kernel/fs_commands.cpp@5db2bfe:210</code></td>
+<td><code>docs/fs-write-guard.md:32</code></td>
+<td><code>src/kernel/fs_commands.cpp:170</code>（同文件）</td>
+<td>:170＝<code>descriptor.serial = true;  // 同名串行：避免并发写同一文件</code>；239→199 归因＝<code>7c14921</code> 拆分笔，非语义变更</td>
+</tr>
+</tbody>
+</table>
+<p><strong>同轮排除的假阳性（勿再当缺陷追）</strong>：<code>code-wiki/08-updater.md:119</code>／<code>code-wiki/en/08-updater.md:121</code>、<code>docs/api.md:634</code>／<code>docs/en/api.md:1440</code>、<code>docs/updater-v2-rebuild-plan.md:706</code> 的 <code>electron_feed.cpp@84ff572:406</code>，与 <code>docs/updater-v2-rebuild-plan.md:811</code> 的 <code>updater/src/electron_feed.cpp:408</code>＝<strong>「源列表条目 :CMakeLists 行号」</strong>写法，不是源文件行号。现测 <code>CMakeLists.txt:408</code> 正是 <code>updater/src/electron_feed.cpp</code>；<code>406</code> 是该条首次入库笔 <code>84ff572</code> 时的行号（WP-10 列），换算表本身正确。另 <code>NO-SUCH-PATH</code> 128 条基本＝跨仓引用（mote <code>shell/…</code>、mdpad <code>src/…</code> 与 <code>mdpad/generated/command_registry.gen.cpp:216-225</code>、electron 上游 TS），本仓 <code>generated/command_registry.gen.cpp</code> 只有 56 行属正常。<strong>残留风险面</strong>＝v2／<code>updater-back</code> 同名件的<strong>界内</strong>锚点共 61 格，行号判据抓不到语义错树，只能靠带目录写路径或人工读；本轮只对上述六格下结论，余者未逐一判语义。</p>
+<p><strong>dated 跨仓锚点现读（2026-12-08 00:38 · 主线）</strong>：上一块只管本仓搬家面；本轮把工具
+<code>scripts/fns_doc_anchor_sweep.py</code>（本笔同入库）跑全量，现测
+<code>pin=HEAD docs=68 checked=1505 in-tree=504 bare=497 cmake-entry=4 shorthand=4 ambig=18 ambig-bare=370 shadow=3 HARD=20 CROSS=21 SHADOW=3</code>。
+三层判读：</p>
+<ul>
+<li><strong>HARD=20 无新缺陷</strong>＝已登记旧锚（本块上一表的 6 格真源＋我自己 dated 块里字面引述的同一批，共 12 格）
+  ＋ <code>updater/src/electron_feed.cpp@84ff572:406</code> 5 格（＝<strong>历史 CMakeLists 条目线</strong>，现树条目在 <code>:408</code>，
+  长度判据抓不到，见上一块末段）＋ <code>src/kernel/fs_commands.cpp@5db2bfe:210</code> 3 格（真值现 <code>:170</code>，上一块已给）。</li>
+<li><strong>CROSS=21＝下游面同步失效</strong>（下游各仓 12-07 集体做「拆分超长源码」，本仓引的行号随他们漂移；
+  行号一律读各仓 <strong>HEAD blob</strong>，不读工作区——同一件工作区 98 行 vs HEAD 48 行的漂移窗本轮实测过）：</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>旧跨仓锚</th>
+<th>本仓出处</th>
+<th>现读真源（钉下游 HEAD）</th>
+<th>判据／置信</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mote/shell/fenestra_win/mote_fenestra_win_shell.cpp@b1c2ece:691-693</code>（框架 fs）</td>
+<td><code>docs/capability-matrix.md:128</code></td>
+<td>mote <code>shell/fenestra_win/mote_fenestra_win_window.inc:13</code></td>
+<td>高＝旧基线 <code>b1c2ece</code>（1907 行，拆分笔 <code>ac0cb95</code>）该行与新行逐字同</td>
+</tr>
+<tr>
+<td>同件 <code>:884</code>（拖放）</td>
+<td><code>:159</code>／<code>:877</code>＋en <code>:710</code></td>
+<td><code>mote_fenestra_win_window.inc:206</code>（调用行 <code>:205</code>）</td>
+<td>高＝逐字同</td>
+</tr>
+<tr>
+<td>同件 <code>:962</code>（菜单）</td>
+<td><code>:405</code>／<code>:875</code>＋en <code>:708</code></td>
+<td><code>mote_fenestra_win_window.inc:284</code>；<code>BuildMenu</code> 本体已移 <code>mote_fenestra_win_menu.cpp:202</code></td>
+<td>高</td>
+</tr>
+<tr>
+<td>同件 <code>:1561</code>（对话框）</td>
+<td><code>:112</code></td>
+<td><code>mote_fenestra_win_close.inc:35</code>（弹框调用本身 <code>:33</code>）</td>
+<td>高</td>
+</tr>
+<tr>
+<td>同件 <code>:1721</code>（多窗口）</td>
+<td><code>:185</code>／<code>:879</code>＋en <code>:712</code></td>
+<td><code>mote_fenestra_win_app.inc:43</code>；引「多窗口」宜用 <code>:41</code>（<code>create_window</code>）／<code>:45</code>（<code>window_count</code>）</td>
+<td>高</td>
+</tr>
+<tr>
+<td>同件 <code>:76</code>（<code>LogLine</code>）</td>
+<td><code>:388</code>／<code>:782</code>＋en <code>:609</code></td>
+<td><code>mote_fenestra_win_support.inc:1</code>（旧锚本身是函数体的 <code>{</code>，函数头在旧 <code>:75</code>）</td>
+<td>中</td>
+</tr>
+<tr>
+<td>mote mac 面 <code>shell/fenestra_mac/mote_fenestra_shell.mm</code>（同格引用）</td>
+<td><code>:128</code>／<code>:159</code></td>
+<td>件仍在 HEAD 但已拆薄（284 行）：框架 fs＝<code>:13</code>，拖放＝<code>:212</code>（旧 <code>:276</code> 失效）；<code>MoteSavePanel</code> 现 <code>mote_fenestra_document.inc:163</code>（旧 <code>:599</code> 越界）</td>
+<td>高</td>
+</tr>
+<tr>
+<td><code>xiaotu-inventory/shell/win/main.cpp@6f7d1aa:1844</code>（单实例）</td>
+<td><code>:144</code>／<code>:779</code>／<code>:896</code>＋en <code>:606</code>／<code>:730</code></td>
+<td><strong>两仓同名</strong>（mote HEAD 197 行／xiaotu-inventory HEAD 250 行）；按行标签 <code>xiaotu-inventory</code> 现读＝<code>shell/win/main.cpp:238</code></td>
+<td>高＝拆分笔 <code>0d83ae4</code>（12-07），前顶 <code>6f7d1aa</code> 该件 1962 行</td>
+</tr>
+<tr>
+<td><code>xiaotu-inventory/shell/win/main.cpp@6f7d1aa:1198</code>（关于框）</td>
+<td><code>:344</code>／<code>:781</code>／<code>:899</code>＋en <code>:608</code>／<code>:733</code></td>
+<td><strong>未定位</strong>＝xiaotu HEAD 对「关于框」「编译期宏」「show_about」0 命中，<code>shell_log.cpp:33</code> 形似非同一函数体</td>
+<td>残项：按符号名再查，勿凭猜钉行号</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>SHADOW=3＝同名遮蔽</strong>（工具降级，不记 HARD）：<code>mdpad/generated/command_registry.gen.cpp:216-225</code>
+  本仓树内该件仅 56 行、mdpad 同名件 259 行界内＝文档意图是 <strong>mdpad</strong> 件。今后跨仓格子写全
+  <code>mdpad/generated/…</code> 或带仓名前缀，工具已支持剥仓名前缀解析。</li>
+<li><strong>接门前置（若要进 <code>quality</code>，本笔只入库工具、不接门）</strong>：映射表两块的「旧锚」列本身即死锚，
+  接门前须先把它们改成不被解析的书写形（去反引号或改 <code>path@rev:line</code>），否则门恒红＝假阳性；
+  跨仓面<strong>永久不进门</strong>（他仓自成链，本仓 CI 无权对它红）。</li>
+</ul>
+<p><strong>dated 残项收口（2026-12-08 00:41 · 主线）</strong>：上表末行的「关于框＝未定位」已按符号名查到底，
+结论比行号漂移更重＝<strong>下游产品形态变了，不是本仓锚点写错</strong>（判据全读 xiaotu-inventory 的 HEAD blob）：</p>
+<ul>
+<li>该原生关于框 <code>f5af8e8</code>「双端补全关于菜单」引入（<code>show_about()</code>＋<code>kMenuIdAbout=1001</code>＋「帮助→关于」菜单栏），
+  又被 <code>5e93802 refactor(shell/win): 撤掉原生菜单栏，界面全部交给 WebView 与 mac 壳一致</code> <strong>删除</strong>：现读 HEAD
+  在 <code>shell/</code> 下对 <code>show_about</code>／<code>kMenuIdAbout</code> 0 命中，只有历史发布说明留痕（<code>docs/release-notes-1.0.25.md:5</code>）。</li>
+<li>旧锚在前顶 <code>6f7d1aa</code> 已退化成<strong>孤儿注释</strong>（注释 :1198-1199 下方直接是 <code>output_tail</code>）＝注释与函数体在
+  12-07 拆分笔 <code>0d83ae4</code> <strong>之前</strong>就已分离，所以本仓的行号长度判据当时抓不到它＝行号门对「注释还在、本体已搬」天然盲。</li>
+<li>现真源＝应用内「系统 → 关于与诊断」页：<code>web/app/system.js:29</code>（标题）／<code>web/app/system.js:41-47</code>
+  （版本＋构建号＋profile／编译器／构建时间）；能力表 <code>docs/EDITIONS.md:125</code>（<code>system.diagnostic</code>）；
+  文案旁证 <code>shell/win/update_guard.cpp:151</code>（兜底提示引导用户去「系统 → 关于」核版本）。mac 侧原生面板仍在：
+  <code>shell/mac/app_lifecycle.mm:50</code>（<code>showAboutPanel:</code>）＋<code>:67-68</code>（credits）；编译期宏同源＝<code>shell/win/CMakeLists.txt:174</code>
+  （注入）与 <code>shell/win/shell_log.cpp:72</code>（启动日志使用）。</li>
+<li>对本表口径的影响＝涉「Windows 有壳自带关于框」的引用格不再成立；可继续成立的<strong>不变量</strong>是「关于信息的版本号
+  与构建号来自编译期宏、与更新引擎上报值同源」。本笔只追加、不改写那几格正文，改写等用户放开「对比稿只追加不删」口径。</li>
+<li><strong>同日勘正（00:43，原标 00:50＝墙钟实测在前，按现读改正）</strong>：上表头那行 <code>HARD=20 CROSS=21 SHADOW=3</code> 是那次打印时的<strong>旧树</strong>读数，
+  钉本仓 HEAD（<code>21cc0b0</code>）重跑得 <strong><code>HARD=22 CROSS=24 SHADOW=4 ambig=21 ambig-bare=378 checked=1521</code></strong>＝以本行为准。
+  多出的两格不是新缺陷＝同一批已记账旧锚的<strong>另一处字面引述</strong>（fs 写守卫格、electron feed 条目线格）。
+  本项本身就是「接门前置」那条的实证：<strong>带反引号＋<code>:行号</code> 的引述形一律被工具解析</strong>，改写这些格时若不落成
+  非解析形（去反引号或 <code>path@rev:line</code>），每追加一块就多两格假阳性。故本块的死锚只以名称引述，
+  新增行号锚一律钉下游现读 HEAD 且实测界内。</li>
+</ul>
+<p><strong>dated 接门前置落地（2026-12-08 00:57 · 主线）</strong>：上条前置本轮走完。把 §12 两张映射表的「旧锚」列、
+各文档 dated 校正块里字面引述的死锚、以及正文那批死锚，共 <strong>33 格／10 份文件</strong>统一改成<strong>钉树书写形</strong>
+<code>path@rev:line</code>（跨仓格另补仓名前缀）＝其中 29 格钉 rev、4 格只补前缀。正文叙述与行号一字未动＝改的是
+<strong>引用形</strong>不是历史值；所以 <code>docs/updater-electron-direction.md:255</code> 那句「本稿正文按『历史正文不改写』
+保留原样」按此读＝路径与行号不动、只补钉它所属的那棵树。</p>
+<p>钉的树（每格本笔自行现读复核，非沿用旧表）：</p>
+<ul>
+<li><code>updater/include/fns/updater/updater.h@654efc2</code>／<code>updater/src/updater.cpp@654efc2</code>＝<strong><code>4809c8e^</code></strong>（WP-1
+  改名笔的父）：该树头 106 行、源 394 行；:76＝「手动触发的更新检查与下载；不包含自动轮询，也不执行安装器。」、
+  :87＝<code>check_now()</code> 声明、:104-107＝<code>temp += ".tmp"</code>＋<code>ios::trunc</code>、:156／:160／:164＝连续 <code>discard()</code>、
+  :311-312＝<code>release_seq == cursor-&gt;seq</code> 且版本不符 ⇒ <code>ReplayDetected</code>。</li>
+<li><code>src/kernel/fs_commands.cpp@5db2bfe</code>＝<strong>该稿落笔时的树</strong>（锚在那一刻是现值，非旧锚）。判例两条：
+  ①我先按 <code>7c14921^</code>（现测＝<code>57867ca</code>）钉，那棵树 <code>descriptor.serial = true</code> 落在 <strong>:586</strong>＝<strong>钉错树仍是死锚</strong>，
+  行号对不上才是证据；②上表与 <code>docs/fs-write-guard.md:140</code> 那句「239→199 归因＝拆分笔 <code>7c14921</code>」<strong>方向反了</strong>，
+  现读链＝<code>7c14921</code>（12-04 07:21，把该件 615→239，拆完 serial 恰在 :210＝<strong>零位移</strong>）→ <code>5db2bfe</code>（18:46，239 行、
+  serial :210）→ <strong><code>19976c6</code></strong>（19:00，239→199，serial 移到 :170）→ HEAD 仍 :170。祖先性三跳
+  <code>merge-base --is-ancestor</code> 逐对实测。故本格的漂移笔是 <code>19976c6</code>（#19 WP1 写侧守卫落面），不是拆分笔；
+  「现读真源＝:170」不变，只改归因（本条归因段 00:58 补测，块头 00:57＝钉树改写完成的那分钟）。</li>
+<li><code>electron_feed.cpp@84ff572</code>（源列表条目首次入库笔）：该树 <code>CMakeLists.txt:406</code> 正是 <code>updater/src/electron_feed.cpp</code>
+  （现树 :408）⇒ 这类格在钉树后归 <code>cmake-entry</code>，本仓计数由 <strong>4 升 11</strong>。</li>
+<li>跨仓两格＝<code>mote/shell/fenestra_win/mote_fenestra_win_shell.cpp@b1c2ece</code>（该树 1907 行，:691-693＝
+  <code>setReadAccessRoot(profile)</code> 前导判据逐字复核）／<code>xiaotu-inventory/shell/win/main.cpp@6f7d1aa</code>（该树 1962 行，
+  :1844＝<code>CreateMutexW(nullptr, TRUE, kInstanceMutexName)</code>、:1198＝关于框注释头）＝<strong>顺带解掉上表那条
+  「两仓同名 <code>shell/win/main.cpp</code>」歧义</strong>：带前缀＋带树，工具无需再靠行标签猜。</li>
+</ul>
+<p>工具同笔升级（<code>scripts/fns_doc_anchor_sweep.py</code>）：<strong>钉树不是逃逸口</strong>——文件清单、行长、CMakeLists 条目线一律
+改从 rev 读（清单源由 <code>ls-files</code> 换成 <code>ls-tree REV</code>），rev 在<strong>所有</strong>仓都解析不了才记 <code>BAD-REV</code>（跨仓基线在本仓
+无此对象属正常，故首版判式写反时把三格跨仓钉树误红成 <code>BAD-REV</code>，已改）。变异自证三刀同落本稿 <code>:497</code> 一格：
+钉错树（<code>@HEAD</code>）→ <code>OUT-OF-RANGE len=56</code>；对树错号（<code>:76-120</code>）→ <code>OUT-OF-RANGE len=106</code>＝证明取的是<strong>被钉那棵树</strong>
+的行长而非 HEAD；假 rev（<code>@1234abcd</code>）→ <code>BAD-REV</code>。另在 /tmp 最小仓独立复跑同款五判据（钉旧树放行／钉新树红／
+未钉红／假 rev 红／条目线按旧树归 <code>cmake-entry</code>）。还原后该件与基线 md5 逐字节同（<code>8bbc0449725a89e6bfe192e373a1a82e</code>）。</p>
+<p>后置现测（钉本仓 HEAD）＝<code>pinned=29 in-tree=502 bare=491 cmake-entry=11 shorthand=4 ambig=19 ambig-bare=378
+HARD=0 CROSS=21 SHADOW=0</code>，<code>--strict</code> rc=0（改前同树读数为 <code>HARD=22 CROSS=24 SHADOW=4</code>，见上条勘正）；
+同轮 <code>check_docs_i18n_parity.py</code>／<code>fns_cmake_anchor_cells.py</code>／<code>check_line_limit.py</code> 均 rc=0。余 <strong>21 格 CROSS</strong>
+全在 <code>docs/capability-matrix.md</code> 中英正文（24−3＝本稿表内那三格已钉树转绿）＝下游漂移、上表已给现读真源，
+按口径<strong>永久不进门</strong>。<strong>接门仍只差一步</strong>：照 <code>docs.yml:18</code> 那条 parity 步的形态加
+<code>python scripts/fns_doc_anchor_sweep.py --strict</code>＝本笔<strong>不接</strong>，等词。</p>
+<p><strong>dated 接门落地（2026-12-08 01:16 · 主线）</strong>：上条末句的「本笔不接」按后续授权作废，门已接在
+<code>.github/workflows/ci.yml</code> 的 <code>quality</code> 作业（<strong>不接 <code>docs.yml</code></strong>＝那个按 <code>paths: docs/**</code> 过滤，
+只动 <code>code-wiki/**</code> 的笔会整批绕过）。三步形态：</p>
+<ul>
+<li><code>actions/checkout@v4</code> 加 <code>with: fetch-depth: 0</code>。这条不是装饰：反证实测＝把本笔工作树原件拷进
+  <code>git clone --depth 1 file://…</code> 的浅克隆跑 <code>--strict --fen-only</code> → <strong><code>HARD=26</code> 全为 <code>BAD-REV</code>、rc=1</strong>
+  （浅检出里没有 <code>654efc2</code>／<code>21cc0b0</code> 这些历史对象）＝浅检出直接把钉树面判成一片假红。</li>
+<li><code>Check doc path:line anchors</code>＝<code>python3 scripts/fns_doc_anchor_sweep.py --strict --fen-only</code>。
+  新旗标 <code>--fen-only</code>＝<strong>CI 口径</strong>：runner 上没有兄弟仓检出，全量口径在那面会假红（实测同树不带该旗标
+  ＝<code>HARD=160</code>）。它把两格降级为不进门——①带仓名前缀的锚＝作者已声明归属他仓，记 <code>cross-skip</code>
+  （现测 8 格）；②本仓树里没有、又没声明归属的裸路径＝<strong>无从判定它属于哪个仓</strong>（现测 130 格，如
+  <code>shell/fenestra_win/mote_fenestra_win_window.inc</code>＝mote、<code>http.h</code>＝relayup），只报 <code>[UNRESOLVED]</code>
+  （截前 20 条＋总数）。<strong>代价如实记</strong>：CI 面因此不拦「本仓件改名后的裸路径断链」——本仓越界与钉树不实
+  两类照旧拦得住（＝本门要防的主类），全量口径仍留本地人工跑。CI 现测＝<code>pinned=29 cross-skip=8
+  unresolved=130 HARD=0 CROSS=0</code>、rc=0。</li>
+<li><code>Run doc-anchor gate tests</code>＝<code>scripts/test_fns_doc_anchor_sweep.py</code>（新增，13 测：钉旧树放行／钉新树红／
+  未钉红／假 rev 红／条目线按被钉树读／行号读树不读工作区／他仓漂移记 CROSS 不记 HARD／
+  钉他仓 rev 不折 <code>BAD-REV</code>／<code>--fen-only</code> 三面）。fixture 自建两棵互为反证的树（c1＝件 3 行＋条目在
+  CMakeLists:5，c2＝同件 10 行＋条目挪到 :3），不依赖任何兄弟仓现场。四刀变异各落点名断言：条目表改读
+  HEAD→2 红；行长改读 HEAD→<code>test_pinned_out_of_range_is_red</code> 红；<code>BAD-REV</code> 判式退回「本仓解析不了」→
+  <code>test_pinned_cross_repo_tree_passes</code> 红；削掉 <code>cross-skip</code> 分支→<code>test_fen_only_skips_declared_cross</code> 红。
+  还原后工具与基线 md5 逐字节同（<code>71f2eb723b98246b2a0c70c09cfaee0d</code>）。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

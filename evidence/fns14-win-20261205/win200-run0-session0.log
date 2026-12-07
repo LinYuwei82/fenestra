@@ -1,0 +1,3 @@
+{"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+{"level":"warn","message":"webview.controller_failed","fields":{"hr":-2147023496,"detail":"WebView2 初始化失败（HRESULT 0x80070578）"}}
+xiaotu-site: selftest phases=0 rejected=0 timed_out=1 unexpected_failure=1 not_found_nav_failed=0 report_bytes=382

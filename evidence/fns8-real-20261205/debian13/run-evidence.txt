@@ -1,0 +1,131 @@
+### fns8r-deb-wp1.sh
+DISPLAY=:99
+=== WP1a grab + inject (expect HIT seq=1, hits=1) ===
+PRIMARY_RC=0
+SHOWCASE PARSE combo="Ctrl+Alt+F12" ok=1 norm="Ctrl+Alt+F12"
+SHOWCASE SUPPORTED hotkey=1
+SHOWCASE REGISTER id="showcase-1" status=ok
+SHOWCASE LIST count=1
+SHOWCASE SUMMARY hits=0 hold_ms=8000
+=== WP1b clash (second process, same combo -> conflict) ===
+SECOND_RC=3
+SHOWCASE PARSE combo="Ctrl+Alt+F12" ok=1 norm="Ctrl+Alt+F12"
+SHOWCASE SUPPORTED hotkey=1
+SHOWCASE REGISTER id="showcase-1" status=conflict
+SHOWCASE LIST count=0
+=== WP1c distinct combos coexist ===
+A_RC=0 B_RC=0
+/home/lin/fns8r/res/wp1c-a.log:SHOWCASE REGISTER id="showcase-1" status=ok
+/home/lin/fns8r/res/wp1c-b.log:SHOWCASE REGISTER id="showcase-1" status=ok
+/home/lin/fns8r/res/wp1c-a.log:0
+/home/lin/fns8r/res/wp1c-b.log:0
+SCRIPT_END
+### fns8r-deb-wp1d.sh
+RC=0
+SHOWCASE PARSE combo="Ctrl+Alt+F12" ok=1 norm="Ctrl+Alt+F12"
+SHOWCASE SUPPORTED hotkey=1
+SHOWCASE REGISTER id="showcase-1" status=ok
+SHOWCASE LIST count=1
+SHOWCASE SUMMARY hits=0 hold_ms=9000
+END
+### fns8r-deb-all.sh
+DISPLAY=:99
+=== WP2 autostart ===
+SHOWCASE GET enabled=0
+SHOWCASE SET action=on status=ok
+SHOWCASE GET enabled=1
+--- .desktop content (external probe) ---
+[Desktop Entry]
+Type=Application
+Name=fns-system-showcase
+Exec=/home/lin/fns8r/build/system_showcase --restored
+Terminal=false
+X-GNOME-Autostart-enabled=true
+Hidden=false
+--- get after on ---
+SHOWCASE GET enabled=1
+SHOWCASE SET action=off status=ok
+SHOWCASE GET enabled=0
+AUTOSTART_FILE_ABSENT
+=== WP3 state: baseline save ===
+SHOWCASE RESTORED_GEOMETRY x=0 y=0 w=640 h=420 max=0
+SHOWCASE MOVE_APPLY applied=1 clamped=0 to=300,260
+SHOWCASE GEOMETRY_AFTER_MOVE x=300 y=260 w=640 h=420 max=0
+SHOWCASE EXITED file="/tmp/fns8r-state.json"
+--- state file (external probe) ---
+{"window.0":"{\"x\":300,\"y\":260,\"width\":640,\"height\":420,\"maximized\":false,\"version\":1}"}=== WP3 state: restore (expect x=300 y=260) ===
+SHOWCASE RESTORED_GEOMETRY x=300 y=260 w=640 h=420 max=0
+SHOWCASE EXITED file="/tmp/fns8r-state.json"
+=== WP3 state: offscreen clamp ===
+SHOWCASE PREWRITE file="/tmp/fns8r-state.json" kind="offscreen"
+SHOWCASE RESTORED_GEOMETRY x=320 y=190 w=640 h=420 max=0
+--- clamp log line ---
+=== WP3 state: corrupt fallback ===
+SHOWCASE PREWRITE file="/tmp/fns8r-state.json" kind="corrupt"
+{"level":"warn","message":"window.state_corrupted","fields":{"reason":"entry_invalid","index":0,"file":"/tmp/fns8r-state.json"}}
+SHOWCASE RESTORED_GEOMETRY x=0 y=0 w=640 h=420 max=0
+SHOWCASE EXITED file="/tmp/fns8r-state.json"
+=== WP3 state: maximize persisted ===
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE GEOMETRY_AFTER_MAXIMIZE x=0 y=0 w=640 h=420 max=0
+SHOWCASE RESTORED_GEOMETRY x=0 y=0 w=640 h=420 max=0
+=== WP4 frameless ===
+WINDOW=2097167
+_MOTIF_WM_HINTS(_MOTIF_WM_HINTS) = 0x2, 0x0, 0x0, 0x0, 0x0
+  Width: 720
+  Height: 480
+  Depth: 32
+  Map State: IsViewable
+WP4_RC=0
+SHOWCASE DRAG_REGIONS status=ok
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE UNMAXIMIZE status=ok
+SHOWCASE WINDOW_SHOWN open=1 frameless=1 transparent=1
+SHOWCASE EXITED mode="frameless"
+=== WP26 focus ===
+FOCUS_RC=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE FOCUS index=1
+SHOWCASE FOCUS index=0
+SHOWCASE SUMMARY rounds=3
+=== WP26 instance ===
+SECOND_RC=0
+SHOWCASE CLAIM state=2 id="fns8r-inst"
+PRIM_RC=0
+SHOWCASE CLAIM state=1 id="fns8r-inst"
+SHOWCASE FORWARDED payload=["deep://demo"]
+SCRIPT_END
+### fns8r-deb-wm2.sh (xfwm4)
+WINDOW=4194318
+_NET_WM_STATE(ATOM) = _NET_WM_STATE_MAXIMIZED_HORZ, _NET_WM_STATE_MAXIMIZED_VERT, _NET_WM_STATE_FOCUSED
+_NET_FRAME_EXTENTS(CARDINAL) = 0, 0, 24, 0
+  Position: 0,48 (screen: 0)
+  Geometry: 1280x776
+SHOWCASE RESTORED_GEOMETRY x=0 y=0 w=640 h=420 max=0
+SHOWCASE MAXIMIZE status=ok
+SHOWCASE GEOMETRY_AFTER_MAXIMIZE x=0 y=0 w=640 h=420 max=0
+SHOWCASE EXITED file="/tmp/fns8r-state-wm2.json"
+--- persisted file ---
+{"window.0":"{\"x\":0,\"y\":0,\"width\":1280,\"height\":776,\"maximized\":true,\"version\":1}"}
+=== WP2 under Xvfb ===
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+SHOWCASE SET action=on status=ok
+SHOWCASE GET enabled=1
+--- file ---
+[Desktop Entry]
+Type=Application
+Name=fns-system-showcase
+Exec=/home/lin/fns8r/build/system_showcase --restored
+Terminal=false
+X-GNOME-Autostart-enabled=true
+Hidden=false
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+SHOWCASE GET enabled=1
+SHOWCASE SUPPORTED autostart=1 app_id="fns-system-showcase"
+SHOWCASE SET action=off status=ok
+SHOWCASE GET enabled=0
+ABSENT
+END

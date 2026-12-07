@@ -1,0 +1,41 @@
+﻿xiaotu-site.exe : {"level":"info","message":"runtime.initialized","fields":{"windows":1}}
+所在位置 D:\fns14\st_default.ps1:5 字符: 1
++ & .\xiaotu-site.exe --selftest *> D:\fns14\selftest-default.log
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ({"level":"info"...:{"windows":1}}:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+{"level":"info","message":"asset.miss","fields":{"url":"no-such-page","reason":"fallback_404","hint":"璧勬簮鏈懡涓細宸插洖閫€鍒扮珯
+鐐?404.html锛堣嫢瀛樺湪锛夛紝鍚﹀垯杩斿洖 404 鏂囨湰銆備慨澶嶏細纭鏂囦欢浣嶄簬 [build] frontend_dir 鎸囧悜鐨勭洰褰曪紙杩愯鏃跺搴?RuntimeConfig::asset_root锛夛紝鎴栧凡閫
+氳繃 fns embed 宓屽叆銆?}}
+{"level":"info","message":"csp.violated","fields":{"url":"app","reason":"blocked_by_policy","hint":"椤甸潰鍐呭琚?Content Sec
+urity Policy 鎷︽埅锛堣繚鍙嶆寚浠わ細script-src-elem锛夈€備慨澶嶏細鍦?Fenestra.toml 鐨?[security] allowed_connect_origins 鎴?RuntimeConfig::a
+llowed_connect_origins 涓樉寮忓姞鍏ュ搴?origin锛汣SP 鐢卞唴鏍告敞鍏ワ紝椤甸潰鍐呮棤娉曠粫杩囥€?}}
+{"level":"info","message":"asset.miss","fields":{"url":"xiaotu/assets/css/site.css","reason":"fallback_404","hint":"璧勬簮
+鏈懡涓細宸插洖閫€鍒扮珯鐐?404.html锛堣嫢瀛樺湪锛夛紝鍚﹀垯杩斿洖 404 鏂囨湰銆備慨澶嶏細纭鏂囦欢浣嶄簬 [build] frontend_dir 鎸囧悜鐨勭洰褰曪紙杩愯鏃跺搴?RuntimeConfig::ass
+et_root锛夛紝鎴栧凡閫氳繃 fns embed 宓屽叆銆?}}
+{"level":"info","message":"asset.miss","fields":{"url":"no-such-page","reason":"fallback_404","hint":"璧勬簮鏈懡涓細宸插洖閫€鍒扮珯
+鐐?404.html锛堣嫢瀛樺湪锛夛紝鍚﹀垯杩斿洖 404 鏂囨湰銆備慨澶嶏細纭鏂囦欢浣嶄簬 [build] frontend_dir 鎸囧悜鐨勭洰褰曪紙杩愯鏃跺搴?RuntimeConfig::asset_root锛夛紝鎴栧凡閫
+氳繃 fns embed 宓屽叆銆?}}
+{"level":"info","message":"csp.violated","fields":{"url":"app","reason":"blocked_by_policy","hint":"椤甸潰鍐呭琚?Content Sec
+urity Policy 鎷︽埅锛堣繚鍙嶆寚浠わ細script-src-elem锛夈€備慨澶嶏細鍦?Fenestra.toml 鐨?[security] allowed_connect_origins 鎴?RuntimeConfig::a
+llowed_connect_origins 涓樉寮忓姞鍏ュ搴?origin锛汣SP 鐢卞唴鏍告敞鍏ワ紝椤甸潰鍐呮棤娉曠粫杩囥€?}}
+{"level":"info","message":"asset.miss","fields":{"url":"download/assets/css/site.css","reason":"fallback_404","hint":"璧
+勬簮鏈懡涓細宸插洖閫€鍒扮珯鐐?404.html锛堣嫢瀛樺湪锛夛紝鍚﹀垯杩斿洖 404 鏂囨湰銆備慨澶嶏細纭鏂囦欢浣嶄簬 [build] frontend_dir 鎸囧悜鐨勭洰褰曪紙杩愯鏃跺搴?RuntimeConfig::a
+sset_root锛夛紝鎴栧凡閫氳繃 fns embed 宓屽叆銆?}}
+{"level":"info","message":"asset.miss","fields":{"url":"no-such-page","reason":"fallback_404","hint":"璧勬簮鏈懡涓細宸插洖閫€鍒扮珯
+鐐?404.html锛堣嫢瀛樺湪锛夛紝鍚﹀垯杩斿洖 404 鏂囨湰銆備慨澶嶏細纭鏂囦欢浣嶄簬 [build] frontend_dir 鎸囧悜鐨勭洰褰曪紙杩愯鏃跺搴?RuntimeConfig::asset_root锛夛紝鎴栧凡閫
+氳繃 fns embed 宓屽叆銆?}}
+{"level":"info","message":"csp.violated","fields":{"url":"app","reason":"blocked_by_policy","hint":"椤甸潰鍐呭琚?Content Sec
+urity Policy 鎷︽埅锛堣繚鍙嶆寚浠わ細script-src-elem锛夈€備慨澶嶏細鍦?Fenestra.toml 鐨?[security] allowed_connect_origins 鎴?RuntimeConfig::a
+llowed_connect_origins 涓樉寮忓姞鍏ュ搴?origin锛汣SP 鐢卞唴鏍告敞鍏ワ紝椤甸潰鍐呮棤娉曠粫杩囥€?}}
+{"level":"info","message":"asset.miss","fields":{"url":"no-such-page","reason":"fallback_404","hint":"璧勬簮鏈懡涓細宸插洖閫€鍒扮珯
+鐐?404.html锛堣嫢瀛樺湪锛夛紝鍚﹀垯杩斿洖 404 鏂囨湰銆備慨澶嶏細纭鏂囦欢浣嶄簬 [build] frontend_dir 鎸囧悜鐨勭洰褰曪紙杩愯鏃跺搴?RuntimeConfig::asset_root锛夛紝鎴栧凡閫
+氳繃 fns embed 宓屽叆銆?}}
+{"level":"info","message":"asset.miss","fields":{"url":"no-such-page","reason":"fallback_404","hint":"璧勬簮鏈懡涓細宸插洖閫€鍒扮珯
+鐐?404.html锛堣嫢瀛樺湪锛夛紝鍚﹀垯杩斿洖 404 鏂囨湰銆備慨澶嶏細纭鏂囦欢浣嶄簬 [build] frontend_dir 鎸囧悜鐨勭洰褰曪紙杩愯鏃跺搴?RuntimeConfig::asset_root锛夛紝鎴栧凡閫
+氳繃 fns embed 宓屽叆銆?}}
+{"level":"info","message":"csp.violated","fields":{"url":"app","reason":"blocked_by_policy","hint":"椤甸潰鍐呭琚?Content Sec
+urity Policy 鎷︽埅锛堣繚鍙嶆寚浠わ細script-src-elem锛夈€備慨澶嶏細鍦?Fenestra.toml 鐨?[security] allowed_connect_origins 鎴?RuntimeConfig::a
+llowed_connect_origins 涓樉寮忓姞鍏ュ搴?origin锛汣SP 鐢卞唴鏍告敞鍏ワ紝椤甸潰鍐呮棤娉曠粫杩囥€?}}
+xiaotu-site: selftest phases=3 rejected=0 timed_out=1 unexpected_failure=0 not_found_nav_failed=0 report_bytes=4058

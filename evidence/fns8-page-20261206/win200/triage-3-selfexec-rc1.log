@@ -1,0 +1,9 @@
+# 分诊三（自触发首试轮，收证时逐字；后被覆写）：cmd.exe 剥引号怪癖——串首双引号触发
+# 首尾剥引号，子命令行被打散，rc=1 且子进程无 CLAIM 输出。判例＝exe 路径无空格不加引号。
+SHOWCASE CLAIM state=1 id="fns8ip-win-a"
+SHOWCASE FOCUS request=1 ok=1 active=1
+SHOWCASE PAGESREADY w0=1 w1=1
+SHOWCASE TRIGGER rc=1
+SHOWCASE FAIL reason="forward_timeout"
+SHOWCASE EXITED mode="instance-page"
+---SEC---

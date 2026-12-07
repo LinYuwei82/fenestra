@@ -1,0 +1,1 @@
+{"schema":1,"version":"0.2.0","release_seq":1,"url":"http://127.0.0.1:8899/mdpad-0.2.0.zip","sha256":"7151aaf02bfd4eeb9c8928a5ffef3cc1906a56008704f6b7e6681c68703209a7","size":412678,"notes":"macOS arm64 Phase B app-level update e2e (fixed: .app parent preserved)","channel":"stable"}

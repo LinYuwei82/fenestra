@@ -1,0 +1,984 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/window-lifetime-quit/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>窗口生命周期与 quit 语义设计（fenestra#21 ＋ #22 合设计、分账验收） - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#quit-fenestra21-22" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              窗口生命周期与 quit 语义设计（fenestra#21 ＋ #22 合设计、分账验收）
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../external-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 边界
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-mainb77d67f" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 现状（源码逐条复核，main=b77d67f）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. 现状（源码逐条复核，main=b77d67f）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 窗销毁 → 退出（#21 域）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-quit-22" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 quit 调用的线程限定（#22 域）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 修法提案
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 修法提案">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-21" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 #21：末窗销毁才退（三后端统一契约）
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-22quit-win32" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 #22：quit 线程限定收口（win32 先行）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. 工作包与验收（两笔独立）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 风险与不变量
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 立账后增量发现（待用户裁，勿静默扩账）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-cocoa-quit-2026-12-0522-wp3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. cocoa quit 实测段（2026-12-05，#22 WP3 探针档）
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="7. cocoa quit 实测段（2026-12-05，#22 WP3 探针档）">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#71-12-051" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7.1 裁定落码（12-05，词「继续干不要停直接修完为止」＝选项①）
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="quit-fenestra21-22">窗口生命周期与 quit 语义设计（fenestra#21 ＋ #22 合设计、分账验收）<a class="headerlink" href="#quit-fenestra21-22" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>状态：<strong>已批准（2026-12-05，词「批准设计稿 开始 #21 动码」）；#21 代码＝<code>507bff9</code>、设计稿＝<code>f9463c4</code>，已双推核。真机轮（12-05）：两机变异定档拿到后暴露三处修复（CMake include／quality 格式／win32 测试时序重设计）＋WP4 文档轮（api 末窗契约节、troubleshooting「关闭副窗后主窗冻结」、capability-matrix §3.8 dated 段）已落工作树未提交（等词）；mdpad 接线复核（只读）＝无旧「关任意窗即退」依赖，<code>window.close</code> 判据按窗 index 过滤、quit_guard 不涉存活集合，无发现不改笔</strong>。
+实施勘正（12-05，#21 动码轮）：①契约并非新立——<code>set_exit_on_last_window_closed</code> 既有（<code>platform.h:86</code>，默认 YES，内核 <code>runtime.cpp:170</code> 已接线直通），仅 cocoa 实现；本轮＝win32/x11 补实现＋接口注释升级为三后端契约，未新增 API。②契约测试形态＝真实窗＋真实消息循环的每后端用例（<code>tests/win32_window_lifetime_test.cpp</code> 会话 0 可跑；<code>tests/gtk_platform_lifetime_test.cpp</code> 无 X 返回 77 跳过），非 §4 所写 LoopPlatform 假平台——销毁判定在各后端 wndproc/destroy 信号内，假平台测不到。win32 侧「修复前必红」为推理判定（旧码副窗销毁即 WM_QUIT，第二拍任务必不执行），变异实测＝推送后 CI 或 Win200 真机档。
+真机轮勘正（12-05，Win200＋Debian13 变异实测）：②的推理判定<strong>被变异件证伪</strong>——<code>win32_window.h</code> 回退无条件 <code>PostQuitMessage</code> 后原「销毁后嵌套 post」测试仍绿＝<strong>PostQuitMessage 之后经 PostThreadMessage 补投的 kTaskMessage 会先被泵出，WM_QUIT 滞留到队空才令 GetMessage 返回 0</strong>（泵不中断），嵌套 post 抓不到旧缺陷。测试重设计＝<strong>泵启动前销毁副窗（旧码下 WM_QUIT 已排队，run() 立返）＋独立线程延迟 500ms 投递判活任务</strong>；场景 3 加反向锚（末窗销毁后晚投任务必不执行）。定档：Win200 修复后 ok／变异件 3 FAIL（红锚 <code>D:\fns21\mutant21.log</code> 系旧版，新版红＝direct 日志 DRC=1）；Debian13 Xvfb 修复后 ALL PASS／变异件（destroy 无条件 quit）FAIL＋段错误退出 139＝真机行为档。另两处 CI 暴露缺陷已修：<code>gtk_platform_lifetime_test</code> include 缺 <code>${CMAKE_BINARY_DIR}/generated</code>＋<code>${WEBKITGTK_INCLUDE_DIRS}</code>（ubuntu Build 红＝Debian 首红同因）；三文件 clang-format 收行（quality 格式红）。f9463c4 CI 其余：macos success、perf ubuntu 转绿（印证前轮红＝抖动）、win32 行为档＝windows job 待完。
+来源：#21（WM_DESTROY 无条件 PostQuitMessage，关任意副窗杀主循环）＋ #22（非 UI 线程 <code>Runtime::quit()</code> 在 win32 无效）。两笔同属「quit 语义＝线程限定 × 窗生命周期」问题域，合设计避免互相踩踏；WP 与验收判据保持独立。
+体例对齐 <code>docs/fs-write-guard.md</code> / <code>docs/updater-win-apply.md</code> / <code>docs/about-window-win-dual-dpi.md</code>。</p>
+</blockquote>
+<h2 id="1">1. 边界<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<ul>
+<li>本稿只收「谁有权让主循环退出、在哪个线程退出」；不涉 #18② marshaling 本体（已落 <code>144e260</code>）、不涉关于窗复用逻辑。</li>
+<li>与 #18 的耦合点唯一：race 场景「关一扇再开」变体必踩 #21，故 #18 该变体验收以 #21 落地为前置（#18 主体判据不受影响，互不阻塞）。</li>
+</ul>
+<h2 id="2-mainb77d67f">2. 现状（源码逐条复核，main=<code>b77d67f</code>）<a class="headerlink" href="#2-mainb77d67f" title="Permanent link">&para;</a></h2>
+<h3 id="21-21">2.1 窗销毁 → 退出（#21 域）<a class="headerlink" href="#21-21" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>后端</th>
+<th>行为</th>
+<th>锚点</th>
+<th>语义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>win32</td>
+<td><code>WM_DESTROY</code> 先跑 closed_handler（同步墓碑），后<strong>无条件</strong> <code>PostQuitMessage(0)</code></td>
+<td><code>win32_window.h:242-255</code></td>
+<td>关任意顶层窗＝杀主循环 ✗</td>
+</tr>
+<tr>
+<td>x11gtk</td>
+<td><code>on_window_destroy</code> 从 <code>windows_</code> 摘除后<strong>无条件</strong> <code>gtk_main_quit()</code>（且置 <code>quit_requested_=true</code>）</td>
+<td><code>x11_platform_gtk.cpp:235-247</code></td>
+<td>同病 ✗（#21 立账时未知，见 §6）</td>
+</tr>
+<tr>
+<td>cocoa</td>
+<td><code>applicationShouldTerminateAfterLastWindowClosed</code> 枚举<strong>可见真窗口</strong>（排除 IME 辅助窗），无则 terminate</td>
+<td><code>cocoa_platform.mm:59-81</code></td>
+<td>末窗关闭才退 ✓＝基准语义</td>
+</tr>
+</tbody>
+</table>
+<p>复现证据＝#21 正文（Win200 run1：<code>about.open</code> → <code>WM_CLOSE</code> → 主窗全冻、post 永不执行）。
+非框架窗不受影响：<code>SoWB_*</code>（WebView2 宿主）、IME 类窗走各自 wndproc，不进 <code>FenestraWindow</code> 过程。</p>
+<h3 id="22-quit-22">2.2 quit 调用的线程限定（#22 域）<a class="headerlink" href="#22-quit-22" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>后端</th>
+<th><code>quit()</code> 实现</th>
+<th>非 UI 线程直调</th>
+<th>锚点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>win32</td>
+<td>裸 <code>PostQuitMessage(0)</code>（投递<strong>调用线程</strong>队列）</td>
+<td>WM_QUIT 永不达 UI 循环＝挂死 ✗</td>
+<td><code>win32_platform.cpp:102</code></td>
+</tr>
+<tr>
+<td>x11gtk</td>
+<td>循环已跑＝idle 回调 <code>gtk_main_quit</code>；未进循环＝置 <code>quit_requested_</code> 由 run() 直返</td>
+<td>✓ 已自带 marshaling＋run 前分支＝基准形态</td>
+<td><code>x11_platform_gtk.cpp:77-84</code></td>
+</tr>
+<tr>
+<td>cocoa</td>
+<td><code>[NSApp stop:]</code>＋postEvent 空事件唤醒</td>
+<td><code>stop:</code>/<code>postEvent</code> 受 AppKit 主线程规则约束，非主线程行为未实测 ?</td>
+<td><code>cocoa_platform.mm:288-301</code></td>
+</tr>
+</tbody>
+</table>
+<p>内核直通：<code>Runtime::quit()</code> 无 marshaling（<code>runtime.cpp:377-381</code>）。实测证据＝#22 正文（run8：actor 线程 quit → WAITFILE end 后进程挂起，taskkill 收口）。</p>
+<h2 id="3">3. 修法提案<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<h3 id="31-21">3.1 #21：末窗销毁才退（三后端统一契约）<a class="headerlink" href="#31-21" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>契约上提</strong>：<code>Platform</code> 接口注释（<code>include/fns/kernel/platform.h</code>）明文「任一框架顶层窗销毁 ⇒ 仅当无其余存活框架窗时循环退出」，与 cocoa 现状对齐；文档进 <code>docs/api.md</code> 窗口生命周期节。</li>
+<li><strong>win32</strong>：<code>Win32Platform</code> 增设存活窗集合（x11 <code>windows_</code> 同型）——<code>create_window</code> 登记；<code>Win32Window</code> 构造期接一条销毁回拨（不持 Runtime，层级不反超），<code>WM_DESTROY</code> 墓碑后通知平台摘除，<strong>集合空才</strong> <code>PostQuitMessage(0)</code>。显式 <code>quit()</code> 路径（<code>win32_platform.cpp:95</code> 语义）不变。</li>
+<li><strong>x11gtk</strong>：<code>on_window_destroy</code> 的 <code>gtk_main_quit</code>/<code>quit_requested_</code> 改为 <code>windows_.empty()</code> 后置位。</li>
+<li><strong>cocoa</strong>：现状即基准，只补契约测试锚定行为。</li>
+</ul>
+<h3 id="32-22quit-win32">3.2 #22：quit 线程限定收口（win32 先行）<a class="headerlink" href="#32-22quit-win32" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>win32</strong>：照 x11 形态——run 已起＝<code>tasks_.post</code> 复用 <code>kTaskMessage</code> 通道（<code>win32_task_queue.h:35</code> PostThreadMessage 本就投绑定线程）在 UI 线程执行 <code>PostQuitMessage</code>；run 未起＝<code>quit_requested_</code> 标志，<code>run()</code> 入口先检即返 0。<strong>fire-and-forget</strong>，不接 promise（quit 兑现后 future 语义反成死锁面）。</li>
+<li><strong>cocoa</strong>：非主线程 quit 实测（<code>dispatch_async</code> 主队列 vs 直调），按结果决定是否加同款转发；未实测前不下结论。</li>
+<li><strong>内核</strong>：<code>Runtime::quit()</code> 维持直通——marshaling 收敛在平台层（三后端各自语义已各异，内核再包一层会双重转发）。</li>
+</ul>
+<h2 id="4">4. 工作包与验收（两笔独立）<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<p><strong>#21</strong>：WP1 批准本稿 → WP2 win32 存活集合＋x11 空集判据＋契约上提 → WP3 契约测试（LoopPlatform：主＋副销毁副→循环存活、post 可执行；销毁末窗→run 返回）→ WP4 文档（api 生命周期节＋capability-matrix §3.8 追加 dated 段＋troubleshooting 副窗关闭节）→ WP5 真机（Win200 桌面关关于窗→主窗可操作→重开单扇；Debian13 同型；mac 现状锚定）。
+<strong>#22</strong>：WP1 批准 → WP2 win32 quit 转发（post＋run 前标志）→ WP3 契约测试（actor 线程 quit→run 返回；装配期 quit→run 直返）＋cocoa 探针实测记录 → WP4 真机（race/noclose 两模式 actor quit 自然退出 exit 0，撤销复现件 taskkill 兜底路径）→ WP5 文档。
+序位建议：#21 ＞ #22（#21 解除 #18 变体前置；#22 影响面仅非 UI 直调 quit 的调用方）。两笔代码分提交，判据分档如实。</p>
+<h2 id="5">5. 风险与不变量<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<ul>
+<li>行为翻正＝「关副窗不再杀循环」；依赖旧缺陷（关任意窗即退）的调用方需改显式 <code>quit()</code>——mdpad 接线复核归 WP4 文档轮，发现即报不私改。</li>
+<li>存活集合只计 <code>FenestraWindow</code> 类窗；WebView2 宿主/IME 幻影窗不入集合（<code>SoWB_*</code> 先例已在复现日志观察）。</li>
+<li><code>PostQuitMessage</code> 语义保持＝run() 返回 <code>msg.wParam</code>＝0，与显式 quit 路径一致；不引入第二套退出码。</li>
+</ul>
+<h2 id="6">6. 立账后增量发现（待用户裁，勿静默扩账）<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>#21 正文写「改动限 Win 后端」</strong>，本轮源码复核证实 x11gtk <code>on_window_destroy</code>（<code>x11_platform_gtk.cpp:245</code>）同样无条件 <code>gtk_main_quit</code>＝同缺陷。<strong>已裁（12-05，词「x11gtk 扩进 #21 不拆」）：扩进 #21 双后端修复域，不拆独立半账</strong>；#21 已发 dated 范围勘正评论，正文留档不删。</li>
+<li><strong>#22 正文未提 cocoa</strong>；§3.2 将 cocoa 定为「实测后定论」观察项，不预设修法。实测已落＝见 §7。</li>
+<li>既有 flake/观察项不带入本稿判据（<code>cocoa_window_lifetime</code>、<code>directory_smoke</code>，见 #18 WP1 收口记录）。</li>
+</ul>
+<h2 id="7-cocoa-quit-2026-12-0522-wp3">7. cocoa quit 实测段（2026-12-05，#22 WP3 探针档）<a class="headerlink" href="#7-cocoa-quit-2026-12-0522-wp3" title="Permanent link">&para;</a></h2>
+<p>一次性探针（<code>docs/evidence/fns22-20261205/mac/</code>，每进程一场景＋15s 看门狗）两半结论：</p>
+<ul>
+<li><strong>run 已起＋非主线程 quit＝绿</strong>：actor 线程 500ms 延迟直调 <code>quit()</code> → <code>run()</code> 返回 0、窗未销毁。<code>[NSApp stop:]</code>＋postEvent 跨线程受得住＝<strong>无需 win32 同款转发层</strong>。已固化 <code>tests/cocoa_quit_threading_test.mm</code>（TIMEOUT 60；本机 ctest 81/81）。</li>
+<li><strong>装配期（run 未起）quit＝挂死</strong>：主线程与 actor 线程直调同型——<code>stop:</code> 对未启动的 run loop 无持久状态，随后 <code>[NSApp run]</code> 永不返回（看门狗 kill rc137，空日志＝未返回本体证据）。＝与 win32 旧缺陷同族的 <strong>pre-run 洞</strong>，win32 已用 <code>quit_requested_</code> 置旗修掉，cocoa 侧对应修法＝同款置旗＋<code>run()</code> 入口直返（或 run 起后补投 stop）。</li>
+</ul>
+<p><strong>待裁</strong>（原文留档）：§3.2 对 cocoa 的字面授权止于「按实测结果决定是否加同款<strong>转发</strong>」——实测已否定转发需求，但暴露的 pre-run 置旗修复超出该字面措辞。裁定选项＝①本轮 cocoa 补置旗（小改，同 win32 形态）＋契约用例扩 pre-run 场景；②挂观察项另立独立笔。</p>
+<h3 id="71-12-051">7.1 裁定落码（12-05，词「继续干不要停直接修完为止」＝选项①）<a class="headerlink" href="#71-12-051" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>cocoa</strong>：<code>quit()</code> 拆两支——run 已起＝<code>stop_and_wake()</code> 直投（绿档维持，无转发层）；run 未起＝<code>quit_requested_</code>（<code>std::atomic&lt;bool&gt;</code>）置旗＋置旗窗口期双检补直投；<code>run()</code> 入口先记线程再判旗直返 0。与 win32/x11 同形态，三后端 pre-run 语义对齐。</li>
+<li><strong>契约用例</strong>：<code>tests/cocoa_quit_threading_test.mm</code> 扩为三场景（actor 延迟 quit／装配期主线程 quit／装配期 actor quit），TIMEOUT 60＝hang 超时判红形态。</li>
+<li><strong>红绿配对</strong>：变异件＝<code>quit()</code> 回退旧形态（无置旗直投 stop）→ <code>cocoa_quit_threading</code> <strong>Timeout</strong> 判红（<code>mac/ctest-cocoa-mutant.log</code>）；复原 Passed 1.01s（<code>mac/ctest-cocoa-good.log</code>）；同轮全量 ctest 81/81 绿。</li>
+<li><strong>接口契约上提</strong>：<code>platform.h</code> <code>quit()</code> 注释明文「任一线程可直调；run 已起＝停循环不销毁窗；run 未起＝置旗 run 直返；fire-and-forget」＝三实后端同契约。</li>
+<li>档位＝mac 本机真机（物理桌面）契约 exe＋变异必红；本笔 cocoa 文件 mac-only，Windows/Debian 不涉及；CI mac job 自推送起。</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

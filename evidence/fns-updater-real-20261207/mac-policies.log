@@ -1,0 +1,25 @@
+# macOS 真机面（本机＝192.168.2.219/用户口径的 macOS 机）· 隔离源 /tmp/fns-lineD-mac/src
+# 源＝git archive 5f2a3e2ee03e172005b1cd43839af763a2ad585a（1308 文件，与 Win200/Debian13 同一快照 e0ec3aba…）
+# configure: FENESTRA_ENABLE_UPDATER=ON FENESTRA_ENABLE_SIGN=ON FENESTRA_ENABLE_UPDATER_BACK=ON FENESTRA_BUILD_TESTS=ON
+# AppleClang 17.0.0.17000604 · CMAKE_BUILD_TYPE=Release · 无额外旗标（未用 /Wno 之类规避即编过）
+# 采集 2026-12-07T12:14:10Z
+
+Test project /tmp/fns-lineD-mac/build
+    Start 19: updater_options
+1/7 Test #19: updater_options ..................   Passed    0.24 sec
+    Start 30: apply
+2/7 Test #30: apply ............................   Passed    0.16 sec
+    Start 31: events
+3/7 Test #31: events ...........................   Passed    0.00 sec
+    Start 32: install
+4/7 Test #32: install ..........................   Passed    0.01 sec
+    Start 34: service_policy
+5/7 Test #34: service_policy ...................   Passed    0.01 sec
+    Start 37: cancel_event
+6/7 Test #37: cancel_event .....................   Passed    0.01 sec
+    Start 40: release_chain_v2
+7/7 Test #40: release_chain_v2 .................   Passed    0.39 sec
+
+100% tests passed out of 7
+
+Total Test time (real) =   0.83 sec

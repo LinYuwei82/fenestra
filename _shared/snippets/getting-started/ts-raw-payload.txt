@@ -1,0 +1,12 @@
+```ts
+import { invoke } from "@fenestra-js/client";
+
+const count = Number(await invoke<string>("counter.value"));
+const enabled = JSON.parse(await invoke<string>("feature.enabled")) as boolean;
+// fs.stat 需已注册、授权，且 path 位于 FsOptions::roots 内。
+const info = JSON.parse(await invoke<string>("fs.stat", { path: "README.md" })) as {
+  path: string;
+  type: "file" | "dir" | "other" | "none";
+  size: number;
+};
+```

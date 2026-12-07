@@ -1,0 +1,9 @@
+# run 47829379337 (CI) / job windows / step9 Package build @ 0934bcdc70c5…（修后转绿原行，全 ASCII）
+# 采集：gh api repos/LinYuwei82/fenestra/actions/runs/47829379337/logs → windows/9_*.txt 抽命中行
+# 对照：修前 01bb273 的红原行见 win-ci-01bb273-windows-build-c4127.log；修法笔＝0934bcd（static_assert）
+# 全量核：step6 Build 的 C2220/C4127 命中＝0（grep -c 实测）；本 job 七步全 success
+2026-12-07T13:35:47.0986505Z         Start  42: release_chain_v2
+2026-12-07T13:35:47.6599711Z  42/131 Test  #42: release_chain_v2 .................   Passed    0.56 sec
+2026-12-07T13:36:06.9060915Z         Start  85: cli_release_exec
+2026-12-07T13:36:42.2994358Z  85/131 Test  #85: cli_release_exec .................   Passed   35.39 sec
+2026-12-07T13:37:22.6665166Z 100% tests passed, 0 tests failed out of 131

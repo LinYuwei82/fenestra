@@ -1,0 +1,1544 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="C++23 桌面应用框架 —— 内核 + 命令网关 + Web 前端">
+      
+      
+      
+        <link rel="canonical" href="https://linyuwei82.github.io/fenestra/external-events/">
+      
+      
+        <link rel="prev" href="../plugin-host/">
+      
+      
+        <link rel="next" href="../cmdgen-serialization/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>外部事件设计 - Fenestra</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#_1" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href=".." title="Fenestra" class="md-header__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Fenestra
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              外部事件设计
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="深色模式"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="深色模式" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="浅色模式"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="浅色模式" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Fenestra" class="md-nav__button md-logo" aria-label="Fenestra" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Fenestra
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/LinYuwei82/fenestra" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    LinYuwei82/fenestra
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    首页
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    上手教程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API 参考
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    故障排查
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugin-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    插件宿主
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    外部事件设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 目标与边界
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 现状盘点（证据）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-externalevent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 统一模型：ExternalEvent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-pending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. pending 队列泛化
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 转发通道：本期不改帧格式
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 跨平台能力矩阵与降级口径（目标态）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-relaunch-argv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 重启生命周期同盘：relaunch argv 保留 + 重启前保存/确认
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 阶段拆解
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-issue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 测试与判据设计（对应 issue 判据）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 评审裁决记录（四问均已收口）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 评审记录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-phase-a-2026-12-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Phase A 实施记录（2026-12-04）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-phase-b-2026-12-04-71-phase-b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. Phase B 设计增量（2026-12-04 定稿，补 §7.1"细节 Phase B 设计稿补充"）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14-phase-b-2026-12-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. Phase B 实施记录（2026-12-04）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cmdgen-serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    命令序列化设计
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    迁移指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    English
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    English
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/capability-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../en/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. 目标与边界
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. 现状盘点（证据）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-externalevent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. 统一模型：ExternalEvent
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-pending" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. pending 队列泛化
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. 转发通道：本期不改帧格式
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. 跨平台能力矩阵与降级口径（目标态）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-relaunch-argv" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. 重启生命周期同盘：relaunch argv 保留 + 重启前保存/确认
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. 阶段拆解
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-issue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. 测试与判据设计（对应 issue 判据）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. 评审裁决记录（四问均已收口）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#11" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. 评审记录
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-phase-a-2026-12-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Phase A 实施记录（2026-12-04）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#13-phase-b-2026-12-04-71-phase-b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        13. Phase B 设计增量（2026-12-04 定稿，补 §7.1"细节 Phase B 设计稿补充"）
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#14-phase-b-2026-12-04" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        14. Phase B 实施记录（2026-12-04）
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="_1">外部事件统一入口设计（深链接 / 文件打开 / 二次实例参数）<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p>对应 fenestra issue <strong>#6</strong>（WP4，吸收 DOGFOODING #14 剩余 / #15 / #16 与路线图第 9 项）。
+状态：<strong>Phase A 已实施（2026-12-04，§3–§5 统一模型/管线/pending/classify；验证分档见 §12）；Phase B 已实施（§13 设计→§14 落地，POSIX+Windows 框架级已自动验证，mdpad macOS 应用级 2026-12-04 于 219 真机验收通过）；Phase C 未实施</strong>。能力矩阵在对应阶段真机验收落地前保持真实表述，不得提前写"已支持"。
+勘查基线：main <code>8799f2c</code>（2026-12-04），所有 file:line 证据按此版本。</p>
+</blockquote>
+<h2 id="1">1. 目标与边界<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p><strong>目标</strong></p>
+<ol>
+<li>三条外部事件链路（深链接 / 文件打开 / 二次实例参数转发）收敛到一个统一模型与一条发布管线：来源 → 归一化 <code>ExternalEvent</code> → pending 缓冲（页面就绪前）→ 定向投递（#26 焦点语义）。</li>
+<li>修复"事件到不了前端"（#16）与语义不一致：投递范围、目标窗口选择、冷启动补齐三者按链路各写各的现状统一。</li>
+<li>Windows/Linux 运行期"双击已关联文档 / 深链接唤起"在<strong>已有运行实例</strong>时，事件必须能到达目标窗口且不依赖应用自解析 argv（#14 剩余 / #15）。</li>
+<li>与重启生命周期同盘规划：<code>relaunch</code> 的 argv 丢失与"重启前保存/确认"缺口（#19 收口点名）一并给出设计（§7）。</li>
+</ol>
+<p><strong>非目标 / 边界</strong></p>
+<ul>
+<li>macOS odoc 链路已结案（<code>enable_file_open_events</code> + delegate 回执），不改行为，只改内部发布路径归一。</li>
+<li>Windows/Linux <strong>原生运行期推送通道</strong>（<code>WM_COPYDATA</code> / Shell first-instance / D-Bus Activate）本期不做，列为 Phase C 评估项（§6.3）。§5 的"主实例意图识别"方案已能满足三条真机路径判据，先验证再决定是否值得上原生通道——避免为假设需求引入跨进程协议改造。</li>
+<li>前端事件契约（主题名、payload 形状）<strong>不破坏</strong>：<code>deep_link.opened</code> 仍是原始 URL 裸串，<code>file.opened</code> / <code>instance.forwarded</code> 仍是 JSON 字符串数组；本设计只收敛内核内部发布路径，不发明新前端事件格式。</li>
+<li>对下游（mdpad / mote）的既有 API 保持兼容，废弃节奏走 <code>[[deprecated]]</code> + 守卫脚本惯例。</li>
+</ul>
+<h2 id="2">2. 现状盘点（证据）<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>链路</th>
+<th>macOS</th>
+<th>Windows</th>
+<th>Linux</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>运行期深链接</td>
+<td>原生：<code>kAEGetURL</code> target（<code>cocoa_deeplink.mm:131-165</code>）→ <code>deep_link.opened</code>（<code>instance_runtime.cpp:75</code>）</td>
+<td><code>install_deep_link_handler</code> 基类默认 <code>NotSupported</code>（<code>platform.h:190-193</code>）；仅二次启动 argv 转发兜底</td>
+<td>同 Windows</td>
+</tr>
+<tr>
+<td>运行期文件打开</td>
+<td>原生：<code>application:openFiles:</code> delegate + <code>replyToOpenOrPrint</code> 回执（<code>cocoa_deeplink.mm:91-127,113</code>）→ <code>file.opened</code>（<code>instance_runtime.cpp:105</code>）</td>
+<td><code>install_file_open_handler</code> 默认 <code>NotSupported</code>（<code>platform.h:195-200</code>）；路径只混在转发 argv 里</td>
+<td>同 Windows</td>
+</tr>
+<tr>
+<td>二次启动转发</td>
+<td>三平台机制已闭环：POSIX 文件锁+UDS / Win32 互斥体+管道，帧 = u32 长度前缀 + NUL 分隔 argv 数组（<code>single_instance.cpp:36-66</code>，两平台共用）</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>已确认的<strong>语义不一致</strong>（本设计的直接对象）：</p>
+<ol>
+<li><strong>投递范围不一致</strong>：<code>file.opened</code> / <code>instance.forwarded</code> 走定向投递 <code>deliver_topic_to_window(最近聚焦窗口)</code>（<code>instance_runtime.cpp:101-113</code>，选择逻辑 <code>external_open_target_window()</code> <code>:137-152</code>）；而运行期深链接走<strong>全窗口广播</strong> + 硬编码 <code>focus_window(0)</code>（<code>instance_runtime.cpp:72-75</code>），<code>publish_deep_links</code> 亦广播（<code>:154-163</code>）。多窗口下深链接会每窗一份，与 #26 建立的"最近聚焦窗口"纪律冲突。</li>
+<li><strong>pending 缓冲只覆盖 documents</strong>：<code>pending_documents_</code> 无界、无锁（<code>runtime.h:449-450</code>，读写点 <code>instance_runtime.cpp:89,99</code>），线程安全依赖"回调与取走都在主线程"的未强制约定；<code>deep_link.opened</code> / <code>instance.forwarded</code> 冷启动期间页面监听未注册即<strong>静默丢失</strong>（前端注入脚本无重放，<code>ipc_client.h:121,198-201</code>）。</li>
+<li><strong>意图信息滞留在 argv 层</strong>：转发帧结构本身已结构化（NUL 分隔数组），但主实例只对深链接做 scheme 识别（<code>deep_link_from_arguments</code>，<code>system.cpp:291-307</code>），<strong>文档路径不识别</strong>——Windows/Linux 应用收到 <code>instance.forwarded</code> 后要自己判断哪个参数是"要打开的文件"（#14 剩余 / #15 的直接根源）。</li>
+<li><code>relaunch</code> 用 <code>execl(exe, exe, NULL)</code> 重启，<strong>原 argv 全部丢失</strong>（<code>updater/src/apply.cpp:381-389</code>），Windows 直接 <code>return false</code>；重启前无任何框架级保存/确认钩子（<code>save_dirty_windows</code> 仅接 quit_guard 路径，<code>runtime_window.cpp:227,369,397</code>）。</li>
+</ol>
+<h2 id="3-externalevent">3. 统一模型：ExternalEvent<a class="headerlink" href="#3-externalevent" title="Permanent link">&para;</a></h2>
+<p>内核内部类型（<code>include/fns/kernel/external_event.h</code>，新文件），不暴露给前端：</p>
+<div class="highlight"><pre><span></span><code><span class="k">namespace</span><span class="w"> </span><span class="nn">fns</span><span class="o">::</span><span class="nn">kernel</span><span class="w"> </span><span class="p">{</span>
+
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">ExternalEventKind</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">DeepLink</span><span class="p">,</span><span class="w"> </span><span class="n">FileOpen</span><span class="p">,</span><span class="w"> </span><span class="n">ArgvForward</span><span class="w"> </span><span class="p">};</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">ExternalEventSource</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">NativeHandler</span><span class="p">,</span><span class="w"> </span><span class="n">StartupArgs</span><span class="p">,</span><span class="w"> </span><span class="n">InstanceChannel</span><span class="w"> </span><span class="p">};</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">ExternalEvent</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">ExternalEventKind</span><span class="w"> </span><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ExternalEventKind</span><span class="o">::</span><span class="n">ArgvForward</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// DeepLink：单条 URL；FileOpen：绝对路径列表；ArgvForward：完整参数数组。</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">payload</span><span class="p">;</span>
+<span class="w">    </span><span class="n">ExternalEventSource</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ExternalEventSource</span><span class="o">::</span><span class="n">StartupArgs</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="p">}</span><span class="w">  </span><span class="c1">// namespace fns::kernel</span>
+</code></pre></div>
+<p><strong>统一发布管线</strong>（<code>Runtime</code> 私有方法，取代散点直发）：</p>
+<div class="highlight"><pre><span></span><code>publish_external_event(ExternalEvent)
+  ├─ 目标选择：external_open_target_window()（三链路统一；deep link 现状的 focus_window(0)/广播在此终结）
+  ├─ 投递：activate_on_forward 时激活目标窗口；deliver_topic_to_window(target, topic, payload)
+  │        topic/payload 形状 = 现有前端契约不变（§1 非目标）
+  └─ pending：见 §4，按 kind 入缓冲（仅冷启动窗口未就绪期间）
+</code></pre></div>
+<p><code>EventBus</code> 每事件仍恰 publish 一次（保持 <code>deliver_topic_to_window</code> 既有语义，越界退化行为不变）。</p>
+<p><strong>意图识别（#15 的核心修复，主实例侧完成）</strong>：</p>
+<div class="highlight"><pre><span></span><code>classify_instance_forward(args) -&gt; std::vector&lt;ExternalEvent&gt;
+  ├─ 深链接：arg 命中 deep_link_scheme → ExternalEvent{DeepLink}（现 publish_deep_links 逻辑迁入）
+  ├─ 文件打开：arg 为绝对路径且扩展名 ∈ RuntimeConfig 新增
+  │             `openable_extensions`（小写、无点，由应用声明，与
+  │             Windows 文件关联注册清单同源）→ ExternalEvent{FileOpen}
+  └─ 兜底：整体仍发 instance.forwarded（现有契约保留，应用可自行解析）
+</code></pre></div>
+<p><code>file.opened</code> 的<strong>跨平台语义就此成立</strong>：Windows/Linux 双击关联文档 → 从实例 <code>exit 0</code> 前已把含路径的 <code>startup_args</code> 投进管道 → 主实例 classify 出 <code>FileOpen</code> → 定向投递 <code>file.opened</code>。应用不再自解析 argv；平台差异只剩"macOS 走原生 odoc、Win/Linux 走转发 + 识别"，发布与投递段完全同源。Phase C 的原生通道（若有）只是把"来源"从 <code>InstanceChannel</code> 换成 <code>NativeHandler</code>，模型不动。</p>
+<p><strong>深链接投递统一</strong>：macOS 运行期 <code>kAEGetURL</code> 回调与 <code>publish_deep_links</code> 都改走 <code>publish_external_event</code>；多窗口下从"每窗一份"变为"最近聚焦一份"。此为<strong>行为变更</strong>，评审重点①（<code>event_forwarding_test</code> 相应断言重写）。</p>
+<h2 id="4-pending">4. pending 队列泛化<a class="headerlink" href="#4-pending" title="Permanent link">&para;</a></h2>
+<p><code>PendingExternalEvents</code>（<code>Runtime</code> 成员）替代 <code>pending_documents_</code>：</p>
+<ul>
+<li>结构：<code>std::map&lt;ExternalEventKind, std::deque&lt;std::vector&lt;std::string&gt;&gt;&gt;</code> + 每 kind 独立 <code>drained</code> 标志，<code>std::mutex</code> 保护——消除现状"无锁 + 未强制主线程"的约定依赖。</li>
+<li><strong>有界</strong>：每 kind 上限 32 事件（深链接/文件打开按条计，<code>ArgvForward</code> 按批计）；溢出丢最旧并 <code>log_warn("external.pending_overflow", kind+dropped)</code>，不静默。</li>
+<li>入队条件与现状 documents 同口径：<strong>页面就绪前</strong>（<code>drained</code> 未置位）的事件既照常投递也入缓冲；<code>drained</code> 置位后只投递不入缓冲——保持"取走之后不重复打开"的既有语义。该口径的已知代价（有意继承）：监听已注册但尚未 take 的窗口期内，事件会<strong>既实时送达、又在 take 时重放一次</strong>，同时消费实时事件与 pending 的应用需按 payload 幂等；泛化后此窗口对三个 kind 一致，<code>take_pending_external_events(nullopt)</code> 读后即清含 <code>ArgvForward</code>，从不被 take 的 kind 缓冲至上限只产生 <code>pending_overflow</code> 告警，不阻塞投递。行为由 §9 单测钉住。</li>
+<li>消费 API：新增 <code>std::vector&lt;ExternalEvent&gt; take_pending_external_events(std::optional&lt;ExternalEventKind&gt; kind)</code>（nullopt = 全部）；<code>take_pending_documents()</code> 保留为实现 <code>FileOpen</code> 单项的兼容薄壳，内部置位同 kind 的 <code>drained</code>。cmdgen 侧应用可在启动命令里拉取，模式与 documents 相同。</li>
+<li>"页面就绪"判定沿用现状（应用显式调用 take 视为就绪），不引入前端握手——避免为假设需求加协议。评审重点②。</li>
+<li><code>crash.recovered</code> 不在本管线内（无页面帧、 EventBus 直发 + "initialize 前订阅"文档约束已成立，<code>migration.md:127</code>），本设计<strong>不动</strong>它，仅在此声明边界。</li>
+</ul>
+<h2 id="5">5. 转发通道：本期不改帧格式<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<p>现状帧已是 <code>u32 长度 + NUL 分隔 argv 数组</code>（<code>single_instance_channel.h:14-24</code>，两平台共用，UTF-8 原样往返有回归用例，<code>single_instance_test.cpp:128-153</code>）。§3 的意图识别在主实例完成后：</p>
+<ul>
+<li><strong>从实例不改</strong>：照旧转发 <code>startup_args</code>，无版本协商问题（旧主实例收新参数、新主实例收旧参数行为均不变）。</li>
+<li><strong><code>instance.forwarded</code> 照发</strong>：classify 派生 <code>DeepLink</code>/<code>FileOpen</code> 的同时，原始参数批仍以既有主题发布——下游（mote）现有消费代码零破坏。事件"恰一次"判据指<strong>每个归一化事件</strong>（deep_link/file.opened 各一份），<code>instance.forwarded</code> 是既有的"原始参数快照"主题，不计入重复；判据文档按此措辞，评审重点③。</li>
+<li><strong>下游预期迁移项（双开防线）</strong>：mdpad 前端现在靠 <code>instance.forwarded</code> 自解析取文件（<code>frontend/src/main.ts</code> 的 <code>args.find(a !== "")</code> heuristic，§10.2 点名的反面教材）。Phase A classify 接通后，同一次双击会同时经定向 <code>file.opened</code> 与该 heuristic 两条路径触发打开——<strong>mdpad 须在验收前删除 <code>instance.forwarded</code> 内的文件自解析</strong>，只留 <code>file.opened</code> 一条消费路径。框架不发新契约、不代改应用；真机判据相应增加"<strong>双击不双开</strong>"（§9.2）。</li>
+<li>1 MiB 帧上限、2 s 连接重试、<code>FD_CLOEXEC</code>/<code>SO_RCVTIMEO</code> 等既有纪律全部保留（relaunch 教训不回退）。</li>
+</ul>
+<h2 id="6">6. 跨平台能力矩阵与降级口径（目标态）<a class="headerlink" href="#6" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>消息 × 平台</th>
+<th>macOS</th>
+<th>Windows</th>
+<th>Linux</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>冷启动深链接</td>
+<td>原生 → <code>deep_link.opened</code>（pending 补齐后为"必达"）</td>
+<td>argv 转发不适用（本实例即首实例）→ <code>startup_args</code> classify，<code>initialize()</code> 内发布，<strong>pending 补齐覆盖</strong></td>
+<td>同 Windows</td>
+</tr>
+<tr>
+<td>运行期深链接</td>
+<td>原生 <code>kAEGetURL</code>，定向最近聚焦</td>
+<td><code>enable_deep_link_events()</code> 保持 <code>NotSupported</code>（如实降级）；<strong>双击唤起 → 从实例转发 → 主实例 classify → <code>deep_link.opened</code> 定向一份</strong></td>
+<td>同 Windows</td>
+</tr>
+<tr>
+<td>运行期文件打开</td>
+<td>原生 odoc（已结案）</td>
+<td>双击关联文档 → 转发 → classify(<code>openable_extensions</code>) → <code>file.opened</code> 定向；原生通道 Phase C 评估</td>
+<td>同 Windows（<code>.desktop</code> 拉起新进程场景同上）</td>
+</tr>
+<tr>
+<td>冷启动文档</td>
+<td>odoc 早投递 → pending（现状保留）</td>
+<td><code>startup_args</code> classify → pending 补齐</td>
+<td>同 Windows</td>
+</tr>
+<tr>
+<td>二次实例</td>
+<td>三平台既有机制，不变</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>矩阵每格在实现后按"已自动验证 / 真机验证 / 未验证"三档在 <code>capability-matrix.md</code> 落证据指针；<code>NotSupported</code> 返回值与文档表述在原生通道落地前<strong>不得</strong>改写为"支持"。</p>
+<h2 id="7-relaunch-argv">7. 重启生命周期同盘：relaunch argv 保留 + 重启前保存/确认<a class="headerlink" href="#7-relaunch-argv" title="Permanent link">&para;</a></h2>
+<p><strong>7.1 relaunch 参数保留（Phase B）</strong></p>
+<ul>
+<li><code>updater::relaunch(exe)</code> 现状丢 argv（<code>apply.cpp:387</code>）。改为 <code>relaunch(exe, argv)</code>：新增重载接受重启参数数组，旧单参重载走 <code>[[deprecated]]</code> 惯例；POSIX <code>execv</code> 传完整数组；调用方（应用）从 <code>RuntimeConfig::startup_args</code> 或自行持久化的"当前文档"取值传入。框架不自动记忆 argv——updater 与 kernel 解耦纪律不破。</li>
+<li>Windows <code>relaunch</code> 从 <code>return false</code> 补为真实现（<code>CreateProcessW</code> + 当前进程退出约定），细节 Phase B 设计稿补充；能力矩阵按平台如实分档。</li>
+<li><code>FD_CLOEXEC</code> 教训保持：exec/新进程后锁不得被继承（现状已处理，回归用例守）。</li>
+</ul>
+<p><strong>7.2 重启前保存/确认（Phase B，与 #6 外部事件同盘的"可取消/只能收尾"纪律）</strong></p>
+<ul>
+<li>updater 提供 <code>ApplyStrategy.pre_apply</code> 回调点（同步执行，返回 <code>bool</code> 决定是否继续 apply/relaunch）；框架<strong>不</strong>引入 kernel→updater 依赖。</li>
+<li>mdpad 的 <code>update_apply</code> 命令在应用侧组装：<code>pre_apply</code> 内调 <code>save_dirty_windows()</code>（未注册 save 回调返回 false，不得声称保存成功——沿用 quit_guard 同款口径）+ 需要用户确认时前端确认先行；等待用户属正常耗时 → 命令标注 <code>interactive = true</code>（#5 已交付能力）。</li>
+<li>平台×消息口径写入文档与判据：Windows 若用户拒绝 UAC/替换失败，进程可能即刻终止——该路径<strong>无法保证</strong>保存完成，矩阵不得写"保证保存"；macOS exec 替换在同一进程内，保存时序可控；Linux 同 macOS 口径。<strong>可取消确认 = 应用层 pre_apply 之前；进入 apply 之后 = 只能收尾</strong>。</li>
+</ul>
+<p><strong>7.3 DOGFOODING 残差点名</strong>：mdpad <code>commands.cpp:225</code> 仍在调 deprecated 单参 <code>apply_update</code>（<code>:231</code> 为单参 <code>relaunch</code> 站点）——Phase B 交付时连带迁移，并让 <code>check_deprecated_apply.py</code> 收紧到该站点。</p>
+<p>（2026-12-07 追记，更新器 v2 重建 WP-5）上句那半条修法作废：<code>scripts/check_deprecated_apply.py</code> 已按「不兼容＝删代码，不是留后门」整体删除——v2 模块里连单参重载都不存在，门已无对象可扫。mdpad 的两处站点仍是残项，归 <code>docs/updater-v2-rebuild-plan.md</code> 的 WP-8 下游清单；在此之前回退姿势＝开 <code>FENESTRA_ENABLE_UPDATER_BACK</code>（归档档保留 <code>[[deprecated]]</code> 标记与单参重载，<code>updater-back/include/fns/updater_back/apply.h:77-78</code>）。</p>
+<h2 id="8">8. 阶段拆解<a class="headerlink" href="#8" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>内容</th>
+<th>交付判据锚点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A（本设计主体）</td>
+<td><code>ExternalEvent</code> + 统一发布管线；classify（<code>openable_extensions</code>）；深链接定向统一；pending 泛化（锁 + 界 + 按 kind）；§6 矩阵与文档同步</td>
+<td>issue 判据第 1/2 条（三平台三路径真机、冷启动竞态用例）</td>
+</tr>
+<tr>
+<td>B</td>
+<td>relaunch 带参重载 + Windows 实现；<code>ApplyStrategy.pre_apply</code>；mdpad update_apply 迁移（含 flush 编排与 deprecated 摘除）</td>
+<td>§7 判据（重启后文档/深链接恢复；重启前 dirty 不丢）</td>
+</tr>
+<tr>
+<td>C（评估项，不承诺）</td>
+<td>Windows 原生运行期通道（<code>WM_COPYDATA</code>/Shell first-instance）与 D-Bus Activate</td>
+<td>仅当 A 的真机验收暴露转发方案不可用（如从实例退出与主实例消费间的可观测竞态）才立项</td>
+</tr>
+</tbody>
+</table>
+<p>阶段 A 内部改动顺序：管线归一（行为等价重构，测试先行）→ 深链接定向变更（显式断言改红再绿）→ pending 泛化 → classify 接通。</p>
+<h2 id="9-issue">9. 测试与判据设计（对应 issue 判据）<a class="headerlink" href="#9-issue" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>单测（无头可跑，进 ctest）</strong></li>
+<li><code>event_forwarding_test</code> 扩展：多窗口下深链接<strong>只到最近聚焦窗口一份</strong>（现状广播断言重写）；<code>file.opened</code> 经转发 classify 到达定向窗口；<code>instance.forwarded</code> 原始批仍恰一次。</li>
+<li>新用例（仿 <code>event_forwarding_test</code> 的 FakePlatform 风格）：<strong>冷启动竞态</strong>——监听前产生的 <code>deep_link.opened</code> / <code>file.opened</code> / 转发批经 <code>take_pending_external_events()</code> 补齐，取走后新事件不再入缓冲；pending 溢出 32 条丢最旧 + 告警日志；<code>openable_extensions</code> 空配置时不识别 FileOpen（不猜）。</li>
+<li><code>pending_documents_</code> 现无锁：新增跨线程用例（模拟 native 回调线程与 take 竞争，ASan/TSan 手跑一轮，惯例同 updater 流式测试）。</li>
+<li>pending 重复窗口口径（§4）钉桩：监听注册后、take 前到达的事件<strong>既实时送达又经 take 重放一次</strong>——断言该预期行为而非当作缺陷；无人 take 的 kind 至 32 上限仅告警、不阻塞实时投递。</li>
+<li><code>relaunch(argv)</code>：POSIX 子进程 execv 后 argv 断言（<code>apply.cpp</code> 既有子进程模式）。</li>
+<li><strong>真机（三平台各三条路径，进程数恒为 1、事件恰一次）</strong></li>
+<li>macOS：<code>open -a &lt;App&gt; &lt;file&gt;</code> / <code>open &lt;scheme://...&gt;</code> + 双击 odoc；冷启动与运行期各一轮。</li>
+<li>Windows 真机（H255，<code>192.168.2.200</code>，schtasks 落桌面会话惯例）：双击关联文档 ×（无实例/有实例）、<code>Start-Process</code> 带 URL；classify 接通后同场景断言<strong>双击不双开</strong>（前提：mdpad 已删 <code>instance.forwarded</code> 文件自解析，§5 下游迁移项）；结果按规则 13 先归档 <code>docs/evidence/external-events-&lt;date&gt;/</code> 再清理。</li>
+<li>Debian13：xdg-open / 直接带参启动双场景。</li>
+<li>归档前 capability-matrix 验证层级只写实际达到的档位；Windows 无桌面会话时走 e2e_guard 77 跳过约定，真机轮必须落已登录 console 会话。</li>
+<li><strong>回归护栏</strong>：<code>single_instance_test</code>（帧协议、UTF-8 往返、forward 失败降级）与 §5 不改帧格式的前提绑定，若 Phase C 启动才允许动协议，届时另出设计增量。</li>
+</ol>
+<h2 id="10">10. 评审裁决记录（四问均已收口）<a class="headerlink" href="#10" title="Permanent link">&para;</a></h2>
+<ol>
+<li>深链接从"广播 + <code>focus_window(0)</code>"改为"定向最近聚焦"——<strong>已裁决（2026-12-04）</strong>：Phase A 实施。影响面排查：</li>
+<li><strong>生产消费者：零。</strong> mdpad（<code>src/</code>、<code>frontend/</code> 全库 grep <code>deep_link</code> 无命中）、mote（仅自研壳的 URL scheme 校验代码，不消费 fenestra 深链接事件）；capability-matrix 3.11 已记录三个应用均未设置 <code>deep_link_scheme</code>。</li>
+<li><strong>EventBus 订阅者不受影响</strong>：统一管线保持每事件恰 publish 一次，payload 仍是原始 URL；<code>runtime_test.cpp:295</code>、acceptance <code>main.cpp:393</code> 均走 EventBus，无需改动。</li>
+<li><strong>页面帧断言改动面小</strong>：<code>event_forwarding_test.cpp:152,169</code> 单窗计数断言在"最近聚焦=该窗"下数值不变；多窗口段现状未断言深链接双份到达，仅需新增定向用例。</li>
+<li><strong>文档承诺仅一处</strong>：<code>docs/api.md:131</code> 的"<code>deep_link.opened</code> 仍按原语义广播"需同笔改写。</li>
+<li>附带发现的第三处不一致：macOS <strong>原生</strong>深链接路径的窗口激活硬编码 <code>focus_window(0)</code>，不经 <code>activate_on_forward</code> 开关（转发/file-open 路径均受控）；统一后原生深链接一并纳入该开关语义。</li>
+<li>全窗口关闭时广播与定向都退化为"只 publish EventBus"，行为等价；pending 泛化（§4）恰好补上"重建窗口后取回"的缺口，两改动互相成就。</li>
+<li>结论：建议 Phase A 直接实施，无生产兼容包袱。</li>
+<li><code>openable_extensions</code> 的声明位置——<strong>已裁决（2026-12-04）</strong>：采用双源合并，<code>FileAssociation</code> 注册清单派生为主（防漂移），<code>RuntimeConfig.openable_extensions</code> 显式回退。证据支持：Windows 上 mdpad 正是经框架 <code>register_file_association</code> 声明 <code>.md</code>（<code>main.cpp:169-179</code>），派生源真实存在；Linux 侧注册 API 为 <code>NotSupported</code>（<code>file_association_test.cpp:116</code>），无注册动作可派生，显式配置是硬需求；macOS odoc 原生链路不依赖 classify，双源仅为运行期转发路径服务。合并规则：扩展名小写、去点、去重；两源皆空时<strong>不识别</strong> FileOpen（不猜），只发 <code>instance.forwarded</code>。</li>
+<li>pending 上限与 drained 语义——<strong>已裁决（2026-12-04）</strong>：维持每 kind 32 条。mdpad 实际节奏核对：启动时 0 号窗一次性取走（<code>frontend/src/main.ts</code> 启动段 + <code>fs_take_opened_files</code> 包装 <code>take_pending_documents()</code>），运行期逐条 <code>queueOpen</code>，远低于上限。<code>take</code> 为"读后即清"（沿用 <code>std::exchange</code> 现状）：单消费者假设由"外部事件已定向单窗投递"保障，mdpad 前端"仅 0 号窗消费启动路径"的自制守卫在 Phase A 落地后可简化——文档标注为下游可优化项，不代改应用。</li>
+<li>Windows <code>relaunch</code> 实现与 #10 的排期关系——<strong>已裁决（2026-12-04）</strong>：不并给 #10，留在本包 Phase B。理由：消费方现在就疼——mdpad <code>update.apply</code> 的 Windows 路径因 <code>relaunch</code> 返回 false 直接落 <code>IoError</code>（<code>commands.cpp:231-232</code>），这是运行时缺陷；#10 是发布链（<code>fns release</code> 一站式）域，与 updater apply 无共享代码，绑定排期只会拖累修复。#10 落地时在发布验证清单里引用本节口径即可。</li>
+</ol>
+<h2 id="11">11. 评审记录<a class="headerlink" href="#11" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>定稿评审（2026-12-04，对照 main <code>1bb913b</code>）</strong>：§2/§5/§7/§10 全部 file:line 引用逐条复核，与代码零漂移（<code>8799f2c..1bb913b</code> 仅文档两笔，代码未动）。三处修订随定稿并入：</li>
+<li>§7.3 行号更正：deprecated <code>apply_update</code> 站点为 mdpad <code>commands.cpp:225</code>（原误引 <code>:232</code>，该行是 relaunch 失败后的 IoError return）。</li>
+<li>新增<strong>双开防线</strong>（§5 下游迁移项 + §9.2 真机"双击不双开"断言）：classify 接通后 <code>file.opened</code> 与 mdpad <code>instance.forwarded</code> 自解析 heuristic 会对同一文件双路径触发，验收前必须摘除 heuristic。</li>
+<li>§4 明确 pending <strong>重复窗口口径</strong>（监听注册后至 take 前事件既实时送达又重放，应用按 payload 幂等）并新增 §9.1 钉桩用例；补 <code>take(nullopt)</code> 含 <code>ArgvForward</code>、无人 take 的 kind 到限仅告警不阻投递。</li>
+<li>§10.1–10.4 四问裁决维持原判，未因定稿评审改动。<strong>下一步：按明示发话开工 Phase A（§8 内部顺序）。</strong></li>
+</ol>
+<h2 id="12-phase-a-2026-12-04">12. Phase A 实施记录（2026-12-04）<a class="headerlink" href="#12-phase-a-2026-12-04" title="Permanent link">&para;</a></h2>
+<p>落地清单（与 §3–§5 一一对应）：</p>
+<ul>
+<li><code>include/fns/kernel/external_event.h</code> + <code>src/kernel/external_event.cpp</code>：<code>ExternalEvent</code> 模型、<code>normalize_extension</code>、<code>ExternalEventPending</code>（每 kind 独立 deque + drained + mutex，上限 32 溢出丢最旧）。</li>
+<li><code>Runtime::publish_external_event</code>（instance_runtime.cpp）：统一目标选择（<code>external_open_target_window</code>）、激活受 <code>activate_on_forward</code> 约束（原生深链接 <code>focus_window(0)</code> 硬编码与 file.opened 恒激活两处不一致就此终结）、pending 入缓冲、<code>deliver_topic_to_window</code> 定向投递；topic/payload 前端契约不变。</li>
+<li><code>Runtime::classify_instance_forward</code>：深链接逐参数命中 scheme；绝对路径×扩展名合并清单（<code>registered_file_extensions()</code> 派生 ∪ <code>RuntimeConfig.openable_extensions</code>）识别 FileOpen；清单皆空不识别（不猜）。扩展名切分手工按分隔符处理，不经 <code>std::filesystem</code> 窄字符构造（#25 中文路径坑）。</li>
+<li><code>file_association</code>：进程内登记清单（<code>registered_file_extensions()</code>，register 成功/dry_run 计划入表、unregister 移除，mutex 保护）。</li>
+<li>冷启动 <code>initialize</code> 自带参数改走 <code>publish_startup_external_events()</code>（同管线，无 <code>instance.forwarded</code>）。macOS 加 <code>__APPLE__</code> 闸门：该来源的 <code>FileOpen</code> 不发布（AppKit 会把捆绑应用 argv 逐项合成 <code>application:openFile:</code>，冷启动文档以 odoc 原生链路为准，§5"现状保留"；真机 M1 证实双份投递后收口）。深链接与 <code>InstanceChannel</code> 转发来源不受闸门影响。</li>
+<li><code>take_pending_documents()</code> 收为实现 <code>FileOpen</code> 单项的兼容薄壳；新增 <code>take_pending_external_events(kind?)</code>。</li>
+</ul>
+<p>验证分档（规则：已自动验证/真机验证/未验证如实分档）：</p>
+<table>
+<thead>
+<tr>
+<th>判据</th>
+<th>层级</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单测：定向/classify/pending/上限/兼容壳/登记表</td>
+<td>已自动验证</td>
+<td><code>event_forwarding_test</code>（新增 A-2/A-3/A-4 场景）+ <code>file_association_test::check_registry</code> + <code>runtime_test</code> pending 段，macOS 全量 ctest 73/73</td>
+</tr>
+<tr>
+<td>变异验证：广播回退/classify 闸门/上限删除</td>
+<td>已自动验证（红→还原绿）</td>
+<td>三组变异分别致 A-2 / B 场景 / 上限用例变红，均还原复绿</td>
+</tr>
+<tr>
+<td>跨线程 pending 竞争</td>
+<td>已自动验证（ASan/TSan 手跑）</td>
+<td>400 事件生产 × 50 轮 take 并发用例，ASan/TSan 均零报告</td>
+</tr>
+<tr>
+<td>macOS 真机三链路（裸二进制 + 捆绑包；冷 argv / 二次转发 / 运行期 URL / 运行期 odoc / LS 冷 URL / LS 冷文档 / 登记表派生）</td>
+<td>真机验证</td>
+<td><code>docs/evidence/external-events-20261204/mac/</code>（r1–r8/m56/m7url/m7doc.jsonl，判据：事件恰一次、二次实例记 <code>secondary</code> 即退、procs 恒 1）</td>
+</tr>
+<tr>
+<td>Windows H255 真机（schtasks 桌面会话；冷 argv / 二次混合批 / <code>--apply-association</code> 注册后 start 双击等价 / 协议 URL）</td>
+<td>真机验证</td>
+<td><code>docs/evidence/external-events-20261204/win/</code>（round.log + w1–w5.jsonl；双击不双开=procs 恒 1 且 fo/fwd 恰一次；注销复原 assoc_left=no）；套件 67/67 见 win-test.log</td>
+</tr>
+<tr>
+<td>Debian13 真机（xvfb+dbus；带参冷启动 / 二次混合批 / <code>gio open</code> 真实 MIME 关联）</td>
+<td>真机验证</td>
+<td><code>docs/evidence/external-events-20261204/deb/</code>（d1/d2p/d2s/d3d.jsonl）；套件 64/64 见 ee-test.log</td>
+</tr>
+</tbody>
+</table>
+<p>载体观察项（详见归档 README"观察项"节）：① macOS AppKit 会把捆绑应用任意 argv 项合成 <code>openFile:</code>
+投递，<code>file.opened</code> 可含 URL/旗标串（r1/r8p 实证），原生路径存在性过滤列为后续评估；② EventBus
+回调栈内直接 <code>quit()</code> 在 AppKit 触发 run 期断言，应用侧退出必须走主线程命令；③ Windows 驱动脚本
+若含中文注释需带 BOM 保存（PS5.1 按 ANSI 解码无 BOM UTF-8 会吞行，真机轮曾因此两轮假阴性）。</p>
+<h2 id="13-phase-b-2026-12-04-71-phase-b">13. Phase B 设计增量（2026-12-04 定稿，补 §7.1"细节 Phase B 设计稿补充"）<a class="headerlink" href="#13-phase-b-2026-12-04-71-phase-b" title="Permanent link">&para;</a></h2>
+<p><strong>13.1 <code>relaunch(exe, argv)</code> 重载与 Windows 真实现</strong></p>
+<ul>
+<li>新增 <code>bool relaunch(const fs::path&amp; executable, const std::vector&lt;std::string&gt;&amp; argv)</code>；
+  旧单参重载 <code>[[deprecated]]</code>，语义 = <code>relaunch(exe, {})</code>。POSIX 用 <code>execv</code> 传
+  <code>{exe, argv...}</code> 完整数组（argv[0]=exe）；成功不返回，失败返回 false。
+  <code>FD_CLOEXEC</code> 纪律原样保留（锁/监听 fd 不跨 exec，回归用例守）。</li>
+<li>Windows：<code>CreateProcessW</code>（命令行 = exe + argv，按 MSVCRT 引号规则转义；
+  <code>bInheritHandles=FALSE</code>，内核对象不继承）成功后<strong>由 relaunch 自身 <code>ExitProcess(0)</code></strong>——
+  与 POSIX"成功不返回"语义对齐；保存/确认必须在 pre_apply 之前完成（§7.2 口径）。
+  创建失败返回 false，调用方继续。</li>
+<li><strong>单实例让位（kernel 侧配套，解 Windows 竞态）</strong>：新增 <code>SingleInstance::release()</code>
+  与 <code>Runtime::release_single_instance()</code>（停监听+放锁，幂等）。Windows 上 relaunch 前
+  必须先让位，否则新进程撞存活互斥体 → 误判 Secondary → 把参数转发给垂死父进程后
+  退出（应用消失）。POSIX 靠 execv+CLOEXEC 天然释放，但统一口径：<strong>relaunch 前一律
+  先 release</strong>。让位后 <code>claim_instance()</code> 可重新竞取（relaunch 失败时的重试路径）；
+  监听不自动重启——让位后继续运行则单实例保护缺失，应用侧须知悉（如实入文档，不假装可回滚）。</li>
+</ul>
+<p><strong>13.2 <code>ApplyStrategy::pre_apply</code> 回调点</strong></p>
+<ul>
+<li><code>ApplyStrategy</code> 新增虚方法 <code>bool pre_apply(const fs::path&amp; package_path)</code>，默认返回
+  true（存量策略零改动）；<code>apply_update(package, strategy)</code> 在包存在性校验之后、
+  <code>strategy.apply()</code> 之前同步调用，返回 false → <code>unexpected(UpdateError::Cancelled)</code>。</li>
+<li>updater 与 kernel 解耦不破：回调内容由应用注入，框架不感知窗口/dirty。</li>
+<li>时序口径（§7.2 原文收紧）：<strong>可取消的确认与保存全部发生在 pre_apply；进入 apply
+  之后只能收尾</strong>。Windows 替换失败/拒绝 UAC 时进程可能即刻终止——该路径不保证
+  保存完成，能力矩阵不得写"保证保存"。</li>
+</ul>
+<p><strong>13.3 mdpad <code>update_apply</code> 迁移（消费方编排）</strong></p>
+<ul>
+<li>命令标 <code>interactive=true</code>（注册期豁免超时，#5 能力）；显式策略：macOS
+  <code>make_app_bundle_strategy</code> / Windows <code>make_nsis_strategy</code> / Linux <code>make_appimage_strategy</code>。</li>
+<li>pre_apply = <code>save_dirty_windows()</code>：框架 <code>window_dirty(index)</code> 判定脏窗 →
+  <code>deliver_topic_to_window</code> 下发 <code>app.save_request{index}</code> → 前端回执 <code>update.save_ack{index,
+  ok, path?}</code>：<strong>有真实 <code>currentPath</code> 的脏窗</strong>走 <code>fs.write</code> 回写原路径（保存经既有
+  <code>serialize()</code> 队列，天然与用户操作互斥）；<strong>无真实路径的脏窗无法静默保存</strong>（mdpad
+  无草稿/自动保存，"另存为"对话框属交互中断）→ 直接回执 <code>ok=false</code>，整批中止。
+  native 在 Worker 线程等齐回执（池 ≥2，UI 线程不阻塞，无死锁；超时 15s 任一未达 →
+  false → <code>Cancelled</code>，前端提示"存在无法自动保存的未保存内容/回执超时，已中止更新"）。
+  不得声称保存成功（quit_guard 同款纪律）。</li>
+<li>relaunch 参数 = 保存回执中携带的真实文档路径（首个；单文档恢复为判据，多窗口多文档
+  恢复列为残差）；<code>release_single_instance()</code> 后调 <code>relaunch(exe, argv)</code>。重启后文档恢复
+  链路即 §5/§6：Windows classify、Linux openable_extensions、macOS odoc/startup path。</li>
+<li><strong>平台现状口径（2026-12-04 勘查）</strong>：mdpad 更新包仅 macOS app-bundle zip
+  （Windows/Linux 无打包脚本，<code>release-signing.md:54</code>/<code>README.md:176</code>）——Phase B 的
+  mdpad 迁移 macOS 全链路真机验收；Windows 侧框架 <code>relaunch</code> 真实现以独立子进程证据
+  验收（CreateProcessW 拉起 + argv 断言 + 父进程终止），mdpad Windows 更新端到端随
+  打包脚本另议，不假装已验。</li>
+<li>§7.3 收口：deprecated 单参 <code>apply_update</code> 站点摘除；<code>check_deprecated_apply.py</code> 接受
+  根目录参数，迁移后扫到 mdpad 站点（防线不撤）。</li>
+</ul>
+<p><strong>13.4 判据（Phase B）</strong></p>
+<ul>
+<li>单测：POSIX fork 子进程 execv 后 argv 断言（仿 apply_test "下载→404 终止" 模式）；
+  <code>release()</code> 后再 <code>acquire()</code> 回 Primary、二次 <code>release()</code> 幂等；pre_apply 否决 →
+  <code>Cancelled</code> 且不落盘；默认实现放行。</li>
+<li>真机三平台（mdpad 应用级，顺带补 heuristic 摘除轮欠的验收）：运行期双击文档
+  不双开；update_apply 重启后文档恢复、有路径 dirty 经回写不丢（无路径 dirty →
+  中止不假装）；Windows 框架 relaunch 走 H255 schtasks 桌面会话独立证据；
+  证据先归档 <code>docs/evidence/relaunch-&lt;date&gt;/</code> 再清理（规则 13；<code>.log</code> 需 <code>git add -f</code>，Phase A 轮教训）。</li>
+</ul>
+<h2 id="14-phase-b-2026-12-04">14. Phase B 实施记录（2026-12-04）<a class="headerlink" href="#14-phase-b-2026-12-04" title="Permanent link">&para;</a></h2>
+<p>落地清单（与 §13 一一对应）：</p>
+<ul>
+<li><code>updater/include/fns/updater/apply.h</code> + <code>src/apply.cpp</code>：<code>relaunch(exe, argv)</code> 重载——
+  POSIX <code>execv{exe, argv...}</code> 成功不返回；Windows <code>CreateProcessW</code>（MSVCRT 引号规则在
+  宽字符域内处理，规避 #25 ANSI 码页损伤）+ <code>bInheritHandles=FALSE</code>（内核对象不继承）
+  成功后 <code>ExitProcess(0)</code>，与"成功不返回"口径对齐；创建失败返回 false 由调用方继续。
+  单参 <code>relaunch(executable)</code> 标 <code>[[deprecated]]</code>，兼容壳转调双参。</li>
+<li><code>ApplyStrategy::pre_apply(package_path)</code>：默认 true（存量策略零改动）；
+  <code>apply_update(package, strategy)</code> 在包存在性校验后、apply 前同步调用，false →
+  <code>unexpected(UpdateError::Cancelled)</code>，不进 apply、不落盘。</li>
+<li>单实例让位：<code>InstanceChannel::release()</code>（POSIX 停监听+关锁 fd；Windows 停监听+
+  CloseHandle 互斥体）→ <code>SingleInstance::release()</code> → <code>Runtime::release_single_instance()</code>
+  （复位 role/attempted，<code>claim_instance()</code> 可重竞取；监听不自动重启，如实入 api.md）。</li>
+<li><code>Runtime::deliver_topic_to_window</code> 由内部提为公开（api.md 承诺行本已存在）：应用层
+  flush 定向下发与内核外部事件共用同一入口；线程约定（平台 UI 线程）写入头文件与 api.md。</li>
+<li>闸门扩展：<code>scripts/check_deprecated_apply.py</code> 接受根目录参数（消费方仓库同扫）并纳入
+  单参 <code>relaunch(executable)</code> 调用；fenestra 与 mdpad 双仓现均为 0 站点。</li>
+<li>mdpad 迁移（§13.3，mdpad 仓）：<code>update_apply</code> 改显式平台策略 + <code>interactive=true</code>
+  豁免超时 + ctx 取 Runtime；<code>SaveFlushStrategy::pre_apply</code> 编排脏窗保存回执
+  （<code>app.save_request</code> 定向下发 → 前端 <code>update_save_ack{index,ok,path}</code> → 15s 等齐，
+  任一否决/超时/无真实路径 → Cancelled，前端提示"已中止更新"）；relaunch 前先
+  <code>release_single_instance()</code>；argv=首个保存成功文档路径；新增 capability
+  <code>update.save_ack</code>（Main 线程，仅记回执）。</li>
+</ul>
+<p>验证分档（已自动验证/真机验证/未验证如实分档）：</p>
+<table>
+<thead>
+<tr>
+<th>判据</th>
+<th>层级</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POSIX relaunch argv 完整往返（含空格/UTF-8，fork+execv 探针落盘断言）；不存在二进制返回 false</td>
+<td>已自动验证</td>
+<td><code>apply_test::test_relaunch_argv</code>，macOS build（UPDATER=ON）</td>
+</tr>
+<tr>
+<td>pre_apply 否决→<code>Cancelled</code> 且不进 apply；默认实现放行；缺包短路不调 pre_apply</td>
+<td>已自动验证</td>
+<td><code>apply_test::test_pre_apply</code></td>
+</tr>
+<tr>
+<td>让位语义：release 幂等、Secondary 让位同样安全、让位后新实例接管、同对象重竞取</td>
+<td>已自动验证</td>
+<td><code>single_instance_test</code> release 段</td>
+</tr>
+<tr>
+<td>本机全量回归</td>
+<td>已自动验证</td>
+<td>fenestra ctest 73/73（build-phaseB，UPDATER=ON）+ mdpad ctest 74/74 + tsc 零错误；<code>check_deprecated_apply.py</code> 双仓 OK</td>
+</tr>
+<tr>
+<td>macOS arm64 干净机独立全量（192.168.2.219，全新构建）</td>
+<td>已自动验证</td>
+<td>fenestra(UPDATER=ON)+mdpad 全新构建通过；mdpad 树 ctest 75/77——<code>#43 system</code>＝SSH 会话无显示器（<code>!monitors.empty()</code>）环境性、<code>#61 cocoa_window_lifetime</code>＝close-about-native-slot-detach 1/9 子场景属 #19 窗口生命周期域、非 #6；Phase B 相关全过（apply/single_instance 让位/updater/mdpad_updater_verify/event_forwarding）；证据 <code>docs/evidence/relaunch-20261204/mac-arm64-219/</code></td>
+</tr>
+<tr>
+<td>Windows <code>CreateProcessW</code>+<code>ExitProcess</code> 真机（拉起新进程 + argv 断言 + 父进程终止 + 互斥体让位交接）</td>
+<td>已自动验证</td>
+<td>H255 <code>relaunch_win_test</code> ALL PASS：S1 不让位 relaunch 不返回+argv 往返、S2 让位后 child Primary+argv 往返、S3 holder 存活期 child Secondary（竞态实证）；<code>docs/evidence/relaunch-20261204/win/</code>；apply/single_instance 同机 Passed</td>
+</tr>
+<tr>
+<td>mdpad 应用级 macOS 更新全链路（有路径 dirty 回写不丢、无路径 dirty 中止不假装、重启后文档恢复；顺带补双击不双开验收）</td>
+<td>真机验证（2026-12-04，219 显示器前真人两步）</td>
+<td>0.1.0→0.2.0 端到端通过：① 有路径 dirty 按原路径回写不丢（重启后 <code>~/Documents/e2e-open.md</code> 仍在且含追加文本）；② 单实例让位日志 <code>instance.released for:relaunch</code>；③ <code>execv</code> 原位重启 PID 保留（5986）并携带文档参数→重启即文档恢复（截图 <code>manual/01-reopened-0.2.0.png</code>）；④ <code>mdpad.app.old</code> 交换备份生成；验签链 069eddadc9e24647…、包体 sha256 7151aaf0…。无路径 dirty 中止分支代码路径已由 ctest 覆盖（真人无法构造"无路径"，未做该子场景真机复现）。首跑因 0.2.0 zip 未保留 <code>.app</code> 父目录（<code>swap_app_bundle</code> 需顶层 <code>*.app</code>）报「安装失败」——属 fixture 打包问题、非 #6 代码缺陷，<code>ditto -c -k --keepParent</code> 重打包后通过。证据 <code>docs/evidence/relaunch-20261204/mac-arm64-219/manual/</code>（<code>mdpad-update-e2e.log</code>＋<code>SUMMARY.txt</code>＋截图）；全链路搭建与 run 脚本同目录</td>
+</tr>
+<tr>
+<td>mdpad Windows/Linux 更新端到端</td>
+<td>未验证</td>
+<td>无打包脚本（§13.3 平台现状口径），不假装已验</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>2026-12-06 勘误（翻根）</strong>：本稿写作时根 <code>README.md</code> 即中文全册手册；现根 <code>README.md</code> 为英文落地页（提交 <code>5a1cca3</code>），
+手册在 <code>README.zh-cn.md</code>。本稿内不带行号的 <code>README</code> 引用按此理解；带行号的锚按两段位移换算（684 行逐行实测）：原行号 ≤ 396 → 现文 = 原 − 10（手册头部英文摘要块删除所致）；原行号 ≥ 397 → 现文 = 原 − 8（#10 WP-F 在「发布与代码签名」章追加 2 行）。
+旧第 17 行起逐行对齐，684 行仅 3 处不符＝被改写的「文档」英文入口行、旧 447 行（#10 WP-F 重写）与旧 695 行（许可笔 Apache-2.0→MIT）。个别锚在翻根前已随手册正文增长而漂移，引用前回 <code>README.zh-cn.md</code> 现文核对。
+历史段落不改写，仅本条追加。
+本稿 <code>README.md:176</code>（「Windows/Linux 无打包脚本」）在翻根前已不对应该措辞（实测：旧 176 行是模板命令示例，手册现文零命中「无打包脚本」）；
+该口径的真源是本稿自身的 §13.3 平台现状表，勿再指向根 README。</p>
+</blockquote>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="页脚" >
+        
+          
+          <a href="../plugin-host/" class="md-footer__link md-footer__link--prev" aria-label="上一页: 插件宿主">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                上一页
+              </span>
+              <div class="md-ellipsis">
+                插件宿主
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../cmdgen-serialization/" class="md-footer__link md-footer__link--next" aria-label="下一页: 命令序列化设计">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                下一页
+              </span>
+              <div class="md-ellipsis">
+                命令序列化设计
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
