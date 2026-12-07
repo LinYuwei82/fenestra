@@ -136,3 +136,5 @@ issue 判据 → 映射：契约测试/变异→WP1；「不带守卫逐字节�
 2. **守卫参数名**：`if_exists` / `expect_mtime` / `expect_size`（建议按此）；备选 etag 统一串（不推荐：引入新格式约定且无服务端类比）。
 3. **`expect_sha256` 是否进本账**：建议**不进**（§4.4 已披露 mtime 粒度极限，sha256 需框架整读比对，属下一增强）。
 4. **`fs.read` 的 `mtime` 常发 vs opt-in**：建议**常发**（纯增量字段、无兼容成本，opt-in 反而制造「忘了带参数」的新坑）。
+
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:32` 的 `src/kernel/fs_commands.cpp:210` 现应读作同文件 `:170`（`descriptor.serial = true;  // 同名串行`）——239→199 行由拆分笔 `7c14921`（超 500 行按职责组拆）造成，语义未变。同类锚点全表见 `docs/updater-electron-comparison.md` §12 末段 dated 块。

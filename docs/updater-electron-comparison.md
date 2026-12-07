@@ -489,3 +489,16 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
    的顶面轮 dated 行（中英各一份，含 CMake 逐格换算）；**保留为存档**＝本稿那三格历史值、`docs/capability-matrix.md` ②′
    （自钉 `build-cnt10-*` 树名）与 `docs/catchup-release-chain.md` 的 WP-11 行（自钉 `build-wp11`）。另注：本稿引用的
    **ASan 更新器子集 24/24** 是 WP-10 时代的运行账，WP-12 后未重跑，勿当现值。
+
+**dated 搬家／拆分锚点映射（2026-12-08 00:05 · 主线）**：本轮把全量跟踪 markdown（68 份，除 `docs/evidence/`）的 `path:line` 锚点逐格现读，抓到一类系统性残面＝**v1 整棵树改名为 `updater-back/`（`fns/updater` → `fns/updater_back`）＋ `7c14921` 超 500 行拆分**之后，若干文档仍写**搬家前的路径**去引 v1 论述。特征是**号对、树错**：行号在 v1 原件上逐字命中，但按字面读会落到 v2 同名件（其中三格已越界可被行长判据抓到，其余落在界内＝静默错树）。逐格真源（每格本笔自行 `sed`/`grep` 复核，非沿用旧表）：
+
+| 旧锚（文中现写） | 出处 | 现读真源 | 判据 |
+| --- | --- | --- | --- |
+| `updater/include/fns/updater/updater.h:76-78` | 本稿外的 `docs/updater-electron-direction.md:40`／`docs/updater-v2-rebuild-plan.md:106` | `updater-back/include/fns/updater_back/updater.h:76-78` | :76＝「手动触发的更新检查与下载；不包含自动轮询，也不执行安装器。」；v2 同名头仅 **56** 行 ⇒ 越界 |
+| 裸 `updater.h:77-78`／`:89-98` | `docs/updater-electron-direction.md:41` | 同上头 :77-78／:87-90 | :87＝`check_now()` 声明、:90＝「大小与 SHA-256 校验是内部步骤，不提供可单独调用的公共 API。」；**裸名现同名两棵＝歧义写法，今后须带目录** |
+| `updater/include/fns/updater/updater.h:87` | `docs/catchup-window-system.md:4` 注记 | `updater-back/include/fns/updater_back/updater.h:87` | 行号同值＝纯搬家，无位移 |
+| `updater/src/updater.cpp:104-121`／`:154-166` | `docs/updater-electron-direction.md:24`／`:42` | `updater-back/src/updater.cpp:104-121`／`:154-166` | :104-107＝`temp += ".tmp"` ＋ `ios::trunc`；:156／:160／:164＝连续 `discard()`。v2 同名件 **166** 行，同区间是「第四步：验签之后才允许」⇒ 界内错树 |
+| `updater/src/updater.cpp:311-320` | `docs/updater-win-apply.md:29` | `updater-back/src/updater.cpp:311-320` | :311-312＝`release_seq == cursor->seq` 且版本不符 ⇒ `ReplayDetected` |
+| `src/kernel/fs_commands.cpp:210` | `docs/fs-write-guard.md:32` | `src/kernel/fs_commands.cpp:170`（同文件） | :170＝`descriptor.serial = true;  // 同名串行：避免并发写同一文件`；239→199 归因＝`7c14921` 拆分笔，非语义变更 |
+
+**同轮排除的假阳性（勿再当缺陷追）**：`code-wiki/08-updater.md:119`／`code-wiki/en/08-updater.md:121`、`docs/api.md:634`／`docs/en/api.md:1440`、`docs/updater-v2-rebuild-plan.md:706` 的 `electron_feed.cpp :406`，与 `docs/updater-v2-rebuild-plan.md:811` 的 `updater/src/electron_feed.cpp:408`＝**「源列表条目 :CMakeLists 行号」**写法，不是源文件行号。现测 `CMakeLists.txt:408` 正是 `updater/src/electron_feed.cpp`；`406` 是该条首次入库笔 `84ff572` 时的行号（WP-10 列），换算表本身正确。另 `NO-SUCH-PATH` 128 条基本＝跨仓引用（mote `shell/…`、mdpad `src/…` 与 `generated/command_registry.gen.cpp:216-225`、electron 上游 TS），本仓 `generated/command_registry.gen.cpp` 只有 56 行属正常。**残留风险面**＝v2／`updater-back` 同名件的**界内**锚点共 61 格，行号判据抓不到语义错树，只能靠带目录写路径或人工读；本轮只对上述六格下结论，余者未逐一判语义。

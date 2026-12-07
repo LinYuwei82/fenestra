@@ -172,3 +172,5 @@ NSIS 安装脚本、`/D=` 安装目录约定、`manifest-windows` 平台包对�
 > 历史段落不改写，仅本条追加。
 > 本稿 `README:627`、`README.md:627,642` 两处锚的现位：NSIS「静默执行安装器」口径在 `README.zh-cn.md:649`、`:667`；
 > 原行号 627/642 在翻根前的根 README 里已落在空行与无关代码行上（实测），勿按原号直接取文。
+
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:29` 的 `updater/src/updater.cpp:311-320`（防重放游标）现应读作 `updater-back/src/updater.cpp:311-320`＝v1 搬家留下的「号对、树错」；v2 同名件 166 行。详见 `docs/updater-electron-comparison.md` §12 末段 dated 块，本稿正文不改写。

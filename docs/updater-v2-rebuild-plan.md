@@ -1017,3 +1017,5 @@ CI 面（per-job）本轮仍只在推后才可取；本笔追加不改变「未�
   v2 门本身。真值见 §27.1：v2 门在 `:378→:380`。引用门号前须排除 `_BACK`。
 - **面 2 的规则相对 WP-12 父提交**，不是相对 `01e8245`：源自 `01e8245` 的格子要叠面 1（例：`:378` 的 v2 门→`:380` 属面 1，
   `:570` 的 `release_chain_v2`→`:621` 是面 1＋面 2 之和）。只拿一条「+9」外推会错。
+
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:106` 那句旧 README 契约的锚 `updater/include/fns/updater/updater.h:76` 现越界＝v1 已整体搬到 `updater-back/include/fns/updater_back/updater.h:76`（行号同值）。另 `:706`／`:811` 的 `electron_feed.cpp :406`／`:408` 是**源列表条目在 `CMakeLists.txt` 的行号**，非源文件行号（现测 `CMakeLists.txt:408` 正是该条，`:406` 为其首次入库笔 `84ff572` 时的位置）。映射与判据见 `docs/updater-electron-comparison.md` §12 末段 dated 块；本稿正文不改写。

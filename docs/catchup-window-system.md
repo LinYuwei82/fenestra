@@ -575,3 +575,5 @@ F4 材质（独立一档，含 Win 版本闸表）；F5 消息框；F6 http WP-A
 > 手册在 `README.zh-cn.md`。本稿内不带行号的 `README` 引用按此理解；带行号的锚按两段位移换算（684 行逐行实测）：原行号 ≤ 396 → 现文 = 原 − 10（手册头部英文摘要块删除所致）；原行号 ≥ 397 → 现文 = 原 − 8（#10 WP-F 在「发布与代码签名」章追加 2 行）。
 > 旧第 17 行起逐行对齐，684 行仅 3 处不符＝被改写的「文档」英文入口行、旧 447 行（#10 WP-F 重写）与旧 695 行（许可笔 Apache-2.0→MIT）。个别锚在翻根前已随手册正文增长而漂移，引用前回 `README.zh-cn.md` 现文核对。
 > 历史段落不改写，仅本条追加。
+
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：`:4` 注记里的 `updater/include/fns/updater/updater.h:87`（`Updater::check_now()`）现应读作 `updater-back/include/fns/updater_back/updater.h:87`＝纯搬家、行号同值；同行 `generated/command_registry.gen.cpp:216-225` 与 `src/commands.cpp:190` 属 **mdpad** 侧文件（本仓同名生成件仅 56 行；现测 mdpad 那件 259 行、其 `src/commands.cpp:190`＝`UpdateInfo update_check()`），非缺陷。详见 `docs/updater-electron-comparison.md` §12 末段 dated 块。

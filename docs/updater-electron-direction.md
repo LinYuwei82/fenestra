@@ -251,3 +251,5 @@
    **只开 `FENESTRA_ENABLE_UPDATER_BACK`**（证「回退姿势单门可用」，故该档不再注册 `cli_release_exec`）。
    本稿第 3 节 D3「YAML 只出现在发布链一侧」的落点＝`gen_release_manifest.py --from-latest-yml`。
    旧档用例数按平台不同（mac 实测 BACK 单开比默认多 11 例，Windows 另有 `relaunch_win_back`）。
+
+> **dated 锚点校正（2026-12-08 00:05 · 主线）**：本稿 `:24`／`:40`／`:41`／`:42` 四行引的 `updater/include/fns/updater/updater.h:76-78`、裸 `updater.h:77-78`／`:89-98`、`updater/src/updater.cpp:104-121`／`:154-166` 都是**v1 搬家前的路径**——号对、树错：v1 现为 `updater-back/include/fns/updater_back/updater.h` 与 `updater-back/src/updater.cpp`（同区间逐字命中），而 v2 同名件分别只有 56／166 行（头那格已越界，源那格界内错树）。本稿正文按「历史正文不改写」保留原样；逐格现读映射与被排除的假阳性见 `docs/updater-electron-comparison.md` §12 末段 dated 块。
