@@ -402,6 +402,8 @@ if(FENESTRA_ENABLE_UPDATER)
         updater/src/events.cpp
         updater/src/install.cpp
         updater/src/service.cpp
+        # WP-10 降维兼容第二阶：吃 electron 的 latest.yml（轻量 YAML 读取进清单来源层）。
+        updater/src/electron_feed.cpp
     )
     target_include_directories(fns_updater PUBLIC updater/include)
     target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
@@ -559,6 +561,19 @@ if(FENESTRA_ENABLE_UPDATER)
     target_link_libraries(cancel_event_test PRIVATE fns_updater)
     fns_apply_warnings(cancel_event_test)
     add_test(NAME cancel_event COMMAND cancel_event_test)
+
+    # WP-10：electron latest.yml 读取面（结构严格性＋相对地址＋序号派生）与接入后的整条信任根。
+    add_executable(electron_feed_test updater/tests/electron_feed_test.cpp)
+    target_include_directories(electron_feed_test PRIVATE updater/src)
+    target_link_libraries(electron_feed_test PRIVATE fns_updater)
+    fns_apply_warnings(electron_feed_test)
+    add_test(NAME electron_feed COMMAND electron_feed_test)
+
+    add_executable(electron_chain_test updater/tests/electron_chain_test.cpp)
+    target_include_directories(electron_chain_test PRIVATE updater/src)
+    target_link_libraries(electron_chain_test PRIVATE fns_updater)
+    fns_apply_warnings(electron_chain_test)
+    add_test(NAME electron_chain COMMAND electron_chain_test)
     endif()
 
 endif()
