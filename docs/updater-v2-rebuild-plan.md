@@ -370,3 +370,49 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
 - **后置判据**：`.github/` 内 0 命中；`format.sh --check` rc=0（CI 同版 21.1.8）；`check_line_limit.py` OK；
   `check_docs_i18n_parity.py` OK；两棵树重编 0 编译告警、ctest **112/112** 与默认 OFF **88/88**。
 
+## 16. 落地轮（dated 2026-12-07 · WP-5 落地与调度）
+
+- **交付面**：`updater/{include/fns/updater,src}/{apply,apply_detail,apply_verify,apply_win,pe_probe,events,install,service}`
+  ＋测试七 TU（`pe_probe`／`nsis_verify`／`apply`／`events`／`install`／`service`／`service_policy`），全部在
+  `FENESTRA_ENABLE_UPDATER` ＋ `FENESTRA_BUILD_TESTS` 门内注册（默认 OFF 的树用例数不变）。
+  收暂存面时按本会话记忆列清单，漏了 `src/pe_probe.cpp`（声明在 `apply_detail.h`、实现单独成文，故容易被漏）：
+  该文件未入库时工作树仍全绿，只有从提交树重配才暴露 ON 树引用缺失源。**判据改为提交前 `git status --short`
+  的 `??` 必须为空**，而非依赖自记的文件清单。
+- **对 §5 表的一处偏差（有意）**：`quit_and_install`／`install_pending_at_startup` 挂在 **`UpdaterService`**
+  而非 `AutoUpdater`。理由＝这两个动作要发 `Applying`／`Applied` 事件，而事件总线属于服务层；
+  `AutoUpdater` 保持「取清单＋取包」的无策略纯函数面，宿主可以只用它而不引入调度线程。
+- **v2 相对 v1 的两处实质改进**（不是改名）：
+  ① macOS 解包由 `std::system("/usr/bin/ditto …" ＋ shell 引号)` 改成 **`posix_spawnp` 参数数组**，
+  包路径里的 `'`／`$`／反引号／空格不参与解析——用例直接用一枚名为 `we ird '$\`x.app.zip` 的真 zip 钉住；
+  ② PE 判定补 `e_lfanew` 的**越界与回绕守卫**（`e_lfanew > size`、`e_lfanew + 6 > size`），
+  v1 靠 `seekg` 失败被动兜住，`0xFFFFFFFF` 这类内容会把流搞坏后按「读不到」蒙混。
+- **裁决 C 的 WP-5 侧信任根案**＝`install_test` 的「成品摘要复核先于 apply」：标记合法但落盘包被改动
+  ⇒ `HashMismatch`，且 `apply_calls == 0` 作计数反向锚（顺序写回「先装后验」即显形），连包带标记一起摘掉。
+- **本笔抓到的一个真缺陷（产品码，非测设）**：`UpdaterService::tick()` 在持 `mu_` 的落账段末尾调
+  `emit_error()`，而 `emit_error` 自己要取 `mu_` ⇒ 首轮失败即自死锁。`sample` 栈实证
+  （`main → tick (service.cpp:164) → emit_error (service.cpp:75) → __psynch_mutexwait`，
+  快照 `/tmp/wp5-deadlock-sample.txt`）；修＝落账段收进内层作用域，事件一律发在锁外。
+  还原该修法（把 emit 挪回锁内）后用例挂死 8s 无输出＝A9 锚，不是靠推理判的。
+- **测设自纠（四处，全部记原判断为何错）**：
+  ① 我最初把 M-E 写成「`1.4.2` 对 `1.4.2.0`／` 1.4.2 ` 应通过」，与 `Version` 的**恰好三段、纯数字、不 trim**
+  契约冲突（`updater/include/fns/updater/version.h:12`），且 `apply_verify.cpp` 的注释举了同一个错例——
+  两处一起改：用例改钉 `01.4.2`/`1.4.02` 通过、`1.4.2.0`/带空白/带前缀判红，注释写明「宽容度以
+  `parse_version` 的语法为界，归一是调用方 `version_probe` 的职责」；
+  ② `fs::permissions(p, exec_bits, ec)` 第三参默认 `change_perms`＝**替换**全部位，脚本变成 `--x--x--x`
+  后 `execv` 报 EACCES ⇒ relaunch 子进程 127；要 `perm_options::add`；
+  ③ `CHECK(log == std::vector<std::string>{"a", "b"})`＝函数式宏里的花括号逗号被当参数分隔，
+  一律先具名再断言；桩 lambda 两支返回类型不同（`unexpected`／`expected`）必须显式写返回类型；
+  ④ `install_test` 的「形态」节**故意**在 `dl` 留坏标记（读侧不自动清理是要钉的行为），
+  下一节因此假红——补装节从清空目录开始并注明原因，而不是把上节改成「读完就删」。
+- **变异锚九把（逐把落刀→grep 回读新串→构建→红因命中点名断言→还原→`cmp` 逐字节同→重编回绿）**：
+  A1 停用 M-C／A2 M-E 退化成字符串等值／A3 `pre_apply` 挪到 apply 之后／A4 停用待装摘要复核／
+  A5 PE 白名单放进 Itanium／A6 `unsubscribe` 不再幂等／A7 停用 DeferredAtStartup 默认档／
+  A8 停用单飞／A9 emit 挪回锁内（挂死型）。九把全闭环。
+  **判例＝还原侧也要 settle**：第一轮 A2/A5/A8 报「还原后仍红」，源码已逐字节还原而 `.o` 未被判过期
+  ＝stale 二进制假红；两侧都 `sleep 1.2 + touch` 重跑才九把齐。
+- **后置判据**：ON 树 ctest **119/119**（112→119＝本笔七例）、默认 OFF 树 **88/88**、两棵树 0 编译告警；
+  `check_line_limit.py` OK（`service_test` 原 503 行按结构拆成两 TU＋共用 `service_test_support.h`，未加豁免）；
+  `format.sh --check` rc=0（CI 同版 21.1.8）；`fuzz_seed_replay` 32 seed 全 OK（本层入口是路径与
+  已验签清单，不新增 wire 面种子）。
+- **残项（交 WP-6）**：`gen_release_manifest.py` 出 v2、`fns-sign` 新语义（`key_id`＋`--from-latest-yml`）
+  与解耦 v1 base64／信封、v1 清单以 `UnsupportedSchema` 拒绝的发布链演练。
