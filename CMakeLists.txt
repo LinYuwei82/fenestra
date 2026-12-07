@@ -402,6 +402,11 @@ if(FENESTRA_ENABLE_UPDATER)
     )
     target_include_directories(fns_updater PUBLIC updater/include)
     target_link_libraries(fns_updater PUBLIC fns_crypto fns_http)
+    # 装后校验的默认版本回读用 GetFileVersionInfo*/VerQueryValue＝version.lib（与备用档同规格；
+    # mac／Linux 不编译该分支，故本机绿不代表 Windows 能链上）。
+    if(WIN32)
+        target_link_libraries(fns_updater PUBLIC version)
+    endif()
     fns_apply_warnings(fns_updater)
 
     if(FENESTRA_BUILD_TESTS)
