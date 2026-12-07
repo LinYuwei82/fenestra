@@ -50,7 +50,24 @@ jobs:
 
       - name: Build soak target
         shell: bash
-        run: cmake --build build-soak --target soak_probe --parallel 2
+        run: |
+          # --config 只有多配置生成器（windows runner 默认的 VS）吃，单配置生成器忽略；
+          # 但必须传：不传时 Windows 落的是 Debug 二进制，RSS／fd 门限口径直接失真。
+          cmake --build build-soak --target soak_probe --config Release --parallel 2
+          # 产物路径按生成器分层：Windows 多配置在 Release/ 子目录且带 .exe。
+          # 判例（2026-12-07 首跑）＝硬编 ./build-soak/soak_probe 让 Windows 四个用例全
+          # exit=127（No such file）＝长跑步从未起跑，却被记成一轮长跑账。
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            probe="./build-soak/Release/soak_probe.exe"
+          else
+            probe="./build-soak/soak_probe"
+          fi
+          if [ ! -f "$probe" ]; then
+            echo "::error::soak_probe 未落在 $probe＝生成器分层与预期不符，先查上面的 Build"
+            find build-soak -type f -name 'soak_probe*' | head -20
+            exit 1
+          fi
+          echo "PROBE=$probe" >> "$GITHUB_ENV"
 
       - name: Short gates and mutation anchors
         shell: bash
@@ -67,18 +84,18 @@ jobs:
             if [ "$rc" -ne 0 ] && [ "$rc" -ne 77 ]; then rc_sum=$((rc_sum + 1)); fi
             echo "::endgroup::"
           }
-          run_case gate_null ./build-soak/soak_probe --platform null \
+          run_case gate_null "${PROBE}" --platform null \
             --duration 40 --interval 1 --label nightly-null --churn-windows 2
-          run_case anchor_rss ./build-soak/soak_probe --platform null \
+          run_case anchor_rss "${PROBE}" --platform null \
             --duration 20 --interval 1 --anchor rss --label nightly-rss
-          run_case anchor_slot ./build-soak/soak_probe --platform null \
+          run_case anchor_slot "${PROBE}" --platform null \
             --duration 20 --interval 1 --anchor slot --label nightly-slot
-          run_case anchor_handle ./build-soak/soak_probe --platform null \
+          run_case anchor_handle "${PROBE}" --platform null \
             --duration 20 --interval 1 --anchor handle --label nightly-handle
           if [ "$RUNNER_OS" != "Windows" ]; then
-            run_case anchor_fd ./build-soak/soak_probe --platform null \
+            run_case anchor_fd "${PROBE}" --platform null \
               --duration 20 --interval 1 --anchor fd --label nightly-fd
-            run_case anchor_zombie ./build-soak/soak_probe --platform null \
+            run_case anchor_zombie "${PROBE}" --platform null \
               --duration 20 --interval 1 --anchor zombie --label nightly-zombie
           fi
           echo "short_gate_failures=$rc_sum" >> "$GITHUB_ENV"
@@ -106,7 +123,7 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then launcher=(xvfb-run -a); fi
           rc=0
           {
-            ${launcher[@]+"${launcher[@]}"} ./build-soak/soak_probe --platform host \
+            ${launcher[@]+"${launcher[@]}"} "${PROBE}" --platform host \
               --duration "$secs" --interval "$step" --label "nightly-${RUNNER_OS}" \
               --churn-windows 2 --reload-main
           } > "soak-out/soak-host-${RUNNER_OS}.log" \
