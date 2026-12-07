@@ -1,0 +1,8 @@
+# H255 · 缺陷 D2 复现（第二台机）：manifest_test 在含 /utf-8 的 CXX_FLAGS 下仍 C3850
+# build-plain 的 CMAKE_CXX_FLAGS = /EHsc /DpgKnownCertificate=pgKnownSubject /wd4127 /utf-8
+# 采集 2026-12-07T12:18:30Z
+
+  manifest_test.cpp
+C:\fns-lineD-20261207\updater\tests\manifest_test.cpp(101,5): error C3850: “\uD83D”: 通用字符名称指定的字符无效 [C:\fns-lineD-20261207\build-plain\manifest_test.vcxproj]
+C:\fns-lineD-20261207\updater\tests\manifest_test.cpp(101,5): error C3850: “\uDE00”: 通用字符名称指定的字符无效 [C:\fns-lineD-20261207\build-plain\manifest_test.vcxproj]
+C:\fns-lineD-20261207\updater\tests\manifest_test.cpp(114,5): error C3850: “\uD83D”: 通用字符名称指定的字符无效 [C:\fns-lineD-20261207\build-plain\manifest_test.vcxproj]

@@ -1,0 +1,10 @@
+fns: release dry-run (只读，零写操作)
+fns: project=D:\fns-lineD-20261207\out-tier\tier_keyless tag=v9.9.9 channel=stable
+fns: trust_tier: simple ＝ keyless：sign(manifest) 跳过、verify 改核裸清单（应用侧须走 Simple 档）
+fns: 阶段: plan -> build -> package -> sign(binary) -> manifest -> sign(manifest) -> verify -> upload-assets -> tag -> publish-release -> status
+fns: target zip: 计划产出
+fns: 凭据 fns-sign: keyless 通道不需要（配 secret_key_ref 即回到签名通道，届时必需要件）
+fns: 凭据 secret_key_ref : 未配置（keyless 通道按设计为空）
+fns: 远端 Release: 不存在 (fns-test/stub v9.9.9)
+fns: 交互门: 到达 upload-assets 前默认停等确认；--yes 跳过（CI 用）
+fns: dry-run 完成（零写操作）

@@ -1,0 +1,1 @@
+fns: release.public_key 已填则须为 64-hex（keyless 通道可整体留空）

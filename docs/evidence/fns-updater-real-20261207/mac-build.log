@@ -1,0 +1,72 @@
+[ 14%] Building C object CMakeFiles/fns_crypto.dir/crypto/third_party/tweetnacl/tweetnacl.c.o
+[ 28%] Building OBJCXX object CMakeFiles/fns_http.dir/src/platform/http/http_apple.mm.o
+[ 28%] Building CXX object CMakeFiles/fns_crypto.dir/crypto/src/signature_tweetnacl.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_crypto.dir/crypto/src/tweetnacl_randombytes.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_http.dir/src/http/http_range.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_crypto.dir/crypto/src/sha512.cpp.o
+[ 28%] Linking CXX static library libfns_crypto.a
+[ 28%] Built target fns_crypto
+[ 28%] Linking CXX static library libfns_http.a
+[ 28%] Built target fns_http
+[ 28%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/http_system.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/http.cpp.o
+[ 28%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/json.cpp.o
+[ 42%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/version.cpp.o
+[ 42%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/keyring.cpp.o
+[ 42%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/channel.cpp.o
+[ 42%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/base64.cpp.o
+[ 57%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/manifest.cpp.o
+[ 57%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/state.cpp.o
+[ 57%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/updater.cpp.o
+[ 71%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/feed.cpp.o
+[ 71%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/download.cpp.o
+[ 71%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/apply.cpp.o
+[ 71%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/apply_verify.cpp.o
+[ 71%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/apply_win.cpp.o
+[ 85%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/pe_probe.cpp.o
+[ 85%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/pkg_sign.cpp.o
+[ 85%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/events.cpp.o
+[ 85%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/install.cpp.o
+[ 85%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/electron_feed.cpp.o
+[100%] Building CXX object CMakeFiles/fns_updater.dir/updater/src/service.cpp.o
+[100%] Linking CXX static library libfns_updater.a
+[100%] Built target fns_updater
+[100%] Building CXX object CMakeFiles/service_policy_test.dir/updater/tests/service_policy_test.cpp.o
+[100%] Linking CXX executable service_policy_test
+[100%] Built target service_policy_test
+[ 12%] Built target fns_crypto
+[ 25%] Built target fns_http
+[ 87%] Built target fns_updater
+[ 87%] Building CXX object CMakeFiles/install_test.dir/updater/tests/install_test.cpp.o
+[100%] Linking CXX executable install_test
+[100%] Built target install_test
+[ 14%] Built target fns_crypto
+[ 28%] Built target fns_http
+[100%] Built target fns_updater
+[100%] Building CXX object CMakeFiles/options_test.dir/updater/tests/options_test.cpp.o
+[100%] Linking CXX executable options_test
+[100%] Built target options_test
+[ 14%] Built target fns_crypto
+[ 28%] Built target fns_http
+[100%] Built target fns_updater
+[100%] Building CXX object CMakeFiles/apply_test.dir/updater/tests/apply_test.cpp.o
+[100%] Linking CXX executable apply_test
+[100%] Built target apply_test
+[ 14%] Built target fns_crypto
+[ 28%] Built target fns_http
+[100%] Built target fns_updater
+[100%] Building CXX object CMakeFiles/events_test.dir/updater/tests/events_test.cpp.o
+[100%] Linking CXX executable events_test
+[100%] Built target events_test
+[ 12%] Built target fns_crypto
+[ 25%] Built target fns_http
+[ 87%] Built target fns_updater
+[100%] Building CXX object CMakeFiles/cancel_event_test.dir/updater/tests/cancel_event_test.cpp.o
+[100%] Linking CXX executable cancel_event_test
+[100%] Built target cancel_event_test
+[ 14%] Built target fns_crypto
+[ 28%] Built target fns_http
+[100%] Built target fns_updater
+[100%] Building CXX object CMakeFiles/release_chain_v2_probe.dir/updater/tests/release_chain_v2_probe.cpp.o
+[100%] Linking CXX executable release_chain_v2_probe
+[100%] Built target release_chain_v2_probe

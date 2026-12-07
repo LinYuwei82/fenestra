@@ -1,0 +1,14 @@
+# H255 (192.168.2.125) · Windows 11 10.0.26300.9974 · MSVC 19.44.35230 · SDK 10.0.22621.0
+# 树 C:\fns-lineD-20261207 · 源＝同一快照 e0ec3aba…（钉 5f2a3e2）· build-plain（CXX_FLAGS 含 /DpgKnownCertificate=pgKnownSubject /EHsc /wd4127 /utf-8，见 h255-build-undef.log 的 D1）
+# 用途＝① 的**第二台 Windows 独立复现**：cli_release（tier 五态夹具）＋cli_release_exec（含 §10 chain_keyless／§11 chain_keyres）
+# 采集 2026-12-07T12:18:53Z
+
+Test project C:/fns-lineD-20261207/build-plain
+    Start 72: cli_release
+1/2 Test #72: cli_release ......................   Passed    2.93 sec
+    Start 73: cli_release_exec
+2/2 Test #73: cli_release_exec .................   Passed   29.35 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =  32.29 sec

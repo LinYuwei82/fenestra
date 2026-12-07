@@ -868,3 +868,85 @@ WP-0 与 WP-1 **必须分两笔推**，中间不留混合态。
 - 同轮锚点定稿（`ce63e02` 后 `CMakeLists.txt` ＝ 2029 行，主线逐格现测）：`feed:504`／`security_level:555`／
   `electron_chain:580`／`async_download:587`／契约 `release_chain_v2:621`／BACK 门 `:1647`／`update_back` e2e `:1741`。
 
+## 25. 真机取证轮（dated 2026-12-07 · 线 D：三块真机账分列，只追加不删 §22 原账）
+
+- 证据面＝`docs/evidence/fns-updater-real-20261207/`（41 件＋`MANIFEST` 可 `shasum -a 256 -c` 逐件复算）。
+  **源基线**：三台与本机均跑同一 tar 快照 `e0ec3aba5a8a0db0e0b18c87d445438ac5bc1a3675d6e07fbc0c81c9e495b068`
+  ＝`git archive 5f2a3e2…`（1308 文件；两台 Windows 上用 `certutil` 复算同值＝三台同源是实证）。
+  **本账只钉 `5f2a3e2`**：落账时本机 HEAD 已连进 7 笔（顶 `e48649e…`，现测），其中 `aaa1f12`（线 A
+  注入源凭据门，动 `updater/src/feed.cpp`＋`feed.h`）与 `ce63e02`（WP-12 异步取包面）在本轮快照之后
+  ⇒ 凭据门与 `async_download` **不在本轮任何一格内**，勿移花接木。
+- **① Windows keyless 执行链＝判据三条齐，且两台 Windows 独立复现**：
+  全链跑到交互门前（`sign(manifest): 跳过` → `裸清单核过三件（version＋全 https＋payload 非空），seq=3`
+  → `交互门: 即将写远端` → `非交互终端且未传 --yes＝停`，停在 `upload-assets` 之前）；
+  远端零写取最强形态＝桩 journal 文件**根本不存在**（两条用例各一件 `NO`）；残留信封反证＝手工塞
+  `manifest-*.json` 后链停在 `verify` 报「keyless 通道却有…信封残留…停手」，且不进 `裸清单核过三件`、
+  不达交互门。tier 五态夹具（`tier_keyless`/`default`/`bogus`/`half`/`keyed`）逐条 stdout 已入库。
+  回归账：Win200 `#83 cli_release Passed 2.58s`＋`#84 cli_release_exec Passed 30.19s`（真 `fns-sign.exe`
+  `2a0c596e…` 在册）；**H255 `#72/#73` 同两本亦 100% Passed（2.93s／29.35s）**＝判据集跨 SDK
+  （26100 vs 22621）成立。§22 末句「Windows 执行链的 keyless 面未跑／真机面未跑」自本笔起**结清**。
+- **② Debian13 v2 面＝全新 binaryDir 三门全 ON，逐件绿**：GCC 14.2.0、libcurl 传输、zstd、WebKitGTK
+  **2.54.3**（机上 `pkg-config` 现测）＋libsecret 使能（configure 回显逐行入库）。选档理由＝一册同压
+  v2 单元（门 `CMakeLists.txt:380`，注册 `feed:502`/`security_level:553`/`pkg_sign:559`/`cancel_event:565`/
+  `electron_feed:572`/`electron_chain:578`）＋契约（`fns-sign` 门 `:586-597`、注册 `:607`）＋BACK e2e
+  （门 `:252`/`:1638`，`update_back` `:1731-1732`）；该快照无 `async_download`，故 v2 单元是 **24 项**
+  而非 §24.1 口径的 25 项。结果＝v2 单元 **24/24 Passed**、`release_chain_v2 Passed 0.34s`、
+  `e2e_update_back Passed 1.24s`（`xvfb-run -a`）、策略 6 项机上直跑 ALL PASS。
+  **Xvfb 不给像素证据**（手法真源既有判例）⇒ 本账只交断言面，未做注入桩／观感取证。
+- **③ 安装策略三平台各一格（代码路径全实机）**：Windows `service_policy_test.exe ab931440…`／
+  Linux `c2e8e246…`／macOS `95d80349…` 三格 ALL PASS，断言集＝默认 `DeferredAtStartup` 只写标记且
+  `apply_calls==0`＋零事件、`ImmediateOnQuit` 装完 `[applying, applied]` 且不留重复标记、
+  `RelaunchNow` 空目标 `ApplyUnsupported`＋`apply_calls==0`（反向锚）、三处无策略/失败/缺策略不得静默成功。
+  macOS 同轮补强：24/24 含 `manifest` ＋契约＝**25/25 Passed 且无任何规避旗标**（对照 ①② 的 D1／D5），
+  即下述 D2／D3 是 Windows 专属而非跨平台通病。**待真人格子（不得用 CI／本机代称）**：三台的
+  「重启后补装是否真起来」「GUI 会话内安装的同意框与首启新版本」「Debian 真桌面自启与真合成器透明」
+  「装完是否真起了新版本」（本轮只到 marker 写入与 apply 调用面）。
+- **真机撞出的五条缺陷（只记账，本笔未改一字节源）**：
+  - **D1** `updater/src/pkg_sign.cpp:57` 用 `file.pgKnownCertificate`，SDK 22621（`wintrust.h:217`）与
+    26100（`wintrust.h:220`）均已名 `pgKnownSubject` ⇒ 未加旗标的 Windows v2 构建**编不过**，两台复现。
+  - **D2** `updater/tests/manifest_test.cpp:101`／`:114` 的 `R"({"a":"\uD83D\uDE00"})"` 在 MSVC 19.44
+    报 C3850，**`/utf-8` 已实测不是解**（H255 带旗标仍同三错）⇒ Windows 上 `manifest_test.exe` 无产物，
+    Win200 v2 单元只能 **23/24**（`#22 Not Run`）。
+  - **D3** `release_chain_v2` 在 Windows 两机同点失败＝`release_chain_v2_probe.cpp:141 taken.has_value()`，
+    **根因已实测非推断**：隔离副本插一行 DIAG 后回显 `err=package untrusted`＋
+    `asset=…windows-x64-unsigned.exe`＋`trust=0`。机制＝`config.h:62` 默认 Simple → `updater.cpp:22-24`
+    置 `RequirePlatformSignature` → `download.cpp:154` 落地前核包体签名 → `pkg_sign.cpp:43-46` 对 `.exe`
+    为真 → 桩包过不了 `pkg_sign.h:46-48`。Linux（`:150-153` 恒 false）／mac（`:85-87` 只认 `.app`）落
+    `Unsupported` 放行故绿。⇒ **契约用例的夹具形态与档位不自洽**（该行为本身在 `pkg_sign_test.cpp:270`
+    是正向断言），修法四选一等后续码笔；本轮不动源。
+  - **D4** `e2e_update_back` 在 Win200 ＝ `***Skipped`（SSH services 会话无桌面，`e2e_guard` 返 77）：
+    测设事实而非产品红，Windows 真机 GUI 端到端**未收**，归入 ③ 的待真人格。
+  - **D5** `pkg_sign.cpp:31` 的 `extension_of()` 在 Linux `#else` 分支无人用 ⇒ `-Werror=unused-function`
+    红，本轮以 `-Wno-unused-function` 规避（mac／Windows 两支都用到它，只在 Linux 显形）。
+- **连带口径问题（本笔只上交裁定，不改文档口径）**：Windows 发布物现为 `-unsigned`（本轮 keyless 链里
+  亦实测 `sign(binary) windows authenticode: skipped(no-credential)`），而客户端默认 Simple 档在 Windows
+  对 `.exe` 要求包体签名 ⇒ 一旦下游接默认档，**自家未签 Windows 包会被自家更新器拒**。现测 `git grep`
+  ＝仓内除 `tools/cli/src/release_config.h:23` 注释外无任何调用点设 `security_level`（下游尚未接入），
+  故影响面暂只在未来狗粮。结法＝「Windows 包上 Authenticode」或「文档写明 Simple 档在 Windows 需已签包，
+  未签场景须宿主显式降 `High`」二选一，须另笔且晚于真机验收。
+- **仍开的面（不得据本笔称绿）**：CI 面本笔未推未取 per-job（§22 口径不变）；未做任何发版／tag／dispatch／
+  仓库变量写入；D1／D2／D5 的修法是码笔活，本轮只交付证据；真机残项目录清单见 `README.md` 末段（逐项裁后删）。
+
+## 25.1 落账后的修复笔指针（dated 2026-12-07 · 只追加，§25 原账一字不动）
+
+§25 交付的是**修前树** `5f2a3e2` 的原证；本笔取证轮未改一字节源。落账之后，同一批缺陷在主干各自落地：
+
+| §25 条目 | 主干笔（现测 sha） | 落法 |
+| --- | --- | --- |
+| D1 `pgKnownCertificate` | `25e80a2402fe…` | 成员名更正为 `pgKnownSubject`（值与语义不变），不再需要 `/D…` 规避位 |
+| D2 代理对夹具 C3850 | `25e80a2402fe…` | 两处 raw 串改转义普通串，喂解析器的字节序列逐字不变 |
+| D5 Linux unused 助手 | `25e80a2402fe…` | `extension_of()` 收进 `#if defined(_WIN32) \|\| defined(__APPLE__)`，无压警告旗标 |
+| D3 契约档位串面 | `20a1c0bcc057…` | 探针取包腿显式 `High`（走 `DigestOnly`），不在用例加平台 `#if`、不改夹具扩展名 |
+| D3 的 harness 红 | `22102735f701…` | 捕获口径退回 `OUTPUT_VARIABLE` 的 GBK 重编码坑，改 `OUTPUT_FILE`＋`file(READ)` |
+| §25 连带口径 | `4572a869b91f…`（CLI 出声）＋`1ca1bbc21448…`（中英 api 段） | 未签 Windows 包在发布现场补一行预警＋两条出口写进文档真源 |
+
+**修后面的账不落在此处**：`2210273` 的正文自述 H255 契约用例修复后 `Passed`（含变异锚），那是**该笔自己的取证**，
+非本轮复跑。本目录 `win200-*`／`h255-*` 日志仍是修前树证据，其有效性正是那些修复笔的来处。
+
+**因此 §25 末段「仍开的面」按修后 HEAD 收窄为三条**（引用本节前先核这三格是否已有人收）：
+
+1. 修后 Windows 全新 `binaryDir` **无规避旗标**复编（验 D1／D2／D5 的刀真落）＋ v2 单元 Windows 全量（修前＝23/24）；
+2. 修后 Windows keyless／tier 链在新 HEAD 复跑（§25 ① 的账钉 `5f2a3e2`，源改后未重取）；
+3. §25 ③ 的「待真人」格子一格未动，Windows 真机 GUI 端到端（D4）仍开。
+
+CI 面（per-job）本轮仍只在推后才可取；本笔追加不改变「未发版／未 tag／未 dispatch／未设仓库变量」的硬禁区实况。

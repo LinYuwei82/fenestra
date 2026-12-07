@@ -1,0 +1,20 @@
+# macOS 真机面 · v2 单元 24 项＋契约 release_chain_v2 · 隔离源 /tmp/fns-lineD-mac/src
+# 源＝git archive 5f2a3e2ee03e172005b1cd43839af763a2ad585a（与 Win200/Debian13 同一快照 sha256 e0ec3aba…）
+# configure: FENESTRA_ENABLE_UPDATER=ON FENESTRA_ENABLE_SIGN=ON FENESTRA_ENABLE_UPDATER_BACK=ON FENESTRA_BUILD_TESTS=ON · AppleClang 17.0.0.17000604 · Release
+# 无任何规避旗标即编过（对照 Windows 的 /DpgKnownCertificate 与 Linux 的 -Wno-unused-function）
+# 采集 2026-12-07T12:14:40Z
+
+      Start 36: pkg_sign
+21/25 Test #36: pkg_sign .........................   Passed    0.35 sec
+      Start 37: cancel_event
+22/25 Test #37: cancel_event .....................   Passed    0.01 sec
+      Start 38: electron_feed
+23/25 Test #38: electron_feed ....................   Passed    0.23 sec
+      Start 39: electron_chain
+24/25 Test #39: electron_chain ...................   Passed    0.23 sec
+      Start 40: release_chain_v2
+25/25 Test #40: release_chain_v2 .................   Passed    0.41 sec
+
+100% tests passed out of 25
+
+Total Test time (real) =   5.27 sec

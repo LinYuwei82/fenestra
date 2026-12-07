@@ -1,0 +1,1 @@
+fns: release.secret_key_ref：secret_key_ref 前缀不在白名单（§5.1：只支持 env:VAR（值＝路径）与 file:PATH）

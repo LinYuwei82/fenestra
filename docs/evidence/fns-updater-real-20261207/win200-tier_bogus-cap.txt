@@ -1,0 +1,1 @@
+fns: release.trust_tier 取值非法 "Simple"（合法：high | simple；缺省＝high。simple 且不配 secret_key_ref＝零凭据裸清单发布）

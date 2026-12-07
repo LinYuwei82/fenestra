@@ -1,0 +1,261 @@
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  generator.cpp
+  emitter.cpp
+  parser.cpp
+  validator.cpp
+  visitor.cpp
+  type_map.cpp
+  lexer.cpp
+  正在编译...
+  generator.cpp
+  parser.cpp
+  visitor.cpp
+  type_map.cpp
+  validator.cpp
+  lexer.cpp
+  emitter.cpp
+  fns_cmdgen.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_cmdgen.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  icon.cpp
+cl : 命令行  warning D9025: 正在重写“/W1”(用“/w”) [D:\fns-lineD-20261207\build-upd\fns_icon.vcxproj]
+  stb_impl.cpp
+  正在编译...
+cl : 命令行  warning D9025: 正在重写“/W1”(用“/w”) [D:\fns-lineD-20261207\build-upd\fns_icon.vcxproj]
+  stb_impl.cpp
+  icon.cpp
+  fns_icon.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_icon.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  embed.cpp
+  dev_server.cpp
+  templates_project.cpp
+  release_pipeline.cpp
+  templates.cpp
+  main.cpp
+  release_config.cpp
+  package_cmd.cpp
+  release_remote.cpp
+  templates_common.cpp
+  release_stages.cpp
+  release_secret.cpp
+  package_resources.cpp
+  templates_extra.cpp
+  release_trust.cpp
+  release.cpp
+  cli_common.cpp
+  proc.cpp
+  正在编译...
+  embed.cpp
+  templates_extra.cpp
+  release_stages.cpp
+  release.cpp
+  main.cpp
+  templates_common.cpp
+  package_resources.cpp
+  templates.cpp
+  release_config.cpp
+  dev_server.cpp
+  templates_project.cpp
+  release_trust.cpp
+  release_remote.cpp
+  package_cmd.cpp
+  release_secret.cpp
+  release_pipeline.cpp
+  cli_common.cpp
+  proc.cpp
+  fns_cli.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  tweetnacl_randombytes.cpp
+  signature_tweetnacl.cpp
+  sha512.cpp
+  正在编译...
+  tweetnacl_randombytes.cpp
+  signature_tweetnacl.cpp
+  sha512.cpp
+  tweetnacl.c
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  http_range.cpp
+  http_winhttp.cpp
+  正在编译...
+  http_winhttp.cpp
+  http_range.cpp
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  channel.cpp
+  json.cpp
+  version.cpp
+  manifest.cpp
+  http_system.cpp
+  http.cpp
+  keyring.cpp
+  base64.cpp
+  apply_win.cpp
+  apply_verify.cpp
+  state.cpp
+  feed.cpp
+  updater.cpp
+  apply.cpp
+  pe_probe.cpp
+  download.cpp
+  pkg_sign.cpp
+  events.cpp
+  service.cpp
+  install.cpp
+  electron_feed.cpp
+  正在编译...
+  channel.cpp
+  json.cpp
+  feed.cpp
+  version.cpp
+  apply.cpp
+  http_system.cpp
+  base64.cpp
+  updater.cpp
+  pe_probe.cpp
+  http.cpp
+  download.cpp
+  manifest.cpp
+  state.cpp
+  apply_win.cpp
+  apply_verify.cpp
+  keyring.cpp
+  pkg_sign.cpp
+  events.cpp
+  install.cpp
+  service.cpp
+  electron_feed.cpp
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  正在扫描源以查找模块依赖项...
+  main.cpp
+  正在编译...
+  main.cpp
+  fns-sign.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns-sign.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  正在扫描源以查找模块依赖项...
+  service_policy_test.cpp
+  正在编译...
+  service_policy_test.cpp
+  service_policy_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\service_policy_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  正在扫描源以查找模块依赖项...
+  install_test.cpp
+  正在编译...
+  install_test.cpp
+  install_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\install_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  正在扫描源以查找模块依赖项...
+  options_test.cpp
+  正在编译...
+  options_test.cpp
+  options_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\options_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  正在扫描源以查找模块依赖项...
+  cancel_event_test.cpp
+  正在编译...
+  cancel_event_test.cpp
+  cancel_event_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\cancel_event_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  service_test.cpp
+  正在编译...
+  service_test.cpp
+  service_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\service_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  apply_test.cpp
+  正在编译...
+  apply_test.cpp
+  apply_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\apply_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  events_test.cpp
+  正在编译...
+  events_test.cpp
+  events_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\events_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  electron_chain_test.cpp
+  正在编译...
+  electron_chain_test.cpp
+  electron_chain_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\electron_chain_test.exe
+适用于 .NET Framework MSBuild 版本 17.14.60+43b635718
+
+  正在扫描源以查找模块依赖项...
+  fns_crypto.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_crypto.lib
+  正在扫描源以查找模块依赖项...
+  fns_http.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_http.lib
+  正在扫描源以查找模块依赖项...
+  fns_updater.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\fns_updater.lib
+  Building Custom Rule D:/fns-lineD-20261207/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  electron_feed_test.cpp
+  正在编译...
+  electron_feed_test.cpp
+  electron_feed_test.vcxproj -> D:\fns-lineD-20261207\build-upd\Release\electron_feed_test.exe

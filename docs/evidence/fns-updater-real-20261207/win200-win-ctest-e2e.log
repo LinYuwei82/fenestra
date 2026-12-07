@@ -1,0 +1,18 @@
+# Win200 (192.168.2.200) · D:\fns-lineD-20261207\build-upd · ctest -C Release -R e2e_update_back
+# 会话＝SSH services 会话（无桌面）⇒ e2e_guard 返回 77＝Skipped，非产品红；GUI 会话格子见 README 的「待真人」
+# 采集时间 2026-12-07T12:12:04Z
+
+Test project D:/fns-lineD-20261207/build-upd
+    Start 125: e2e_update_back
+1/1 Test #125: e2e_update_back ..................***Skipped   0.01 sec
+
+100% tests passed out of 1
+
+Label Time Summary:
+e2e    =   0.01 sec*proc (1 test)
+gui    =   0.01 sec*proc (1 test)
+
+Total Test time (real) =   0.02 sec
+
+The following tests did not run:
+	125 - e2e_update_back (Skipped)
