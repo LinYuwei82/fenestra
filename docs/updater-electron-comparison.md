@@ -502,3 +502,33 @@ v2 首轮把高副作用行为一律关掉的依据不是保守审美，是仓�
 | `src/kernel/fs_commands.cpp:210` | `docs/fs-write-guard.md:32` | `src/kernel/fs_commands.cpp:170`（同文件） | :170＝`descriptor.serial = true;  // 同名串行：避免并发写同一文件`；239→199 归因＝`7c14921` 拆分笔，非语义变更 |
 
 **同轮排除的假阳性（勿再当缺陷追）**：`code-wiki/08-updater.md:119`／`code-wiki/en/08-updater.md:121`、`docs/api.md:634`／`docs/en/api.md:1440`、`docs/updater-v2-rebuild-plan.md:706` 的 `electron_feed.cpp :406`，与 `docs/updater-v2-rebuild-plan.md:811` 的 `updater/src/electron_feed.cpp:408`＝**「源列表条目 :CMakeLists 行号」**写法，不是源文件行号。现测 `CMakeLists.txt:408` 正是 `updater/src/electron_feed.cpp`；`406` 是该条首次入库笔 `84ff572` 时的行号（WP-10 列），换算表本身正确。另 `NO-SUCH-PATH` 128 条基本＝跨仓引用（mote `shell/…`、mdpad `src/…` 与 `generated/command_registry.gen.cpp:216-225`、electron 上游 TS），本仓 `generated/command_registry.gen.cpp` 只有 56 行属正常。**残留风险面**＝v2／`updater-back` 同名件的**界内**锚点共 61 格，行号判据抓不到语义错树，只能靠带目录写路径或人工读；本轮只对上述六格下结论，余者未逐一判语义。
+
+**dated 跨仓锚点现读（2026-12-08 00:38 · 主线）**：上一块只管本仓搬家面；本轮把工具
+`scripts/fns_doc_anchor_sweep.py`（本笔同入库）跑全量，现测
+`pin=HEAD docs=68 checked=1505 in-tree=504 bare=497 cmake-entry=4 shorthand=4 ambig=18 ambig-bare=370 shadow=3 HARD=20 CROSS=21 SHADOW=3`。
+三层判读：
+
+- **HARD=20 无新缺陷**＝已登记旧锚（本块上一表的 6 格真源＋我自己 dated 块里字面引述的同一批，共 12 格）
+  ＋ `updater/src/electron_feed.cpp:406` 5 格（＝**历史 CMakeLists 条目线**，现树条目在 `:408`，
+  长度判据抓不到，见上一块末段）＋ `src/kernel/fs_commands.cpp:210` 3 格（真值现 `:170`，上一块已给）。
+- **CROSS=21＝下游面同步失效**（下游各仓 12-07 集体做「拆分超长源码」，本仓引的行号随他们漂移；
+  行号一律读各仓 **HEAD blob**，不读工作区——同一件工作区 98 行 vs HEAD 48 行的漂移窗本轮实测过）：
+
+| 旧跨仓锚 | 本仓出处 | 现读真源（钉下游 HEAD） | 判据／置信 |
+| --- | --- | --- | --- |
+| mote `shell/fenestra_win/mote_fenestra_win_shell.cpp:691-693`（框架 fs） | `docs/capability-matrix.md:128` | mote `shell/fenestra_win/mote_fenestra_win_window.inc:13` | 高＝旧基线 `b1c2ece`（1907 行，拆分笔 `ac0cb95`）该行与新行逐字同 |
+| 同件 `:884`（拖放） | `:159`／`:877`＋en `:710` | `mote_fenestra_win_window.inc:206`（调用行 `:205`） | 高＝逐字同 |
+| 同件 `:962`（菜单） | `:405`／`:875`＋en `:708` | `mote_fenestra_win_window.inc:284`；`BuildMenu` 本体已移 `mote_fenestra_win_menu.cpp:202` | 高 |
+| 同件 `:1561`（对话框） | `:112` | `mote_fenestra_win_close.inc:35`（弹框调用本身 `:33`） | 高 |
+| 同件 `:1721`（多窗口） | `:185`／`:879`＋en `:712` | `mote_fenestra_win_app.inc:43`；引「多窗口」宜用 `:41`（`create_window`）／`:45`（`window_count`） | 高 |
+| 同件 `:76`（`LogLine`） | `:388`／`:782`＋en `:609` | `mote_fenestra_win_support.inc:1`（旧锚本身是函数体的 `{`，函数头在旧 `:75`） | 中 |
+| mote mac 面 `shell/fenestra_mac/mote_fenestra_shell.mm`（同格引用） | `:128`／`:159` | 件仍在 HEAD 但已拆薄（284 行）：框架 fs＝`:13`，拖放＝`:212`（旧 `:276` 失效）；`MoteSavePanel` 现 `mote_fenestra_document.inc:163`（旧 `:599` 越界） | 高 |
+| `shell/win/main.cpp:1844`（单实例） | `:144`／`:779`／`:896`＋en `:606`／`:730` | **两仓同名**（mote HEAD 197 行／xiaotu-inventory HEAD 250 行）；按行标签 `xiaotu-inventory` 现读＝`shell/win/main.cpp:238` | 高＝拆分笔 `0d83ae4`（12-07），前顶 `6f7d1aa` 该件 1962 行 |
+| `shell/win/main.cpp:1198`（关于框） | `:344`／`:781`／`:899`＋en `:608`／`:733` | **未定位**＝xiaotu HEAD 对「关于框」「编译期宏」「show_about」0 命中，`shell_log.cpp:33` 形似非同一函数体 | 残项：按符号名再查，勿凭猜钉行号 |
+
+- **SHADOW=3＝同名遮蔽**（工具降级，不记 HARD）：`generated/command_registry.gen.cpp:216-225`
+  本仓树内该件仅 56 行、mdpad 同名件 259 行界内＝文档意图是 **mdpad** 件。今后跨仓格子写全
+  `mdpad/generated/…` 或带仓名前缀，工具已支持剥仓名前缀解析。
+- **接门前置（若要进 `quality`，本笔只入库工具、不接门）**：映射表两块的「旧锚」列本身即死锚，
+  接门前须先把它们改成不被解析的书写形（去反引号或改 `path@rev:line`），否则门恒红＝假阳性；
+  跨仓面**永久不进门**（他仓自成链，本仓 CI 无权对它红）。

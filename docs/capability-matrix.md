@@ -948,3 +948,5 @@ request URI），与 Windows `NewWindowRequested`／mac `decidePolicyForNavigati
 所指的清单形态／API：出现 `check_now`、`public_key_hex`、单产物 `url` + hex `sha256`、
 `apply_update` 单参重载＝v1 归档；出现 `manifest-feed.json`、`files[]`、base64 `sha512`、
 `AutoUpdater` / `UpdaterService` / 事件流＝v2。本文件 §3.7 的 v2 补记即按此口径书写。
+
+> **dated 跨仓锚点校正（2026-12-08 00:38 · 主线）**：本稿引的 mote／xiaotu 行号随下游 12-07「拆分超长源码」集体漂移（mote HEAD `a787bd3`／拆分笔 `ac0cb95`；xiaotu 拆分笔 `0d83ae4`）——现读真源与逐字判据已钉 `docs/updater-electron-comparison.md` 末块「dated 跨仓锚点现读」表；本稿正文不改写。

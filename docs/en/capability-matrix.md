@@ -784,3 +784,5 @@ read as v2. The discriminator is the shape being described: `check_now`, `public
 `url` with a hex `sha256`, or the one-argument `apply_update` overload means the v1 archive;
 `manifest-feed.json`, `files[]`, a base64 `sha512`, `AutoUpdater` / `UpdaterService` / the event stream
 means v2. The v2 addendum in section 3.7 follows that convention.
+
+> **dated cross-repo anchor correction (2026-12-08 00:38, main line)**: The mote and xiaotu line numbers cited in this file drifted with the downstream 12-07 "split oversized sources" refactor (mote HEAD a787bd3, split pen ac0cb95; xiaotu split pen 0d83ae4). Current coordinates and verbatim criteria are pinned in the "dated cross-repo anchor read" table at the end of docs/updater-electron-comparison.md. Body text of this file is not rewritten.
