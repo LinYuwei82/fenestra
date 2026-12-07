@@ -98,6 +98,8 @@ add_executable(fns_cli
     tools/cli/src/release_remote.cpp
     tools/cli/src/release_pipeline.cpp
     tools/cli/src/release_stages.cpp
+    # WP-11：清单可信那一格独立成 TU（sign(manifest)＋verify，含 keyless 裸清单通道）。
+    tools/cli/src/release_trust.cpp
     tools/cli/src/release.cpp
     tools/cli/src/cli_common.cpp
     tools/cli/src/proc.cpp)

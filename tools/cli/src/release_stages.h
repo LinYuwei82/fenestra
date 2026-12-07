@@ -1,5 +1,6 @@
 // 执行链阶段实现的内部接口（#10 WP-D）：release_pipeline.cpp 编排＋状态机，
-// release_stages.cpp 逐阶段落地（500 行闸门下的结构拆分，非抑制式豁免）。
+// release_stages.cpp 逐阶段落地（500 行闸门下的结构拆分，非抑制式豁免），
+// release_trust.cpp 专管「清单可信」那一格（sign(manifest)＋verify，含 keyless 通道）。
 #pragma once
 
 #include <filesystem>
@@ -47,6 +48,12 @@ bool stage_publish(ReleaseCtx& ctx);
 std::string rel_quote(const std::string& text);
 std::string rel_join(const std::vector<std::string>& items, const std::string& sep);
 std::string rel_first_line(const std::string& text);
+
+// —— 清单产物命名约定（真源 release_trust.cpp）：manifest-<p>.payload.json ↔ manifest-<p>.json。
+//     manifest 阶段与 status 读回都走这三个函数，勿在别处复制判式。——
+std::vector<std::filesystem::path> manifest_payloads_of(const std::filesystem::path& dir);
+std::vector<std::filesystem::path> manifest_envelopes_of(const std::filesystem::path& dir);
+std::string manifest_envelope_for(const std::filesystem::path& name);
 
 // 目录内文件清单（排序保证跨平台确定性；.stage* 暂存目录不算资产）。
 std::vector<std::filesystem::path> list_asset_files(const std::filesystem::path& dir);

@@ -232,9 +232,11 @@ bool parse_release_config(const fs::path& toml_path, ReleaseConfig& out, std::st
             out.notarize_profile = unquote(trim(value));
         } else if (key == "notes_file") {
             out.notes_file = unquote(trim(value));
+        } else if (key == "trust_tier") {
+            out.trust_tier = unquote(trim(value));
         } else {
             error = tag + key + ": 未知键（合法键：targets/channel/secret_key_ref/public_key/"
-                    "github_repo/tag_prefix/notarize_profile/notes_file）";
+                    "github_repo/tag_prefix/notarize_profile/notes_file/trust_tier）";
             return false;
         }
         return true;
@@ -291,8 +293,8 @@ bool parse_release_config(const fs::path& toml_path, ReleaseConfig& out, std::st
     }
     if (!has_release) {
         error = "Fenestra.toml 缺 [release] 段。修复字段：targets, channel, secret_key_ref, "
-                "public_key（可选 github_repo/tag_prefix/notarize_profile/notes_file，见 "
-                "docs/catchup-release-chain.md §3）";
+                "public_key（可选 github_repo/tag_prefix/notarize_profile/notes_file/trust_tier，"
+                "零凭据发布＝trust_tier = \"simple\" 且不配密钥，见 docs/catchup-release-chain.md §3）";
         return false;
     }
     // 必填与取值校验（§3：不猜默认）。错误只列字段名，不回显 secret 形态内容。
@@ -312,8 +314,23 @@ bool parse_release_config(const fs::path& toml_path, ReleaseConfig& out, std::st
         error = "release.channel 缺失（必填，进清单与 tag 命名）";
         return false;
     }
-    if (out.public_key.size() != 64 || !is_hex(out.public_key)) {
-        error = "release.public_key 须为 64-hex（应用侧钉扎公钥，可入库）";
+    // trust_tier 只认两个值：拼错的 tier 若静默回落 high，等于把「无凭据通道」悄悄变成「有凭据通道」，
+    // 反之亦然，故宁可停手。缺省（键不存在）＝high＝既有必填口径。
+    if (!out.trust_tier.empty() && out.trust_tier != "high" && out.trust_tier != "simple") {
+        error = "release.trust_tier 取值非法 \"" + out.trust_tier +
+                "\"（合法：high | simple；缺省＝high。simple 且不配 secret_key_ref＝零凭据裸清单发布）";
+        return false;
+    }
+    // 公钥：仅 keyless（simple＋未配私钥）时可整体留空；给了就得是 64-hex。配了私钥的 simple
+    // 仍走全签全验＝「能签就签」，本档不提供绕过签名的路。
+    if (out.keyless()) {
+        if (!out.public_key.empty() && (out.public_key.size() != 64 || !is_hex(out.public_key))) {
+            error = "release.public_key 已填则须为 64-hex（keyless 通道可整体留空）";
+            return false;
+        }
+    } else if (out.public_key.size() != 64 || !is_hex(out.public_key)) {
+        error = "release.public_key 须为 64-hex（应用侧钉扎公钥，可入库）。确要零凭据发布＝"
+                "release.trust_tier = \"simple\" 且不配 secret_key_ref";
         return false;
     }
     if (out.tag_prefix.empty()) {
@@ -321,11 +338,15 @@ bool parse_release_config(const fs::path& toml_path, ReleaseConfig& out, std::st
         return false;
     }
     std::string ref_note;
-    const SecretRefState ref_state =
-        probe_secret_ref(out.secret_key_ref, toml_path.parent_path(), ref_note);
-    if (ref_state == SecretRefState::kBadRef || ref_state == SecretRefState::kInRepo) {
-        error = "release.secret_key_ref：" + ref_note;
-        return false;
+    if (out.keyless()) {
+        // 无引用＝无泄漏面可查：跳过 §5.1/§5.2 探测（该探测以「引用存在」为前提）。
+    } else {
+        const SecretRefState ref_state =
+            probe_secret_ref(out.secret_key_ref, toml_path.parent_path(), ref_note);
+        if (ref_state == SecretRefState::kBadRef || ref_state == SecretRefState::kInRepo) {
+            error = "release.secret_key_ref：" + ref_note;
+            return false;
+        }
     }
     if (out.version.empty()) {
         out.version = "0.1.0";  // 与 kernel AppConfig::version 默认同值

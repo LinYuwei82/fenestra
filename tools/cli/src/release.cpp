@@ -50,6 +50,11 @@ int release_dry_run(const fs::path& project) {
     std::cout << "fns: release dry-run (只读，零写操作)\n";
     std::cout << "fns: project=" << abs.string() << " tag=" << tag << " channel=" << cfg.channel
               << "\n";
+    std::cout << "fns: trust_tier: " << (cfg.trust_tier.empty() ? "high（缺省＝既有必填口径）" : cfg.trust_tier)
+              << (cfg.keyless()
+                      ? " ＝ keyless：sign(manifest) 跳过、verify 改核裸清单（应用侧须走 Simple 档）"
+                      : std::string())
+              << "\n";
     std::cout << "fns: 阶段: plan -> build -> package -> sign(binary) -> manifest -> "
                  "sign(manifest) -> verify -> upload-assets -> tag -> publish-release -> status\n";
     for (const std::string& target : cfg.targets) {
@@ -58,13 +63,17 @@ int release_dry_run(const fs::path& project) {
                   << "\n";
     }
     std::cout << "fns: 凭据 fns-sign: "
-              << (tool_on_path("fns-sign") ? "可用" : "缺（PATH 未找到；执行链必需要件）") << "\n";
+              << (cfg.keyless()
+                      ? "keyless 通道不需要（配 secret_key_ref 即回到签名通道，届时必需要件）"
+                      : (tool_on_path("fns-sign") ? "可用" : "缺（PATH 未找到；执行链必需要件）"))
+              << "\n";
     std::string ref_note;
     const SecretRefState ref_state = probe_secret_ref(cfg.secret_key_ref, project, ref_note);
-    const char* ref_label = ref_state == SecretRefState::kFileOk      ? "可用（路径）"
-                                                                      : "不可用（执行链将停）";
+    const char* ref_label = cfg.keyless() ? "未配置（keyless 通道按设计为空）"
+                                : ref_state == SecretRefState::kFileOk ? "可用（路径）"
+                                                                       : "不可用（执行链将停）";
     std::cout << "fns: 凭据 secret_key_ref " << cfg.secret_key_ref << ": " << ref_label
-              << (ref_note.empty() ? std::string() : " — " + ref_note) << "\n";
+              << (cfg.keyless() || ref_note.empty() ? std::string() : " — " + ref_note) << "\n";
 #if defined(__APPLE__)
     const std::string notary_missing = macos_notary_missing_env();
     const bool any_notary_env = !get_env("FNS_NOTARY_APPLE_ID").empty() ||
@@ -119,6 +128,54 @@ int release_dry_run(const fs::path& project) {
 // status：tag/Release/资产/清单信封实况复查＋Q2 版本一致性；Gitee 预留列（Q5）。
 // 资产配对＝CI 真实约定（gen_release_manifest 产物名）：信封 manifest-*.json ＋
 // payload manifest-*.payload.json（v2＝单份 manifest-feed 覆盖全平台），逐个复查，任一红即残缺。
+// keyless（trust_tier=simple 且未配私钥）读回面：本档按设计不产信封，故复查对象换成裸清单，
+// 只核「清单上传了没」＋「version 与 tag 一致」两件——作者性证据在这一档不存在，不得假绿。
+std::vector<std::string> payload_names_of(const RemoteRelease& rel) {
+    std::vector<std::string> out;
+    for (const RemoteAsset& asset : rel.assets) {
+        std::string lower = asset.name;
+        for (char& c : lower) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        if (lower.rfind("manifest-", 0) == 0 && lower.ends_with(".payload.json")) {
+            out.push_back(asset.name);
+        }
+    }
+    return out;
+}
+
+bool status_payload_versions(const std::string& repo, const std::string& tag,
+                             const ReleaseConfig& cfg, const std::vector<std::string>& payloads) {
+    std::error_code ec;
+    const fs::path tmp =
+        fs::temp_directory_path(ec) /
+        ("fns-release-status-keyless-" + repo.substr(0, repo.find('/')) + "-" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(tmp, ec);
+    bool ok = true;
+    for (const std::string& payload : payloads) {
+        run_capture("gh release download " + tag + " --repo " + repo + " --dir \"" + tmp.string() +
+                        "\" --pattern \"" + payload + "\" 2>&1",
+                    false);
+        if (!fs::exists(tmp / payload, ec)) {
+            ok = false;
+            std::cout << "fns: [version:" << payload << "] 未复查（payload 下载失败）\n";
+            continue;
+        }
+        const std::string manifest_version =
+            json_string_field(read_file_text(tmp / payload), "version");
+        const bool version_ok = manifest_version == cfg.version;
+        ok = ok && version_ok;
+        std::cout << "fns: [version:" << payload << "] tag=" << cfg.version
+                  << " manifest=" << (manifest_version.empty() ? "未读出" : manifest_version) << " "
+                  << (version_ok ? "一致（keyless：无信封可验，黄列＝无作者性证据）"
+                                 : "不一致（红，Q2）")
+                  << "\n";
+    }
+    fs::remove_all(tmp, ec);
+    return ok;
+}
+
 int release_status(const fs::path& project) {
     ReleaseConfig cfg;
     std::string error;
@@ -178,7 +235,17 @@ int release_status(const fs::path& project) {
             envelopes.push_back(asset.name);
         }
     }
-    if (envelopes.empty()) {
+    if (envelopes.empty() && cfg.keyless()) {
+        const std::vector<std::string> payloads = payload_names_of(rel);
+        if (payloads.empty()) {
+            red = true;
+            std::cout << "fns: [manifest] 缺（keyless 通道也无 manifest-*.payload.json＝清单未上传）\n";
+        } else {
+            std::cout << "fns: [manifest] 裸清单 " << payloads.size()
+                      << " 份（keyless：无信封属本档设计，黄列＝无作者性证据）\n";
+            red = red || !status_payload_versions(repo, tag, cfg, payloads);
+        }
+    } else if (envelopes.empty()) {
         red = true;
         std::cout << "fns: [manifest] 缺（无 manifest-*.json 信封资产＝未签禁传的镜像面）\n";
     } else {

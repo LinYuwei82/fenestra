@@ -91,9 +91,12 @@ bool assemble(ReleaseCtx& ctx, const fs::path& self, const fs::path& project) {
         ctx.notes_file = fs::weakly_canonical(notes, ec);
     }
 
-    // 必需要件：fns-sign（未签禁传为硬断言，不可降级）、gh、框架 scripts、私钥引用可用。
+    // 必需要件：gh、框架 scripts，以及「有密钥时」的 fns-sign＋私钥引用（未签禁传为硬断言）。
+    // keyless＝trust_tier=simple 且未配私钥：签名不是被绕过，而是本通道按设计不产出信封，
+    // verify 阶段改核裸清单（见 release_trust.cpp）。配了私钥的 simple 仍要求 fns-sign＝能签就签。
+    const bool keyless = ctx.cfg.keyless();
     ctx.signer = resolve_signer(self);
-    if (ctx.signer.empty()) {
+    if (ctx.signer.empty() && !keyless) {
         fail("执行链需要 fns-sign（PATH 或 FNS_SIGN_PATH）：未签禁传为硬断言，不可降级");
         return false;
     }
@@ -108,10 +111,15 @@ bool assemble(ReleaseCtx& ctx, const fs::path& self, const fs::path& project) {
         return false;
     }
     std::string ref_note;
-    const SecretRefState ref_state = probe_secret_ref(ctx.cfg.secret_key_ref, project, ref_note);
-    if (ref_state != SecretRefState::kFileOk) {
-        fail("私钥引用不可用（manifest 签名不可降级，§5.1）: " + ref_note);
-        return false;
+    if (keyless) {
+        std::cout << "fns: 前置件: keyless（trust_tier=simple，无 secret_key_ref）＝清单不签名，"
+                     "产物仍走 HTTPS＋SHA-512＋包体签名三证据（客户端 Simple 档）\n";
+    } else {
+        const SecretRefState ref_state = probe_secret_ref(ctx.cfg.secret_key_ref, project, ref_note);
+        if (ref_state != SecretRefState::kFileOk) {
+            fail("私钥引用不可用（manifest 签名不可降级，§5.1）: " + ref_note);
+            return false;
+        }
     }
 
     ctx.root = project / ".fns-release" / ctx.cfg.version;

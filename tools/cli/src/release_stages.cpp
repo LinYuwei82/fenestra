@@ -72,40 +72,6 @@ std::string python_child_env_prefix() {
 #endif
 }
 
-std::vector<fs::path> payloads_of(const fs::path& dir) {
-    std::vector<fs::path> out;
-    for (const fs::path& file : list_asset_files(dir)) {
-        const std::string name = file.filename().string();
-        if (name.rfind("manifest-", 0) == 0 && name.ends_with(".payload.json")) {
-            out.push_back(file);
-        }
-    }
-    return out;
-}
-
-// manifest-<p>.payload.json <-> manifest-<p>.json（CI 真实产物名约定，勿改口径）。
-std::string envelope_for(const fs::path& name) {
-    const std::string suffix = ".payload.json";
-    if (name.filename().string().ends_with(suffix)) {
-        return name.filename().string().substr(0, name.filename().string().size() - suffix.size()) +
-               ".json";
-    }
-    return name.filename().string().substr(0, name.filename().string().size() - std::string(".json").size()) +
-           ".payload.json";
-}
-
-std::vector<fs::path> envelopes_of(const fs::path& dir) {
-    std::vector<fs::path> out;
-    for (const fs::path& file : list_asset_files(dir)) {
-        const std::string name = file.filename().string();
-        if (name.rfind("manifest-", 0) == 0 && name.ends_with(".json") &&
-            !name.ends_with(".payload.json")) {
-            out.push_back(file);
-        }
-    }
-    return out;
-}
-
 // digest 判等计划：远端已有且服务端 digest 相同＝跳过；同名异内容/判等不可用＝停手不覆盖。
 bool plan_uploads(const ReleaseCtx& ctx, const RemoteRelease& rel, std::vector<fs::path>& files,
                   std::vector<std::string>& names, std::string& error) {
@@ -236,7 +202,9 @@ bool stage_plan(ReleaseCtx& ctx) {
     fs::create_directories(ctx.assets, ec);
     fs::create_directories(ctx.manifests, ec);
     std::cout << "fns: plan: tag=" << ctx.tag << " seq=" << ctx.st.seq << " sha=" << ctx.st.sha
-              << " channel=" << ctx.cfg.channel << "\n";
+              << " channel=" << ctx.cfg.channel
+              << " tier=" << (ctx.cfg.trust_tier.empty() ? "high" : ctx.cfg.trust_tier)
+              << (ctx.cfg.keyless() ? "（keyless＝不产信封）" : "") << "\n";
     for (const std::string& target : ctx.cfg.targets) {
         std::cout << "fns: plan: target " << target << ": "
                   << (target_supported_here(target) ? "产出" : "标灰跳过（Q1）") << "\n";
@@ -347,80 +315,11 @@ bool stage_manifest(ReleaseCtx& ctx) {
         fail("manifest: gen_release_manifest.py 失败（exit " + std::to_string(out.code) + "）");
         return false;
     }
-    if (payloads_of(ctx.manifests).empty()) {
+    if (manifest_payloads_of(ctx.manifests).empty()) {
         fail("manifest: 无 payload 产出（资产名无法识别平台？见上方 warning）");
         return false;
     }
     return true;
-}
-
-// —— sign(manifest)：§5.2 物化→fns-sign sign→即时删除（此阶段不可降级）——
-bool stage_sign_manifest(ReleaseCtx& ctx) {
-    SecretKeyFile key;
-    std::string error;
-    if (!key.prepare(ctx.cfg, ctx.project, error)) {
-        fail("sign(manifest): " + error);
-        return false;
-    }
-    bool ok = true;
-    for (const fs::path& payload : payloads_of(ctx.manifests)) {
-        const fs::path envelope = ctx.manifests / envelope_for(payload);
-        const Captured out = run_capture(rel_quote(ctx.signer.string()) + " sign --manifest " +
-                                             rel_quote(payload.string()) + " --key " +
-                                             rel_quote(key.path().string()) + " --out " +
-                                             rel_quote(envelope.string()) + " 2>&1",
-                                         false);
-        if (out.code != 0) {
-            fail("sign(manifest): " + payload.filename().string() +
-                 " 签名失败: " + rel_first_line(out.output));
-            ok = false;
-        } else {
-            std::cout << "fns: sign(manifest): " << envelope.filename().string() << " 已生成\n";
-        }
-    }
-    key.drop();
-    return ok;
-}
-
-// —— verify：未签禁传的硬断言（§4）＝本地公钥重验签＋Q2 版本一致性，全绿才进上传门 ——
-bool stage_verify(ReleaseCtx& ctx) {
-    const std::vector<fs::path> envelopes = envelopes_of(ctx.manifests);
-    if (envelopes.empty()) {
-        fail("verify: 零信封＝未签禁传（§4 硬断言），上传阶段不可达");
-        return false;
-    }
-    std::error_code ec;
-    const fs::path pub = ctx.root / "public.hex";
-    {
-        std::ofstream out(pub, std::ios::binary);
-        out << ctx.cfg.public_key << "\n";
-    }
-    bool ok = true;
-    for (const fs::path& envelope : envelopes) {
-        const fs::path payload = ctx.manifests / envelope_for(envelope);
-        const Captured out = run_capture(rel_quote(ctx.signer.string()) + " verify --manifest " +
-                                             rel_quote(payload.string()) + " --envelope " +
-                                             rel_quote(envelope.string()) + " --key " +
-                                             rel_quote(pub.string()) + " 2>&1",
-                                         false);
-        if (out.code != 0) {
-            fail("verify: " + envelope.filename().string() +
-                 " 公钥重验签不通过（红，不上传）: " + rel_first_line(out.output));
-            ok = false;
-            continue;
-        }
-        const std::string manifest_version = json_string_field(read_file_text(payload), "version");
-        if (manifest_version != ctx.cfg.version) {
-            fail("verify: 清单 version=" + (manifest_version.empty() ? "未读出" : manifest_version) +
-                 " 与 tag version=" + ctx.cfg.version + " 不一致（红，Q2）");
-            ok = false;
-            continue;
-        }
-        std::cout << "fns: verify: " << envelope.filename().string()
-                  << " 验签通过＋version 一致（seq=" << ctx.st.seq << "）\n";
-    }
-    fs::remove(pub, ec);
-    return ok;
 }
 
 // —— upload-assets：只读计划 → 交互门 → 草稿＋逐个上传（远端写在门之后才发生）——

@@ -316,6 +316,23 @@ echo 'sign_macos: status: skipped(no-credential)'
 exit 0
 ]==])
 
+# —— WP-11 夹具：keyless 项目（trust_tier=simple，无 secret_key_ref／无 public_key）——
+function(make_keyless_project name)
+    file(MAKE_DIRECTORY "${OUT}/${name}")
+    file(WRITE "${OUT}/${name}/Fenestra.toml"
+"[app]
+name = \"chain\"
+version = \"9.9.9\"
+
+[release]
+targets = [\"zip\"]
+channel = \"stable\"
+github_repo = \"fns-test/stub\"
+tag_prefix = \"v\"
+trust_tier = \"simple\"
+")
+endfunction()
+
 # —— 夹具：项目 toml（secret_key_ref 走 §5.1 白名单的 env: 路径形态）——
 function(make_project name public_key)
     file(MAKE_DIRECTORY "${OUT}/${name}")
@@ -803,6 +820,107 @@ if(WIN32)
     endif()
 
     set(ENV{PATH} "${saved_path}")
+endif()
+
+# —— WP-11：keyless 执行链（trust_tier=simple 且无密钥引用＝清单不签名）。
+# 10) 正向锚：sign(manifest) 如实跳过＋verify 走裸清单三件＋链停在交互门前（远端零写）。
+make_keyless_project(chain_keyless)
+seed_state(chain_keyless 3 "plan,build,package" 1)
+chain_run(NAME chain_keyless GH gh-keyless TAGS tags-keyless EXPECT_ANY OUT keyless_out)
+if(NOT keyless_out MATCHES "sign\\(manifest\\): 跳过")
+    message(FATAL_ERROR "keyless 未出声跳过 sign(manifest)＝阶段被静默吞掉: ${keyless_out}")
+endif()
+if(NOT keyless_out MATCHES "裸清单核过三件")
+    message(FATAL_ERROR "keyless 未走裸清单核验＝verify 阶段没真跑（或错走了签名路）: ${keyless_out}")
+endif()
+# 反向锚 A＝没偷偷产出信封（"已生成" 是 sign(manifest) 的成功文案）。
+if(keyless_out MATCHES "已生成")
+    message(FATAL_ERROR "keyless 却生成了信封＝无密钥通道被绕过: ${keyless_out}")
+endif()
+# 反向锚 B＝没误用 high 档的两条文案（旧硬断言与验签文案都不该出现）。
+if(keyless_out MATCHES "未签禁传|验签通过")
+    message(FATAL_ERROR "keyless 撞进 high 档断言＝两档互串: ${keyless_out}")
+endif()
+# 门仍在远端写之前：未传 --yes＋非交互＝停手，journal 0 行。
+journal_lines(gh-keyless j10)
+if(NOT j10 EQUAL 0)
+    message(FATAL_ERROR "keyless 案出现远端写（预期 0）: ${j10} 行: ${keyless_out}")
+endif()
+if(NOT keyless_out MATCHES "交互门")
+    message(FATAL_ERROR "keyless 链未在门前停住＝夹具的 done 列表没生效: ${keyless_out}")
+endif()
+
+# 11) 残留信封反证：keyless 目录里已有 manifest-feed.json＝状态与产物矛盾，必须红在 verify，
+#     且不得进上传门（这条钉住「裸清单通道不吞下别档的残留」）。
+make_keyless_project(chain_keyres)
+seed_state(chain_keyres 3 "plan,build,package" 1)
+file(WRITE "${OUT}/chain_keyres/.fns-release/9.9.9/manifests/manifest-feed.json"
+     "{\"signature\":\"stale\",\"payload\":{}}\n")
+chain_run(NAME chain_keyres GH gh-keyres TAGS tags-keyres EXPECT_ANY OUT keyres_out)
+if(NOT keyres_out MATCHES "keyless 通道却有")
+    message(FATAL_ERROR "残留信封未被拦＝红在别处或干脆假绿: ${keyres_out}")
+endif()
+if(keyres_out MATCHES "确认上传并发布|裸清单核过三件")
+    message(FATAL_ERROR "verify 红后仍走到上传门或误判通过＝停手顺序被改坏: ${keyres_out}")
+endif()
+journal_lines(gh-keyres j11)
+if(NOT j11 EQUAL 0)
+    message(FATAL_ERROR "残留信封案出现远端写（预期 0）: ${j11} 行")
+endif()
+
+# 12/13) keyless 裸清单的两格红因各自独立（done 含 manifest,sign(manifest)＝直接用植入清单，
+#        绕开生成器，才能把 version／地址单独钉坏）。
+function(seed_raw_payload name json)
+    file(WRITE "${OUT}/${name}/.fns-release/9.9.9/manifests/manifest-feed.payload.json" "${json}\n")
+endfunction()
+set(PAY_OK "{\"version\":\"9.9.9\",\"channel\":\"stable\",\"files\":[{\"url\":\"https://github.com/fns-test/stub/releases/download/v9.9.9/stub-macos-9.9.9.zip\"}]}")
+set(PAY_BADVER "{\"version\":\"8.8.8\",\"channel\":\"stable\",\"files\":[{\"url\":\"https://github.com/fns-test/stub/releases/download/v9.9.9/stub-macos-9.9.9.zip\"}]}")
+set(PAY_HTTP "{\"version\":\"9.9.9\",\"channel\":\"stable\",\"files\":[{\"url\":\"http://github.com/fns-test/stub/releases/download/v9.9.9/stub-macos-9.9.9.zip\"}]}")
+
+make_keyless_project(chain_kbadv)
+seed_state(chain_kbadv 3 "plan,build,package,manifest,sign(manifest)" 1)
+seed_raw_payload(chain_kbadv "${PAY_BADVER}")
+chain_run(NAME chain_kbadv GH gh-kbadv TAGS tags-kbadv EXPECT_ANY OUT kbadv_out)
+if(NOT kbadv_out MATCHES "与 tag version=9\\.9\\.9 不一致（红，Q2）")
+    message(FATAL_ERROR "keyless 未拦下清单/tag 版本不一致＝Q2 门失效: ${kbadv_out}")
+endif()
+if(kbadv_out MATCHES "裸清单核过三件|确认上传并发布")
+    message(FATAL_ERROR "version 红后仍放行＝停手顺序被改坏: ${kbadv_out}")
+endif()
+journal_lines(gh-kbadv j12)
+if(NOT j12 EQUAL 0)
+    message(FATAL_ERROR "version 红案出现远端写（预期 0）: ${j12} 行")
+endif()
+
+make_keyless_project(chain_khttp)
+seed_state(chain_khttp 3 "plan,build,package,manifest,sign(manifest)" 1)
+seed_raw_payload(chain_khttp "${PAY_HTTP}")
+chain_run(NAME chain_khttp GH gh-khttp TAGS tags-khttp EXPECT_ANY OUT khttp_out)
+if(NOT khttp_out MATCHES "产物地址不是 https")
+    message(FATAL_ERROR "keyless 未拦下 http 产物地址＝客户端 Simple 档必红而发布侧绿: ${khttp_out}")
+endif()
+if(khttp_out MATCHES "裸清单核过三件|确认上传并发布")
+    message(FATAL_ERROR "http 红后仍放行: ${khttp_out}")
+endif()
+journal_lines(gh-khttp j13)
+if(NOT j13 EQUAL 0)
+    message(FATAL_ERROR "http 红案出现远端写（预期 0）: ${j13} 行")
+endif()
+
+# 14) 同形正向对照：version 一致＋全 https 的植入清单必须过 verify（钉住 12/13 的红因是值而非路径）。
+make_keyless_project(chain_kok)
+seed_state(chain_kok 3 "plan,build,package,manifest,sign(manifest)" 1)
+seed_raw_payload(chain_kok "${PAY_OK}")
+chain_run(NAME chain_kok GH gh-kok TAGS tags-kok EXPECT_ANY OUT kok_out)
+if(NOT kok_out MATCHES "裸清单核过三件")
+    message(FATAL_ERROR "合格裸清单未过 verify＝12/13 的红不是值差异: ${kok_out}")
+endif()
+if(NOT kok_out MATCHES "交互门")
+    message(FATAL_ERROR "合格裸清单未在门前停住: ${kok_out}")
+endif()
+journal_lines(gh-kok j14)
+if(NOT j14 EQUAL 0)
+    message(FATAL_ERROR "正向对照出现远端写（预期 0）: ${j14} 行")
 endif()
 
 message(STATUS "test_cli_release_exec: all cases passed")

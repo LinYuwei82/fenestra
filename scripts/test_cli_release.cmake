@@ -378,4 +378,34 @@ if(DEFINED ROOT)
     endif()
 endif()
 
+# —— WP-11（降维兼容第二阶②）：[release] trust_tier 两档。缺省＝high＝既有必填口径逐字不变；
+#     simple 且未配 secret_key_ref＝keyless（清单不签名）。逐格都带反向锚，防「放宽」吃掉旧门。
+#     夹具口径＝整段 toml 必须落进单个引号串：set(V "a" "b") 是列表＝串间插 ';'，
+#     write_fixture 的多参同理＝第二个引号串被当额外 argv 丢弃（首轮两次实测各撞一种）。
+set(tier_head "[app]\nname = \"x\"\nversion = \"9.9.9\"\n\n[release]\ntargets = [\"zip\"]\nchannel = \"stable\"\ngithub_repo = \"fns-test/stub\"\n")
+
+# 17a) keyless 正向锚：simple＋不配密钥/公钥 ⇒ dry-run 绿，且把通道如实出声。
+set(tier_keyless_body "${tier_head}trust_tier = \"simple\"\n")
+write_fixture(tier_keyless "${tier_keyless_body}")
+release_run(NAME tier_keyless EXPECT_ZERO EXPECT_CODE "keyless" ARGS --dry-run)
+
+# 17b) 反向锚＝不写 trust_tier 时少 public_key 仍红（新分支未放宽缺省档）。
+write_fixture(tier_default "${tier_head}")
+release_run(NAME tier_default EXPECT_CODE "public_key" ARGS --dry-run)
+
+# 17c) 拼错的 tier 必须停手：静默回落 high＝把无凭据通道悄悄变成有凭据通道（大小写也算拼错）。
+set(tier_bogus_body "${tier_head}secret_key_ref = \"env:FNS_UNUSED\"\npublic_key = \"${PUB64}\"\ntrust_tier = \"Simple\"\n")
+write_fixture(tier_bogus "${tier_bogus_body}")
+release_run(NAME tier_bogus EXPECT_CODE "trust_tier 取值非法" ARGS --dry-run)
+
+# 17d) keyless 里 public_key 一旦给了就必须完整（半套配置＝通道身份不明，不猜）。
+set(tier_half_body "${tier_head}trust_tier = \"simple\"\npublic_key = \"abcd\"\n")
+write_fixture(tier_half "${tier_half_body}")
+release_run(NAME tier_half EXPECT_CODE "64-hex" ARGS --dry-run)
+
+# 17e) simple 但配了 secret_key_ref＝不降级：§5.1 私钥引用白名单照旧拦（内联明文仍红）。
+set(tier_keyed_body "${tier_head}public_key = \"${PUB64}\"\ntrust_tier = \"simple\"\nsecret_key_ref = \"0x1111111111111111111111111111111111111111111111111111111111111111\"\n")
+write_fixture(tier_keyed "${tier_keyed_body}")
+release_run(NAME tier_keyed EXPECT_CODE "白名单" ARGS --dry-run)
+
 message(STATUS "test_cli_release: all cases passed")

@@ -19,6 +19,14 @@ struct ReleaseConfig {
     std::string notarize_profile;      // 可选（§5.3）
     std::string notes_file;            // 可选
     std::string version;               // [app] version；空＝按框架默认 0.1.0
+    // 发布档：空或 "high"＝既有口径（密钥与公钥必填、未签禁传硬断言）。
+    // "simple"＝与客户端 SecurityLevel::Simple 对齐的零凭据通道：仅当**同时**没配 secret_key_ref
+    // 时才生效（keyless），届时清单不签名、verify 改核裸清单。配了密钥的 simple 段照旧全签全验＝
+    // 本键永不降级已有签名，只放宽「无密钥也能发」。
+    std::string trust_tier;
+
+    // true＝本条链走「裸清单」通道（Simple 且未配私钥引用）。判定只此一处，阶段实现只读它。
+    bool keyless() const { return trust_tier == "simple" && secret_key_ref.empty(); }
 };
 
 // 扫描 Fenestra.toml 的 [release] 段（顺带捕获 [app] version 用于 tag 推导）。

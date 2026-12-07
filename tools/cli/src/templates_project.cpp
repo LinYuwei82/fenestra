@@ -157,6 +157,7 @@ default_allow = false
 # tag_prefix = "v"
 # notarize_profile = "fns-notary"                       # 可选；mac 公证 keychain-profile
 # notes_file = "CHANGELOG.md"                           # 可选；Release 正文
+# trust_tier = "high"                                   # 可选；缺省 high＝上面的密钥口径必填。写 "simple" 且不配 secret_key_ref＝零凭据发布（清单不签名，客户端 Simple 档吃摘要＋包体签名），配了引用即回到签名通道
 # 私钥放项目目录外；若就近存放须被 .gitignore 覆盖（追加 *.key.hex 与 secrets/），否则 fns release 停手
 )TOML";
 
