@@ -2,7 +2,7 @@
 # 用法：cd 本目录后 shasum -a 256 -c MANIFEST
 # 首列＝sha256，两空格＋相对路径；不含本文件自身
 # 源基线＝5f2a3e2（快照 tar sha256 e0ec3aba5a8a0db0e0b18c87d445438ac5bc1a3675d6e07fbc0c81c9e495b068）
-9f297e39e291ac09ba5da1a39bece9f4020e2fd7f23980baeac9be5c2db8224f  README.md
+940f598484d2e40e115cc8c71ceb77ed91e21c9642edb7ef528ad641aade45b2  README.md
 2a8df7def9de8ae1cf74c46a629da2a19180f1ceece1655d99d627548d1e2560  ci-perjob-01bb273.txt
 ddea5b8ed948bfec3670dfbe86265b691982b82cfea2728d2de7043284e73969  ci-perjob-0934bcd.txt
 40ce219e2f74dac9cda7fdb146230012ea8dfb5248eda4ba1ea809eab59e6229  deb13-build-v2.log

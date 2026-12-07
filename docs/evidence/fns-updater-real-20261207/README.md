@@ -254,7 +254,7 @@ H255 `192.168.2.125`：同一编译器 19.44.35230，SDK 只有 10.0.22621.0，O
 
 - `01bb273`（docs 修笔）三面＝CI **6/7**（唯一红 `windows`＝Package build）／Release **4/5**（唯一红 `windows`＝Build）＋
   `publish completed/skipped`／docs `deploy success`。原件 `ci-perjob-01bb273.txt`。
-- 两格红同因＝[updater/tests/cancel_event_test.cpp:127](../../updater/tests/cancel_event_test.cpp) 的
+- 两格红同因＝`updater/tests/cancel_event_test.cpp:127` 的
   常量条件 `CHECK` 触发 MSVC `C4127`→`C2220`（/WX），日志原行 `win-ci-01bb273-windows-build-c4127.log`
   （C2220／C4127 全量各恰 1 命中＝唯一违例点）。这正是本目录早前 Windows 取证构建用 `/wd4127` 规避所
   **掩盖的负债**：旗标一撤、CI 首次真编 v2 的 Windows 面，就连本带利显形。
